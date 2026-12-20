@@ -381,7 +381,7 @@ function renderModule(p){
 
 function toast(s){let t=$("#toast");t.textContent=s;t.classList.remove("hide");clearTimeout(window.tt);window.tt=setTimeout(()=>t.classList.add("hide"),2800)}
 $("#loginLanguage").addEventListener("change",e=>setLanguage(e.target.value));
-let initialLanguage="id";try{initialLanguage=localStorage.getItem("also.language")||"id"}catch(e){}setLanguage(initialLanguage);
+let initialLanguage="en";try{initialLanguage=localStorage.getItem("also.language")||"en"}catch(e){}setLanguage(initialLanguage);
 let pendingUser="Guest";
 function enter(n){pendingUser=n||"Guest";$("#app").classList.add("hide");$("#login").classList.add("hide");$("#disclaimer").classList.remove("hide");$("#disclaimer").classList.add("is-open");$("#disclaimerAck").checked=false;$("#disclaimerContinue").disabled=true}
 function continueToWorkspace(){if(!$("#disclaimerAck").checked)return;const q=new URLSearchParams({lang:currentLanguage,user:pendingUser});location.href="project-management.html?"+q.toString()}
