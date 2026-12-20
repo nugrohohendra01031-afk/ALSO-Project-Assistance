@@ -85,8 +85,9 @@ exports.createProjectInvitation = onCall(
 
     const projectRef = db.doc(`projects/${projectId}`);
     const inviteRef = projectRef.collection("invites").doc(email);
+    const limitRef = db.doc(`inviteLimits/${actor.uid}`);
     const project = await db.runTransaction(async tx => {
-      const snap = await tx.get(projectRef);
+      const [snap, limitSnap] = await Promise.all([tx.get(projectRef), tx.get(limitRef)]);
       if (!snap.exists) throw new HttpsError("not-found", "Project not found.");
       const data = snap.data();
       if (!["owner", "admin"].includes(data.roles?.[actor.uid])) {
@@ -95,7 +96,24 @@ exports.createProjectInvitation = onCall(
       if (data.memberUids?.includes(actor.uid) !== true) {
         throw new HttpsError("permission-denied", "You are not an active project member.");
       }
-      const projectName = String(data.name || "a project").slice(0, 160);
+      const now = Date.now();
+      const limit = limitSnap.exists ? limitSnap.data() : {};
+      const windowStart = Number(limit.windowStart || 0);
+      const sentInWindow = Number(limit.sentInWindow || 0);
+      const dayKey = new Date(now).toISOString().slice(0, 10);
+      const sentToday = limit.dayKey === dayKey ? Number(limit.sentToday || 0) : 0;
+      if (now - windowStart < 10 * 60 * 1000 && sentInWindow >= 10) {
+        throw new HttpsError("resource-exhausted", "Please wait before sending more invitations.");
+      }
+      if (sentToday >= 50) {
+        throw new HttpsError("resource-exhausted", "The daily invitation limit has been reached.");
+      }
+      tx.set(limitRef, {
+        windowStart: now - windowStart >= 10 * 60 * 1000 ? now : windowStart,
+        sentInWindow: now - windowStart >= 10 * 60 * 1000 ? 1 : sentInWindow + 1,
+        dayKey, sentToday: sentToday + 1, updatedAt: FieldValue.serverTimestamp()
+      }, { merge: true });
+      const projectName = String(data.name || "a project").replace(/[\\r\\n\\t]/g, " ").slice(0, 160);
       tx.set(inviteRef, {
         email, role, projectId, projectName,
         invitedBy: actor.uid, invitedByName: actor.name,
@@ -148,8 +166,9 @@ exports.acceptProjectInvitation = onCall(
       }
       const project = projectSnap.data();
       const invite = inviteSnap.data();
-      if (invite.email !== actor.email || invite.projectId !== projectId) {
-        throw new HttpsError("permission-denied", "This invitation belongs to another email address.");
+      if (invite.email !== actor.email || invite.projectId !== projectId ||
+          !["admin", "member", "viewer"].includes(invite.role)) {
+        throw new HttpsError("permission-denied", "This invitation is invalid for this account.");
       }
       if (project.roles?.[actor.uid]) {
         tx.delete(inviteRef);
