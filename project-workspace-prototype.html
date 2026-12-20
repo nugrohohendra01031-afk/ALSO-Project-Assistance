@@ -563,7 +563,7 @@ if(user){
     dropEmail(email){window.__alsoEmails=window.__alsoEmails.filter(x=>x.email!==email);this.drawEmails()},
     drawEmails(){$("#addEmails").innerHTML=window.__alsoEmails.map(x=>`<span class="chip">${esc(x.name||x.email)} · ${esc(roleLabel(x.role))} · ${x.registered?t("ALSO account","Akun ALSO"):t("Email invitation","Undangan email")}<button type="button" aria-label="Remove" onclick="alsoMembers.dropEmail('${esc(x.email)}')">✕</button></span>`).join("")},
     async submitAdd(){
-      const typed=D.normEmail($("#addInviteEmail").value);if(typed)this.addEmail();
+      const typed=D.normEmail($("#addInviteEmail").value);if(typed)await this.addEmail();
       const picked=$$(".pickContact:checked").map(b=>{const c=contacts.find(x=>x.other.uid===b.value);return {...c.other,role:document.querySelector(`.pickRole[data-uid="${b.value}"]`).value}});
       const emails=window.__alsoEmails||[];
       if(!picked.length&&!emails.length){toast(t("Tick a contact or add an email first.","Centang kontak atau tambahkan email dulu."));return}
