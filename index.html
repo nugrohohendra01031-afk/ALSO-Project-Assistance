@@ -239,7 +239,7 @@ button:focus-visible,a:focus-visible,input:focus-visible{outline:2px solid var(-
 }
 </style></head><body>
 <section id="login"><div class="visual"><div class="hud">● &nbsp; PROJECT OPERATIONS &nbsp;//&nbsp; CONNECTED WORKSPACE</div><div><div class="brand"><div class="wordmark">ALSO</div><div class="bar"></div><span>Projects<br>Platform</span></div><div class="tag">PLAN &nbsp; • &nbsp; COORDINATE &nbsp; • &nbsp; DELIVER</div><h1>Every project.<br>Moving forward.</h1><p>Bring your projects, people, tasks, schedules and documents together in one connected workspace. Plan with clarity, coordinate your team and keep delivery moving.</p><div class="chips"><span class="chip">Project Planning</span><span class="chip">Team Collaboration</span><span class="chip">Task &amp; Schedule Tracking</span><span class="chip">Project Reporting</span></div></div><div class="foot">ALSO PROJECTS &nbsp; • &nbsp; WEB PREVIEW</div></div>
-<div class="login-side"><div class="card"><div class="status"><i>●</i> &nbsp; SYSTEM ONLINE &nbsp;//&nbsp; SECURE ACCESS</div><h2>Sign in to your account</h2><p class="sub">Welcome back. Sign in to access your ALSO Projects workspace.</p><div class="auth-legacy"><label class="label">Email / Username</label><input class="field" id="email" placeholder="Enter your email or username"><label class="label">Password</label><div class="pass"><input class="field" id="password" type="password" placeholder="Enter your password"><button class="ghost" id="toggle">Show</button></div><div class="options"><label><input type="checkbox" checked> Remember me</label><a href="#" class="notready">Forgot password?</a></div><button class="primary" id="signin">SIGN IN</button></div><div class="or">OR</div><button class="social" id="googleSignIn" type="button">Continue with Google</button><button class="social auth-legacy notready">Continue with Microsoft</button><button class="social auth-legacy" id="guest" type="button">Continue with Guest Preview</button><div class="signup auth-legacy">Don't have an account? <a href="#" class="notready">Sign up</a></div><div class="lang-switch login-lang"><label for="loginLanguage">BAHASA / LANGUAGE</label><select id="loginLanguage" aria-label="Language"><option value="en">English</option><option value="id">Bahasa Indonesia</option></select></div><div class="note">SECURE SIGN-IN — continue with your Google account. Authentication is provided by Supabase.</div></div></div></section>
+<div class="login-side"><div class="card"><div class="status"><i>●</i> &nbsp; SYSTEM ONLINE &nbsp;//&nbsp; SECURE ACCESS</div><h2>Sign in to your account</h2><p class="sub">Welcome back. Sign in to access your ALSO Projects workspace.</p><div class="auth-email"><label class="label">Email</label><input class="field" id="email" type="email" autocomplete="email" placeholder="Enter your email address"><label class="label">Password</label><div class="pass"><input class="field" id="password" type="password" autocomplete="current-password" placeholder="Enter your password"><button class="ghost" id="toggle" type="button">Show</button></div><div class="options"><label><input type="checkbox" checked> Remember me</label><a href="#" id="forgotPassword">Forgot password?</a></div><button class="primary" id="signin" type="button">SIGN IN</button></div><div class="or">OR</div><button class="social" id="googleSignIn" type="button">Continue with Google</button><button class="social" id="microsoftSignIn" type="button">Continue with Microsoft</button><button class="social auth-legacy" id="guest" type="button">Continue with Guest Preview</button><div class="signup">Don't have an account? <a href="#" id="signupToggle">Sign up</a></div><div class="lang-switch login-lang"><label for="loginLanguage">BAHASA / LANGUAGE</label><select id="loginLanguage" aria-label="Language"><option value="en">English</option><option value="id">Bahasa Indonesia</option></select></div><div class="note">SECURE SIGN-IN — use your email, Google or Microsoft account. Authentication is provided by Supabase.</div></div></div></section>
 
 <div id="disclaimer" class="modal-backdrop hide" role="dialog" aria-modal="true" aria-labelledby="disclaimerTitle">
   <section class="disclaimer-card">
@@ -273,14 +273,14 @@ heroText:"Bring your projects, people, tasks, schedules and documents together i
 chips:["Project Planning","Team Collaboration","Task & Schedule Tracking","Project Reporting"],
 foot:"ALSO PROJECTS  •  WEB PREVIEW",status:"●  SYSTEM ONLINE  //  SECURE ACCESS",
 loginTitle:"Sign in to your account",loginSub:"Welcome back. Sign in to access your ALSO Projects workspace.",
-emailLabel:"Email / Username",emailPlaceholder:"Enter your email or username",passwordLabel:"Password",show:"Show",hide:"Hide",
+emailLabel:"Email",emailPlaceholder:"Enter your email address",passwordLabel:"Password",show:"Show",hide:"Hide",
 remember:"Remember me",forgot:"Forgot password?",signin:"SIGN IN",or:"OR",google:"Continue with Google",microsoft:"Continue with Microsoft",
 guest:"Continue with Guest Preview",
 disclaimerTitle:"Important Notice & Disclaimer",disclaimerLead:"Please review this notice before entering the workspace.",
 disclaimerItems:["Preview environment. This web version is a demonstration interface. Some screens and controls are prototypes and may not perform production operations.","No production reliance. Do not use preview content, sample records, reports, or displayed information as the sole basis for contractual, financial, operational, safety, or project-delivery decisions.","No connected services. Authentication, backend services, project storage, integrations, and data persistence are not currently connected unless explicitly identified otherwise.","Verify project information. Users remain responsible for checking project records, schedules, approvals, deliverables, and decisions against authoritative project sources and applicable requirements.","Data and privacy. Do not enter confidential, personal, commercially sensitive, or live project information into this preview."],
 disclaimerAck:"I have read and understood this notice. I will use this preview for demonstration and evaluation only.",disclaimerBack:"Back to Sign In",disclaimerContinue:"Continue to Workspace",
 signup:"Don't have an account?",signupLink:"Sign up",
-notice:"SECURE SIGN-IN — continue with your Google account. Authentication is provided by Supabase.",
+notice:"SECURE SIGN-IN — use your email, Google or Microsoft account. Authentication is provided by Supabase.",
 workspace:"WORKSPACE",nav:[["HOME","Dashboard & Overview"],["PROJECTS","Planning & Coordination"],["DOCUMENTS","Documents & Records"],["RESOURCES","Shared Project Resources"],["REVIEW","Reviews & Approvals"],["SYSTEM","Settings & Administration"]],
 systemStatus:"SYSTEM STATUS",previewActive:"●  Preview environment active",demoData:"Demo data · No backend connection",
 search:"Search projects, documents, codes, standards...",welcome:"Welcome to<br>ALSO Projects",
@@ -304,14 +304,14 @@ heroText:"Satukan proyek, tim, tugas, jadwal, dan dokumen dalam satu ruang kerja
 chips:["Perencanaan Proyek","Kolaborasi Tim","Pelacakan Tugas & Jadwal","Pelaporan Proyek"],
 foot:"ALSO PROJECTS  •  PRATINJAU WEB",status:"●  SISTEM AKTIF  //  AKSES AMAN",
 loginTitle:"Masuk ke akun Anda",loginSub:"Selamat datang kembali. Masukkan kredensial untuk mengakses ALSO Projects Platform.",
-emailLabel:"Email / Nama Pengguna",emailPlaceholder:"Masukkan email atau nama pengguna",passwordLabel:"Kata Sandi",show:"Tampilkan",hide:"Sembunyikan",
+emailLabel:"Email",emailPlaceholder:"Masukkan alamat email",passwordLabel:"Kata Sandi",show:"Tampilkan",hide:"Sembunyikan",
 remember:"Ingat saya",forgot:"Lupa kata sandi?",signin:"MASUK",or:"ATAU",google:"Lanjutkan dengan Google",microsoft:"Lanjutkan dengan Microsoft",
 guest:"Lanjutkan sebagai Tamu (Pratinjau)",
 disclaimerTitle:"Pemberitahuan & Penafian Penting",disclaimerLead:"Harap tinjau pemberitahuan ini sebelum masuk ke ruang kerja.",
 disclaimerItems:["Lingkungan pratinjau. Versi web ini merupakan antarmuka demonstrasi. Beberapa layar dan kontrol masih berupa prototipe dan mungkin belum menjalankan operasi produksi.","Bukan acuan produksi. Jangan gunakan konten pratinjau, data contoh, laporan, atau informasi yang ditampilkan sebagai satu-satunya dasar keputusan kontraktual, keuangan, operasional, keselamatan, atau pelaksanaan proyek.","Layanan belum terhubung. Autentikasi, layanan backend, penyimpanan proyek, integrasi, dan penyimpanan data belum terhubung, kecuali dinyatakan secara jelas.","Verifikasi informasi proyek. Pengguna tetap bertanggung jawab memeriksa catatan proyek, jadwal, persetujuan, hasil pekerjaan, dan keputusan terhadap sumber proyek yang sah serta persyaratan yang berlaku.","Data dan privasi. Jangan masukkan informasi rahasia, pribadi, sensitif secara komersial, atau data proyek aktif ke dalam pratinjau ini."],
 disclaimerAck:"Saya telah membaca dan memahami pemberitahuan ini. Saya akan menggunakan pratinjau ini hanya untuk demonstrasi dan evaluasi.",disclaimerBack:"Kembali ke Halaman Masuk",disclaimerContinue:"Lanjutkan ke Ruang Kerja",
 signup:"Belum memiliki akun?",signupLink:"Daftar",
-notice:"AKSES AMAN — lanjutkan dengan akun Google Anda. Autentikasi dikelola melalui Supabase.",
+notice:"AKSES AMAN — gunakan email, akun Google, atau akun Microsoft Anda. Autentikasi dikelola melalui Supabase.",
 workspace:"RUANG KERJA",nav:[["BERANDA","Dasbor & Ikhtisar"],["PROYEK","Perencanaan & Koordinasi"],["DOKUMEN","Dokumen & Catatan"],["SUMBER DAYA","Sumber Daya Proyek"],["TINJAUAN","Peninjauan & Persetujuan"],["SISTEM","Pengaturan & Administrasi"]],
 systemStatus:"STATUS SISTEM",previewActive:"●  Lingkungan pratinjau aktif",demoData:"Data demo · Belum terhubung ke backend",
 search:"Cari proyek, dokumen, kode, standar...",welcome:"Selamat datang di<br>ALSO Projects",
@@ -392,50 +392,148 @@ document.querySelectorAll(".notready").forEach(x=>x.onclick=e=>{e.preventDefault
 const homeMarkup=$("#content").innerHTML;function page(p){const routes={"HOME":"overview","PROJECTS":"overview","DOCUMENTS":"documents","RESOURCES":"documents","REVIEW":"documents","SYSTEM":"system"};const q=new URLSearchParams({lang:currentLanguage,user:pendingUser});location.href="project-workspace-prototype.html?"+q.toString()+"#"+(routes[p]||"overview")}
 document.querySelectorAll(".nav").forEach(b=>b.onclick=()=>page(b.dataset.page));document.addEventListener("click",e=>{let b=e.target.closest("[data-jump]");if(b){e.preventDefault();page(b.dataset.jump)}});$("#search").onkeydown=e=>{if(e.key==="Enter")toast("Search preview only — no project index is connected.")};
 // The login selector is the single source of truth. Do not override it with device locale.
-</script><style>.auth-legacy{display:none!important}#googleSignIn{display:flex;align-items:center;justify-content:center;gap:11px;font-weight:650}#googleSignIn:before{content:"G";font:800 18px Arial,sans-serif;color:#4285f4}#googleSignIn:disabled{opacity:.65;cursor:wait}</style>
+</script><style>.auth-legacy{display:none!important}#googleSignIn,#microsoftSignIn{display:flex;align-items:center;justify-content:center;gap:11px;font-weight:650}#googleSignIn:before{content:"G";font:800 18px Arial,sans-serif;color:#4285f4}#microsoftSignIn:before{content:"";width:16px;height:16px;background:linear-gradient(90deg,#f25022 0 47%,transparent 47% 53%,#7fba00 53%) top/100% 47% no-repeat,linear-gradient(90deg,#00a4ef 0 47%,transparent 47% 53%,#ffb900 53%) bottom/100% 47% no-repeat}#googleSignIn:disabled,#microsoftSignIn:disabled,#signin:disabled{opacity:.65;cursor:wait}.note.is-error{color:#ff9b9b}.note.is-ok{color:#6fe3b4}</style>
 <script type="module">
-// Google sign-in through Supabase Auth.
-// Dashboard settings this needs (outside the code): see docs/GOOGLE_SIGN_IN_SETUP.md
+// Sign-in and sign-up through Supabase Auth: email + password, Google, Microsoft.
+// Dashboard settings this needs (outside the code): see docs/AUTH_SETUP.md
 import { createClient } from "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm";
 const SUPABASE_URL="https://cvddqabxukdrstmddpte.supabase.co";
 const SUPABASE_PUBLISHABLE_KEY="sb_publishable_4a--vFrf1DnoLFP4svaR-w_YF8RJShl"; // public key, safe in browser code
 const $id=id=>document.getElementById(id);
-const googleLabel=()=>{try{return translations[currentLanguage].google||"Continue with Google"}catch(e){return "Continue with Google"}};
-function showAuthError(message){
-  console.error("[ALSO sign-in]",message);
-  const t=$id("toast");if(t){t.textContent=message;t.classList.remove("hide");clearTimeout(window.tt);window.tt=setTimeout(()=>t.classList.add("hide"),12000);}
-  const note=document.querySelector(".login-side .note");if(note){note.textContent="SIGN-IN FAILED: "+message;note.style.color="#ff9b9b";}
+const L=(en,id)=>{try{return currentLanguage==="id"?id:en}catch(e){return en}};
+const tr=k=>{try{return translations[currentLanguage][k]}catch(e){return ""}};
+
+// ---- messages on the login card -------------------------------------------------
+function authMessage(message,isError){
+  if(isError)console.error("[ALSO sign-in]",message);
+  const note=document.querySelector(".login-side .note");
+  if(note){note.textContent=message;note.classList.toggle("is-error",!!isError);note.classList.toggle("is-ok",!isError);}
+  const t=$id("toast");if(t&&isError){t.textContent=message;t.classList.remove("hide");clearTimeout(window.tt);window.tt=setTimeout(()=>t.classList.add("hide"),12000);}
 }
-// Supabase and Google report failures by sending the browser back with ?error=... or #error=...
-// Read them before the client cleans the address bar, so the reason is shown instead of a silent return to the login page.
+function friendly(error){
+  const m=String(error&&error.message||error||"").trim(),l=m.toLowerCase();
+  if(l.includes("invalid login credentials"))return L("Email or password is incorrect.","Email atau kata sandi salah.");
+  if(l.includes("email not confirmed"))return L("Confirm your email first: open the link we sent to your inbox.","Konfirmasi email Anda dulu: buka tautan yang kami kirim ke kotak masuk.");
+  if(l.includes("provider is not enabled"))return L("This sign-in method is not enabled in Supabase yet ("+m+").","Metode masuk ini belum diaktifkan di Supabase ("+m+").");
+  if(l.includes("rate limit"))return L("Too many attempts. Wait a minute and try again.","Terlalu banyak percobaan. Tunggu sebentar lalu coba lagi.");
+  return m||L("Something went wrong. Please try again.","Terjadi kesalahan. Silakan coba lagi.");
+}
+
+// ---- "Remember me": keep the session after the browser closes only when ticked ----
+const rememberBox=document.querySelector(".options input[type=checkbox]");
+try{const saved=sessionStorage.getItem("also.remember");if(rememberBox&&saved!==null)rememberBox.checked=saved==="1";}catch(e){}
+rememberBox?.addEventListener("change",()=>{try{sessionStorage.setItem("also.remember",rememberBox.checked?"1":"0")}catch(e){}});
+const remember=()=>!rememberBox||rememberBox.checked;
+const authStorage={
+  getItem:k=>localStorage.getItem(k)??sessionStorage.getItem(k),
+  setItem:(k,v)=>{const keep=remember();(keep?localStorage:sessionStorage).setItem(k,v);(keep?sessionStorage:localStorage).removeItem(k);},
+  removeItem:k=>{localStorage.removeItem(k);sessionStorage.removeItem(k);}
+};
+
+// Supabase and the identity providers report failures by sending the browser back with
+// ?error=... or #error=... Read them before the client cleans the address bar.
 const query=new URLSearchParams(location.search),fragment=new URLSearchParams(location.hash.replace(/^#/,""));
 const returnedError=query.get("error_description")||fragment.get("error_description")||query.get("error")||fragment.get("error");
-const supabase=createClient(SUPABASE_URL,SUPABASE_PUBLISHABLE_KEY,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true}});
+let authMode=fragment.get("type")==="recovery"?"recovery":"signin";
+
+const supabase=createClient(SUPABASE_URL,SUPABASE_PUBLISHABLE_KEY,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true,storage:authStorage}});
 window.alsoSupabase=supabase;
-// Return to this exact page (keeps the sub-path on GitHub Pages, drops query and hash).
-// It must match an entry in Supabase > Authentication > URL Configuration > Redirect URLs,
-// otherwise Supabase sends the user to the Site URL instead.
+// Return to this exact page (keeps a sub-path, drops query and hash). It must match an entry in
+// Supabase > Authentication > URL Configuration > Redirect URLs, otherwise Supabase uses the Site URL.
 const returnUrl=()=>location.origin+location.pathname;
-const googleButton=$id("googleSignIn");
-googleButton?.addEventListener("click",async()=>{
-  if(location.protocol==="file:"){showAuthError("Google sign-in cannot return to a file opened from disk. Open the site from its web address (Netlify) or a local web server.");return;}
-  googleButton.disabled=true;googleButton.textContent="Connecting to Google\u2026";
-  try{
-    const {error}=await supabase.auth.signInWithOAuth({provider:"google",options:{redirectTo:returnUrl(),queryParams:{prompt:"select_account"}}});
-    if(error)throw error;
-  }catch(error){showAuthError(error.message||"Unable to start Google sign-in.");googleButton.disabled=false;googleButton.textContent=googleLabel();}
+const notFromFile=()=>{if(location.protocol!=="file:")return true;authMessage(L("Sign-in cannot return to a file opened from disk. Open the site from its web address or a local web server.","Proses masuk tidak dapat kembali ke berkas yang dibuka dari disk. Buka situs dari alamat webnya atau server web lokal."),true);return false;};
+const displayName=u=>u?.user_metadata?.full_name||u?.user_metadata?.name||u?.email?.split("@")[0]||"Member";
+
+// ---- sign-in / sign-up / new-password modes ------------------------------------
+function applyMode(){
+  const btn=$id("signin"),link=$id("signupToggle"),prompt=document.querySelector(".signup")?.childNodes[0],pass=$id("password"),forgot=$id("forgotPassword"),email=$id("email");
+  const emailRow=[email,email?.previousElementSibling];
+  const socials=[$id("googleSignIn"),$id("microsoftSignIn"),document.querySelector(".login-side .or")];
+  emailRow.forEach(e=>e&&(e.style.display=authMode==="recovery"?"none":""));
+  socials.forEach(e=>e&&(e.style.display=authMode==="recovery"?"none":""));
+  if(forgot)forgot.style.visibility=authMode==="signin"?"visible":"hidden";
+  if(authMode==="signup"){
+    if(prompt)prompt.textContent=L("Already have an account? ","Sudah punya akun? ");link.textContent=L("Sign in","Masuk");
+    btn.textContent=L("CREATE ACCOUNT","BUAT AKUN");pass.autocomplete="new-password";pass.placeholder=L("At least 6 characters","Minimal 6 karakter");
+  }else if(authMode==="recovery"){
+    if(prompt)prompt.textContent=L("Remembered it? ","Sudah ingat? ");link.textContent=L("Sign in","Masuk");
+    btn.textContent=L("SAVE NEW PASSWORD","SIMPAN KATA SANDI BARU");pass.autocomplete="new-password";pass.placeholder=L("New password","Kata sandi baru");
+  }else{
+    if(prompt)prompt.textContent=(tr("signup")||"Don't have an account?")+" ";link.textContent=tr("signupLink")||"Sign up";
+    btn.textContent=tr("signin")||"SIGN IN";pass.autocomplete="current-password";pass.placeholder=tr("passwordLabel")||"Password";
+  }
+}
+function setMode(mode){authMode=mode;applyMode();}
+$id("loginLanguage")?.addEventListener("change",()=>applyMode()); // setLanguage() resets the labels first
+$id("signupToggle")?.addEventListener("click",e=>{e.preventDefault();setMode(authMode==="signin"?"signup":"signin");authMessage(tr("notice"),false);});
+$id("toggle")?.addEventListener("click",()=>{const p=$id("password");p.type=p.type==="password"?"text":"password";$id("toggle").textContent=p.type==="password"?(tr("show")||"Show"):(tr("hide")||"Hide");});
+
+async function busy(button,fn){button.disabled=true;try{await fn()}finally{button.disabled=false;applyMode();}}
+
+async function submitEmail(){
+  const email=$id("email").value.trim(),password=$id("password").value,btn=$id("signin");
+  if(authMode!=="recovery"&&!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)){authMessage(L("Enter a valid email address.","Masukkan alamat email yang valid."),true);$id("email").focus();return;}
+  if(!password){authMessage(L("Enter your password.","Masukkan kata sandi."),true);$id("password").focus();return;}
+  if(authMode!=="signin"&&password.length<6){authMessage(L("Use at least 6 characters for the password.","Gunakan minimal 6 karakter untuk kata sandi."),true);return;}
+  await busy(btn,async()=>{
+    btn.textContent=L("PLEASE WAIT…","MOHON TUNGGU…");
+    try{
+      if(authMode==="recovery"){
+        const {data,error}=await supabase.auth.updateUser({password});if(error)throw error;
+        $id("password").value="";setMode("signin");authMessage(L("Password updated.","Kata sandi diperbarui."),false);enter(displayName(data.user));
+      }else if(authMode==="signup"){
+        const {data,error}=await supabase.auth.signUp({email,password,options:{emailRedirectTo:returnUrl(),data:{full_name:email.split("@")[0]}}});if(error)throw error;
+        if(data.session){enter(displayName(data.user));return;}
+        if(data.user&&Array.isArray(data.user.identities)&&data.user.identities.length===0){authMessage(L("This email is already registered. Sign in, or use Forgot password.","Email ini sudah terdaftar. Silakan masuk, atau gunakan Lupa kata sandi."),true);setMode("signin");return;}
+        $id("password").value="";setMode("signin");authMessage(L("Account created. Open the confirmation link we sent to "+email+", then sign in.","Akun dibuat. Buka tautan konfirmasi yang dikirim ke "+email+", lalu masuk."),false);
+      }else{
+        const {data,error}=await supabase.auth.signInWithPassword({email,password});if(error)throw error;
+        enter(displayName(data.user));
+      }
+    }catch(error){authMessage(friendly(error),true);}
+  });
+}
+$id("signin")?.addEventListener("click",submitEmail);
+$id("email")?.addEventListener("keydown",e=>{if(e.key==="Enter")$id("password").focus()});
+$id("password")?.addEventListener("keydown",e=>{if(e.key==="Enter")submitEmail()});
+
+$id("forgotPassword")?.addEventListener("click",async e=>{
+  e.preventDefault();if(!notFromFile())return;
+  const email=$id("email").value.trim();
+  if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)){authMessage(L("Type your email above first, then press Forgot password.","Ketik email Anda di atas dulu, lalu tekan Lupa kata sandi."),true);$id("email").focus();return;}
+  const {error}=await supabase.auth.resetPasswordForEmail(email,{redirectTo:returnUrl()});
+  if(error)authMessage(friendly(error),true);
+  else authMessage(L("If an account exists for "+email+", a reset link is on its way. Open it on this device.","Jika akun untuk "+email+" terdaftar, tautan atur ulang sedang dikirim. Buka di perangkat ini."),false);
 });
+
+// ---- Google and Microsoft ---------------------------------------------------------
+async function oauth(button,provider,extra){
+  if(!notFromFile())return;
+  const label=button.textContent;button.disabled=true;button.textContent=L("Connecting…","Menghubungkan…");
+  try{const {error}=await supabase.auth.signInWithOAuth({provider,options:Object.assign({redirectTo:returnUrl()},extra)});if(error)throw error;}
+  catch(error){authMessage(friendly(error),true);button.disabled=false;button.textContent=label;}
+}
+$id("googleSignIn")?.addEventListener("click",e=>oauth(e.currentTarget,"google",{queryParams:{prompt:"select_account"}}));
+// Supabase calls Microsoft "azure"; the email scope is required so Supabase receives the address.
+$id("microsoftSignIn")?.addEventListener("click",e=>oauth(e.currentTarget,"azure",{scopes:"email"}));
+
 $id("logout")?.addEventListener("click",async()=>{await supabase.auth.signOut();$id("app").classList.add("hide");$id("login").classList.remove("hide");});
+
+// ---- page load: finish a returning sign-in -------------------------------------
 const {data:{session},error:sessionError}=await supabase.auth.getSession();
-if(sessionError)showAuthError(sessionError.message);
-else if(returnedError)showAuthError(returnedError);
-// Remove auth leftovers from the address bar so a refresh does not replay them.
+if(sessionError)authMessage(friendly(sessionError),true);
+else if(returnedError)authMessage(returnedError,true);
 const authKeys=["error","error_code","error_description","code","state"];
 if(authKeys.some(k=>query.has(k))||fragment.has("access_token")||fragment.has("error")){
   authKeys.forEach(k=>query.delete(k));
   history.replaceState(null,"",location.pathname+(query.toString()?"?"+query:""));
 }
-if(session?.user){const u=session.user;const n=u.user_metadata?.full_name||u.user_metadata?.name||u.email?.split("@")[0]||"Google user";if(typeof enter==="function")enter(n);}
-supabase.auth.onAuthStateChange((event,s)=>{if(event==="SIGNED_OUT"||!s){$id("app").classList.add("hide");$id("disclaimer").classList.add("hide");$id("login").classList.remove("hide");}});
+applyMode();
+if(authMode==="recovery"&&session)authMessage(L("Enter a new password for "+(session.user.email||"your account")+".","Masukkan kata sandi baru untuk "+(session.user.email||"akun Anda")+"."),false);
+else if(session?.user&&typeof enter==="function")enter(displayName(session.user));
+supabase.auth.onAuthStateChange((event,s)=>{
+  if(event==="PASSWORD_RECOVERY"){setMode("recovery");return;}
+  if(event==="SIGNED_OUT"||!s){$id("app").classList.add("hide");$id("disclaimer").classList.add("hide");$id("login").classList.remove("hide");}
+});
 </script>
 </body></html>
