@@ -2,7 +2,6 @@ const {onCall, HttpsError} = require("firebase-functions/v2/https");
 const {defineSecret, defineString} = require("firebase-functions/params");
 const {initializeApp} = require("firebase-admin/app");
 const {getFirestore, FieldValue} = require("firebase-admin/firestore");
-const {createHash, randomBytes} = require("node:crypto");
 
 initializeApp();
 const db = getFirestore();
@@ -14,7 +13,6 @@ const normalise = value => String(value || "").trim().toLowerCase();
 const escapeHtml = value => String(value ?? "").replace(/[&<>"']/g, ch => ({
   "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;",
 }[ch]));
-const digest = value => createHash("sha256").update(value).digest("hex");
 
 function invitationEmail({registered, recipient, projectName, inviter, role, appUrl}) {
   const name = escapeHtml(recipient);
@@ -62,7 +60,6 @@ exports.sendProjectInvitation = onCall({region: "asia-southeast2", secrets: [RES
   }
 
   const inviteRef = projectRef.collection("invites").doc(email);
-  const token = randomBytes(32).toString("base64url");
   const registeredSnap = await db.doc(`userEmails/${email}`).get();
   const registered = registeredSnap.exists;
   const appUrl = new URL("project-management.html", APP_BASE_URL.value().replace(/\\/$/, "") + "/").toString();
@@ -71,8 +68,6 @@ exports.sendProjectInvitation = onCall({region: "asia-southeast2", secrets: [RES
     invitedBy: request.auth.uid,
     invitedByName: request.auth.token.name || actorEmail,
     createdAt: FieldValue.serverTimestamp(),
-    tokenHash: digest(token),
-    expiresAt: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000),
     emailStatus: "pending",
   };
   await inviteRef.set(inviteData);
