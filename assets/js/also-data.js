@@ -1,0 +1,144 @@
+// ALSO Project Assistant: shared database (Cloud Firestore) for projects, contacts and members.
+// Access rules live in firestore.rules; this file only reads and writes what those rules allow.
+//
+//   userEmails/{email}                    lets people find an ALSO account by its exact email
+//   contacts/{uidA_uidB}                  contact link, "pending" until the other person accepts
+//   projects/{id}                         project; roles {uid: owner|admin|member|viewer}
+//   projects/{id}/invites/{email}         email invitation for someone who is not a contact yet
+import { app, displayName, useEmulator } from "./also-firebase.js";
+import { getFirestore, connectFirestoreEmulator, doc, collection, collectionGroup, query, where,
+  getDoc, setDoc, updateDoc, deleteDoc, onSnapshot, writeBatch, arrayUnion, arrayRemove, deleteField,
+  serverTimestamp } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-firestore.js";
+
+export const db=getFirestore(app);
+if(useEmulator)connectFirestoreEmulator(db,"127.0.0.1",8085);
+
+export const ROLES=["owner","admin","member","viewer"];
+export const INVITE_ROLES=["admin","member","viewer"];
+export const ROLE_LABEL={owner:"Owner",admin:"Admin",member:"Member",viewer:"Viewer"};
+export const ROLE_HELP={owner:"Created the project. Full control.",admin:"Adds, invites and removes people; edits project details.",
+  member:"Works in the project.",viewer:"Can open the project and read it."};
+export const canManage=role=>role==="owner"||role==="admin";
+
+export const normEmail=e=>String(e||"").trim().toLowerCase();
+export const isEmail=e=>/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(normEmail(e));
+export const pairId=(a,b)=>a<b?a+"_"+b:b+"_"+a;
+const me=u=>({name:displayName(u),email:normEmail(u.email)});
+// Plain-language text for a database error.
+export function errorText(e){
+  const c=e?.code||"";
+  if(c==="permission-denied")return "You don't have permission to do that.";
+  if(c==="unavailable")return "No connection to the database. Check your internet and try again.";
+  if(c==="failed-precondition"||c==="not-found")return "The shared database is not set up yet.";
+  return e?.message||"Something went wrong.";
+}
+
+// ---------- your account card (so others can find you by email) ----------
+export async function ensureProfile(u){
+  if(!u?.email||!u.emailVerified)return;
+  const email=normEmail(u.email);
+  await setDoc(doc(db,"userEmails",email),{uid:u.uid,email,name:displayName(u),updatedAt:serverTimestamp()});
+}
+export async function findAccount(email){
+  const s=await getDoc(doc(db,"userEmails",normEmail(email)));
+  return s.exists()?s.data():null;
+}
+
+// ---------- contacts ----------
+// Calls back with [{id, other:{uid,name,email}, status, incoming}] for every link that includes you.
+export function watchContacts(u,cb,onError){
+  return onSnapshot(query(collection(db,"contacts"),where("users","array-contains",u.uid)),snap=>{
+    cb(snap.docs.map(d=>{const c=d.data(),o=c.users.find(x=>x!==u.uid)||"";
+      return {id:d.id,other:{uid:o,...(c.info?.[o]||{})},status:c.status,incoming:c.status==="pending"&&c.requestedTo===u.uid};})
+      .sort((a,b)=>String(a.other.name||"").localeCompare(String(b.other.name||""))));
+  },onError);
+}
+// Returns "requested", "already", or "accepted" (the other person had already asked you).
+export async function requestContact(u,account){
+  const id=pairId(u.uid,account.uid),ref=doc(db,"contacts",id);
+  let existing=null;try{const s=await getDoc(ref);existing=s.exists()?s.data():null}catch(e){}
+  if(existing){
+    if(existing.status==="pending"&&existing.requestedTo===u.uid){await acceptContact(u,id);return "accepted";}
+    return "already";
+  }
+  const users=[u.uid,account.uid].sort();
+  await setDoc(ref,{users,requestedBy:u.uid,requestedTo:account.uid,status:"pending",
+    info:{[u.uid]:me(u),[account.uid]:{name:account.name||account.email,email:normEmail(account.email)}},createdAt:serverTimestamp()});
+  return "requested";
+}
+export const acceptContact=(u,id)=>updateDoc(doc(db,"contacts",id),{status:"accepted",[`info.${u.uid}`]:me(u),acceptedAt:serverTimestamp()});
+export const removeContact=id=>deleteDoc(doc(db,"contacts",id));
+
+// ---------- projects ----------
+export function watchMyProjects(u,cb,onError){
+  return onSnapshot(query(collection(db,"projects"),where("memberUids","array-contains",u.uid)),snap=>{
+    cb(snap.docs.map(d=>({id:d.id,...d.data()})).sort((a,b)=>(b.createdAt?.seconds||9e9)-(a.createdAt?.seconds||9e9)));
+  },onError);
+}
+export function watchProject(id,cb,onError){
+  return onSnapshot(doc(db,"projects",id),s=>cb(s.exists()?{id:s.id,...s.data()}:null),onError);
+}
+export const projectRole=(p,uid)=>p?.roles?.[uid]||"";
+
+// Creates the project with you as Owner, then adds the contacts you picked and sends the email invites.
+// Returns {id, problems:[text]} — a problem with one person does not undo the project.
+export async function createProject(u,fields,{contacts=[],emails=[]}={}){
+  const ref=doc(collection(db,"projects"));
+  await setDoc(ref,{...fields,code:"PRJ-"+String(Date.now()).slice(-6),ownerUid:u.uid,createdBy:u.uid,
+    roles:{[u.uid]:"owner"},memberUids:[u.uid],memberInfo:{[u.uid]:me(u)},createdAt:serverTimestamp(),updatedAt:serverTimestamp()});
+  const problems=[],project={id:ref.id,name:fields.name};
+  for(const c of contacts){try{await addContactToProject(ref.id,c,c.role||"member")}catch(e){problems.push(`${c.name||c.email}: ${errorText(e)}`)}}
+  for(const x of emails){try{await inviteByEmail(u,project,x.email,x.role||"member")}catch(e){problems.push(`${x.email}: ${errorText(e)}`)}}
+  return {id:ref.id,problems};
+}
+export const updateProjectFields=(id,fields)=>updateDoc(doc(db,"projects",id),{...fields,updatedAt:serverTimestamp()});
+
+// Moves projects that were saved only in this browser into your account.
+export async function moveLocalProjects(u,list){
+  let moved=0;
+  for(const p of list){
+    const fields={name:p.name||"Untitled project",description:p.description||"",template:p.template||"Custom Project",
+      location:p.location||"Not specified",status:p.status||"New"};
+    await createProject(u,fields);moved++;
+  }
+  return moved;
+}
+
+// ---------- members ----------
+// A contact goes straight in, like adding a contact to a WhatsApp group.
+export const addContactToProject=(pid,c,role="member")=>updateDoc(doc(db,"projects",pid),{
+  [`roles.${c.uid}`]:role,memberUids:arrayUnion(c.uid),[`memberInfo.${c.uid}`]:{name:c.name||c.email||"Member",email:normEmail(c.email)},
+  lastAddedUid:c.uid,updatedAt:serverTimestamp()});
+export const setMemberRole=(pid,uid,role)=>updateDoc(doc(db,"projects",pid),{[`roles.${uid}`]:role,updatedAt:serverTimestamp()});
+export const removeMember=(pid,uid)=>updateDoc(doc(db,"projects",pid),{
+  [`roles.${uid}`]:deleteField(),memberUids:arrayRemove(uid),[`memberInfo.${uid}`]:deleteField(),updatedAt:serverTimestamp()});
+export const leaveProject=(pid,u)=>removeMember(pid,u.uid);
+
+// ---------- email invitations ----------
+export async function inviteByEmail(u,project,email,role="member"){
+  email=normEmail(email);
+  if(!isEmail(email))throw new Error("That email address doesn't look right.");
+  if(email===normEmail(u.email))throw new Error("That's your own email.");
+  await setDoc(doc(db,"projects",project.id,"invites",email),{email,role,projectId:project.id,projectName:project.name||"",
+    invitedBy:u.uid,invitedByName:displayName(u),createdAt:serverTimestamp()});
+}
+export function watchProjectInvites(pid,cb,onError){
+  return onSnapshot(collection(db,"projects",pid,"invites"),s=>cb(s.docs.map(d=>d.data())),onError);
+}
+export const cancelInvite=(pid,email)=>deleteDoc(doc(db,"projects",pid,"invites",normEmail(email)));
+// Invitations sent to your email, from any project.
+export function watchMyInvites(u,cb,onError){
+  if(!u?.email||!u.emailVerified){cb([]);return ()=>{};}
+  return onSnapshot(query(collectionGroup(db,"invites"),where("email","==",normEmail(u.email))),s=>cb(s.docs.map(d=>d.data())),onError);
+}
+export async function acceptInvite(u,inv){
+  const b=writeBatch(db);
+  b.update(doc(db,"projects",inv.projectId),{[`roles.${u.uid}`]:inv.role,memberUids:arrayUnion(u.uid),
+    [`memberInfo.${u.uid}`]:me(u),updatedAt:serverTimestamp()});
+  b.delete(doc(db,"projects",inv.projectId,"invites",inv.email));
+  await b.commit();
+}
+export const declineInvite=inv=>deleteDoc(doc(db,"projects",inv.projectId,"invites",inv.email));
+
+// Link people can open to sign up or sign in.
+export const appLink=()=>location.origin+location.pathname.replace(/[^/]*$/,"");

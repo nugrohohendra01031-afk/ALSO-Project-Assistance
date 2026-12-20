@@ -1,0 +1,137 @@
+rules_version = '2';
+
+// ALSO Project Assistant: who may read and change what in the shared database.
+//
+//   userEmails/{email}          one card per account, so people can find each other by exact email
+//   contacts/{uidA_uidB}        a contact link between two accounts (pending, then accepted)
+//   projects/{projectId}        a project; roles = {uid: owner|admin|member|viewer}
+//   projects/{projectId}/invites/{email}   an email invitation waiting to be accepted
+//
+// Roles: owner (one per project, the creator), admin and owner manage members,
+// member and viewer can open the project. Anyone but the owner can leave.
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function signedIn() { return request.auth != null; }
+    function me() { return request.auth.uid; }
+    function verified() {
+      return signedIn() && request.auth.token.get('email_verified', false) == true
+        && request.auth.token.get('email', '') != '';
+    }
+    function myEmail() { return request.auth.token.email.lower(); }
+    function pairId(a, b) { return a < b ? a + '_' + b : b + '_' + a; }
+    function areContacts(a, b) {
+      let path = /databases/$(database)/documents/contacts/$(pairId(a, b));
+      return exists(path) && get(path).data.status == 'accepted';
+    }
+    function roleOf(data, uid) { return data.roles.get(uid, ''); }
+    function projectData(pid) { return get(/databases/$(database)/documents/projects/$(pid)).data; }
+    function isManager(pid) { return roleOf(projectData(pid), me()) in ['owner', 'admin']; }
+    function inviteRole(r) { return r in ['admin', 'member', 'viewer']; }
+
+    // ---------- find people by email ----------
+    match /userEmails/{email} {
+      allow get: if signedIn();
+      allow list: if false;
+      allow create, update: if verified() && email == myEmail()
+        && request.resource.data.uid == me()
+        && request.resource.data.email == email
+        && request.resource.data.keys().hasOnly(['uid', 'email', 'name', 'updatedAt']);
+      allow delete: if verified() && email == myEmail();
+    }
+
+    // ---------- contacts ----------
+    match /contacts/{pid} {
+      allow read: if signedIn() && me() in resource.data.users;
+      allow create: if signedIn()
+        && request.resource.data.requestedBy == me()
+        && request.resource.data.status == 'pending'
+        && request.resource.data.users.size() == 2
+        && me() in request.resource.data.users
+        && request.resource.data.requestedTo in request.resource.data.users
+        && request.resource.data.requestedTo != me()
+        && pid == pairId(request.resource.data.users[0], request.resource.data.users[1])
+        && request.resource.data.keys().hasOnly(['users', 'requestedBy', 'requestedTo', 'status', 'info', 'createdAt']);
+      // Only the person who was asked can accept; only their own name card may change.
+      allow update: if signedIn()
+        && resource.data.requestedTo == me()
+        && resource.data.status == 'pending'
+        && request.resource.data.status == 'accepted'
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'info', 'acceptedAt'])
+        && request.resource.data.info.diff(resource.data.info).affectedKeys().hasOnly([me()]);
+      // Either side can decline, cancel or remove the contact.
+      allow delete: if signedIn() && me() in resource.data.users;
+    }
+
+    // ---------- projects ----------
+    match /projects/{pid} {
+      function rolesValid(d) {
+        return d.roles.values().hasOnly(['owner', 'admin', 'member', 'viewer'])
+          && d.roles.values().removeAll(['admin', 'member', 'viewer']) == ['owner']
+          && d.roles.get(d.ownerUid, '') == 'owner'
+          && d.memberUids.toSet() == d.roles.keys().toSet()
+          && d.memberUids.size() == d.roles.keys().size();
+      }
+      function newRoles() { return request.resource.data.roles; }
+      function addedUids() { return newRoles().keys().toSet().difference(resource.data.roles.keys().toSet()); }
+      function removedUids() { return resource.data.roles.keys().toSet().difference(newRoles().keys().toSet()); }
+
+      // Owner or admin: edit details, change roles, remove people, add one contact at a time.
+      function managerUpdate() {
+        let d = request.resource.data;
+        return roleOf(resource.data, me()) in ['owner', 'admin']
+          && d.ownerUid == resource.data.ownerUid
+          && d.createdBy == resource.data.createdBy
+          && rolesValid(d)
+          && (addedUids().size() == 0
+              || (addedUids() == [d.lastAddedUid].toSet() && areContacts(me(), d.lastAddedUid)));
+      }
+      // Anyone but the owner can leave.
+      function selfLeave() {
+        return roleOf(resource.data, me()) in ['admin', 'member', 'viewer']
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['roles', 'memberUids', 'memberInfo', 'updatedAt'])
+          && removedUids() == [me()].toSet()
+          && addedUids().size() == 0
+          && newRoles().diff(resource.data.roles).affectedKeys() == [me()].toSet()
+          && rolesValid(request.resource.data);
+      }
+      // Accepting an email invitation adds yourself with the invited role.
+      function inviteeJoins() {
+        let invitePath = /databases/$(database)/documents/projects/$(pid)/invites/$(myEmail());
+        return verified()
+          && roleOf(resource.data, me()) == ''
+          && exists(invitePath)
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['roles', 'memberUids', 'memberInfo', 'updatedAt'])
+          && newRoles().diff(resource.data.roles).affectedKeys() == [me()].toSet()
+          && newRoles()[me()] == get(invitePath).data.role
+          && request.resource.data.memberInfo.diff(resource.data.memberInfo).affectedKeys().hasOnly([me()])
+          && rolesValid(request.resource.data);
+      }
+
+      allow read: if signedIn() && me() in resource.data.memberUids;
+      allow create: if signedIn()
+        && request.resource.data.ownerUid == me()
+        && request.resource.data.createdBy == me()
+        && request.resource.data.roles.keys() == [me()]
+        && request.resource.data.roles[me()] == 'owner'
+        && request.resource.data.memberUids == [me()];
+      allow update: if signedIn() && (managerUpdate() || selfLeave() || inviteeJoins());
+      allow delete: if signedIn() && roleOf(resource.data, me()) == 'owner';
+
+      match /invites/{email} {
+        allow create, update: if signedIn() && isManager(pid)
+          && email == email.lower()
+          && request.resource.data.email == email
+          && request.resource.data.projectId == pid
+          && inviteRole(request.resource.data.role)
+          && request.resource.data.invitedBy == me();
+        allow read, delete: if signedIn() && (isManager(pid) || (verified() && email == myEmail()));
+      }
+    }
+
+    // Your own invitations across all projects (collection-group query by email).
+    match /{path=**}/invites/{email} {
+      allow read: if verified() && resource.data.email == myEmail();
+    }
+  }
+}

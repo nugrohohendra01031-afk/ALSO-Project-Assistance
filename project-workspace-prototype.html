@@ -121,23 +121,71 @@
 .priority-metrics strong{display:block;font-size:20px;line-height:1.1;color:#f3f7fa}.priority-metrics small{display:block;margin-top:5px;color:#9aabba;font-size:9px;line-height:1.3}
 .priority-note{font-size:10px;color:#a9b7c2;margin-top:10px;line-height:1.4}
 @media(max-width:680px){.priority-metrics strong{font-size:18px}.priority-metrics small{font-size:9px}}
-.project-context-btn{display:inline-flex;align-items:center;gap:9px;padding:7px 10px;margin:-7px -10px;border:0;border-radius:9px;background:transparent;color:var(--text);font:inherit;font-weight:600;cursor:pointer}.project-context-btn:hover{background:rgba(255,255,255,.06)}.project-context-btn span{color:var(--muted);font-size:14px}.project-context-btn .header-notification{display:inline-flex;align-items:center;justify-content:center;min-width:20px;height:20px;padding:0 6px;border-radius:11px;background:#71323b;color:#fff;font-size:10px;font-weight:800}.project-context-btn .header-notification:empty{display:none} .tab-count{display:inline-flex;align-items:center;gap:3px;margin-left:5px;padding:2px 5px;border:1px solid #315064;border-radius:10px;background:#102332;color:#c8d8e4;font-size:10px;font-weight:700}.tab-count span{color:#fff}</style></head><body><div class="app">
+.project-context-btn{display:inline-flex;align-items:center;gap:9px;padding:7px 10px;margin:-7px -10px;border:0;border-radius:9px;background:transparent;color:var(--text);font:inherit;font-weight:600;cursor:pointer}.project-context-btn:hover{background:rgba(255,255,255,.06)}.project-context-btn span{color:var(--muted);font-size:14px}.project-context-btn .header-notification{display:inline-flex;align-items:center;justify-content:center;min-width:20px;height:20px;padding:0 6px;border-radius:11px;background:#71323b;color:#fff;font-size:10px;font-weight:800}.project-context-btn .header-notification:empty{display:none} .tab-count{display:inline-flex;align-items:center;gap:3px;margin-left:5px;padding:2px 5px;border:1px solid #315064;border-radius:10px;background:#102332;color:#c8d8e4;font-size:10px;font-weight:700}.tab-count span{color:#fff}</style><style>
+/* CONTACTS, INVITATIONS AND MEMBERS */
+[hidden]{display:none!important}
+.pill{display:inline-flex;align-items:center;justify-content:center;min-width:18px;height:18px;padding:0 6px;border-radius:9px;background:#0879f9;color:#fff;font-size:10px;font-weight:800;line-height:1}
+.nav .count.pill{margin-left:auto;color:#fff}
+.view-tabs{margin-top:-4px}
+.people-card{background:var(--s);border:1px solid var(--line);border-radius:11px;padding:15px;margin-bottom:14px;min-width:0}
+.people-card h2{font-size:16px;margin:0 0 4px}
+.people-card>p.lead{color:var(--m);font-size:12px;line-height:1.55;margin:0 0 12px}
+.person{display:flex;align-items:center;gap:11px;padding:10px 0;border-top:1px solid #1b2a35;min-width:0}
+.person:first-of-type{border-top:0}
+.person .avatar{flex:0 0 auto}
+.person .who{flex:1;min-width:0}
+.person .who b{display:block;font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.person .who small{display:block;color:var(--m);font-size:11px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.person .acts{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end;align-items:center}
+.person select{background:#07121c;border:1px solid #2a3c4b;border-radius:7px;padding:7px;color:var(--t);font-size:12px}
+.btn.danger{border-color:#71383f;background:#2a1519;color:#ffc9cb}
+.btn.small{padding:6px 10px;font-size:11px}
+.inline-form{display:flex;gap:8px;flex-wrap:wrap;align-items:stretch}
+.inline-form input{flex:1 1 220px;min-width:0;background:#07121c;border:1px solid #2a3c4b;border-radius:7px;padding:10px;color:var(--t);outline:none}
+.inline-form input:focus{border-color:var(--c)}
+.inline-form select{background:#07121c;border:1px solid #2a3c4b;border-radius:7px;padding:9px;color:var(--t)}
+.notice{border:1px solid #1d4a63;background:#0c2232;border-radius:9px;padding:11px 12px;font-size:12px;line-height:1.55;margin-top:10px}
+.notice.warn{border-color:#6a5130;background:#2a2114;color:#f3d6a8}
+.notice code{background:#07121c;padding:2px 6px;border-radius:5px;word-break:break-all}
+.invite-card{border:1px solid #1f5470;background:linear-gradient(120deg,#0c2232,#0b1721);border-radius:11px;padding:14px;margin-bottom:10px;display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.invite-card .who{flex:1 1 240px;min-width:0}
+.invite-card b{font-size:14px}
+.invite-card small{display:block;color:var(--m);margin-top:3px}
+.pick-list{max-height:230px;overflow:auto;border:1px solid var(--line);border-radius:9px;padding:2px 10px;background:#08131c}
+.pick-list .person{padding:8px 0}
+.pick-list input[type=checkbox]{accent-color:var(--c);width:17px;height:17px;flex:0 0 auto}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.chip{display:inline-flex;align-items:center;gap:6px;border:1px solid #275068;background:#0d2634;border-radius:16px;padding:5px 6px 5px 10px;font-size:11px}
+.chip button{border:0;background:#1a3a4d;border-radius:50%;width:18px;height:18px;line-height:1;padding:0;font-size:11px}
+.role-badge{display:inline-flex;padding:3px 8px;border-radius:20px;font-size:10px;background:#102b47;color:#79baff;white-space:nowrap}
+.role-badge.owner{background:#2c2410;color:#f0c46a}.role-badge.admin{background:#11303a;color:#5fd6e8}.role-badge.viewer{background:#1b2630;color:#a9b7c2}
+.field-help{color:var(--m);font-size:11px;line-height:1.5}
+.modalbox .pick-list select,.modalbox .inline-form select,.modalbox .person select{width:auto!important;flex:0 0 auto}
+.modalbox .inline-form input{width:auto!important}
+.pick-list .who{display:block}
+.view-tabs{display:none}
+@media(max-width:680px){.view-tabs{display:flex}}
+@media(max-width:680px){.person{flex-wrap:wrap}.person .acts{width:100%;justify-content:flex-start;padding-left:42px}}
+</style>
+</head><body><div class="app">
 <aside class="side"><div class="brand"><div class="word">ALSO</div><div class="brand-divider"></div><div class="brand-name">Project<br>Assistant</div></div>
 </section>
 <div class="navlabel">PROJECT WORKSPACE</div><div id="projectWorkspaceNav"><nav class="nav" id="nav">
-<button class="active" data-page="connect"><span class="ico">◉</span>Chat <span class="count" id="chatUnreadCount" onclick="event.stopPropagation();openNotifications('chat')" title="Chat notifications">12</span></button><button data-page="notifications"><span class="ico">◌</span>Notifications <span class="count" id="notificationUnreadCount">16</span></button><button data-page="overview"><span class="ico">⌂</span>Overview</button><button data-page="plan"><span class="ico">▤</span>Schedule & Tasks <span class="count">12</span></button><button data-page="reports"><span class="ico">▥</span>Reports</button><button data-page="documents"><span class="ico">▧</span>Documents <span class="count">128</span></button>
+<button class="active" data-page="connect"><span class="ico">◉</span>Chat <span class="count" id="chatUnreadCount" onclick="event.stopPropagation();openNotifications('chat')" title="Chat notifications">12</span></button><button data-page="notifications"><span class="ico">◌</span>Notifications <span class="count" id="notificationUnreadCount">16</span></button><button data-page="overview"><span class="ico">⌂</span>Overview</button><button data-page="plan"><span class="ico">▤</span>Schedule & Tasks <span class="count">12</span></button><button data-page="reports"><span class="ico">▥</span>Reports</button><button data-page="documents"><span class="ico">▧</span>Documents <span class="count">128</span></button><button data-page="members"><span class="ico">◍</span>Members <span class="count" id="memberCountNav"></span></button>
 </nav></div><div class="sidefoot">ALSO Project Assistant<br>Web prototype · Sample project data<br><span style="color:#28c993">● Prototype environment</span></div></aside>
 <main class="main"><header class="top"><div><span class="crumb"><button type="button" class="project-context-btn" id="crumbProject" onclick="returnToProjects()" aria-label="Back to all projects"><span aria-hidden="true">←</span> <span class="project-context-name">Project workspace</span></button></span></div><div class="topright"><button class="btn" id="notificationBell" type="button" onclick="openNotifications('all')" aria-label="Open notifications" title="Notifications">◌ <span id="notificationBellCount">16</span></button><span class="avatar">PA</span><span class="tiny" id="workspaceUser">Project Admin · Admin Proyek</span></div></header>
 <div class="wrap"><div class="head" id="workspaceHead"><div><h1 id="pageTitle">Project Overview</h1><p id="pageSub">A shared operational view of project progress, people, documents and site activity.</p></div><button class="btn primary" id="primaryAction" onclick="primaryAction()">＋ New update</button></div>
-<div class="tabs" id="tabs"><button class="active" data-page="connect">Chat <span class="tab-count">💬 <span id="chatTabUnreadCount">0</span> · @ <span id="mentionTabUnreadCount">0</span></span></button><button data-page="notifications">Notifications</button><button data-page="overview">Overview</button><button data-page="plan">Schedule & Tasks</button><button data-page="reports">Reports</button><button data-page="documents">Documents</button></div><div id="view"></div></div></main></div>
+<div class="tabs" id="tabs"><button class="active" data-page="connect">Chat <span class="tab-count">💬 <span id="chatTabUnreadCount">0</span> · @ <span id="mentionTabUnreadCount">0</span></span></button><button data-page="notifications">Notifications</button><button data-page="overview">Overview</button><button data-page="plan">Schedule & Tasks</button><button data-page="reports">Reports</button><button data-page="documents">Documents</button><button data-page="members">Members</button></div><div id="view"></div></div></main></div>
 <div class="toast" id="toast"></div><div class="modal" id="modal"><div class="modalbox"><div class="sectiontop"><h2 id="modalTitle">New item</h2><button class="btn" onclick="closeModal()">✕</button></div><div id="modalContent"></div></div></div>
 <script>
 var $=function(s){return document.querySelector(s)}, $$=function(s){return Array.prototype.slice.call(document.querySelectorAll(s))};
 var seedProjects=[{id:'DEMO-001',name:'Project Alpha',template:'Construction & Engineering',location:'Demo Location',description:'Sample construction and engineering project.',status:'In progress',activity:{messages:34,messagesToday:28,unreadMessages:12,unreadMentions:4,lastActivity:'5 minutes ago',openTasks:12,overdueTasks:3,pendingReviews:4}},{id:'DEMO-002',name:'Product Development',template:'Software Development',location:'Remote team',description:'Sample software development project.',status:'Planning',activity:{messages:18,messagesToday:11,unreadMessages:3,unreadMentions:1,lastActivity:'18 minutes ago',openTasks:8,overdueTasks:1,pendingReviews:2}}];
-function loadProjects(){try{var saved=localStorage.getItem('also.projects.v1');return saved?JSON.parse(saved):seedProjects.map(function(p){return JSON.parse(JSON.stringify(p))})}catch(e){return seedProjects.map(function(p){return JSON.parse(JSON.stringify(p))})}}
-function persistProjects(){try{localStorage.setItem('also.projects.v1',JSON.stringify(projects))}catch(e){toast('Could not save projects in this browser.')}} 
+// The project itself comes from the shared database (see the module script at the end of the page).
+// Only this browser's reading state (unread counters) is kept locally, per project.
+function loadProjects(){return []}
+function persistProjects(){try{var m=JSON.parse(localStorage.getItem('also.activity.v1')||'{}');projects.forEach(function(p){if(p&&p.id&&p.activity)m[p.id]=p.activity});localStorage.setItem('also.activity.v1',JSON.stringify(m))}catch(e){}}
 var current='overview', activeProject=null, projects=loadProjects(), mentions=['Project Administrator · Project Lead','Project Coordinator · Coordinator','Project Analyst · Analyst','Project Designer · Designer','Team Member Setiawan · Team Member'];
-var titles={overview:['Overview','Project status, key information and recent activity.'],plan:['Schedule & Tasks','Plan activities, assign owners, set deadlines and track progress in one place.'],documents:['Documents','Manage files, records, revisions, reviews and shared resources.'],reports:['Reports','Daily, weekly, progress and custom-period reporting.'],connect:['Chat','Project conversations and meetings in one shared space.'],notifications:['Notifications','Project-wide updates, mentions, assignments and chat activity.']};
+var titles={overview:['Overview','Project status, key information and recent activity.'],plan:['Schedule & Tasks','Plan activities, assign owners, set deadlines and track progress in one place.'],documents:['Documents','Manage files, records, revisions, reviews and shared resources.'],reports:['Reports','Daily, weekly, progress and custom-period reporting.'],connect:['Chat','Project conversations and meetings in one shared space.'],members:['Members','The people in this project and what each of them can do.'],notifications:['Notifications','Project-wide updates, mentions, assignments and chat activity.']};
 function badge(t,c){return '<span class="badge '+(c||'')+'">'+t+'</span>'}
 function feed(i,n,t,txt){return '<div class="feeditem"><div class="avatar sm">'+i+'</div><div><strong style="font-size:11px">'+n+'</strong> <small>· '+t+'</small><p>'+txt+'</p></div></div>'}
 function overview(){return '<div class="grid stats"><div class="card"><div class="statlabel">OVERALL PROJECT PROGRESS</div><div class="statnum">42%</div><div class="bar"><i style="width:42%"></i></div><div class="statfoot" style="margin-top:8px">Planned: 46% · 4% behind baseline</div></div><div class="card"><div class="statlabel">TEAM PARTICIPANTS TODAY</div><div class="statnum">48 <span class="tiny muted">/ 55 planned</span></div><div class="statfoot">12 team members · 2 coordinators</div></div><div class="card"><div class="statlabel">DOCUMENTS UNDER REVIEW</div><div class="statnum">12</div><div class="statfoot">'+badge('4 overdue','amber')+' <span class="muted">across 3 disciplines</span></div></div><div class="card"><div class="statlabel">OPEN REQUESTS / ISSUES</div><div class="statnum">7</div><div class="statfoot">'+badge('2 need response','red')+' <span class="muted">oldest: 3 days</span></div></div></div><div class="grid cols"><div class="card"><div class="sectiontop"><h2>Project progress</h2><button class="btn" onclick="go(\'plan\')">View schedule →</button></div>'+[['Planning',100],['Research',92],['Development',85],['Implementation',45],['Review',15],['Launch',0]].map(function(x){return '<div class="phase"><div class="phasehead"><span>'+x[0]+'</span><b>'+x[1]+'%</b></div><div class="bar"><i style="width:'+x[1]+'%"></i></div></div>'}).join('')+'<div class="row"><div><strong>Current critical activity</strong><small>Project milestone review · Due today</small></div>'+badge('review','amber')+'</div></div><div class="card"><div class="sectiontop"><h2>Project information</h2><button class="btn" onclick="openProjectDescriptionEditor()">Edit profile</button></div>'+[['PROJECT SPONSOR','Project Sponsor'],['PROJECT LEAD','Project Administrator'],['COORDINATOR','Project Coordinator'],['CONTRACT PERIOD','01 Sep 2026 — 30 Aug 2027'],['PROJECT ORGANIZATIONS','5 organizations · 32 members']].map(function(x){return '<div class="row"><div><small>'+x[0]+'</small><strong>'+x[1]+'</strong></div></div>'}).join('')+'</div><div class="card"><div class="sectiontop"><h2>Recent project activity</h2><button class="btn" onclick="go(\'connect\')">Open Connect →</button></div>'+feed('SM','Project Coordinator','08:22','Submitted the daily project update.')+feed('SE','Project Analyst','08:05','Uploaded Project Plan Rev. 02 for review.')+feed('AC','Project Designer','Yesterday','Responded to DOC-014.')+feed('PM','Project Administrator','Yesterday','Updated the next project milestone forecast.')+'</div><div class="card"><div class="sectiontop"><h2>Pending actions</h2><span class="link">4 items</span></div>'+[['Review project plan Rev. 02','Planning team','Today','amber'],['Respond to DOC-026','Planning team','Overdue','red'],['Confirm milestone review','Project coordinator','Today','blue'],['Submit updated project proposal','Delivery team','Tomorrow','blue']].map(function(x){return '<div class="row"><div><strong>'+x[0]+'</strong><small>'+x[1]+'</small></div>'+badge(x[2],x[3])+'</div>'}).join('')+'</div></div>'}
@@ -328,12 +376,12 @@ function setWorkspaceLanguage(lang){
  document.documentElement.lang=window.workspaceLanguage;
  const id=window.workspaceLanguage==='id';
  // Update only the label text node. Never overwrite count badges or icon elements.
- const navLabels=id?['Obrolan','Notifikasi','Ikhtisar','Jadwal & Tugas','Laporan','Dokumen']:['Chat','Notifications','Overview','Schedule & Tasks','Reports','Documents'];
+ const navLabels=id?['Obrolan','Notifikasi','Ikhtisar','Jadwal & Tugas','Laporan','Dokumen','Anggota']:['Chat','Notifications','Overview','Schedule & Tasks','Reports','Documents','Members'];
  document.querySelectorAll('#nav button[data-page]').forEach(function(b,i){
    const labelNode=Array.prototype.find.call(b.childNodes,function(n){return n.nodeType===3});
    if(labelNode&&navLabels[i])labelNode.textContent=navLabels[i]+' ';
  });
- const tabLabels=id?{connect:'Obrolan',notifications:'Notifikasi',overview:'Ikhtisar',plan:'Jadwal & Tugas',reports:'Laporan',documents:'Dokumen'}:{connect:'Chat',notifications:'Notifications',overview:'Overview',plan:'Schedule & Tasks',reports:'Reports',documents:'Documents'};
+ const tabLabels=id?{connect:'Obrolan',notifications:'Notifikasi',overview:'Ikhtisar',plan:'Jadwal & Tugas',reports:'Laporan',documents:'Dokumen',members:'Anggota'}:{connect:'Chat',notifications:'Notifications',overview:'Overview',plan:'Schedule & Tasks',reports:'Reports',documents:'Documents',members:'Members'};
  document.querySelectorAll('#tabs button[data-page]').forEach(function(b){
    const label=tabLabels[b.dataset.page];
    const labelNode=Array.prototype.find.call(b.childNodes,function(n){return n.nodeType===3});
@@ -365,6 +413,7 @@ function platformPage(key){
  return '<div class="card"><h2>'+data[0]+'</h2><p class="muted" style="line-height:1.7">'+data[1]+'</p><div class="row"><strong>'+(id?'Modul terhubung dengan konteks proyek yang sama.':'Module connected to the same project context.')+'</strong></div></div>';
 }
 
+function members(){return window.alsoMembers?window.alsoMembers.markup():'<div class="card"><p class="muted">Loading members…</p></div>'}
 function projectActivity(p){var a=p.activity||(p.activity={});if(a.messagesToday==null)a.messagesToday=0;if(a.unreadMessages==null)a.unreadMessages=0;if(a.unreadMentions==null)a.unreadMentions=0;if(a.lastActivity==null)a.lastActivity='No recent activity';if(a.openTasks==null)a.openTasks=0;if(a.overdueTasks==null)a.overdueTasks=0;if(a.pendingReviews==null)a.pendingReviews=0;return a}
 function render(){
  if(!activeProject){location.replace('project-management.html');return}
@@ -375,27 +424,27 @@ function render(){
  $('#workspaceHead').style.display='flex';
  $('#tabs').style.display='flex';
  $('#crumbProject').style.display='inline-flex';
- $('#pageTitle').textContent=window.workspaceLanguage==='id'?({overview:'Ikhtisar',plan:'Jadwal & Tugas',reports:'Laporan',documents:'Dokumen',connect:'Obrolan',notifications:'Notifikasi'}[current]||'Modul ALSO'):(titles[current]||['ALSO Module',''])[0];
- $('#pageSub').textContent=current==='overview'?(activeProject.description||(window.workspaceLanguage==='id'?'Tambahkan deskripsi singkat proyek ini.':'Add a short description for this project.')):(window.workspaceLanguage==='id'?({plan:'Rencanakan aktivitas, tetapkan penanggung jawab dan tenggat, lalu pantau progres.',reports:'Laporan harian, mingguan, progres, dan periode khusus.',documents:'Kelola berkas, catatan, revisi, pemeriksaan, dan sumber daya bersama.',connect:'Percakapan dan rapat proyek dalam satu ruang bersama.',notifications:'Pembaruan proyek, sebutan, penugasan, dan aktivitas obrolan.'}[current]||''):(titles[current]||['',''])[1]);
+ $('#pageTitle').textContent=window.workspaceLanguage==='id'?({overview:'Ikhtisar',plan:'Jadwal & Tugas',reports:'Laporan',documents:'Dokumen',connect:'Obrolan',notifications:'Notifikasi',members:'Anggota'}[current]||'Modul ALSO'):(titles[current]||['ALSO Module',''])[0];
+ $('#pageSub').textContent=current==='overview'?(activeProject.description||(window.workspaceLanguage==='id'?'Tambahkan deskripsi singkat proyek ini.':'Add a short description for this project.')):(window.workspaceLanguage==='id'?({plan:'Rencanakan aktivitas, tetapkan penanggung jawab dan tenggat, lalu pantau progres.',reports:'Laporan harian, mingguan, progres, dan periode khusus.',documents:'Kelola berkas, catatan, revisi, pemeriksaan, dan sumber daya bersama.',connect:'Percakapan dan rapat proyek dalam satu ruang bersama.',members:'Orang-orang dalam proyek ini dan apa yang dapat mereka lakukan.',notifications:'Pembaruan proyek, sebutan, penugasan, dan aktivitas obrolan.'}[current]||''):(titles[current]||['',''])[1]);
  $('#crumbProject .project-context-name').textContent=activeProject.name;var pa=projectActivity(activeProject),chatUnread=Number(pa.unreadMessages||0),mentionUnread=Number(pa.unreadMentions||0),unreadTotal=chatUnread+mentionUnread;$('#chatUnreadCount').textContent=String(chatUnread);$('#chatUnreadCount').style.display=chatUnread>0?'inline-flex':'none';var chatTab=$('#chatTabUnreadCount'),mentionTab=$('#mentionTabUnreadCount');if(chatTab)chatTab.textContent=String(chatUnread);if(mentionTab)mentionTab.textContent=String(mentionUnread);var nb=$('#notificationUnreadCount'),bb=$('#notificationBellCount');if(nb){nb.textContent=String(unreadTotal);nb.style.display=unreadTotal>0?'inline-flex':'none'}if(bb){bb.textContent=String(unreadTotal);bb.style.display=unreadTotal>0?'inline-flex':'none'}
  $$('[data-page]').forEach(function(b){b.classList.toggle('active',b.dataset.page===current)});
- var pageRenderer=({overview:overview,plan:plan,reports:reports,documents:documents,connect:connect,notifications:notifications}[current]||function(){return platformPage(current)});
+ var pageRenderer=({overview:overview,plan:plan,reports:reports,documents:documents,connect:connect,notifications:notifications,members:members}[current]||function(){return platformPage(current)});
  var pageMarkup='';
  try{pageMarkup=pageRenderer();}catch(renderError){console.error('ALSO workspace renderer failed:',renderError);pageMarkup='<div class="card"><h2>Workspace content could not be rendered</h2><p class="muted">Please reload this preview. The error has been logged for debugging.</p></div>';}
- try{pageMarkup=translateWorkspaceHTML(pageMarkup);}catch(languageError){console.error('ALSO workspace translation failed:',languageError);}
+ if(current!=='members')try{pageMarkup=translateWorkspaceHTML(pageMarkup);}catch(languageError){console.error('ALSO workspace translation failed:',languageError);}
  $('#view').innerHTML=pageMarkup;
- $('#primaryAction').style.display=current==='notifications'?'none':'';$('#primaryAction').textContent=current==='overview'?'✎ Edit description':current==='connect'?'＋ New message':current==='reports'?'＋ Create report':current==='plan'?'＋ New task':'＋ New update';
+ $('#primaryAction').style.display=current==='notifications'||(current==='members'&&!(window.alsoMembers&&window.alsoMembers.canManage()))||(current==='overview'&&window.alsoMembers&&!window.alsoMembers.canManage())?'none':'';$('#primaryAction').textContent=current==='members'?(window.workspaceLanguage==='id'?'＋ Tambah orang':'＋ Add people'):current==='overview'?'✎ Edit description':current==='connect'?'＋ New message':current==='reports'?'＋ Create report':current==='plan'?'＋ New task':'＋ New update';
 }
-function go(p){if(!activeProject){location.hash='projects';render();return}var pages=['connect','notifications','overview','plan','reports','documents'];if(pages.indexOf(p)<0)return;current=p;location.hash=p;if(p==='connect'){var a=projectActivity(activeProject);a.unreadMessages=0;persistProjects();}if(p==='notifications')notificationMode='all';render();window.scrollTo(0,0)}
+function go(p){if(!activeProject){location.hash='projects';render();return}var pages=['connect','notifications','overview','plan','reports','documents','members'];if(pages.indexOf(p)<0)return;current=p;location.hash=p;if(p==='connect'){var a=projectActivity(activeProject);a.unreadMessages=0;persistProjects();}if(p==='notifications')notificationMode='all';render();window.scrollTo(0,0)}
 document.addEventListener('click',function(e){var b=e.target.closest('[data-page]');if(b){e.preventDefault();go(b.dataset.page)}});
 
 function toast(t){var e=$('#toast');e.textContent=t;e.style.display='block';clearTimeout(window.tt);window.tt=setTimeout(function(){e.style.display='none'},2600)}
-function primaryAction(){if(current==='overview')openProjectDescriptionEditor();else if(current==='connect')$('#chatInput').focus();else if(current==='plan')openTask();else if(current==='reports')openReportModal();else toast('Select the relevant project workspace action.')}
+function primaryAction(){if(current==='members'){if(window.alsoMembers)window.alsoMembers.openAddPeople();return}if(current==='overview')openProjectDescriptionEditor();else if(current==='connect')$('#chatInput').focus();else if(current==='plan')openTask();else if(current==='reports')openReportModal();else toast('Select the relevant project workspace action.')}
 function returnToProjects(){location.replace('project-management.html?lang='+encodeURIComponent(window.workspaceLanguage||'en'))}
 function openProjectDescriptionEditor(){
  openModal('Edit project description','<div class="field full"><label for="projectDescriptionInput">PROJECT DESCRIPTION</label><textarea id="projectDescriptionInput" rows="4" maxlength="240" placeholder="Briefly describe this project">'+escReport(activeProject.description||'')+'</textarea><small class="muted">This description appears below the Overview title.</small></div><div class="actions" style="display:flex;justify-content:flex-end;gap:8px;margin-top:14px"><button class="btn" onclick="closeModal()">Cancel</button><button class="btn primary" onclick="saveProjectDescription()">Save description</button></div>');
 }
-function saveProjectDescription(){var field=$('#projectDescriptionInput');if(!field)return;activeProject.description=field.value.trim();persistProjects();closeModal();render();toast('Project description saved.');}
+function saveProjectDescription(){var field=$('#projectDescriptionInput');if(!field)return;var text=field.value.trim();if(!window.alsoMembers){toast('Not connected to the database yet.');return}window.alsoMembers.saveFields({description:text}).then(function(){activeProject.description=text;closeModal();render();toast('Project description saved.')}).catch(function(e){toast(window.alsoMembers.errorText(e))});}
 function openModal(title,content){$('#modalTitle').textContent=title;$('#modalContent').innerHTML=content;$('#modal').classList.add('show')}function closeModal(){$('#modal').classList.remove('show')}
 var scheduledMeetings=[];
 var meetingView='upcoming';
@@ -427,23 +476,119 @@ function insertMention(name){var el=$('#chatInput'),p=el.selectionStart,before=e
 function showFiles(el){$('#fileNames').textContent=Array.prototype.map.call(el.files,function(x){return x.name}).join(', ')}
 function sendMessage(){var el=$('#chatInput'),v=el.value.trim();if(!v){toast('Write a message first.');return}var wrap=$('#messages'),div=document.createElement('div');div.innerHTML=msg('PA','Project Administrator','Just now',v,$('#chatFile').files.length?Array.prototype.map.call($('#chatFile').files,function(f){return f.name}).join(', '):null);wrap.append(div.firstElementChild);if(activeProject){var a=projectActivity(activeProject);a.messages++;a.lastActivity=new Date().toISOString()}el.value='';$('#chatFile').value='';$('#fileNames').textContent='';$('#suggestbox').classList.remove('show');wrap.scrollTop=wrap.scrollHeight;toast('Message added to this project session. Portfolio activity count updated.')}
 function chatKey(e){if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();sendMessage()}}
-var projectParam=new URLSearchParams(location.search).get('project');
-activeProject=projects.find(function(p){return p.id===projectParam})||null;
-if(!activeProject){location.replace('project-management.html')}
-else{
- var validPages=['connect','notifications','overview','plan','reports','documents'];
+// Called by the module script once the project has been read from the shared database.
+window.startWorkspace=function(project){
+ var saved={};try{saved=JSON.parse(localStorage.getItem('also.activity.v1')||'{}')[project.id]||{}}catch(e){}
+ project.activity=saved;projects=[project];activeProject=project;
+ var validPages=['connect','notifications','overview','plan','reports','documents','members'];
  current=validPages.indexOf(location.hash.slice(1))>=0?location.hash.slice(1):'overview';
- var userParam=new URLSearchParams(location.search).get('user');
- if(userParam){document.getElementById('workspaceUser').textContent=userParam+' · Project Member'}
  const urlLanguage=new URLSearchParams(location.search).get('lang');let savedLanguage='en';try{savedLanguage=localStorage.getItem('also.language')||'en'}catch(e){}const preferredWorkspaceLanguage=urlLanguage||savedLanguage;
  setWorkspaceLanguage(preferredWorkspaceLanguage);
  render();
-}
-</script><script type="module">
+};
+// Called when the project changes in the database (someone renamed it, added a member, ...).
+window.updateWorkspaceProject=function(project){if(!activeProject)return;var a=activeProject.activity;Object.keys(project).forEach(function(k){activeProject[k]=project[k]});activeProject.activity=a;render()};
+</script>
+<script type="module">
 // Pages behind the login: send signed-out visitors to the login page, show who is signed in.
+// The project, its members and invitations come from the shared database (assets/js/also-data.js).
 import { requireUser, showSignedInUser } from "./assets/js/also-firebase.js";
+import * as D from "./assets/js/also-data.js";
 const user=await requireUser();
-if(user){const id=new URLSearchParams(location.search).get("lang")==="id";
-  showSignedInUser(user,{nameEl:document.querySelector("#workspaceUser"),avatarEl:document.querySelector(".topright .avatar"),afterEl:document.querySelector("#workspaceUser"),label:id?"Keluar":"Sign out"});}
+if(user){
+  const isID=()=>window.workspaceLanguage==="id",t=(en,id)=>isID()?id:en;
+  const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
+  const esc=v=>String(v==null?"":v).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+  const initials=n=>String(n||"?").split(/[\s._@-]+/).filter(Boolean).slice(0,2).map(w=>w[0]).join("").toUpperCase()||"?";
+  const roleLabel=r=>D.ROLE_LABEL[r]||r;
+  const roleOptions=(sel,roles=D.INVITE_ROLES)=>roles.map(r=>`<option value="${r}" ${r===sel?"selected":""}>${roleLabel(r)}</option>`).join("");
+  const lang=new URLSearchParams(location.search).get("lang")==="id";
+  showSignedInUser(user,{nameEl:$("#workspaceUser"),avatarEl:$(".topright .avatar"),afterEl:$("#workspaceUser"),label:lang?"Keluar":"Sign out"});
+  D.ensureProfile(user).catch(()=>{});
+
+  const projectId=new URLSearchParams(location.search).get("project")||"";
+  let project=null,invites=[],contacts=[],started=false;
+  const myRole=()=>D.projectRole(project,user.uid);
+  const rerender=()=>{if(typeof current!=="undefined"&&current==="members")render()};
+  const members=()=>Object.entries(project?.roles||{}).map(([uid,role])=>({uid,role,...(project.memberInfo?.[uid]||{})}))
+    .sort((a,b)=>D.ROLES.indexOf(a.role)-D.ROLES.indexOf(b.role)||String(a.name||"").localeCompare(String(b.name||"")));
+  const backToProjects=msg=>{if(msg)try{sessionStorage.setItem("also.flash",msg)}catch(e){};location.replace("project-management.html"+(lang?"?lang=id":""))};
+
+  window.alsoMembers={
+    canManage:()=>D.canManage(myRole()),
+    errorText:D.errorText,
+    saveFields:fields=>{if(!D.canManage(myRole()))return Promise.reject(new Error(t("Only the Owner and Admins can edit the project.","Hanya Owner dan Admin yang dapat mengubah proyek.")));return D.updateProjectFields(projectId,fields)},
+    markup(){
+      if(!project)return `<div class="card"><p class="muted">${t("Loading members…","Memuat anggota…")}</p></div>`;
+      const manage=D.canManage(myRole()),list=members();
+      const row=m=>{
+        const self=m.uid===user.uid,owner=m.role==="owner";
+        let acts="";
+        if(manage&&!owner&&!self)acts=`<select aria-label="Role" onchange="alsoMembers.setRole('${esc(m.uid)}',this.value)">${roleOptions(m.role)}</select><button class="btn small danger" onclick="alsoMembers.remove('${esc(m.uid)}')">${t("Remove","Keluarkan")}</button>`;
+        else acts=`<span class="role-badge ${esc(m.role)}">${esc(roleLabel(m.role))}</span>`+(self&&!owner?`<button class="btn small" onclick="alsoMembers.leave()">${t("Leave project","Keluar dari proyek")}</button>`:"");
+        return `<div class="person"><span class="avatar">${esc(initials(m.name||m.email))}</span><div class="who"><b>${esc(m.name||m.email||t("Member","Anggota"))}${self?` <span class="tiny muted">(${t("you","Anda")})</span>`:""}</b><small>${esc(m.email||"")}</small></div><div class="acts">${acts}</div></div>`;
+      };
+      return `<div class="people-card"><div class="sectiontop" style="margin-bottom:6px"><h2>${list.length} ${t(list.length===1?"member":"members","anggota")}</h2><span class="role-badge ${esc(myRole())}">${t("Your role","Peran Anda")}: ${esc(roleLabel(myRole()))}</span></div>
+        <p class="lead">${manage?t("You can add people from your contacts, invite others by email, change roles and remove people. The Owner can't be removed.","Anda dapat menambah orang dari kontak, mengundang lewat email, mengubah peran, dan mengeluarkan orang."):t("Only the Owner and Admins can add or remove people.","Hanya Owner dan Admin yang dapat menambah atau mengeluarkan orang.")}</p>
+        ${list.map(row).join("")}</div>
+        ${manage&&invites.length?`<div class="people-card"><h2>${t("Invitations waiting","Undangan menunggu")}</h2><p class="lead">${t("They see the invitation when they sign in to ALSO with that email. Send them the link if they don't have an account yet.","Mereka melihat undangan saat masuk ke ALSO dengan email itu.")}</p>
+          ${invites.map(v=>`<div class="person"><span class="avatar">✉</span><div class="who"><b>${esc(v.email)}</b><small>${esc(roleLabel(v.role))} · ${t("invited by","diundang oleh")} ${esc(v.invitedByName||"")}</small></div><div class="acts"><button class="btn small" onclick="alsoMembers.copyLink()">${t("Copy link","Salin tautan")}</button><button class="btn small danger" onclick="alsoMembers.cancelInvite('${esc(v.email)}')">${t("Cancel","Batalkan")}</button></div></div>`).join("")}</div>`:""}
+        <div class="people-card"><h2>${t("Roles","Peran")}</h2>${D.ROLES.map(r=>`<div class="person"><span class="role-badge ${r}" style="min-width:64px;justify-content:center">${roleLabel(r)}</span><div class="who"><small style="white-space:normal">${esc(D.ROLE_HELP[r])}</small></div></div>`).join("")}</div>`;
+    },
+    async setRole(uid,role){try{await D.setMemberRole(projectId,uid,role);toast(t("Role changed.","Peran diubah."))}catch(e){toast(D.errorText(e));rerender()}},
+    async remove(uid){const m=members().find(x=>x.uid===uid);if(!m)return;
+      if(!confirm(t(`Remove ${m.name||m.email} from this project?`,`Keluarkan ${m.name||m.email} dari proyek ini?`)))return;
+      try{await D.removeMember(projectId,uid);toast(t("Removed from the project.","Dikeluarkan dari proyek."))}catch(e){toast(D.errorText(e))}},
+    async leave(){if(!confirm(t("Leave this project? You will need a new invitation to come back.","Keluar dari proyek ini? Anda perlu undangan baru untuk kembali.")))return;
+      try{await D.leaveProject(projectId,user);backToProjects(t("You left the project.","Anda keluar dari proyek."))}catch(e){toast(D.errorText(e))}},
+    async cancelInvite(email){try{await D.cancelInvite(projectId,email);toast(t("Invitation cancelled.","Undangan dibatalkan."))}catch(e){toast(D.errorText(e))}},
+    async copyLink(){const s=D.appLink();try{await navigator.clipboard.writeText(s);toast(t("Link copied.","Tautan disalin."))}catch(e){prompt(t("Copy this link:","Salin tautan ini:"),s)}},
+    openAddPeople(){
+      if(!D.canManage(myRole()))return;
+      const inProject=new Set(project.memberUids||[]),avail=contacts.filter(c=>c.status==="accepted"&&!inProject.has(c.other.uid));
+      window.__alsoEmails=[];
+      openModal(t("Add people","Tambah orang"),`<div class="reportform">
+        <div class="field full"><label>${t("ADD FROM YOUR CONTACTS","TAMBAH DARI KONTAK")}</label>${avail.length?`<div class="pick-list">${avail.map(c=>`<label class="person"><input type="checkbox" class="pickContact" value="${esc(c.other.uid)}"><span class="avatar">${esc(initials(c.other.name))}</span><span class="who"><b>${esc(c.other.name||c.other.email)}</b><small>${esc(c.other.email||"")}</small></span><select class="pickRole" data-uid="${esc(c.other.uid)}">${roleOptions("member")}</select></label>`).join("")}</div><span class="field-help">${t("Ticked contacts go straight into the project.","Kontak yang dicentang langsung masuk ke proyek.")}</span>`:`<span class="field-help">${contacts.some(c=>c.status==="accepted")?t("All your contacts are already in this project.","Semua kontak Anda sudah ada di proyek ini."):t("You have no contacts yet. Add them on the Contacts page, or invite by email below.","Belum ada kontak. Tambahkan di halaman Kontak, atau undang lewat email di bawah.")}</span>`}</div>
+        <div class="field full"><label>${t("INVITE BY EMAIL","UNDANG LEWAT EMAIL")}</label><div class="inline-form"><input id="addInviteEmail" type="email" placeholder="name@example.com" onkeydown="if(event.key==='Enter'){event.preventDefault();alsoMembers.addEmail()}"><select id="addInviteRole">${roleOptions("member")}</select><button type="button" class="btn" onclick="alsoMembers.addEmail()">${t("Add","Tambah")}</button></div><div class="chips" id="addEmails"></div><span class="field-help">${t("They join when they sign in to ALSO with that email and accept.","Mereka bergabung saat masuk ke ALSO dengan email itu dan menerima.")}</span></div>
+        <div class="field full"><button class="btn primary" id="addPeopleBtn" onclick="alsoMembers.submitAdd()">${t("Add to project","Tambahkan ke proyek")}</button></div></div>`);
+    },
+    addEmail(){const el=$("#addInviteEmail"),email=D.normEmail(el.value),role=$("#addInviteRole").value;
+      if(!D.isEmail(email)){toast(t("That email address doesn't look right.","Alamat email tidak valid."));return}
+      if(members().some(m=>D.normEmail(m.email)===email)){toast(t("That person is already in the project.","Orang itu sudah ada di proyek."));return}
+      const c=contacts.find(x=>x.status==="accepted"&&D.normEmail(x.other.email)===email),box=c&&document.querySelector(`.pickContact[value="${c.other.uid}"]`);
+      if(box){box.checked=true;box.closest(".person").querySelector(".pickRole").value=role;el.value="";toast(t("That's a contact, ticked above.","Itu kontak, sudah dicentang."));return}
+      window.__alsoEmails=window.__alsoEmails.filter(x=>x.email!==email).concat([{email,role}]);el.value="";this.drawEmails()},
+    dropEmail(email){window.__alsoEmails=window.__alsoEmails.filter(x=>x.email!==email);this.drawEmails()},
+    drawEmails(){$("#addEmails").innerHTML=window.__alsoEmails.map(x=>`<span class="chip">${esc(x.email)} · ${esc(roleLabel(x.role))}<button type="button" aria-label="Remove" onclick="alsoMembers.dropEmail('${esc(x.email)}')">✕</button></span>`).join("")},
+    async submitAdd(){
+      const typed=D.normEmail($("#addInviteEmail").value);if(typed)this.addEmail();
+      const picked=$$(".pickContact:checked").map(b=>{const c=contacts.find(x=>x.other.uid===b.value);return {...c.other,role:document.querySelector(`.pickRole[data-uid="${b.value}"]`).value}});
+      const emails=window.__alsoEmails||[];
+      if(!picked.length&&!emails.length){toast(t("Tick a contact or add an email first.","Centang kontak atau tambahkan email dulu."));return}
+      const btn=$("#addPeopleBtn");btn.disabled=true;const problems=[];
+      for(const c of picked){try{await D.addContactToProject(projectId,c,c.role)}catch(e){problems.push(`${c.name||c.email}: ${D.errorText(e)}`)}}
+      for(const x of emails){try{await D.inviteByEmail(user,project,x.email,x.role)}catch(e){problems.push(`${x.email}: ${D.errorText(e)}`)}}
+      closeModal();
+      if(problems.length)alert(t("Some people could not be added:\n\n","Beberapa orang tidak dapat ditambahkan:\n\n")+problems.join("\n"));
+      else toast(t(`${picked.length} added, ${emails.length} invited.`,`${picked.length} ditambahkan, ${emails.length} diundang.`));
+    }
+  };
+
+  const applyMembersToChat=()=>{
+    window.mentions=members().map(m=>`${m.name||m.email} · ${roleLabel(m.role)}`);
+    const n=(project.memberUids||[]).length,el=$("#memberCountNav");if(el)el.textContent=n;
+    const wu=$("#workspaceUser");if(wu)wu.dataset.custom="1";if(wu)wu.textContent=`${(project.memberInfo?.[user.uid]?.name)||user.displayName||user.email} · ${roleLabel(myRole())}`;
+  };
+  let watchingInvites=null;
+  D.watchProject(projectId,p=>{
+    if(!p||!D.projectRole(p,user.uid)){backToProjects();return}
+    project=p;
+    if(!started){started=true;applyMembersToChat();window.startWorkspace({...p});}
+    else{applyMembersToChat();window.updateWorkspaceProject({...p});}
+    if(D.canManage(myRole())&&!watchingInvites)watchingInvites=D.watchProjectInvites(projectId,l=>{invites=l;rerender()},()=>{});
+    if(!D.canManage(myRole())&&watchingInvites){watchingInvites();watchingInvites=null;invites=[]}
+  },e=>{console.error("ALSO project:",e);backToProjects(e?.code==="permission-denied"?t("You are not a member of that project.","Anda bukan anggota proyek itu."):D.errorText(e))});
+  D.watchContacts(user,l=>{contacts=l},()=>{});
+}
 </script>
 </body></html>
