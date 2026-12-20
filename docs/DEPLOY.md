@@ -16,5 +16,8 @@ Every change merged into `main` is published by the GitHub Action
 If the first run fails with a permission error, give that service account the role
 **Firebase Hosting Admin** in Google Cloud console > IAM.
 
+Each pull request also gets a temporary test copy on Firebase (kept 7 days); its address is
+posted on the pull request. Sign-in works only on the live address.
+
 To publish again without a code change: GitHub > **Actions** > **Publish to Firebase Hosting** >
 **Run workflow**.
