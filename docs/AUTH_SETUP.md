@@ -46,7 +46,7 @@ site later gets its own domain name.
    - Name: `ALSO Project Assistant`
    - Supported account types: **Accounts in any organizational directory and personal
      Microsoft accounts**
-   - Redirect URI: platform **Web**, `https://also-project-assistance.firebaseapp.com/__/auth/handler`
+   - Redirect URI: platform **Web**, `https://also-project-assistance.web.app/__/auth/handler`
 2. **Overview**: copy the **Application (client) ID**.
 3. **Certificates & secrets > New client secret**: copy the secret **Value** (not the Secret ID).
    Note its expiry date; Microsoft sign-in stops when it expires.
