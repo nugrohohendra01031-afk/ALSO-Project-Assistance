@@ -422,10 +422,46 @@ function startMeeting(){
 }
 function openTask(){openModal('Create project task','<div class="reportform"><div class="field full"><label>TASK TITLE</label><input id="newTaskTitle" placeholder="Enter task description"></div><div class="field"><label>ASSIGNEE</label><select id="newTaskAssignee"><option>Project Lead</option><option>Coordinator</option><option>Team Member</option></select></div><div class="field"><label>DUE DATE</label><input id="newTaskDue" type="date"></div><div class="field"><label>PRIORITY</label><select id="newTaskPriority"><option>Normal</option><option>High</option><option>Critical</option><option>Low</option></select></div><div class="field full"><button class="btn primary" onclick="saveTask()">Create task</button></div></div>')}
 function saveTask(){var title=$('#newTaskTitle').value.trim();if(!title){toast('Enter a task title.');return}window.createdTasks=window.createdTasks||[];window.createdTasks.unshift([title,$('#newTaskAssignee').value,$('#newTaskDue').value||'No due date',$('#newTaskPriority').value]);closeModal();render();toast('Task added to this project session.')}
-function mentionSuggest(el){var pos=el.selectionStart,txt=el.value.slice(0,pos),m=txt.match(/@([\\w ]*)$/),box=$('#suggestbox');if(!m){box.classList.remove('show');return}var q=m[1].toLowerCase(),matches=mentions.filter(function(x){return x.toLowerCase().includes(q)});box.innerHTML=matches.map(function(x){return '<button onclick="insertMention(\''+x.replace(/'/g,"\\'")+'\')">◉ '+x+'</button>'}).join('')||'<span class="tiny muted">No project members found</span>';box.classList.add('show')}
+function mentionSuggest(el){
+ var pos=el.selectionStart,txt=el.value.slice(0,pos),m=txt.match(/@([\\w ]*)$/),box=$('#suggestbox');
+ if(!m){box.classList.remove('show');return}
+ var q=m[1].toLowerCase(),matches=mentions.filter(function(x){return x.toLowerCase().includes(q)});
+ box.innerHTML='';
+ if(!matches.length){box.textContent='No project members found';box.classList.add('show');return}
+ matches.forEach(function(name){var button=document.createElement('button');button.type='button';button.textContent='◉ '+name;button.addEventListener('click',function(){insertMention(name)});box.appendChild(button)});
+ box.classList.add('show');
+}
 function insertMention(name){var el=$('#chatInput'),p=el.selectionStart,before=el.value.slice(0,p).replace(/@([\\w ]*)$/,'');el.value=before+'@'+name.split(' · ')[0]+' '+el.value.slice(p);$('#suggestbox').classList.remove('show');el.focus()}
-function showFiles(el){$('#fileNames').textContent=Array.prototype.map.call(el.files,function(x){return x.name}).join(', ')}
-function sendMessage(){var el=$('#chatInput'),v=el.value.trim();if(!v){toast('Write a message first.');return}var wrap=$('#messages'),div=document.createElement('div');div.innerHTML=msg('PA','Project Administrator','Just now',v,$('#chatFile').files.length?Array.prototype.map.call($('#chatFile').files,function(f){return f.name}).join(', '):null);wrap.append(div.firstElementChild);if(activeProject){var a=projectActivity(activeProject);a.messages++;a.lastActivity=new Date().toISOString()}el.value='';$('#chatFile').value='';$('#fileNames').textContent='';$('#suggestbox').classList.remove('show');wrap.scrollTop=wrap.scrollHeight;toast('Message added to this project session. Portfolio activity count updated.')}
+function showFiles(){toast('File attachments will be enabled with document storage.')}
+function appendPersistedMessage(row){
+ var wrap=$('#messages');if(!wrap||!row||!row.id||wrap.querySelector('[data-message-id="'+row.id+'"]'))return;
+ var member=projectMembers.find(function(m){return m.user_id===row.sender_id});
+ var author=row.sender_id===currentUser.id?(currentUser.user_metadata&&currentUser.user_metadata.full_name||currentUser.email.split('@')[0]):(member?member.display_name:'Project member');
+ var initials=author.split(/\\s+/).map(function(x){return x.charAt(0)}).slice(0,2).join('').toUpperCase()||'PM';
+ var time=new Date(row.created_at).toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'});
+ var holder=document.createElement('div');holder.innerHTML=msg(initials,escReport(author),time,row.body);
+ var node=holder.firstElementChild;if(!node)return;node.setAttribute('data-message-id',row.id);wrap.appendChild(node);
+}
+async function loadChatMessages(){
+ var channelName=activeChatChannel,token=++chatLoadToken,wrap=$('#messages');if(!wrap||!activeProject||!currentUser)return;
+ if(!chatRealtimeChannel){chatRealtimeChannel=alsoData.subscribeToMessages(activeProject.id,function(row){if(row.channel===activeChatChannel)appendPersistedMessage(row)})}
+ try{
+  var rows=await alsoData.listMessages(activeProject.id,channelName);if(token!==chatLoadToken||channelName!==activeChatChannel)return;
+  wrap.innerHTML='';rows.forEach(appendPersistedMessage);wrap.scrollTop=wrap.scrollHeight;
+ }catch(error){if(token===chatLoadToken)wrap.innerHTML='<div class="tiny muted">'+escReport(error.message||'Messages could not be loaded.')+'</div>'}
+}
+async function sendMessage(){
+ var el=$('#chatInput'),body=el.value.trim();if(!body){toast('Write a message first.');return}
+ var button=$('.composefoot .btn.primary');if(button){button.disabled=true;button.textContent='Sending...'}
+ try{
+  var saved=await alsoData.sendMessage(activeProject.id,currentUser.id,activeChatChannel,body);
+  appendPersistedMessage(saved);
+  var mentionedIds=projectMembers.filter(function(member){return body.indexOf('@'+member.display_name)>=0}).map(function(member){return member.user_id}).filter(function(id){return id!==currentUser.id});
+  if(mentionedIds.length){try{await alsoData.createMentions(saved.id,mentionedIds)}catch(mentionError){toast('Message sent, but a mention notification could not be created: '+mentionError.message)}}
+  el.value='';$('#suggestbox').classList.remove('show');var wrap=$('#messages');wrap.scrollTop=wrap.scrollHeight;
+ }catch(error){toast(error.message||'Message could not be sent.')}
+ finally{if(button){button.disabled=false;button.textContent='Send ↑'}}
+}
 function chatKey(e){if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();sendMessage()}}
 var projectParam=new URLSearchParams(location.search).get('project');
 async function initialiseProjectWorkspace(){
