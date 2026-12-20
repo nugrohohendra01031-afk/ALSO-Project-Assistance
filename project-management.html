@@ -135,7 +135,7 @@
 <script>
 var seedProjects=[{id:'DEMO-001',name:'Project Alpha',template:'Construction & Engineering',location:'Demo Location',description:'Sample construction and engineering project.',status:'In progress',activity:{messages:34,messagesToday:28,unreadMessages:12,unreadMentions:4,lastActivity:'5 minutes ago',openTasks:12,overdueTasks:3,pendingReviews:4}},{id:'DEMO-002',name:'Product Development',template:'Software Development',location:'Remote team',description:'Sample software development project.',status:'Planning',activity:{messages:18,messagesToday:11,unreadMessages:3,unreadMentions:1,lastActivity:'18 minutes ago',openTasks:8,overdueTasks:1,pendingReviews:2}}];
 function loadProjects(){try{var saved=localStorage.getItem('also.projects.v1');return saved?JSON.parse(saved):seedProjects.map(function(p){return JSON.parse(JSON.stringify(p))})}catch(e){return seedProjects.map(function(p){return JSON.parse(JSON.stringify(p))})}}
-var projects=loadProjects();var uiLanguage=new URLSearchParams(location.search).get('lang')||'id';document.documentElement.lang=uiLanguage;var isID=uiLanguage==='id';
+var projects=loadProjects();var uiLanguage=new URLSearchParams(location.search).get('lang')||'en';document.documentElement.lang=uiLanguage;var isID=uiLanguage==='id';
 function persistProjects(){localStorage.setItem('also.projects.v1',JSON.stringify(projects))}
 function esc(v){return String(v==null?'':v).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})}
 function renderProjects(){

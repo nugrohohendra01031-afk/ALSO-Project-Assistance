@@ -391,7 +391,7 @@ document.addEventListener('click',function(e){var b=e.target.closest('[data-page
 
 function toast(t){var e=$('#toast');e.textContent=t;e.style.display='block';clearTimeout(window.tt);window.tt=setTimeout(function(){e.style.display='none'},2600)}
 function primaryAction(){if(current==='overview')openProjectDescriptionEditor();else if(current==='connect')$('#chatInput').focus();else if(current==='plan')openTask();else if(current==='reports')openReportModal();else toast('Select the relevant project workspace action.')}
-function returnToProjects(){location.replace('project-management.html?lang='+encodeURIComponent(window.workspaceLanguage||'id'))}
+function returnToProjects(){location.replace('project-management.html?lang='+encodeURIComponent(window.workspaceLanguage||'en'))}
 function openProjectDescriptionEditor(){
  openModal('Edit project description','<div class="field full"><label for="projectDescriptionInput">PROJECT DESCRIPTION</label><textarea id="projectDescriptionInput" rows="4" maxlength="240" placeholder="Briefly describe this project">'+escReport(activeProject.description||'')+'</textarea><small class="muted">This description appears below the Overview title.</small></div><div class="actions" style="display:flex;justify-content:flex-end;gap:8px;margin-top:14px"><button class="btn" onclick="closeModal()">Cancel</button><button class="btn primary" onclick="saveProjectDescription()">Save description</button></div>');
 }
@@ -435,7 +435,7 @@ else{
  current=validPages.indexOf(location.hash.slice(1))>=0?location.hash.slice(1):'overview';
  var userParam=new URLSearchParams(location.search).get('user');
  if(userParam){document.getElementById('workspaceUser').textContent=userParam+' · Project Member'}
- const urlLanguage=new URLSearchParams(location.search).get('lang');let savedLanguage='id';try{savedLanguage=localStorage.getItem('also.language')||'id'}catch(e){}const preferredWorkspaceLanguage=urlLanguage||savedLanguage;
+ const urlLanguage=new URLSearchParams(location.search).get('lang');let savedLanguage='en';try{savedLanguage=localStorage.getItem('also.language')||'en'}catch(e){}const preferredWorkspaceLanguage=urlLanguage||savedLanguage;
  setWorkspaceLanguage(preferredWorkspaceLanguage);
  render();
 }
