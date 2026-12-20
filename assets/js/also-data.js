@@ -119,8 +119,9 @@ export async function inviteByEmail(u,project,email,role="member"){
   email=normEmail(email);
   if(!isEmail(email))throw new Error("That email address doesn't look right.");
   if(email===normEmail(u.email))throw new Error("That's your own email.");
-  await setDoc(doc(db,"projects",project.id,"invites",email),{email,role,projectId:project.id,projectName:project.name||"",
-    invitedBy:u.uid,invitedByName:displayName(u),createdAt:serverTimestamp()});
+  const result=await sendProjectInvitation({projectId:project.id,email,role});
+  if(!result.data?.ok||result.data.emailStatus!=="sent")throw new Error("The invitation email was not confirmed as sent.");
+  return result.data;
 }
 export function watchProjectInvites(pid,cb,onError){
   return onSnapshot(collection(db,"projects",pid,"invites"),s=>cb(s.docs.map(d=>d.data())),onError);
