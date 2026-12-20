@@ -6,11 +6,15 @@
 //   projects/{id}                         project; roles {uid: owner|admin|member|viewer}
 //   projects/{id}/invites/{email}         email invitation for someone who is not a contact yet
 import { app, displayName, useEmulator } from "./also-firebase.js";
+import { getFunctions, httpsCallable } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-functions.js";
 import { getFirestore, connectFirestoreEmulator, doc, collection, collectionGroup, query, where,
   getDoc, setDoc, updateDoc, deleteDoc, onSnapshot, writeBatch, arrayUnion, arrayRemove, deleteField,
   serverTimestamp } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-firestore.js";
 
 export const db=getFirestore(app);
+const functions=getFunctions(app,"asia-southeast2");
+const createProjectInvitation=httpsCallable(functions,"createProjectInvitation");
+const acceptProjectInvitation=httpsCallable(functions,"acceptProjectInvitation");
 if(useEmulator)connectFirestoreEmulator(db,"127.0.0.1",8085);
 
 export const ROLES=["owner","admin","member","viewer"];
@@ -119,8 +123,9 @@ export async function inviteByEmail(u,project,email,role="member"){
   email=normEmail(email);
   if(!isEmail(email))throw new Error("That email address doesn't look right.");
   if(email===normEmail(u.email))throw new Error("That's your own email.");
-  await setDoc(doc(db,"projects",project.id,"invites",email),{email,role,projectId:project.id,projectName:project.name||"",
-    invitedBy:u.uid,invitedByName:displayName(u),createdAt:serverTimestamp()});
+  const result=await createProjectInvitation({projectId:project.id,email,role});
+  if(!result.data?.invitationCreated)throw new Error("The invitation could not be created.");
+  if(!result.data?.emailSent)throw new Error("The invitation was saved, but the email could not be delivered. Please retry.");
 }
 export function watchProjectInvites(pid,cb,onError){
   return onSnapshot(collection(db,"projects",pid,"invites"),s=>cb(s.docs.map(d=>d.data())),onError);
@@ -132,11 +137,8 @@ export function watchMyInvites(u,cb,onError){
   return onSnapshot(query(collectionGroup(db,"invites"),where("email","==",normEmail(u.email))),s=>cb(s.docs.map(d=>d.data())),onError);
 }
 export async function acceptInvite(u,inv){
-  const b=writeBatch(db);
-  b.update(doc(db,"projects",inv.projectId),{[`roles.${u.uid}`]:inv.role,memberUids:arrayUnion(u.uid),
-    [`memberInfo.${u.uid}`]:me(u),updatedAt:serverTimestamp()});
-  b.delete(doc(db,"projects",inv.projectId,"invites",inv.email));
-  await b.commit();
+  if(normEmail(u?.email)!==normEmail(inv?.email))throw new Error("Sign in with the email address that received this invitation.");
+  await acceptProjectInvitation({projectId:inv.projectId});
 }
 export const declineInvite=inv=>deleteDoc(doc(db,"projects",inv.projectId,"invites",inv.email));
 
