@@ -375,7 +375,15 @@ with check (
 create policy "Project or organisation admins can update project members"
 on public.project_members for update to authenticated
 using (public.is_project_or_organisation_admin(project_id))
-with check (public.is_project_or_organisation_admin(project_id));
+with check (
+  public.is_project_or_organisation_admin(project_id)
+  and exists (
+    select 1
+    from public.projects p
+    join public.organisation_members om on om.organisation_id = p.organisation_id
+    where p.id = project_id and om.user_id = project_members.user_id
+  )
+);
 
 create policy "Project or organisation admins can remove project members"
 on public.project_members for delete to authenticated
@@ -395,7 +403,10 @@ with check (
 create policy "Authors can edit their own messages"
 on public.messages for update to authenticated
 using (sender_id = (select auth.uid()) and (public.is_project_member(project_id) or public.is_project_or_organisation_admin(project_id)))
-with check (sender_id = (select auth.uid()));
+with check (
+  sender_id = (select auth.uid())
+  and (public.is_project_member(project_id) or public.is_project_or_organisation_admin(project_id))
+);
 
 create policy "Project members can view message mentions"
 on public.message_mentions for select to authenticated
