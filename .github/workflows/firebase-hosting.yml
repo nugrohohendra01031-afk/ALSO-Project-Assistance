@@ -14,7 +14,7 @@ permissions:
   pull-requests: write
 
 concurrency:
-  group: firebase-hosting-${{ github.event_name == 'pull_request' && github.event.pull_request.number || 'live' }}
+  group: firebase-hosting-${{ github.event_name != 'pull_request' && 'live' || format('pr-{0}', github.event.pull_request.number) }}
   cancel-in-progress: false
 
 jobs:
@@ -36,5 +36,7 @@ jobs:
           firebaseServiceAccount: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
           projectId: also-project-assistance
           # live site for main; a preview channel for pull requests
-          channelId: ${{ github.event_name == 'pull_request' && '' || 'live' }}
+          # (an empty channelId makes the action create a preview channel; '' is falsy in
+          # GitHub expressions, so the live value must come first)
+          channelId: ${{ github.event_name != 'pull_request' && 'live' || '' }}
           expires: 7d
