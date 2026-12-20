@@ -394,15 +394,48 @@ document.querySelectorAll(".nav").forEach(b=>b.onclick=()=>page(b.dataset.page))
 // The login selector is the single source of truth. Do not override it with device locale.
 </script><style>.auth-legacy{display:none!important}#googleSignIn{display:flex;align-items:center;justify-content:center;gap:11px;font-weight:650}#googleSignIn:before{content:"G";font:800 18px Arial,sans-serif;color:#4285f4}#googleSignIn:disabled{opacity:.65;cursor:wait}</style>
 <script type="module">
+// Google sign-in through Supabase Auth.
+// Dashboard settings this needs (outside the code): see docs/GOOGLE_SIGN_IN_SETUP.md
 import { createClient } from "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm";
-const supabase=createClient("https://cvddqabxukdrstmddpte.supabase.co","sb_publishable_4a--vFrf1DnoLFP4svaR-w_YF8RJShl");
+const SUPABASE_URL="https://cvddqabxukdrstmddpte.supabase.co";
+const SUPABASE_PUBLISHABLE_KEY="sb_publishable_4a--vFrf1DnoLFP4svaR-w_YF8RJShl"; // public key, safe in browser code
+const $id=id=>document.getElementById(id);
+const googleLabel=()=>{try{return translations[currentLanguage].google||"Continue with Google"}catch(e){return "Continue with Google"}};
+function showAuthError(message){
+  console.error("[ALSO sign-in]",message);
+  const t=$id("toast");if(t){t.textContent=message;t.classList.remove("hide");clearTimeout(window.tt);window.tt=setTimeout(()=>t.classList.add("hide"),12000);}
+  const note=document.querySelector(".login-side .note");if(note){note.textContent="SIGN-IN FAILED: "+message;note.style.color="#ff9b9b";}
+}
+// Supabase and Google report failures by sending the browser back with ?error=... or #error=...
+// Read them before the client cleans the address bar, so the reason is shown instead of a silent return to the login page.
+const query=new URLSearchParams(location.search),fragment=new URLSearchParams(location.hash.replace(/^#/,""));
+const returnedError=query.get("error_description")||fragment.get("error_description")||query.get("error")||fragment.get("error");
+const supabase=createClient(SUPABASE_URL,SUPABASE_PUBLISHABLE_KEY,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true}});
 window.alsoSupabase=supabase;
-const googleButton=document.getElementById("googleSignIn");
-googleButton?.addEventListener("click",async()=>{googleButton.disabled=true;googleButton.textContent="Connecting to Google…";try{const {error}=await supabase.auth.signInWithOAuth({provider:"google",options:{redirectTo:window.location.origin}});if(error)throw error;}catch(error){console.error(error);const t=document.getElementById("toast");if(t){t.textContent=error.message||"Unable to start Google sign-in.";t.classList.remove("hide");}googleButton.disabled=false;googleButton.textContent="Continue with Google";}});
-const logoutButton=document.getElementById("logout");
-logoutButton?.addEventListener("click",async()=>{await supabase.auth.signOut();document.getElementById("app").classList.add("hide");document.getElementById("login").classList.remove("hide");});
-const {data:{session},error}=await supabase.auth.getSession();if(error)console.error(error);
+// Return to this exact page (keeps the sub-path on GitHub Pages, drops query and hash).
+// It must match an entry in Supabase > Authentication > URL Configuration > Redirect URLs,
+// otherwise Supabase sends the user to the Site URL instead.
+const returnUrl=()=>location.origin+location.pathname;
+const googleButton=$id("googleSignIn");
+googleButton?.addEventListener("click",async()=>{
+  if(location.protocol==="file:"){showAuthError("Google sign-in cannot return to a file opened from disk. Open the site from its web address (Netlify) or a local web server.");return;}
+  googleButton.disabled=true;googleButton.textContent="Connecting to Google\u2026";
+  try{
+    const {error}=await supabase.auth.signInWithOAuth({provider:"google",options:{redirectTo:returnUrl(),queryParams:{prompt:"select_account"}}});
+    if(error)throw error;
+  }catch(error){showAuthError(error.message||"Unable to start Google sign-in.");googleButton.disabled=false;googleButton.textContent=googleLabel();}
+});
+$id("logout")?.addEventListener("click",async()=>{await supabase.auth.signOut();$id("app").classList.add("hide");$id("login").classList.remove("hide");});
+const {data:{session},error:sessionError}=await supabase.auth.getSession();
+if(sessionError)showAuthError(sessionError.message);
+else if(returnedError)showAuthError(returnedError);
+// Remove auth leftovers from the address bar so a refresh does not replay them.
+const authKeys=["error","error_code","error_description","code","state"];
+if(authKeys.some(k=>query.has(k))||fragment.has("access_token")||fragment.has("error")){
+  authKeys.forEach(k=>query.delete(k));
+  history.replaceState(null,"",location.pathname+(query.toString()?"?"+query:""));
+}
 if(session?.user){const u=session.user;const n=u.user_metadata?.full_name||u.user_metadata?.name||u.email?.split("@")[0]||"Google user";if(typeof enter==="function")enter(n);}
-supabase.auth.onAuthStateChange((event,session)=>{if(event==="SIGNED_OUT"||!session){document.getElementById("app").classList.add("hide");document.getElementById("disclaimer").classList.add("hide");document.getElementById("login").classList.remove("hide");}});
+supabase.auth.onAuthStateChange((event,s)=>{if(event==="SIGNED_OUT"||!s){$id("app").classList.add("hide");$id("disclaimer").classList.add("hide");$id("login").classList.remove("hide");}});
 </script>
 </body></html>
