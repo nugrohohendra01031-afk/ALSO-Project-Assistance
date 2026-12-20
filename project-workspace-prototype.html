@@ -439,4 +439,11 @@ else{
  setWorkspaceLanguage(preferredWorkspaceLanguage);
  render();
 }
-</script></body></html>
+</script><script type="module">
+// Pages behind the login: send signed-out visitors to the login page, show who is signed in.
+import { requireUser, showSignedInUser } from "./assets/js/also-firebase.js";
+const user=await requireUser();
+if(user){const id=new URLSearchParams(location.search).get("lang")==="id";
+  showSignedInUser(user,{nameEl:document.querySelector("#workspaceUser"),avatarEl:document.querySelector(".topright .avatar"),afterEl:document.querySelector("#workspaceUser"),label:id?"Keluar":"Sign out"});}
+</script>
+</body></html>
