@@ -313,18 +313,21 @@ window.openCreateProject=()=>{
    <div class="field full"><span class="field-help">${t("Roles: Admin adds, invites and removes people. Member works in the project. Viewer can only read. You are the Owner.","Peran: Admin menambah, mengundang dan mengeluarkan orang. Member bekerja di proyek. Viewer hanya membaca. Anda Owner.")}</span></div>
    <div class="field full"><button class="btn primary" id="createProjectBtn" onclick="createProject()">${t("Create project","Buat proyek")}</button></div></div>`);
 };
-window.addPendingEmail=()=>{const el=$("#newInviteEmail"),email=D.normEmail(el.value),role=$("#newInviteRole").value;
+window.addPendingEmail=async()=>{const el=$("#newInviteEmail"),email=D.normEmail(el.value),role=$("#newInviteRole").value;
   if(!D.isEmail(email)){toast(t("That email address doesn't look right.","Alamat email tidak valid."));return}
   if(email===D.normEmail(user.email)){toast(t("You are already the Owner.","Anda sudah menjadi Owner."));return}
   const c=accepted().find(x=>D.normEmail(x.other.email)===email);
   if(c){const box=document.querySelector(`.pickContact[value="${c.other.uid}"]`);if(box){box.checked=true;box.closest(".person").querySelector(".pickRole").value=role}el.value="";toast(t(`${c.other.name} is a contact, ticked above.`,`${c.other.name} adalah kontak, sudah dicentang.`));return}
-  pendingEmails=pendingEmails.filter(x=>x.email!==email).concat([{email,role}]);el.value="";drawPending()};
+  const account=await D.findAccount(email).catch(()=>null);
+  pendingEmails=pendingEmails.filter(x=>x.email!==email).concat([{email,role,registered:!!account,name:account?.name||""}]);el.value="";drawPending();
+  if(account)toast(t(`${account.name||email} already has an ALSO account. A direct project invitation will be sent; no contact request is needed.`,`${account.name||email} sudah memiliki akun ALSO. Undangan proyek akan dikirim langsung tanpa permintaan kontak.`))
+};
 window.removePendingEmail=email=>{pendingEmails=pendingEmails.filter(x=>x.email!==email);drawPending()};
-function drawPending(){$("#pendingEmails").innerHTML=pendingEmails.map(x=>`<span class="chip">${esc(x.email)} · ${esc(roleLabel(x.role))}<button type="button" aria-label="Remove" onclick="removePendingEmail('${esc(x.email)}')">✕</button></span>`).join("")}
+function drawPending(){$("#pendingEmails").innerHTML=pendingEmails.map(x=>`<span class="chip">${esc(x.name||x.email)} · ${esc(roleLabel(x.role))} · ${x.registered?t("ALSO account","Akun ALSO"):t("Email invitation","Undangan email")}<button type="button" aria-label="Remove" onclick="removePendingEmail('${esc(x.email)}')">✕</button></span>`).join("")}
 window.createProject=async()=>{
   const name=$("#newProjectName").value.trim(),description=$("#newProjectDescription").value.trim(),choice=document.querySelector('input[name="newProjectTemplate"]:checked');
   if(!name){toast(t("Enter a project name.","Masukkan nama proyek."));return}
-  const typed=D.normEmail($("#newInviteEmail").value);if(typed&&D.isEmail(typed)&&!pendingEmails.some(x=>x.email===typed))addPendingEmail();
+  const typed=D.normEmail($("#newInviteEmail").value);if(typed&&D.isEmail(typed)&&!pendingEmails.some(x=>x.email===typed))await addPendingEmail();
   const picked=$$(".pickContact:checked").map(b=>{const c=accepted().find(x=>x.other.uid===b.value);return {...c.other,role:document.querySelector(`.pickRole[data-uid="${b.value}"]`).value}});
   const btn=$("#createProjectBtn");btn.disabled=true;btn.textContent=t("Creating…","Membuat…");
   try{
@@ -349,7 +352,7 @@ translateStatic();
 user=await requireUser();
 if(user){
   showSignedInUser(user,{nameEl:$(".topright .tiny"),avatarEl:$(".topright .avatar"),afterEl:$(".topright .tiny"),label:t("Sign out","Keluar")});
-  D.ensureProfile(user).catch(e=>console.warn("ALSO: account card not saved",e));
+  try{await D.ensureProfile(user)}catch(e){console.error("ALSO: account profile synchronisation failed",e);toast(t("Your ALSO account profile could not be synchronised. Account discovery may be unavailable until this is resolved.","Profil akun ALSO gagal disinkronkan. Pencarian akun mungkin belum tersedia."))}
   const fail=e=>{console.error("ALSO database:",e);projectError=D.errorText(e)+" "+t("If this keeps happening, the shared database may not be set up yet.","Jika terus terjadi, database bersama mungkin belum disiapkan.");render()};
   D.watchMyProjects(user,list=>{projects=list;projectError="";render()},fail);
   D.watchContacts(user,list=>{contacts=list;render()},e=>console.error("ALSO contacts:",e));

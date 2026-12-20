@@ -504,7 +504,7 @@ if(user){
   const roleOptions=(sel,roles=D.INVITE_ROLES)=>roles.map(r=>`<option value="${r}" ${r===sel?"selected":""}>${roleLabel(r)}</option>`).join("");
   const lang=new URLSearchParams(location.search).get("lang")==="id";
   showSignedInUser(user,{nameEl:$("#workspaceUser"),avatarEl:$(".topright .avatar"),afterEl:$("#workspaceUser"),label:lang?"Keluar":"Sign out"});
-  D.ensureProfile(user).catch(()=>{});
+  try{await D.ensureProfile(user)}catch(e){console.error("ALSO: account profile synchronisation failed",e);}
 
   const projectId=new URLSearchParams(location.search).get("project")||"";
   let project=null,invites=[],contacts=[],started=false;
@@ -552,16 +552,18 @@ if(user){
         <div class="field full"><label>${t("INVITE BY EMAIL","UNDANG LEWAT EMAIL")}</label><div class="inline-form"><input id="addInviteEmail" type="email" placeholder="name@example.com" onkeydown="if(event.key==='Enter'){event.preventDefault();alsoMembers.addEmail()}"><select id="addInviteRole">${roleOptions("member")}</select><button type="button" class="btn" onclick="alsoMembers.addEmail()">${t("Add","Tambah")}</button></div><div class="chips" id="addEmails"></div><span class="field-help">${t("They join when they sign in to ALSO with that email and accept.","Mereka bergabung saat masuk ke ALSO dengan email itu dan menerima.")}</span></div>
         <div class="field full"><button class="btn primary" id="addPeopleBtn" onclick="alsoMembers.submitAdd()">${t("Add to project","Tambahkan ke proyek")}</button></div></div>`);
     },
-    addEmail(){const el=$("#addInviteEmail"),email=D.normEmail(el.value),role=$("#addInviteRole").value;
+    async addEmail(){const el=$("#addInviteEmail"),email=D.normEmail(el.value),role=$("#addInviteRole").value;
       if(!D.isEmail(email)){toast(t("That email address doesn't look right.","Alamat email tidak valid."));return}
-      if(members().some(m=>D.normEmail(m.email)===email)){toast(t("That person is already in the project.","Orang itu sudah ada di proyek."));return}
+      if(members().some(m=>D.normEmail(m.email)===email)){toast(t("That person is already in the project.","Orang itu sudah ada di proyek ini."));return}
       const c=contacts.find(x=>x.status==="accepted"&&D.normEmail(x.other.email)===email),box=c&&document.querySelector(`.pickContact[value="${c.other.uid}"]`);
       if(box){box.checked=true;box.closest(".person").querySelector(".pickRole").value=role;el.value="";toast(t("That's a contact, ticked above.","Itu kontak, sudah dicentang."));return}
-      window.__alsoEmails=window.__alsoEmails.filter(x=>x.email!==email).concat([{email,role}]);el.value="";this.drawEmails()},
+      const account=await D.findAccount(email).catch(()=>null);
+      window.__alsoEmails=window.__alsoEmails.filter(x=>x.email!==email).concat([{email,role,registered:!!account,name:account?.name||""}]);el.value="";this.drawEmails();
+      if(account)toast(t(`${account.name||email} already has an ALSO account. A direct project invitation will be sent; no contact request is needed.`,`${account.name||email} sudah memiliki akun ALSO. Undangan proyek akan dikirim langsung tanpa permintaan kontak.`))},
     dropEmail(email){window.__alsoEmails=window.__alsoEmails.filter(x=>x.email!==email);this.drawEmails()},
-    drawEmails(){$("#addEmails").innerHTML=window.__alsoEmails.map(x=>`<span class="chip">${esc(x.email)} · ${esc(roleLabel(x.role))}<button type="button" aria-label="Remove" onclick="alsoMembers.dropEmail('${esc(x.email)}')">✕</button></span>`).join("")},
+    drawEmails(){$("#addEmails").innerHTML=window.__alsoEmails.map(x=>`<span class="chip">${esc(x.name||x.email)} · ${esc(roleLabel(x.role))} · ${x.registered?t("ALSO account","Akun ALSO"):t("Email invitation","Undangan email")}<button type="button" aria-label="Remove" onclick="alsoMembers.dropEmail('${esc(x.email)}')">✕</button></span>`).join("")},
     async submitAdd(){
-      const typed=D.normEmail($("#addInviteEmail").value);if(typed)this.addEmail();
+      const typed=D.normEmail($("#addInviteEmail").value);if(typed)await this.addEmail();
       const picked=$$(".pickContact:checked").map(b=>{const c=contacts.find(x=>x.other.uid===b.value);return {...c.other,role:document.querySelector(`.pickRole[data-uid="${b.value}"]`).value}});
       const emails=window.__alsoEmails||[];
       if(!picked.length&&!emails.length){toast(t("Tick a contact or add an email first.","Centang kontak atau tambahkan email dulu."));return}
