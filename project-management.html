@@ -127,35 +127,73 @@
 @media(max-width:680px){.portfolio-shell{display:block}.portfolio-side{display:none}.portfolio-top{height:56px;padding:0 14px}.portfolio-wrap{padding:17px 13px}.portfolio-hero{padding:18px}.portfolio-hero h1{font-size:22px}.portfolio-grid,.template-grid{grid-template-columns:1fr}.project-card p{min-height:0}}
 </style></head><body>
 <div class="portfolio-shell">
-<aside class="portfolio-side"><div class="brand"><div class="word">ALSO</div><div><b>PROJECTS</b><small>PROJECT MANAGEMENT</small></div></div><div class="navlabel">PORTFOLIO</div><nav class="nav"><button class="active"><span class="ico">▦</span>All Projects</button><button type="button" onclick="openCreateProject()"><span class="ico">＋</span>Create Project</button></nav><div class="sidefoot">ALSO Projects<br>Project management environment<br><span style="color:#28c993">● Preview environment</span></div></aside>
-<main class="portfolio-main"><header class="portfolio-top"><div class="crumb">ALSO Projects <span style="color:var(--c)"> / Project Management</span></div><div class="topright"><span class="avatar">PA</span><span class="tiny">Project Admin · Project Admin</span></div></header>
+<aside class="portfolio-side"><div class="brand"><div class="word">ALSO</div><div><b>PROJECTS</b><small>PROJECT MANAGEMENT</small></div></div><div class="navlabel">PORTFOLIO</div><nav class="nav"><button class="active"><span class="ico">▦</span>All Projects</button><button type="button" onclick="openCreateProject()"><span class="ico">＋</span>Create Project</button></nav><div class="sidefoot">ALSO Projects<br>Project management environment<br><span style="color:#28c993">● Connected workspace</span></div></aside>
+<main class="portfolio-main"><header class="portfolio-top"><div class="crumb">ALSO Projects <span style="color:var(--c)"> / Project Management</span></div><div class="topright"><span class="avatar">PA</span><span class="tiny" id="signedInLabel">Signed in</span><button class="btn" id="signOutButton" type="button">Sign out</button></div></header>
 <div class="portfolio-wrap"><section class="portfolio-hero"><span class="eyebrow">ALSO PROJECTS · PORTFOLIO</span><h1>Your projects</h1><p>Manage your projects in one place. Create a project, choose its industry template, or open an existing project to enter its dedicated workspace.</p><button class="btn primary" style="margin-top:8px" onclick="openCreateProject()">＋ Create new project</button></section>
-<div class="sectiontop"><h2>Projects you can access</h2><span class="tiny muted" id="projectCount"></span></div><div class="portfolio-grid" id="projectGrid"></div><p class="tiny muted" style="margin-top:16px">Preview note: project records are saved in this browser only. Multi-user access, invitations and server persistence are not connected yet.</p></div></main></div>
+<div class="sectiontop"><h2>Projects you can access</h2><span class="tiny muted" id="projectCount"></span></div><div class="portfolio-grid" id="projectGrid"></div><p class="tiny muted" style="margin-top:16px">Project records are stored in the ALSO database and are visible according to your organisation and project permissions.</p></div></main></div>
 <div class="toast" id="toast"></div><div class="modal" id="modal"><div class="modalbox"><div class="sectiontop"><h2 id="modalTitle">Create project</h2><button class="btn" onclick="closeModal()">✕</button></div><div id="modalContent"></div></div></div>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.1"></script><script src="assets/js/also-supabase.js"></script>
 <script>
-var seedProjects=[{id:'DEMO-001',name:'Project Alpha',template:'Construction & Engineering',location:'Demo Location',description:'Sample construction and engineering project.',status:'In progress',activity:{messages:34,messagesToday:28,unreadMessages:12,unreadMentions:4,lastActivity:'5 minutes ago',openTasks:12,overdueTasks:3,pendingReviews:4}},{id:'DEMO-002',name:'Product Development',template:'Software Development',location:'Remote team',description:'Sample software development project.',status:'Planning',activity:{messages:18,messagesToday:11,unreadMessages:3,unreadMentions:1,lastActivity:'18 minutes ago',openTasks:8,overdueTasks:1,pendingReviews:2}}];
-function loadProjects(){try{var saved=localStorage.getItem('also.projects.v1');return saved?JSON.parse(saved):seedProjects.map(function(p){return JSON.parse(JSON.stringify(p))})}catch(e){return seedProjects.map(function(p){return JSON.parse(JSON.stringify(p))})}}
-var projects=loadProjects();var uiLanguage=new URLSearchParams(location.search).get('lang')||'id';document.documentElement.lang=uiLanguage;var isID=uiLanguage==='id';
-function persistProjects(){localStorage.setItem('also.projects.v1',JSON.stringify(projects))}
+var uiLanguage=new URLSearchParams(location.search).get('lang')||'en';
+document.documentElement.lang=uiLanguage;
+var isID=uiLanguage==='id', currentUser=null, workspace=null, projects=[];
 function esc(v){return String(v==null?'':v).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})}
+function toast(message){var el=document.getElementById('toast');el.textContent=message;el.style.display='block';clearTimeout(window.alsoToastTimer);window.alsoToastTimer=setTimeout(function(){el.style.display='none'},3200)}
 function renderProjects(){
- document.querySelector('.crumb').innerHTML=isID?'ALSO Projects <span style="color:var(--c)"> / Manajemen Proyek</span>':'ALSO Projects <span style="color:var(--c)"> / Project Management</span>';
+ document.querySelector('.crumb').innerHTML='ALSO Projects <span style="color:var(--c)"> / '+(isID?'Manajemen Proyek':'Project Management')+'</span>';
  document.querySelector('.portfolio-hero h1').textContent=isID?'Proyek Anda':'Your projects';
- document.querySelector('.portfolio-hero p').textContent=isID?'Kelola proyek dalam satu tempat. Buat proyek, pilih templat bidang, atau buka proyek yang sudah ada.':'Manage your projects in one place. Create a project, choose its industry template, or open an existing project.';
+ document.querySelector('.portfolio-hero p').textContent=isID?'Kelola proyek dalam satu tempat. Buat proyek atau buka ruang kerja proyek yang sudah ada.':'Manage your projects in one place. Create a project or open an existing project workspace.';
  document.querySelector('.portfolio-hero .btn').textContent=isID?'＋ Buat proyek baru':'＋ Create new project';
  document.querySelector('.sectiontop h2').textContent=isID?'Proyek yang dapat Anda akses':'Projects you can access';
  document.getElementById('projectCount').textContent=projects.length+(isID?' proyek':' projects');
- document.querySelector('.portfolio-wrap>p').textContent=isID?'Catatan pratinjau: data proyek tersimpan hanya di peramban ini. Akses multi-pengguna, undangan, dan penyimpanan server belum tersedia.':'Preview note: project records are saved in this browser only. Multi-user access, invitations and server persistence are not connected yet.';
- document.getElementById('projectGrid').innerHTML=projects.map(function(p){
-  var a=p.activity||{},templates={'Construction & Engineering':'Konstruksi & Rekayasa','Software Development':'Pengembangan Perangkat Lunak','Business & Corporate':'Bisnis & Korporat','Research & Development':'Riset & Pengembangan','Events & Organisation':'Acara & Organisasi','Custom Project':'Proyek Kustom'},statuses={'In progress':'Berjalan','Planning':'Perencanaan','New':'Baru'};
-  return '<article class="project-card"><div class="row"><span class="badge blue">'+esc(isID?(templates[p.template]||p.template):p.template)+'</span><span class="badge">'+esc(isID?(statuses[p.status]||p.status||'Aktif'):(p.status||'Active'))+'</span></div><h3>'+esc(p.name)+'</h3><p>'+esc(p.description)+'</p><div class="project-meta"><span>'+esc(p.id)+'</span><span>· '+esc(p.location||(isID?'Belum ditentukan':'Not specified'))+'</span></div><div class="project-priority"><span class="project-unread">● '+Number(a.unreadMessages||0)+(isID?' belum dibaca':' unread')+'</span><span class="project-unread mention-bubble">@ '+Number(a.unreadMentions||0)+(isID?' sebutan':' mentions')+'</span></div><button class="btn primary" onclick="openProject(\''+esc(p.id)+'\')">'+(isID?'Buka proyek →':'Open project →')+'</button></article>';
- }).join('');
+ document.getElementById('projectGrid').innerHTML=projects.length?projects.map(function(p){
+  var status=p.status||'New', statusClass=status==='In progress'?'':status==='Completed'?'':'blue';
+  return '<article class="project-card"><div class="row"><span class="badge '+statusClass+'">'+esc(status)+'</span><span class="tiny muted">'+esc(p.industry_template||'Custom Project')+'</span></div><h3>'+esc(p.name)+'</h3><p>'+esc(p.description||'No project description has been added.')+'</p><div class="project-meta"><span>⌖ '+esc(p.location||'Location not set')+'</span><span>Progress '+Number(p.progress||0)+'%</span></div><button class="btn primary" onclick="openProject(\''+esc(p.id)+'\')">'+(isID?'Buka proyek →':'Open project →')+'</button></article>';
+ }).join(''):'<div class="card" style="grid-column:1/-1"><h3>'+(isID?'Belum ada proyek':'No projects yet')+'</h3><p class="muted">'+(isID?'Buat proyek pertama Anda untuk memulai.':'Create your first project to get started.')+'</p></div>';
 }
-function openProject(id){if(!projects.some(function(p){return p.id===id}))return;persistProjects();location.replace('project-workspace-prototype.html?project='+encodeURIComponent(id)+'&lang='+uiLanguage+'#overview')}
-function openCreateProject(){var id=isID,templates=[['Construction & Engineering',id?'WBS, BOQ, gambar, laporan lapangan, dan tinjauan teknis.':'WBS, BOQ, drawings, site reports and technical reviews.'],['Software Development',id?'Backlog, sprint, isu, dan rilis.':'Backlog, sprints, issues and releases.'],['Business & Corporate',id?'Sasaran, inisiatif, tonggak, dan hasil kerja.':'Objectives, initiatives, milestones and deliverables.'],['Research & Development',id?'Eksperimen, hipotesis, dan hasil riset.':'Experiments, hypotheses and research outputs.'],['Events & Organisation',id?'Perencanaan, kegiatan, peserta, dan logistik.':'Planning, activities, participants and logistics.'],['Custom Project',id?'Mulai dengan manajemen proyek umum dan sesuaikan sendiri.':'Start with universal project management and configure it yourself.']];var names=id?['Konstruksi & Rekayasa','Pengembangan Perangkat Lunak','Bisnis & Korporat','Riset & Pengembangan','Acara & Organisasi','Proyek Kustom']:templates.map(function(t){return t[0]});var content='<div class="reportform"><div class="field full"><label>'+(id?'NAMA PROYEK':'PROJECT NAME')+'</label><input id="newProjectName" placeholder="'+(id?'contoh: Proyek Gedung Perkantoran':'e.g. Office Building Project')+'"></div><div class="field full"><label>'+(id?'DESKRIPSI':'DESCRIPTION')+'</label><textarea id="newProjectDescription" placeholder="'+(id?'Apa tujuan proyek ini?':'What is this project about?')+'"></textarea></div><div class="field full"><label>'+(id?'TEMPLAT PROYEK':'PROJECT TEMPLATE')+'</label><div class="template-grid">'+templates.map(function(t,i){return '<label class="template-option"><input type="radio" name="newProjectTemplate" value="'+t[0]+'" '+(i===5?'checked':'')+'><b>'+names[i]+'</b><small>'+t[1]+'</small></label>'}).join('')+'</div></div><div class="field full"><button class="btn primary" onclick="createProject()">'+(id?'Buat proyek':'Create project')+'</button></div></div>';openModal(id?'Buat proyek baru':'Create new project',content)}
-function createProject(){var name=document.getElementById('newProjectName').value.trim(),description=document.getElementById('newProjectDescription').value.trim(),choice=document.querySelector('input[name="newProjectTemplate"]:checked');if(!name){toast(isID?'Masukkan nama proyek.':'Enter a project name.');return}var p={id:'PRJ-'+String(Date.now()).slice(-6),name:name,template:choice?choice.value:'Custom Project',location:'Not specified',description:description||'New project.',status:'New',progress:0,activity:{unreadMessages:0,unreadMentions:0}};projects.push(p);persistProjects();closeModal();openProject(p.id)}
+function openProject(id){
+ if(!projects.some(function(p){return p.id===id}))return;
+ location.href='project-workspace-prototype.html?project='+encodeURIComponent(id)+'&lang='+encodeURIComponent(uiLanguage)+'#connect';
+}
+function openCreateProject(){
+ var id=isID,templates=[
+ ['Construction & Engineering',id?'WBS, BOQ, gambar, laporan lapangan, dan tinjauan teknis.':'WBS, BOQ, drawings, site reports and technical reviews.'],
+ ['Software Development',id?'Backlog, sprint, isu, dan rilis.':'Backlogs, sprints, issues and releases.'],
+ ['Business & Corporate',id?'Sasaran, inisiatif, tonggak, dan hasil kerja.':'Objectives, initiatives, milestones and deliverables.'],
+ ['Research & Development',id?'Eksperimen, hipotesis, dan hasil riset.':'Experiments, hypotheses and research outputs.'],
+ ['Events & Organisation',id?'Perencanaan, kegiatan, peserta, dan logistik.':'Planning, activities, participants and logistics.'],
+ ['Custom Project',id?'Mulai dengan manajemen proyek umum.':'Start with a general project workspace.']
+ ];
+ var names=id?['Konstruksi & Rekayasa','Pengembangan Perangkat Lunak','Bisnis & Korporat','Riset & Pengembangan','Acara & Organisasi','Proyek Kustom']:templates.map(function(t){return t[0]});
+ var content='<div class="reportform"><div class="field full"><label>'+(id?'NAMA PROYEK':'PROJECT NAME')+'</label><input id="newProjectName" maxlength="200" placeholder="'+(id?'contoh: Proyek Gedung Perkantoran':'e.g. Office Building Project')+'"></div><div class="field full"><label>'+(id?'DESKRIPSI':'DESCRIPTION')+'</label><textarea id="newProjectDescription" maxlength="2000" placeholder="'+(id?'Apa tujuan proyek ini?':'What is this project about?')+'"></textarea></div><div class="field full"><label>'+(id?'TEMPLAT PROYEK':'PROJECT TEMPLATE')+'</label><div class="template-grid">'+templates.map(function(t,i){return '<label class="template-option"><input type="radio" name="newProjectTemplate" value="'+esc(t[0])+'" '+(i===0?'checked':'')+'><b>'+esc(names[i])+'</b><small>'+esc(t[1])+'</small></label>'}).join('')+'</div></div><div class="field full"><button class="btn primary" id="createProjectSubmit" onclick="createProject()">'+(id?'Buat proyek':'Create project')+'</button></div></div>';
+ openModal(id?'Buat proyek baru':'Create new project',content);
+}
+async function createProject(){
+ var name=document.getElementById('newProjectName').value.trim(),description=document.getElementById('newProjectDescription').value.trim(),choice=document.querySelector('input[name="newProjectTemplate"]:checked');
+ if(!name){toast(isID?'Masukkan nama proyek.':'Enter a project name.');return}
+ var button=document.getElementById('createProjectSubmit');button.disabled=true;button.textContent=isID?'MEMBUAT...':'CREATING...';
+ try{
+  var created=await alsoData.createProject(workspace.organisation.id,currentUser.id,{name:name,description:description,template:choice?choice.value:'Custom Project'});
+  projects.unshift(created);renderProjects();closeModal();toast(isID?'Proyek berhasil dibuat.':'Project created successfully.');openProject(created.id);
+ }catch(error){toast(error.message||'Could not create the project.');button.disabled=false;button.textContent=isID?'Buat proyek':'Create project'}
+}
 function openModal(title,content){document.getElementById('modalTitle').textContent=title;document.getElementById('modalContent').innerHTML=content;document.getElementById('modal').classList.add('show')}
 function closeModal(){document.getElementById('modal').classList.remove('show')}
-function toast(message){var el=document.getElementById('toast');el.textContent=message;el.style.display='block';setTimeout(function(){el.style.display='none'},2600)}
-document.querySelector('.navlabel').textContent=isID?'PORTOFOLIO':'PORTFOLIO';document.querySelector('.portfolio-side .nav button.active').lastChild.textContent=isID?'Semua Proyek':'All Projects';document.querySelector('.portfolio-side .nav button:not(.active)').lastChild.textContent=isID?'Buat Proyek':'Create Project';document.querySelector('.tiny').textContent=isID?'Project Admin · Admin Proyek':'Project Admin · Project Admin';renderProjects();
+async function signOut(){await alsoSupabase.auth.signOut();location.replace('index.html')}
+document.getElementById('signOutButton').addEventListener('click',signOut);
+async function initialisePortfolio(){
+ try{
+  currentUser=await alsoData.requireUser();if(!currentUser)return;
+  workspace=await alsoData.ensureWorkspace(currentUser);
+  projects=await alsoData.listProjects(workspace.organisation.id);
+  var label=currentUser.user_metadata&&currentUser.user_metadata.full_name||currentUser.email||'Member';
+  document.getElementById('signedInLabel').textContent=label;
+  document.querySelector('.portfolio-side .navlabel').textContent='PORTFOLIO';
+  document.querySelector('.portfolio-side .nav button.active').lastChild.textContent=isID?'Semua Proyek':'All Projects';
+  document.querySelector('.portfolio-side .nav button:not(.active)').lastChild.textContent=isID?'Buat Proyek':'Create Project';
+  document.querySelector('.tiny.muted').textContent=projects.length+(isID?' proyek tersedia':' projects available');
+  renderProjects();
+ }catch(error){toast(error.message||'Could not initialise your ALSO workspace.');document.getElementById('projectGrid').innerHTML='<div class="card" style="grid-column:1/-1"><h3>Workspace could not be loaded</h3><p class="muted">'+esc(error.message||'Please refresh and try again.')+'</p></div>'}
+}
+initialisePortfolio();
 </script></body></html>
