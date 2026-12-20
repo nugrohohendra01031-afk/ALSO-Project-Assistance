@@ -30,6 +30,17 @@ jobs:
             echo "::error::The repository secret FIREBASE_SERVICE_ACCOUNT is missing. See docs/DEPLOY.md."
             exit 1
           fi
+      # Database access rules and indexes (firestore.rules, firestore.indexes.json).
+      # Pull requests only check that they compile; they are published to the real database on main.
+      - name: Database rules (check on pull requests, publish on main)
+        env:
+          FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+          DRY_RUN: ${{ github.event_name == 'pull_request' && '--dry-run' || '' }}
+        run: |
+          trap 'rm -f "$RUNNER_TEMP/sa.json"' EXIT
+          printf '%s' "$FIREBASE_SERVICE_ACCOUNT" > "$RUNNER_TEMP/sa.json"
+          export GOOGLE_APPLICATION_CREDENTIALS="$RUNNER_TEMP/sa.json"
+          npx --yes firebase-tools@13 deploy --only firestore --project also-project-assistance --non-interactive $DRY_RUN
       - uses: FirebaseExtended/action-hosting-deploy@v0
         with:
           repoToken: ${{ secrets.GITHUB_TOKEN }}

@@ -20,6 +20,6 @@ GitHub is the source-control and collaboration system. No other host is used.
 
 ## Application status
 
-The current application is a front-end prototype. Sign-in runs on Firebase Authentication. Shared persistence, live messaging, server-side file storage, and meeting integrations are not yet connected to production services.
+Sign-in runs on Firebase Authentication. Projects, contacts, project members (Owner, Admin, Member, Viewer) and email invitations are stored in Cloud Firestore (`firestore.rules`, `assets/js/also-data.js`). Chat, documents, schedules and reports inside a project are still prototype screens with sample data; live messaging, file storage and meeting integrations are not connected yet.
 
 The source engineering platform remains in a separate private repository. Only selected web application files are maintained here.

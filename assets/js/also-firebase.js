@@ -1,7 +1,7 @@
 // ALSO Project Assistant: shared Firebase Authentication setup for every page.
 import { initializeApp } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-app.js";
 import { initializeAuth, indexedDBLocalPersistence, browserLocalPersistence, browserSessionPersistence,
-  browserPopupRedirectResolver, setPersistence, signOut } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-auth.js";
+  browserPopupRedirectResolver, setPersistence, signOut, connectAuthEmulator } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-auth.js";
 
 // Google and Microsoft sign-in return to "<authDomain>/__/auth/handler" in the SAME tab.
 // On Firebase Hosting that handler exists on the site's own address, so the sign-in stays
@@ -27,6 +27,13 @@ const persistenceFor=remember=>remember?[indexedDBLocalPersistence,browserLocalP
 
 export const app=initializeApp(firebaseConfig);
 export const auth=initializeAuth(app,{persistence:persistenceFor(rememberChoice()),popupRedirectResolver:browserPopupRedirectResolver});
+
+// Local testing only: on localhost, "?emulator" uses the Firebase emulators instead of the real project.
+export const useEmulator=(()=>{try{
+  if(!/^(localhost|127\.0\.0\.1)$/.test(location.hostname))return false;
+  if(new URLSearchParams(location.search).has("emulator"))sessionStorage.setItem("also.emulator","1");
+  return sessionStorage.getItem("also.emulator")==="1";}catch(e){return false}})();
+if(useEmulator)connectAuthEmulator(auth,"http://127.0.0.1:9099",{disableWarnings:true});
 
 export async function setRememberChoice(remember){
   try{localStorage.setItem(REMEMBER_KEY,remember?"1":"0")}catch(e){}

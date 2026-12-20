@@ -125,45 +125,232 @@
 <style>
 .portfolio-shell{min-height:100vh;display:grid;grid-template-columns:238px minmax(0,1fr)}.portfolio-side{background:#09141e;border-right:1px solid var(--line);padding:20px 14px;display:flex;flex-direction:column}.portfolio-main{min-width:0}.portfolio-top{height:66px;border-bottom:1px solid var(--line);display:flex;align-items:center;justify-content:space-between;padding:0 26px}.portfolio-wrap{padding:26px 28px;max-width:1450px;margin:auto}.portfolio-hero{padding:25px;border:1px solid var(--line);border-radius:13px;background:linear-gradient(120deg,#0b1925,#0b1721 65%,#0b2230);margin-bottom:22px}.portfolio-hero h1{font-size:26px;margin:8px 0}.portfolio-hero p{color:var(--m);line-height:1.6;max-width:680px}.portfolio-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}.project-card{background:var(--s);border:1px solid var(--line);border-radius:11px;padding:17px;min-width:0}.project-card h3{margin:12px 0 5px;font-size:17px}.project-card p{color:var(--m);font-size:12px;line-height:1.55;min-height:36px}.project-card .project-meta{display:flex;gap:9px;flex-wrap:wrap;color:var(--m);font-size:10px;margin:12px 0}.project-card .btn{width:100%}.template-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px;margin:10px 0}.template-option{display:block;border:1px solid var(--line);border-radius:9px;padding:12px;background:var(--s);cursor:pointer}.template-option:has(input:checked){border-color:var(--c);background:#0d2634}.template-option input{accent-color:var(--c);margin-right:7px}.template-option small{display:block;color:var(--m);font-size:10px;line-height:1.5;margin:6px 0 0 22px}.project-priority{display:flex;gap:8px;min-height:28px;margin:9px 0 12px}.project-unread{display:inline-flex;align-items:center;gap:6px;padding:5px 8px;border:1px solid #71383f;border-radius:7px;background:#321d24;color:#ffd5d6;font-size:10px}.mention-bubble{border-color:#5a477c;background:#261f37;color:#e2d5ff}.eyebrow{font-size:10px;color:var(--c);letter-spacing:1.4px;font-weight:800}.portfolio-side .navlabel{margin-top:28px}.portfolio-side .sidefoot{margin-top:auto;border-top:1px solid var(--line);padding:14px 8px 0;color:var(--m);font-size:11px;line-height:1.6}
 @media(max-width:680px){.portfolio-shell{display:block}.portfolio-side{display:none}.portfolio-top{height:56px;padding:0 14px}.portfolio-wrap{padding:17px 13px}.portfolio-hero{padding:18px}.portfolio-hero h1{font-size:22px}.portfolio-grid,.template-grid{grid-template-columns:1fr}.project-card p{min-height:0}}
-</style></head><body>
+<style>
+/* CONTACTS, INVITATIONS AND MEMBERS */
+[hidden]{display:none!important}
+.pill{display:inline-flex;align-items:center;justify-content:center;min-width:18px;height:18px;padding:0 6px;border-radius:9px;background:#0879f9;color:#fff;font-size:10px;font-weight:800;line-height:1}
+.nav .count.pill{margin-left:auto;color:#fff}
+.view-tabs{margin-top:-4px}
+.people-card{background:var(--s);border:1px solid var(--line);border-radius:11px;padding:15px;margin-bottom:14px;min-width:0}
+.people-card h2{font-size:16px;margin:0 0 4px}
+.people-card>p.lead{color:var(--m);font-size:12px;line-height:1.55;margin:0 0 12px}
+.person{display:flex;align-items:center;gap:11px;padding:10px 0;border-top:1px solid #1b2a35;min-width:0}
+.person:first-of-type{border-top:0}
+.person .avatar{flex:0 0 auto}
+.person .who{flex:1;min-width:0}
+.person .who b{display:block;font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.person .who small{display:block;color:var(--m);font-size:11px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.person .acts{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end;align-items:center}
+.person select{background:#07121c;border:1px solid #2a3c4b;border-radius:7px;padding:7px;color:var(--t);font-size:12px}
+.btn.danger{border-color:#71383f;background:#2a1519;color:#ffc9cb}
+.btn.small{padding:6px 10px;font-size:11px}
+.inline-form{display:flex;gap:8px;flex-wrap:wrap;align-items:stretch}
+.inline-form input{flex:1 1 220px;min-width:0;background:#07121c;border:1px solid #2a3c4b;border-radius:7px;padding:10px;color:var(--t);outline:none}
+.inline-form input:focus{border-color:var(--c)}
+.inline-form select{background:#07121c;border:1px solid #2a3c4b;border-radius:7px;padding:9px;color:var(--t)}
+.notice{border:1px solid #1d4a63;background:#0c2232;border-radius:9px;padding:11px 12px;font-size:12px;line-height:1.55;margin-top:10px}
+.notice.warn{border-color:#6a5130;background:#2a2114;color:#f3d6a8}
+.notice code{background:#07121c;padding:2px 6px;border-radius:5px;word-break:break-all}
+.invite-card{border:1px solid #1f5470;background:linear-gradient(120deg,#0c2232,#0b1721);border-radius:11px;padding:14px;margin-bottom:10px;display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.invite-card .who{flex:1 1 240px;min-width:0}
+.invite-card b{font-size:14px}
+.invite-card small{display:block;color:var(--m);margin-top:3px}
+.pick-list{max-height:230px;overflow:auto;border:1px solid var(--line);border-radius:9px;padding:2px 10px;background:#08131c}
+.pick-list .person{padding:8px 0}
+.pick-list input[type=checkbox]{accent-color:var(--c);width:17px;height:17px;flex:0 0 auto}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.chip{display:inline-flex;align-items:center;gap:6px;border:1px solid #275068;background:#0d2634;border-radius:16px;padding:5px 6px 5px 10px;font-size:11px}
+.chip button{border:0;background:#1a3a4d;border-radius:50%;width:18px;height:18px;line-height:1;padding:0;font-size:11px}
+.role-badge{display:inline-flex;padding:3px 8px;border-radius:20px;font-size:10px;background:#102b47;color:#79baff;white-space:nowrap}
+.role-badge.owner{background:#2c2410;color:#f0c46a}.role-badge.admin{background:#11303a;color:#5fd6e8}.role-badge.viewer{background:#1b2630;color:#a9b7c2}
+.field-help{color:var(--m);font-size:11px;line-height:1.5}
+@media(max-width:680px){.person{flex-wrap:wrap}.person .acts{width:100%;justify-content:flex-start;padding-left:42px}}
+</style>
+</head><body>
 <div class="portfolio-shell">
-<aside class="portfolio-side"><div class="brand"><div class="word">ALSO</div><div class="brand-divider"></div><div class="brand-name">Project<br>Assistant</div></div><div class="navlabel">PORTFOLIO</div><nav class="nav"><button class="active"><span class="ico">▦</span>All Projects</button><button type="button" onclick="openCreateProject()"><span class="ico">＋</span>Create Project</button></nav><div class="sidefoot">ALSO Project Assistant<br><span style="color:#28c993">● Preview environment</span></div></aside>
-<main class="portfolio-main"><header class="portfolio-top"><div class="crumb">ALSO Project Assistant <span style="color:var(--c)"> / Projects</span></div><div class="topright"><span class="avatar">PA</span><span class="tiny">Project Admin · Project Admin</span></div></header>
-<div class="portfolio-wrap"><section class="portfolio-hero"><span class="eyebrow">ALL PROJECTS</span><h1>Your projects</h1><p>Manage your projects in one place. Create a project, choose its industry template, or open an existing project to enter its dedicated workspace.</p><button class="btn primary" style="margin-top:8px" onclick="openCreateProject()">＋ Create new project</button></section>
-<div class="sectiontop"><h2>Projects you can access</h2><span class="tiny muted" id="projectCount"></span></div><div class="portfolio-grid" id="projectGrid"></div><p class="tiny muted" style="margin-top:16px">Preview note: project records are saved in this browser only. Multi-user access, invitations and server persistence are not connected yet.</p></div></main></div>
+<aside class="portfolio-side"><div class="brand"><div class="word">ALSO</div><div class="brand-divider"></div><div class="brand-name">Project<br>Assistant</div></div><div class="navlabel" id="navLabel">PORTFOLIO</div><nav class="nav"><button type="button" data-view="projects" class="active"><span class="ico">▦</span><span class="lbl">All Projects</span><span class="count pill" id="navInviteCount" hidden></span></button><button type="button" data-view="contacts"><span class="ico">◍</span><span class="lbl">Contacts</span><span class="count pill" id="navContactCount" hidden></span></button><button type="button" id="navCreate" onclick="openCreateProject()"><span class="ico">＋</span><span class="lbl">Create Project</span></button></nav><div class="sidefoot">ALSO Project Assistant<br><span style="color:#28c993">● Preview environment</span></div></aside>
+<main class="portfolio-main"><header class="portfolio-top"><div class="crumb">ALSO Project Assistant <span style="color:var(--c)" id="crumbView"> / Projects</span></div><div class="topright"><span class="avatar">PA</span><span class="tiny">Signed in</span></div></header>
+<div class="portfolio-wrap">
+<div class="tabs view-tabs" id="viewTabs"><button type="button" data-view="projects" class="active"><span class="lbl">Projects</span> <span class="pill" id="tabInviteCount" hidden></span></button><button type="button" data-view="contacts"><span class="lbl">Contacts</span> <span class="pill" id="tabContactCount" hidden></span></button></div>
+<div id="projectsView">
+<section class="portfolio-hero"><span class="eyebrow">ALL PROJECTS</span><h1>Your projects</h1><p>Manage your projects in one place. Create a project, choose its industry template, or open an existing project.</p><button class="btn primary" style="margin-top:8px" onclick="openCreateProject()">＋ Create new project</button></section>
+<div id="inviteBox"></div><div id="localBox"></div>
+<div class="sectiontop"><h2 id="projectsHeading">Projects you can access</h2><span class="tiny muted" id="projectCount"></span></div><div class="portfolio-grid" id="projectGrid"><p class="muted">Loading your projects…</p></div><p class="tiny muted" style="margin-top:16px" id="projectsNote">Projects are saved in your ALSO account. Only the members of a project can open it.</p>
+</div>
+<div id="contactsView" hidden></div>
+</div></main></div>
 <div class="toast" id="toast"></div><div class="modal" id="modal"><div class="modalbox"><div class="sectiontop"><h2 id="modalTitle">Create project</h2><button class="btn" onclick="closeModal()">✕</button></div><div id="modalContent"></div></div></div>
-<script>
-var seedProjects=[{id:'DEMO-001',name:'Project Alpha',template:'Construction & Engineering',location:'Demo Location',description:'Sample construction and engineering project.',status:'In progress',activity:{messages:34,messagesToday:28,unreadMessages:12,unreadMentions:4,lastActivity:'5 minutes ago',openTasks:12,overdueTasks:3,pendingReviews:4}},{id:'DEMO-002',name:'Product Development',template:'Software Development',location:'Remote team',description:'Sample software development project.',status:'Planning',activity:{messages:18,messagesToday:11,unreadMessages:3,unreadMentions:1,lastActivity:'18 minutes ago',openTasks:8,overdueTasks:1,pendingReviews:2}}];
-function loadProjects(){try{var saved=localStorage.getItem('also.projects.v1');return saved?JSON.parse(saved):seedProjects.map(function(p){return JSON.parse(JSON.stringify(p))})}catch(e){return seedProjects.map(function(p){return JSON.parse(JSON.stringify(p))})}}
-var projects=loadProjects();var uiLanguage=new URLSearchParams(location.search).get('lang')||'en';document.documentElement.lang=uiLanguage;var isID=uiLanguage==='id';
-function persistProjects(){localStorage.setItem('also.projects.v1',JSON.stringify(projects))}
-function esc(v){return String(v==null?'':v).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})}
-function renderProjects(){
- document.querySelector('.crumb').innerHTML=isID?'ALSO Project Assistant <span style="color:var(--c)"> / Proyek</span>':'ALSO Project Assistant <span style="color:var(--c)"> / Projects</span>';
- document.querySelector('.portfolio-hero .eyebrow').textContent=isID?'SEMUA PROYEK':'ALL PROJECTS';
- document.querySelector('.portfolio-hero h1').textContent=isID?'Proyek Anda':'Your projects';
- document.querySelector('.portfolio-hero p').textContent=isID?'Kelola proyek dalam satu tempat. Buat proyek, pilih templat bidang, atau buka proyek yang sudah ada.':'Manage your projects in one place. Create a project, choose its industry template, or open an existing project.';
- document.querySelector('.portfolio-hero .btn').textContent=isID?'＋ Buat proyek baru':'＋ Create new project';
- document.querySelector('.sectiontop h2').textContent=isID?'Proyek yang dapat Anda akses':'Projects you can access';
- document.getElementById('projectCount').textContent=projects.length+(isID?' proyek':' projects');
- document.querySelector('.portfolio-wrap>p').textContent=isID?'Catatan pratinjau: data proyek tersimpan hanya di peramban ini. Akses multi-pengguna, undangan, dan penyimpanan server belum tersedia.':'Preview note: project records are saved in this browser only. Multi-user access, invitations and server persistence are not connected yet.';
- document.getElementById('projectGrid').innerHTML=projects.map(function(p){
-  var a=p.activity||{},templates={'Construction & Engineering':'Konstruksi & Rekayasa','Software Development':'Pengembangan Perangkat Lunak','Business & Corporate':'Bisnis & Korporat','Research & Development':'Riset & Pengembangan','Events & Organisation':'Acara & Organisasi','Custom Project':'Proyek Kustom'},statuses={'In progress':'Berjalan','Planning':'Perencanaan','New':'Baru'};
-  return '<article class="project-card"><div class="row"><span class="badge blue">'+esc(isID?(templates[p.template]||p.template):p.template)+'</span><span class="badge">'+esc(isID?(statuses[p.status]||p.status||'Aktif'):(p.status||'Active'))+'</span></div><h3>'+esc(p.name)+'</h3><p>'+esc(p.description)+'</p><div class="project-meta"><span>'+esc(p.id)+'</span><span>· '+esc(p.location||(isID?'Belum ditentukan':'Not specified'))+'</span></div><div class="project-priority"><span class="project-unread">● '+Number(a.unreadMessages||0)+(isID?' belum dibaca':' unread')+'</span><span class="project-unread mention-bubble">@ '+Number(a.unreadMentions||0)+(isID?' sebutan':' mentions')+'</span></div><button class="btn primary" onclick="openProject(\''+esc(p.id)+'\')">'+(isID?'Buka proyek →':'Open project →')+'</button></article>';
- }).join('');
+<script type="module">
+// ALSO Project Assistant: project portfolio and contacts (shared database: assets/js/also-data.js).
+import { requireUser, showSignedInUser, displayName } from "./assets/js/also-firebase.js";
+import * as D from "./assets/js/also-data.js";
+
+const uiLanguage=new URLSearchParams(location.search).get("lang")||"en";document.documentElement.lang=uiLanguage;
+const isID=uiLanguage==="id";const t=(en,id)=>isID?id:en;
+const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
+const esc=v=>String(v==null?"":v).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const initials=n=>String(n||"?").split(/[\s._@-]+/).filter(Boolean).slice(0,2).map(w=>w[0]).join("").toUpperCase()||"?";
+const roleLabel=r=>D.ROLE_LABEL[r]||r;
+function toast(m){const el=$("#toast");el.textContent=m;el.style.display="block";clearTimeout(window.__tt);window.__tt=setTimeout(()=>el.style.display="none",3200)}
+function openModal(title,html){$("#modalTitle").textContent=title;$("#modalContent").innerHTML=html;$("#modal").classList.add("show")}
+function closeModal(){$("#modal").classList.remove("show")}
+window.closeModal=closeModal;
+
+const TEMPLATES=[["Construction & Engineering",t("WBS, BOQ, drawings, site reports and technical reviews.","WBS, BOQ, gambar, laporan lapangan, dan tinjauan teknis.")],
+ ["Software Development",t("Backlog, sprints, issues and releases.","Backlog, sprint, isu, dan rilis.")],
+ ["Business & Corporate",t("Objectives, initiatives, milestones and deliverables.","Sasaran, inisiatif, tonggak, dan hasil kerja.")],
+ ["Research & Development",t("Experiments, hypotheses and research outputs.","Eksperimen, hipotesis, dan hasil riset.")],
+ ["Events & Organisation",t("Planning, activities, participants and logistics.","Perencanaan, kegiatan, peserta, dan logistik.")],
+ ["Custom Project",t("Start with universal project management and configure it yourself.","Mulai dengan manajemen proyek umum dan sesuaikan sendiri.")]];
+const roleOptions=(sel,roles=D.INVITE_ROLES)=>roles.map(r=>`<option value="${r}" ${r===sel?"selected":""}>${roleLabel(r)}</option>`).join("");
+
+// ---------- state ----------
+let user=null,projects=null,contacts=[],myInvites=[],view="projects",projectError="";
+const activity=(()=>{try{return JSON.parse(localStorage.getItem("also.activity.v1")||"{}")}catch(e){return {}}})();
+const accepted=()=>contacts.filter(c=>c.status==="accepted");
+
+// ---------- views ----------
+function setView(v){
+  view=v==="contacts"?"contacts":"projects";
+  if(location.hash!=="#"+view)history.replaceState(null,"","#"+view);
+  $$("[data-view]").forEach(b=>b.classList.toggle("active",b.dataset.view===view));
+  $("#projectsView").hidden=view!=="projects";$("#contactsView").hidden=view!=="contacts";
+  $("#crumbView").textContent=view==="contacts"?t(" / Contacts"," / Kontak"):t(" / Projects"," / Proyek");
+  render();
 }
-function openProject(id){if(!projects.some(function(p){return p.id===id}))return;persistProjects();location.replace('project-workspace-prototype.html?project='+encodeURIComponent(id)+'&lang='+uiLanguage+'#overview')}
-function openCreateProject(){var id=isID,templates=[['Construction & Engineering',id?'WBS, BOQ, gambar, laporan lapangan, dan tinjauan teknis.':'WBS, BOQ, drawings, site reports and technical reviews.'],['Software Development',id?'Backlog, sprint, isu, dan rilis.':'Backlog, sprints, issues and releases.'],['Business & Corporate',id?'Sasaran, inisiatif, tonggak, dan hasil kerja.':'Objectives, initiatives, milestones and deliverables.'],['Research & Development',id?'Eksperimen, hipotesis, dan hasil riset.':'Experiments, hypotheses and research outputs.'],['Events & Organisation',id?'Perencanaan, kegiatan, peserta, dan logistik.':'Planning, activities, participants and logistics.'],['Custom Project',id?'Mulai dengan manajemen proyek umum dan sesuaikan sendiri.':'Start with universal project management and configure it yourself.']];var names=id?['Konstruksi & Rekayasa','Pengembangan Perangkat Lunak','Bisnis & Korporat','Riset & Pengembangan','Acara & Organisasi','Proyek Kustom']:templates.map(function(t){return t[0]});var content='<div class="reportform"><div class="field full"><label>'+(id?'NAMA PROYEK':'PROJECT NAME')+'</label><input id="newProjectName" placeholder="'+(id?'contoh: Proyek Gedung Perkantoran':'e.g. Office Building Project')+'"></div><div class="field full"><label>'+(id?'DESKRIPSI':'DESCRIPTION')+'</label><textarea id="newProjectDescription" placeholder="'+(id?'Apa tujuan proyek ini?':'What is this project about?')+'"></textarea></div><div class="field full"><label>'+(id?'TEMPLAT PROYEK':'PROJECT TEMPLATE')+'</label><div class="template-grid">'+templates.map(function(t,i){return '<label class="template-option"><input type="radio" name="newProjectTemplate" value="'+t[0]+'" '+(i===5?'checked':'')+'><b>'+names[i]+'</b><small>'+t[1]+'</small></label>'}).join('')+'</div></div><div class="field full"><button class="btn primary" onclick="createProject()">'+(id?'Buat proyek':'Create project')+'</button></div></div>';openModal(id?'Buat proyek baru':'Create new project',content)}
-function createProject(){var name=document.getElementById('newProjectName').value.trim(),description=document.getElementById('newProjectDescription').value.trim(),choice=document.querySelector('input[name="newProjectTemplate"]:checked');if(!name){toast(isID?'Masukkan nama proyek.':'Enter a project name.');return}var p={id:'PRJ-'+String(Date.now()).slice(-6),name:name,template:choice?choice.value:'Custom Project',location:'Not specified',description:description||'New project.',status:'New',progress:0,activity:{unreadMessages:0,unreadMentions:0}};projects.push(p);persistProjects();closeModal();openProject(p.id)}
-function openModal(title,content){document.getElementById('modalTitle').textContent=title;document.getElementById('modalContent').innerHTML=content;document.getElementById('modal').classList.add('show')}
-function closeModal(){document.getElementById('modal').classList.remove('show')}
-function toast(message){var el=document.getElementById('toast');el.textContent=message;el.style.display='block';setTimeout(function(){el.style.display='none'},2600)}
-document.querySelector('.navlabel').textContent=isID?'PORTOFOLIO':'PORTFOLIO';document.querySelector('.portfolio-side .nav button.active').lastChild.textContent=isID?'Semua Proyek':'All Projects';document.querySelector('.portfolio-side .nav button:not(.active)').lastChild.textContent=isID?'Buat Proyek':'Create Project';document.querySelector('.tiny').textContent=isID?'Project Admin · Admin Proyek':'Project Admin · Project Admin';renderProjects();
-</script><script type="module">
-// Pages behind the login: send signed-out visitors to the login page, show who is signed in.
-import { requireUser, showSignedInUser } from "./assets/js/also-firebase.js";
-const user=await requireUser();
-if(user){const id=new URLSearchParams(location.search).get("lang")==="id";
-  showSignedInUser(user,{nameEl:document.querySelector(".topright .tiny"),avatarEl:document.querySelector(".topright .avatar"),afterEl:document.querySelector(".topright .tiny"),label:id?"Keluar":"Sign out"});}
+document.addEventListener("click",e=>{const b=e.target.closest("[data-view]");if(b){e.preventDefault();setView(b.dataset.view)}});
+
+function render(){renderCounts();if(view==="projects")renderProjects();else renderContacts();}
+function renderCounts(){
+  const inv=myInvites.length,req=contacts.filter(c=>c.incoming).length;
+  for(const [id,n] of [["navInviteCount",inv],["tabInviteCount",inv],["navContactCount",req],["tabContactCount",req]]){const el=document.getElementById(id);el.hidden=!n;el.textContent=n}
+}
+
+function renderProjects(){
+  // invitations for you
+  $("#inviteBox").innerHTML=myInvites.length?`<div class="sectiontop"><h2>${t("Invitations for you","Undangan untuk Anda")}</h2></div>`+myInvites.map((v,i)=>
+    `<div class="invite-card"><div class="who"><b>${esc(v.projectName||t("A project","Sebuah proyek"))}</b><small>${esc(v.invitedByName||"")} ${t("invited you as","mengundang Anda sebagai")} <span class="role-badge ${esc(v.role)}">${esc(roleLabel(v.role))}</span></small></div>
+     <button class="btn primary" onclick="acceptInvite(${i})">${t("Accept","Terima")}</button><button class="btn" onclick="declineInvite(${i})">${t("Decline","Tolak")}</button></div>`).join(""):"";
+  // projects saved only in this browser
+  const local=localProjects();
+  $("#localBox").innerHTML=local.length&&projects?`<div class="notice warn" style="margin:0 0 14px">${local.length} ${t(local.length>1?"projects are":"project is","proyek")} ${t("saved only in this browser, so nobody else can see them.","tersimpan hanya di peramban ini, sehingga orang lain tidak dapat melihatnya.")}
+     <div style="margin-top:8px"><button class="btn primary small" onclick="moveLocal()">${t("Move to my account","Pindahkan ke akun saya")}</button></div></div>`:"";
+  // project cards
+  if(projects===null){$("#projectGrid").innerHTML=projectError?`<div class="notice warn">${esc(projectError)}</div>`:`<p class="muted">${t("Loading your projects…","Memuat proyek…")}</p>`;$("#projectCount").textContent="";return}
+  $("#projectCount").textContent=projects.length+(isID?" proyek":projects.length===1?" project":" projects");
+  if(!projects.length){$("#projectGrid").innerHTML=`<div class="people-card" style="grid-column:1/-1"><h2>${t("No projects yet","Belum ada proyek")}</h2><p class="lead">${t("Create a project and add the people you work with, like starting a group chat.","Buat proyek dan tambahkan orang yang bekerja dengan Anda.")}</p><button class="btn primary" onclick="openCreateProject()">${t("＋ Create new project","＋ Buat proyek baru")}</button></div>`;return}
+  $("#projectGrid").innerHTML=projects.map(p=>{
+    const role=D.projectRole(p,user.uid),n=(p.memberUids||[]).length,a=activity[p.id]||{};
+    return `<article class="project-card"><div class="row" style="border:0;padding:0"><span class="badge blue">${esc(p.template||"Custom Project")}</span><span class="role-badge ${esc(role)}">${esc(roleLabel(role))}</span></div><h3>${esc(p.name)}</h3><p>${esc(p.description||"")}</p>
+      <div class="project-meta"><span>${esc(p.code||"")}</span><span>· ${esc(p.location||t("Not specified","Belum ditentukan"))}</span><span>· ${n} ${t(n===1?"member":"members","anggota")}</span></div>
+      <div class="project-priority"><span class="project-unread">● ${Number(a.unreadMessages||0)} ${t("unread","belum dibaca")}</span><span class="project-unread mention-bubble">@ ${Number(a.unreadMentions||0)} ${t("mentions","sebutan")}</span></div>
+      <button class="btn primary" onclick="openProject('${esc(p.id)}')">${t("Open project →","Buka proyek →")}</button></article>`}).join("");
+}
+
+function renderContacts(){
+  const inc=contacts.filter(c=>c.incoming),out=contacts.filter(c=>c.status==="pending"&&!c.incoming),acc=accepted();
+  const person=(c,acts)=>`<div class="person"><span class="avatar">${esc(initials(c.other.name||c.other.email))}</span><div class="who"><b>${esc(c.other.name||c.other.email)}</b><small>${esc(c.other.email||"")}</small></div><div class="acts">${acts}</div></div>`;
+  $("#contactsView").innerHTML=`
+  <section class="portfolio-hero"><span class="eyebrow">${t("CONTACTS","KONTAK")}</span><h1>${t("Your contacts","Kontak Anda")}</h1><p>${t("People you work with who have an ALSO account. Add them by email; once they accept, you can add them to any of your projects. Nobody is added to a project unless you pick them.","Orang yang bekerja dengan Anda dan memiliki akun ALSO. Tambahkan lewat email; setelah mereka menerima, Anda dapat menambahkan mereka ke proyek Anda.")}</p></section>
+  <div class="people-card"><h2>${t("Add a contact","Tambah kontak")}</h2><p class="lead">${t("Type the email they use to sign in to ALSO. They get a request and decide.","Ketik email yang mereka gunakan untuk masuk ke ALSO.")}</p>
+   <form class="inline-form" onsubmit="event.preventDefault();addContact()"><input id="contactEmail" type="email" autocomplete="off" placeholder="name@example.com"><button class="btn primary" id="addContactBtn">${t("Send request","Kirim permintaan")}</button></form><div id="contactResult"></div></div>
+  ${inc.length?`<div class="people-card"><h2>${t("Requests for you","Permintaan untuk Anda")}</h2>${inc.map(c=>person(c,`<button class="btn primary small" onclick="acceptContact('${c.id}')">${t("Accept","Terima")}</button><button class="btn small" onclick="removeContact('${c.id}','decline')">${t("Decline","Tolak")}</button>`)).join("")}</div>`:""}
+  ${out.length?`<div class="people-card"><h2>${t("Waiting for their answer","Menunggu jawaban")}</h2>${out.map(c=>person(c,`<span class="tiny muted">${t("Request sent","Permintaan terkirim")}</span><button class="btn small" onclick="removeContact('${c.id}','cancel')">${t("Cancel","Batalkan")}</button>`)).join("")}</div>`:""}
+  <div class="people-card"><h2>${t("Contacts","Kontak")} <span class="tiny muted">${acc.length}</span></h2>${acc.length?acc.map(c=>person(c,`<button class="btn small danger" onclick="removeContact('${c.id}','remove')">${t("Remove","Hapus")}</button>`)).join(""):`<p class="lead" style="margin:0">${t("No contacts yet.","Belum ada kontak.")}</p>`}</div>`;
+}
+
+// ---------- contacts actions ----------
+window.addContact=async()=>{
+  const email=D.normEmail($("#contactEmail").value),out=$("#contactResult"),btn=$("#addContactBtn");
+  if(!D.isEmail(email)){out.innerHTML=`<div class="notice warn">${t("That email address doesn't look right.","Alamat email tidak valid.")}</div>`;return}
+  if(email===D.normEmail(user.email)){out.innerHTML=`<div class="notice warn">${t("That's your own email.","Itu email Anda sendiri.")}</div>`;return}
+  btn.disabled=true;
+  try{
+    const acc=await D.findAccount(email);
+    if(!acc){const link=D.appLink();out.innerHTML=`<div class="notice warn">${t("No ALSO account uses this email yet. Send them this link to sign up, then add them again:","Belum ada akun ALSO dengan email ini. Kirim tautan ini agar mereka mendaftar:")}<div style="margin-top:6px"><code>${esc(link)}</code> <button type="button" class="btn small" onclick="copyText('${esc(link)}')">${t("Copy link","Salin tautan")}</button></div><div class="field-help" style="margin-top:6px">${t("You can also invite them to a project by email: they join when they sign up with that email.","Anda juga dapat mengundang mereka ke proyek lewat email.")}</div></div>`;return}
+    const r=await D.requestContact(user,acc);
+    out.innerHTML=`<div class="notice">${r==="accepted"?t(`${esc(acc.name)} had already asked you. You are now contacts.`,`${esc(acc.name)} sudah meminta lebih dulu. Kalian sekarang kontak.`):r==="already"?t(`${esc(acc.name)} is already in your contacts or has a request waiting.`,`${esc(acc.name)} sudah ada di kontak atau permintaan sedang menunggu.`):t(`Request sent to ${esc(acc.name)}. They'll see it on their Contacts page.`,`Permintaan terkirim ke ${esc(acc.name)}.`)}</div>`;
+    $("#contactEmail").value="";
+  }catch(e){out.innerHTML=`<div class="notice warn">${esc(D.errorText(e))}</div>`}
+  finally{btn.disabled=false}
+};
+window.acceptContact=async id=>{try{await D.acceptContact(user,id);toast(t("Contact added.","Kontak ditambahkan."))}catch(e){toast(D.errorText(e))}};
+window.removeContact=async(id,kind)=>{
+  const c=contacts.find(x=>x.id===id);if(!c)return;
+  if(kind==="remove"&&!confirm(t(`Remove ${c.other.name||c.other.email} from your contacts? They stay in the projects they are already in.`,`Hapus ${c.other.name||c.other.email} dari kontak? Mereka tetap di proyek yang sudah mereka ikuti.`)))return;
+  try{await D.removeContact(id);toast(kind==="decline"?t("Request declined.","Permintaan ditolak."):kind==="cancel"?t("Request cancelled.","Permintaan dibatalkan."):t("Contact removed.","Kontak dihapus."))}catch(e){toast(D.errorText(e))}
+};
+window.copyText=async s=>{try{await navigator.clipboard.writeText(s);toast(t("Copied.","Disalin."))}catch(e){prompt(t("Copy this:","Salin ini:"),s)}};
+
+// ---------- invitations for you ----------
+window.acceptInvite=async i=>{const v=myInvites[i];if(!v)return;
+  try{if(projects&&projects.some(p=>p.id===v.projectId))await D.declineInvite(v);else await D.acceptInvite(user,v);toast(t(`You joined ${v.projectName}.`,`Anda bergabung dengan ${v.projectName}.`))}catch(e){toast(D.errorText(e))}};
+window.declineInvite=async i=>{const v=myInvites[i];if(!v)return;try{await D.declineInvite(v);toast(t("Invitation declined.","Undangan ditolak."))}catch(e){toast(D.errorText(e))}};
+
+// ---------- projects ----------
+function localProjects(){try{return JSON.parse(localStorage.getItem("also.projects.v1")||"[]").filter(p=>p&&!String(p.id||"").startsWith("DEMO-"))}catch(e){return []}}
+window.moveLocal=async()=>{const list=localProjects();if(!list.length)return;
+  try{const n=await D.moveLocalProjects(user,list);
+    try{const all=JSON.parse(localStorage.getItem("also.projects.v1")||"[]");localStorage.setItem("also.projects.v1",JSON.stringify(all.filter(p=>String(p.id||"").startsWith("DEMO-"))))}catch(e){}
+    toast(t(`${n} moved to your account.`,`${n} proyek dipindahkan.`));render()}catch(e){toast(D.errorText(e))}};
+window.openProject=id=>{location.href="project-workspace-prototype.html?project="+encodeURIComponent(id)+"&lang="+uiLanguage+"#overview"};
+
+// Create project: like creating a group chat. Pick contacts (they go straight in) or invite by email.
+let pendingEmails=[];
+window.openCreateProject=()=>{
+  pendingEmails=[];const acc=accepted();
+  openModal(t("Create new project","Buat proyek baru"),`<div class="reportform">
+   <div class="field full"><label>${t("PROJECT NAME","NAMA PROYEK")}</label><input id="newProjectName" maxlength="120" placeholder="${t("e.g. Office Building Project","contoh: Proyek Gedung Perkantoran")}"></div>
+   <div class="field full"><label>${t("DESCRIPTION","DESKRIPSI")}</label><textarea id="newProjectDescription" maxlength="240" placeholder="${t("What is this project about?","Apa tujuan proyek ini?")}"></textarea></div>
+   <div class="field full"><label>${t("PROJECT TEMPLATE","TEMPLAT PROYEK")}</label><div class="template-grid">${TEMPLATES.map((x,i)=>`<label class="template-option"><input type="radio" name="newProjectTemplate" value="${x[0]}" ${i===5?"checked":""}><b>${x[0]}</b><small>${x[1]}</small></label>`).join("")}</div></div>
+   <div class="field full"><label>${t("ADD FROM YOUR CONTACTS","TAMBAH DARI KONTAK")}</label>${acc.length?`<div class="pick-list">${acc.map(c=>`<label class="person"><input type="checkbox" class="pickContact" value="${esc(c.other.uid)}"><span class="avatar">${esc(initials(c.other.name))}</span><span class="who"><b>${esc(c.other.name||c.other.email)}</b><small>${esc(c.other.email||"")}</small></span><select class="pickRole" data-uid="${esc(c.other.uid)}">${roleOptions("member")}</select></label>`).join("")}</div><span class="field-help">${t("Only the people you tick are added. They go straight into the project.","Hanya yang Anda centang yang ditambahkan.")}</span>`:`<span class="field-help">${t("You have no contacts yet. Add them on the Contacts page, or invite people by email below.","Belum ada kontak. Tambahkan di halaman Kontak, atau undang lewat email di bawah.")}</span>`}</div>
+   <div class="field full"><label>${t("INVITE BY EMAIL","UNDANG LEWAT EMAIL")}</label><div class="inline-form"><input id="newInviteEmail" type="email" placeholder="name@example.com" onkeydown="if(event.key==='Enter'){event.preventDefault();addPendingEmail()}"><select id="newInviteRole">${roleOptions("member")}</select><button type="button" class="btn" onclick="addPendingEmail()">${t("Add","Tambah")}</button></div><div class="chips" id="pendingEmails"></div><span class="field-help">${t("They see the invitation when they sign in to ALSO with that email, and join when they accept.","Mereka melihat undangan saat masuk ke ALSO dengan email itu.")}</span></div>
+   <div class="field full"><span class="field-help">${t("Roles: Admin adds, invites and removes people. Member works in the project. Viewer can only read. You are the Owner.","Peran: Admin menambah, mengundang dan mengeluarkan orang. Member bekerja di proyek. Viewer hanya membaca. Anda Owner.")}</span></div>
+   <div class="field full"><button class="btn primary" id="createProjectBtn" onclick="createProject()">${t("Create project","Buat proyek")}</button></div></div>`);
+};
+window.addPendingEmail=()=>{const el=$("#newInviteEmail"),email=D.normEmail(el.value),role=$("#newInviteRole").value;
+  if(!D.isEmail(email)){toast(t("That email address doesn't look right.","Alamat email tidak valid."));return}
+  if(email===D.normEmail(user.email)){toast(t("You are already the Owner.","Anda sudah menjadi Owner."));return}
+  const c=accepted().find(x=>D.normEmail(x.other.email)===email);
+  if(c){const box=document.querySelector(`.pickContact[value="${c.other.uid}"]`);if(box){box.checked=true;box.closest(".person").querySelector(".pickRole").value=role}el.value="";toast(t(`${c.other.name} is a contact, ticked above.`,`${c.other.name} adalah kontak, sudah dicentang.`));return}
+  pendingEmails=pendingEmails.filter(x=>x.email!==email).concat([{email,role}]);el.value="";drawPending()};
+window.removePendingEmail=email=>{pendingEmails=pendingEmails.filter(x=>x.email!==email);drawPending()};
+function drawPending(){$("#pendingEmails").innerHTML=pendingEmails.map(x=>`<span class="chip">${esc(x.email)} · ${esc(roleLabel(x.role))}<button type="button" aria-label="Remove" onclick="removePendingEmail('${esc(x.email)}')">✕</button></span>`).join("")}
+window.createProject=async()=>{
+  const name=$("#newProjectName").value.trim(),description=$("#newProjectDescription").value.trim(),choice=document.querySelector('input[name="newProjectTemplate"]:checked');
+  if(!name){toast(t("Enter a project name.","Masukkan nama proyek."));return}
+  const typed=D.normEmail($("#newInviteEmail").value);if(typed&&D.isEmail(typed)&&!pendingEmails.some(x=>x.email===typed))addPendingEmail();
+  const picked=$$(".pickContact:checked").map(b=>{const c=accepted().find(x=>x.other.uid===b.value);return {...c.other,role:document.querySelector(`.pickRole[data-uid="${b.value}"]`).value}});
+  const btn=$("#createProjectBtn");btn.disabled=true;btn.textContent=t("Creating…","Membuat…");
+  try{
+    const r=await D.createProject(user,{name,description:description||t("New project.","Proyek baru."),template:choice?choice.value:"Custom Project",location:"Not specified",status:"New"},{contacts:picked,emails:pendingEmails});
+    if(r.problems.length){alert(t("The project was created, but some people could not be added:\n\n","Proyek dibuat, tetapi beberapa orang tidak dapat ditambahkan:\n\n")+r.problems.join("\n"))}
+    closeModal();openProject(r.id);
+  }catch(e){toast(D.errorText(e));btn.disabled=false;btn.textContent=t("Create project","Buat proyek")}
+};
+
+// ---------- start ----------
+function translateStatic(){
+  if(!isID)return;
+  $("#navLabel").textContent="PORTOFOLIO";
+  const L=[["projects","Semua Proyek"],["contacts","Kontak"]];for(const [v,txt] of L)$$(`.nav [data-view="${v}"] .lbl`).forEach(e=>e.textContent=txt);
+  $("#navCreate .lbl").textContent="Buat Proyek";$('#viewTabs [data-view="projects"] .lbl').textContent="Proyek";$('#viewTabs [data-view="contacts"] .lbl').textContent="Kontak";
+  $(".portfolio-hero .eyebrow").textContent="SEMUA PROYEK";$(".portfolio-hero h1").textContent="Proyek Anda";
+  $(".portfolio-hero p").textContent="Kelola proyek dalam satu tempat. Buat proyek, pilih templat bidang, atau buka proyek yang sudah ada.";
+  $(".portfolio-hero .btn").textContent="＋ Buat proyek baru";$("#projectsHeading").textContent="Proyek yang dapat Anda akses";
+  $("#projectsNote").textContent="Proyek tersimpan di akun ALSO Anda. Hanya anggota proyek yang dapat membukanya.";
+}
+translateStatic();
+user=await requireUser();
+if(user){
+  showSignedInUser(user,{nameEl:$(".topright .tiny"),avatarEl:$(".topright .avatar"),afterEl:$(".topright .tiny"),label:t("Sign out","Keluar")});
+  D.ensureProfile(user).catch(e=>console.warn("ALSO: account card not saved",e));
+  const fail=e=>{console.error("ALSO database:",e);projectError=D.errorText(e)+" "+t("If this keeps happening, the shared database may not be set up yet.","Jika terus terjadi, database bersama mungkin belum disiapkan.");render()};
+  D.watchMyProjects(user,list=>{projects=list;projectError="";render()},fail);
+  D.watchContacts(user,list=>{contacts=list;render()},e=>console.error("ALSO contacts:",e));
+  D.watchMyInvites(user,list=>{myInvites=list;render()},e=>console.error("ALSO invitations:",e));
+  setView(location.hash==="#contacts"?"contacts":"projects");
+  try{const f=sessionStorage.getItem("also.flash");if(f){sessionStorage.removeItem("also.flash");toast(f)}}catch(e){}
+}
 </script>
 </body></html>
