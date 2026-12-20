@@ -160,6 +160,11 @@
 .role-badge{display:inline-flex;padding:3px 8px;border-radius:20px;font-size:10px;background:#102b47;color:#79baff;white-space:nowrap}
 .role-badge.owner{background:#2c2410;color:#f0c46a}.role-badge.admin{background:#11303a;color:#5fd6e8}.role-badge.viewer{background:#1b2630;color:#a9b7c2}
 .field-help{color:var(--m);font-size:11px;line-height:1.5}
+.modalbox .pick-list select,.modalbox .inline-form select,.modalbox .person select{width:auto!important;flex:0 0 auto}
+.modalbox .inline-form input{width:auto!important}
+.pick-list .who{display:block}
+.view-tabs{display:none}
+@media(max-width:680px){.view-tabs{display:flex}}
 @media(max-width:680px){.person{flex-wrap:wrap}.person .acts{width:100%;justify-content:flex-start;padding-left:42px}}
 </style>
 </head><body><div class="app">
@@ -572,14 +577,14 @@ if(user){
   const applyMembersToChat=()=>{
     window.mentions=members().map(m=>`${m.name||m.email} · ${roleLabel(m.role)}`);
     const n=(project.memberUids||[]).length,el=$("#memberCountNav");if(el)el.textContent=n;
-    const wu=$("#workspaceUser");if(wu)wu.textContent=`${(project.memberInfo?.[user.uid]?.name)||user.displayName||user.email} · ${roleLabel(myRole())}`;
+    const wu=$("#workspaceUser");if(wu)wu.dataset.custom="1";if(wu)wu.textContent=`${(project.memberInfo?.[user.uid]?.name)||user.displayName||user.email} · ${roleLabel(myRole())}`;
   };
   let watchingInvites=null;
   D.watchProject(projectId,p=>{
     if(!p||!D.projectRole(p,user.uid)){backToProjects();return}
-    project=p;applyMembersToChat();
-    if(!started){started=true;window.startWorkspace({...p});}
-    else window.updateWorkspaceProject({...p});
+    project=p;
+    if(!started){started=true;applyMembersToChat();window.startWorkspace({...p});}
+    else{applyMembersToChat();window.updateWorkspaceProject({...p});}
     if(D.canManage(myRole())&&!watchingInvites)watchingInvites=D.watchProjectInvites(projectId,l=>{invites=l;rerender()},()=>{});
     if(!D.canManage(myRole())&&watchingInvites){watchingInvites();watchingInvites=null;invites=[]}
   },e=>{console.error("ALSO project:",e);backToProjects(e?.code==="permission-denied"?t("You are not a member of that project.","Anda bukan anggota proyek itu."):D.errorText(e))});
