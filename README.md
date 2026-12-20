@@ -1,14 +1,25 @@
-# ALSO Project Assistance — Web Preview
+# ALSO Project Assistance
 
-This repository contains the isolated web preview for ALSO Project Assistance.
+This repository contains the isolated web application for ALSO Project Assistance.
 
 ## Pages
-- `index.html` — landing page
-- `project-management.html` — project management prototype
-- `project-workspace-prototype.html` — project workspace prototype
+- `index.html` — landing and sign-in interface
+- `project-management.html` — project management workspace
+- `project-workspace-prototype.html` — project workspace
 
-This is a static front-end prototype. Authentication, shared persistence, live messaging, file storage, and meeting integrations are not connected to production services.
+## Deployment
 
-The source engineering platform remains in a separate private repository. Only the selected web preview files are maintained here.
+Production static hosting is provided by **Netlify**, connected to this GitHub repository.
 
-GitHub Actions deploys this repository to GitHub Pages on every push to `main`.
+- Netlify configuration: `netlify.toml`
+- Publish directory: repository root (`.`)
+- Build command: none required for the current static HTML application
+- Production deployments should be triggered by pushes to the connected production branch in Netlify.
+
+GitHub is the source-control and collaboration system; it is not the production web host.
+
+## Application status
+
+The current application is a front-end prototype. Authentication, shared persistence, live messaging, server-side file storage, and meeting integrations are not yet connected to production services.
+
+The source engineering platform remains in a separate private repository. Only selected web application files are maintained here.
