@@ -53,8 +53,10 @@ async function sendInvitationEmail({ email, projectName, inviterName, role }) {
         <h2>You're invited to ALSO Project Assistant</h2>
         <p><strong>${escapeHtml(inviterName)}</strong> invited you to join
         <strong>${escapeHtml(projectName)}</strong> as a ${escapeHtml(role)}.</p>
-        <p>Sign in to ALSO using this email address to review and accept the invitation.</p>
-        <p><a href="${APP_URL}/project-management.html" style="display:inline-block;padding:11px 18px;background:#0879f9;color:white;text-decoration:none;border-radius:6px">Open ALSO</a></p>
+        <p><strong>If you already have an ALSO account:</strong> sign in using this email address. You will find this invitation in your ALSO account, where you can accept or decline it.</p>
+        <p><strong>If you don't have an ALSO account yet:</strong> use the link below to register with this email address. After you verify your email and sign in, this project invitation will be waiting in your ALSO account.</p>
+        <p><a href="${APP_URL}/index.html" style="display:inline-block;padding:11px 18px;background:#0879f9;color:white;text-decoration:none;border-radius:6px">Open ALSO / Register</a></p>
+        <p>The invitation is assigned to <strong>${escapeHtml(email)}</strong>. Please use this same email address when signing in or registering.</p>
         <p>If you were not expecting this invitation, you can ignore this email.</p>
       </div>`
     })
