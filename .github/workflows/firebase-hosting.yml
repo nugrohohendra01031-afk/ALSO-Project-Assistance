@@ -40,6 +40,7 @@ jobs:
           trap 'rm -f "$RUNNER_TEMP/sa.json"' EXIT
           printf '%s' "$FIREBASE_SERVICE_ACCOUNT" > "$RUNNER_TEMP/sa.json"
           export GOOGLE_APPLICATION_CREDENTIALS="$RUNNER_TEMP/sa.json"
+          echo "Deploying as service account: $(jq -r .client_email "$RUNNER_TEMP/sa.json")"
           npx --yes firebase-tools@13 deploy --only firestore --project also-project-assistance --non-interactive $DRY_RUN
       - uses: FirebaseExtended/action-hosting-deploy@v0
         with:
