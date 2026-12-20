@@ -42,7 +42,7 @@ exports.sendProjectInvitation = onCall({region: "asia-southeast2", secrets: [RES
   const projectId = String(request.data?.projectId || "").trim();
   const email = normalise(request.data?.email);
   const role = String(request.data?.role || "member");
-  if (!/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(email)) throw new HttpsError("invalid-argument", "Alamat email undangan tidak valid.");
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) throw new HttpsError("invalid-argument", "Alamat email undangan tidak valid.");
   if (email === actorEmail) throw new HttpsError("invalid-argument", "Anda tidak dapat mengundang email sendiri.");
   if (!projectId || projectId.length > 128) throw new HttpsError("invalid-argument", "Proyek tidak valid.");
   if (!["admin", "member", "viewer"].includes(role)) throw new HttpsError("invalid-argument", "Peran undangan tidak valid.");
@@ -62,7 +62,7 @@ exports.sendProjectInvitation = onCall({region: "asia-southeast2", secrets: [RES
   const inviteRef = projectRef.collection("invites").doc(email);
   const registeredSnap = await db.doc(`userEmails/${email}`).get();
   const registered = registeredSnap.exists;
-  const appUrl = new URL("project-management.html", APP_BASE_URL.value().replace(/\\/$/, "") + "/").toString();
+  const appUrl = new URL("project-management.html", APP_BASE_URL.value().replace(/\/$/, "") + "/").toString();
   const inviteData = {
     email, role, projectId, projectName: project.name || "",
     invitedBy: request.auth.uid,
