@@ -1,7 +1,5 @@
 name: Publish to Firebase Hosting
 
-# Every change merged into main is published to https://also-project-assistance.web.app
-# Each pull request gets a temporary test copy on Firebase (a preview channel, kept 7 days).
 on:
   push:
     branches: [main]
@@ -30,8 +28,6 @@ jobs:
             echo "::error::The repository secret FIREBASE_SERVICE_ACCOUNT is missing. See docs/DEPLOY.md."
             exit 1
           fi
-      # Database access rules and indexes (firestore.rules, firestore.indexes.json).
-      # Pull requests only check that they compile; they are published to the real database on main.
       - name: Database rules (check on pull requests, publish on main)
         env:
           FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
@@ -42,22 +38,10 @@ jobs:
           export GOOGLE_APPLICATION_CREDENTIALS="$RUNNER_TEMP/sa.json"
           echo "Deploying as service account: $(jq -r .client_email "$RUNNER_TEMP/sa.json")"
           npx --yes firebase-tools@13 deploy --only firestore --project also-project-assistance --non-interactive $DRY_RUN
-      - name: Deploy invitation email function
-        if: github.event_name != 'pull_request'
-        env:
-          FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
-        run: |
-          trap 'rm -f "$RUNNER_TEMP/sa.json"' EXIT
-          printf '%s' "$FIREBASE_SERVICE_ACCOUNT" > "$RUNNER_TEMP/sa.json"
-          export GOOGLE_APPLICATION_CREDENTIALS="$RUNNER_TEMP/sa.json"
-          npx --yes firebase-tools@13 deploy --only functions --project also-project-assistance --non-interactive
       - uses: FirebaseExtended/action-hosting-deploy@v0
         with:
           repoToken: ${{ secrets.GITHUB_TOKEN }}
           firebaseServiceAccount: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
           projectId: also-project-assistance
-          # live site for main; a preview channel for pull requests
-          # (an empty channelId makes the action create a preview channel; '' is falsy in
-          # GitHub expressions, so the live value must come first)
           channelId: ${{ github.event_name != 'pull_request' && 'live' || '' }}
           expires: 7d
