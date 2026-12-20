@@ -2,8 +2,8 @@
 
 The page code starts each sign-in, but the settings below live in three dashboards and
 must agree with each other. Replace `YOUR-SITE` with the address the app is served from:
-`https://YOUR-SITE.netlify.app` (Netlify), `https://YOUR-SITE.pages.dev` (Cloudflare Pages)
-or your own domain. Use one main address; list the others as extra redirect URLs.
+`https://YOUR-SITE.netlify.app` (Netlify), `https://YOUR-SITE.vercel.app` (Vercel),
+`https://YOUR-SITE.pages.dev` (Cloudflare Pages) or your own domain. Use one main address; list the others as extra redirect URLs.
 
 - Supabase project: `cvddqabxukdrstmddpte`
 - Supabase callback URL (Google and Microsoft must both know this one, exactly):
@@ -17,6 +17,7 @@ or your own domain. Use one main address; list the others as extra redirect URLs
    - **Redirect URLs**, add one line per address the app runs on:
      - `https://YOUR-SITE.netlify.app/**`
      - `https://YOUR-SITE.pages.dev/**` (only if you also use Cloudflare Pages)
+     - `https://*-nugrohohendra01031-6970.vercel.app/**` (Vercel preview links, one per branch)
      - `http://localhost:8000/**` (local testing with `python -m http.server 8000`)
 2. **Authentication > Sign In / Providers > Email**: Enable. Keep **Confirm email** on for
    production. For a first test you can turn it off so sign-up logs in straight away.
