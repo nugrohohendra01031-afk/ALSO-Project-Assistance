@@ -1,16 +1,20 @@
 name: Publish to Firebase Hosting
 
 # Every change merged into main is published to https://also-project-assistance.web.app
+# Each pull request gets a temporary test copy on Firebase (a preview channel, kept 7 days).
 on:
   push:
     branches: [main]
+  pull_request:
   workflow_dispatch:
 
 permissions:
   contents: read
+  checks: write
+  pull-requests: write
 
 concurrency:
-  group: firebase-hosting-live
+  group: firebase-hosting-${{ github.event_name != 'pull_request' && 'live' || format('pr-{0}', github.event.pull_request.number) }}
   cancel-in-progress: false
 
 jobs:
@@ -31,4 +35,8 @@ jobs:
           repoToken: ${{ secrets.GITHUB_TOKEN }}
           firebaseServiceAccount: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
           projectId: also-project-assistance
-          channelId: live
+          # live site for main; a preview channel for pull requests
+          # (an empty channelId makes the action create a preview channel; '' is falsy in
+          # GitHub expressions, so the live value must come first)
+          channelId: ${{ github.event_name != 'pull_request' && 'live' || '' }}
+          expires: 7d

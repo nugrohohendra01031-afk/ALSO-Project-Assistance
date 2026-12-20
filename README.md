@@ -1,10 +1,10 @@
-# ALSO Project Assistance
+# ALSO Project Assistant
 
-This repository contains the isolated web application for ALSO Project Assistance.
+This repository contains the isolated web application for ALSO Project Assistant.
 
 ## Pages
 - `index.html` — landing and sign-in interface
-- `project-management.html` — project management workspace
+- `project-management.html` — project portfolio (all projects)
 - `project-workspace-prototype.html` — project workspace
 
 ## Deployment
