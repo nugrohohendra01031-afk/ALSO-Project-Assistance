@@ -507,7 +507,6 @@ $id("loginLanguage")?.addEventListener("change",()=>{if(setupUser){setupTexts();
 // ---- after sign-in: the notice once per account, then straight to the projects ------
 const ackKey=u=>"also.noticeAccepted."+u.uid;
 function goToWorkspace(u){
-  if(needsPassword(u)){showSetup(u);return;}
   let seen=false;try{seen=localStorage.getItem(ackKey(u))==="1"}catch(e){}
   if(seen){location.href="project-management.html?"+new URLSearchParams({lang:lang()}).toString();return;}
   if(typeof enter==="function")enter(displayName(u));
