@@ -1,0 +1,395 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>ALSO Projects — Web Preview</title>
+<style>
+:root{--bg:#071018;--s:#0a141d;--s2:#0d1b28;--line:#253442;--t:#f4f7fa;--m:#8f9ba8;--b:#0879f9;--c:#00e5ff;--g:#15966b}*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--t);font:14px Inter,"Segoe UI",Arial,sans-serif}button,input{font:inherit}button{cursor:pointer}.hide{display:none!important}
+#login{min-height:100vh;display:grid;grid-template-columns:1.2fr .85fr;padding:18px;gap:18px;background:#02070c}.visual{border:1px solid #173044;border-radius:18px;padding:38px 48px;display:flex;flex-direction:column;justify-content:space-between;min-height:calc(100vh - 36px);background:radial-gradient(ellipse at 75% 25%,#00e5ff25,transparent 35%),radial-gradient(ellipse at 35% 60%,#0879f930,transparent 45%),linear-gradient(145deg,#0c1e2b,#06101a 65%,#02070c);position:relative;overflow:hidden}.visual:after{content:"";position:absolute;inset:0;background-image:linear-gradient(#00e5ff0b 1px,transparent 1px),linear-gradient(90deg,#00e5ff0b 1px,transparent 1px);background-size:42px 42px;mask-image:linear-gradient(#000,transparent 85%);pointer-events:none}.visual>*{position:relative;z-index:1}.hud{color:var(--c);font-size:10px;letter-spacing:2px;border:1px solid #176078;background:#061722b8;border-radius:20px;padding:9px 14px;width:max-content}.brand{display:flex;align-items:center;gap:15px;margin-bottom:20px}.wordmark{font-size:35px;font-weight:900;letter-spacing:3px}.bar{height:38px;width:2px;background:var(--c)}.brand span{font-size:17px;font-weight:700;line-height:1.1}.tag{color:var(--c);font-size:11px;font-weight:700;letter-spacing:1.5px}.visual h1{font-size:clamp(34px,4vw,58px);line-height:1.06;margin:18px 0}.visual p{max-width:620px;color:#c3d0dc;line-height:1.7}.chips{display:flex;flex-wrap:wrap;gap:9px;margin-top:22px}.chip{font-size:11px;color:#d9e7f1;border:1px solid #1d5266;background:#0a1b29b8;padding:8px 11px;border-radius:6px}.foot{font-size:10px;color:#71879a;letter-spacing:1px}
+.login-side{display:flex;align-items:center;justify-content:center;padding:28px}.card{width:min(100%,440px)}.status{font-size:10px;letter-spacing:1.8px;font-weight:800;margin-bottom:20px}.status i{color:#26c993;font-style:normal}.card h2{font-size:30px;margin:0 0 9px}.sub{font-size:13px;color:var(--m);line-height:1.6;margin:0 0 30px}.label{display:block;font-size:12px;font-weight:650;margin:19px 0 8px}.field{width:100%;height:50px;background:#091522;border:1px solid #193147;border-radius:8px;color:var(--t);padding:0 15px;outline:none}.field:focus{border-color:var(--c);box-shadow:0 0 0 3px #00e5ff18}.pass{display:flex;gap:8px}.pass input{flex:1;min-width:0}.ghost{background:#0e1b29;border:1px solid #1b3145;color:#8ba2b6;border-radius:8px;padding:0 15px}.options{display:flex;justify-content:space-between;align-items:center;color:var(--m);font-size:12px;margin:17px 0 24px}.options a,.signup a{color:var(--c);text-decoration:none}.primary{width:100%;height:52px;border:1px solid #00b9dc;border-radius:8px;background:linear-gradient(100deg,#0056d6,#0879f9 55%,#00c8ff);color:white;font-weight:800;letter-spacing:1.4px}.or{display:flex;align-items:center;gap:12px;color:#657c90;font-size:10px;letter-spacing:2px;margin:24px 0 17px}.or:before,.or:after{content:"";height:1px;flex:1;background:linear-gradient(90deg,transparent,#1b6072)}.or:after{background:linear-gradient(90deg,#1b6072,transparent)}.social{height:45px;width:100%;background:#0b1622;border:1px solid #193147;border-radius:8px;color:#e8eef3;margin:6px 0}.social:hover{border-color:var(--c);background:#00e5ff0d}.signup{text-align:center;color:var(--m);font-size:12px;margin-top:20px}.note{font-size:10px;color:#667b8d;line-height:1.5;margin-top:16px}
+#app{min-height:100vh;display:grid;grid-template-columns:252px 1fr}.sidebar{background:var(--s);border-right:1px solid var(--line);padding:20px 14px;display:flex;flex-direction:column;min-height:100vh}.sidebrand{display:flex;align-items:center;gap:12px;padding:0 10px 24px;border-bottom:1px solid #1c2a36}.sidebrand .wordmark{font-size:23px}.sidebrand small{display:block;color:var(--m);font-size:10px;margin-top:3px}.navlabel{color:#63788a;font-size:9px;letter-spacing:1.8px;font-weight:800;padding:23px 12px 9px}.nav{display:flex;align-items:center;gap:12px;text-align:left;width:100%;border:1px solid transparent;background:transparent;color:var(--c);padding:10px 12px;border-radius:8px;margin:3px 0}.nav:hover{background:#00e5ff0d;border-color:#00e5ff88}.nav.active{background:var(--b);border-color:var(--c);color:white}.glyph{width:22px;text-align:center;font-size:17px}.nav strong{display:block;font-size:11px;letter-spacing:.4px}.nav small{display:block;color:#9eacb8;font-size:10px;margin-top:3px}.nav.active small{color:#d8edff}.bottom{margin-top:auto}.system{border:1px solid var(--line);background:#0c1923;border-radius:10px;padding:13px;margin:16px 0}.system b{font-size:10px;color:var(--m);letter-spacing:1px}.system p{font-size:12px;color:#28c994;margin:10px 0 3px}.system small,.version{font-size:10px;color:var(--m)}.version{line-height:1.6;padding:0 10px}
+.main{padding:20px 26px;min-width:0}.top{display:flex;align-items:center;gap:12px;margin-bottom:20px}.search{height:42px;max-width:560px;flex:1;background:var(--s);border:1px solid var(--line);border-radius:9px;color:var(--t);padding:0 14px}.spacer{flex:1}.icon{width:36px;height:36px;border:0;border-radius:8px;background:transparent;color:#dbe5ed;font-size:17px}.icon:hover{background:#1a2a38}.user{text-align:right;font-size:12px;font-weight:700}.user small{display:block;color:var(--m);font-size:10px;font-weight:400;margin-top:3px}.workspace{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:18px}.welcome{background:linear-gradient(120deg,#0b1925,#0b1721 65%,#0b2230);border:1px solid var(--line);border-radius:14px;padding:23px 25px;min-height:188px;position:relative;overflow:hidden}.welcome:after{content:"";position:absolute;width:290px;height:290px;border:1px solid #00e5ff1c;border-radius:50%;right:-80px;top:-120px;box-shadow:0 0 0 35px #00e5ff08,0 0 0 75px #00e5ff06}.eyebrow{font-size:12px;color:var(--b);margin-bottom:10px}.welcome h1{font-size:clamp(25px,3vw,36px);line-height:1.15;margin:0 0 12px;position:relative;z-index:1}.welcome p{font-size:12px;color:var(--m);margin:0;position:relative;z-index:1}.actions,.quick{display:grid;grid-template-columns:repeat(3,1fr);gap:11px;margin:15px 0}.action,.quickcard{border:1px solid var(--line);border-radius:10px;background:var(--s);padding:14px;text-align:left;color:var(--t);min-height:88px}.action:hover{border-color:var(--c)}.action b{display:block;color:var(--c);font-size:11px}.action span{display:block;color:var(--m);font-size:10px;line-height:1.5;margin-top:8px}.sectionhead{display:flex;justify-content:space-between;align-items:center;margin:18px 0 10px}.sectionhead h3{font-size:13px;margin:0}.sectionhead a{font-size:10px;color:var(--c);text-decoration:none}.quickcard .qi{font-size:17px;color:var(--c)}.quickcard b{display:block;font-size:11px;margin-top:8px}.quickcard small{color:var(--m);font-size:10px}.projects,.panel{border:1px solid var(--line);background:var(--s);border-radius:11px;overflow:hidden}.row{display:grid;grid-template-columns:1fr 100px 80px;gap:10px;padding:13px 15px;border-bottom:1px solid #1b2a35;font-size:11px;align-items:center}.row:last-child{border:0}.row small{display:block;color:var(--m);font-size:10px;margin-top:4px}.pill{font-size:9px;border-radius:20px;padding:5px 8px;background:#123528;color:#42d5a0;width:max-content}.pill.blue{background:#102b47;color:#69b8ff}.panel{padding:15px;margin-bottom:14px}.panel h3{font-size:12px;margin:0 0 14px}.item{border-top:1px solid #1b2a35;padding:12px 0}.item:first-of-type{border:0;padding-top:0}.item b{font-size:11px}.item small{display:block;color:var(--m);font-size:10px;line-height:1.5;margin-top:5px}.activity{display:flex;gap:9px}.dot{width:7px;height:7px;border-radius:50%;background:var(--c);margin-top:5px;flex:none}.placeholder{border:1px solid var(--line);border-radius:14px;background:var(--s);padding:28px;min-height:400px}.placeholder p{color:var(--m);font-size:13px;line-height:1.7}.toast{position:fixed;bottom:20px;right:20px;background:#102435;border:1px solid #1b6072;color:#eafaff;border-radius:9px;padding:12px 16px;font-size:12px;z-index:5}
+@media(max-width:1050px){.workspace{grid-template-columns:1fr}.right{display:grid;grid-template-columns:1fr 1fr;gap:12px}.panel{margin:0}}
+@media(max-width:760px){#login{grid-template-columns:1fr;padding:10px}.visual{min-height:300px;padding:25px}.visual h1{font-size:32px}.login-side{padding:26px 12px}#app{grid-template-columns:1fr}.sidebar{min-height:auto;padding:12px}.sidebrand{padding-bottom:10px}.navlabel,.bottom,.nav small{display:none}.sidebar nav{display:flex;overflow:auto;gap:5px}.nav{width:auto;min-width:max-content;padding:9px}.nav .glyph{display:none}.main{padding:14px}.user{display:none}.workspace{display:block}.right{display:block;margin-top:14px}.panel{margin-bottom:12px}.actions,.quick{grid-template-columns:1fr}.row{grid-template-columns:1fr 75px}.row .date{display:none}}
+
+
+/* DISCLAIMER GATE */
+#disclaimer.modal-backdrop{position:fixed;inset:0;z-index:100;display:none;align-items:center;justify-content:center;padding:20px;background:#02070ce8;backdrop-filter:blur(9px)}
+#disclaimer.modal-backdrop.is-open{display:flex!important}
+#disclaimer.modal-backdrop.hide{display:none!important}
+.disclaimer-card{width:min(100%,680px);max-height:min(88svh,820px);overflow:auto;background:linear-gradient(155deg,#0d1c29,#08121b 72%);border:1px solid #245064;border-radius:16px;padding:26px;box-shadow:0 24px 90px #000b}
+.disclaimer-kicker{color:var(--c);font-size:10px;font-weight:800;letter-spacing:1.6px}
+.disclaimer-card h2{font-size:25px;line-height:1.2;margin:12px 0 7px}
+.disclaimer-lead{color:#b9c7d2;font-size:13px;margin:0 0 17px}
+.disclaimer-body{border:1px solid #203746;background:#07131d;border-radius:10px;padding:15px 17px}
+.disclaimer-body p{font-size:12px;line-height:1.65;color:#b5c2cd;margin:0 0 11px}
+.disclaimer-body p:last-child{margin-bottom:0}
+.disclaimer-body strong{color:#f1f6fa}
+.disclaimer-check{display:flex;align-items:flex-start;gap:10px;color:#d5e0e8;font-size:12px;line-height:1.5;margin:17px 0}
+.disclaimer-check input{margin:2px 0 0;accent-color:var(--c);width:16px;height:16px;flex:none}
+.disclaimer-actions{display:flex;justify-content:flex-end;gap:10px}
+.disclaimer-actions button{min-height:44px;padding:0 16px;border-radius:8px;font-size:11px;font-weight:800;letter-spacing:.5px}
+.disclaimer-secondary{background:#0d1b28;border:1px solid #294052;color:#d0dbe4}
+.disclaimer-primary{background:linear-gradient(100deg,#0056d6,#0879f9 55%,#00aeca);border:1px solid #00b9dc;color:white}
+.disclaimer-primary:disabled{opacity:.38;cursor:not-allowed}
+@media(max-width:600px){.modal-backdrop{padding:10px;align-items:flex-end}.disclaimer-card{max-height:92svh;padding:20px 16px;border-radius:15px 15px 10px 10px}.disclaimer-card h2{font-size:21px}.disclaimer-body{padding:13px}.disclaimer-body p{font-size:11px}.disclaimer-actions{flex-direction:column-reverse}.disclaimer-actions button{width:100%}}
+
+/* MOBILE-FIRST REFINEMENT */
+html{min-width:320px;scroll-behavior:smooth}
+body{overflow-x:hidden}
+button,a,input{touch-action:manipulation}
+button:focus-visible,a:focus-visible,input:focus-visible{outline:2px solid var(--c);outline-offset:2px}
+@media(max-width:760px){
+  #login{display:flex;flex-direction:column;gap:0;padding:0;min-height:100svh;background:var(--bg)}
+  #login:not(.hide){display:flex}
+  .visual{min-height:0;height:auto;border:0;border-bottom:1px solid #173044;border-radius:0;padding:20px 20px 18px;gap:16px}
+  .visual .hud{font-size:9px;letter-spacing:1.2px;padding:7px 10px}
+  .brand{gap:11px;margin:0 0 12px}
+  .wordmark{font-size:29px}
+  .bar{height:30px}
+  .brand span{font-size:14px}
+  .tag{font-size:9px;line-height:1.5;letter-spacing:1px}
+  .visual h1{font-size:clamp(25px,7vw,34px);line-height:1.12;margin:10px 0}
+  .visual p{font-size:12px;line-height:1.55;margin:0}
+  .chips{gap:6px;margin-top:13px}
+  .chip{font-size:10px;padding:6px 8px}
+  .foot{font-size:9px;margin-top:4px}
+  .login-side{padding:25px 20px 32px;align-items:flex-start}
+  .card{width:100%;max-width:480px;margin:0 auto}
+  .status{font-size:9px;margin-bottom:14px}
+  .card h2{font-size:25px;line-height:1.2}
+  .sub{font-size:12px;margin-bottom:22px}
+  .label{margin:16px 0 7px}
+  .field{height:48px;font-size:16px}
+  .ghost{min-width:68px}
+  .options{gap:12px;font-size:11px;margin:15px 0 20px}
+  .primary{height:50px}
+  .or{margin:19px 0 12px}
+  .social{height:46px}
+  .signup{margin-top:16px}
+  .note{font-size:10px}
+  #app{display:flex;flex-direction:column;min-height:100svh}
+  #app.hide{display:none!important}
+  .sidebar{order:2;position:sticky;bottom:0;z-index:10;min-height:0;height:auto;padding:8px 8px calc(8px + env(safe-area-inset-bottom));border-right:0;border-top:1px solid var(--line);background:#08131df2;backdrop-filter:blur(14px)}
+  .sidebrand,.navlabel,.bottom{display:none}
+  .sidebar nav{display:flex;overflow-x:auto;overflow-y:hidden;gap:5px;scrollbar-width:none;padding:0 0 2px}
+  .sidebar nav::-webkit-scrollbar{display:none}
+  .nav{flex:1 0 68px;min-width:68px;max-width:110px;min-height:54px;margin:0;padding:7px 5px;display:flex;flex-direction:column;justify-content:center;align-items:center;gap:3px;border-radius:8px;text-align:center}
+  .nav .glyph{display:block;width:auto;font-size:17px;line-height:1.1}
+  .nav strong{font-size:9px;letter-spacing:0}
+  .nav small{display:none}
+  .main{order:1;padding:12px 12px 18px;min-height:calc(100svh - 74px)}
+  .top{gap:6px;margin-bottom:13px;position:sticky;top:0;z-index:5;padding:4px 0 8px;background:var(--bg)}
+  .search{height:40px;min-width:0;font-size:13px;padding:0 10px}
+  .icon{width:34px;height:36px;flex:none}
+  .user{display:none}
+  .workspace{display:flex;flex-direction:column;gap:12px}
+  .welcome{padding:19px 17px;min-height:0}
+  .eyebrow{font-size:10px}
+  .welcome h1{font-size:clamp(24px,6.5vw,31px);line-height:1.13}
+  .welcome p{font-size:11px;line-height:1.5}
+  .actions{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:10px 0}
+  .action{min-height:82px;padding:11px}
+  .action:first-child{grid-column:1/-1}
+  .action b{font-size:10px}
+  .action span{font-size:10px;margin-top:6px}
+  .sectionhead{margin:16px 0 9px}
+  .sectionhead h3{font-size:12px}
+  .quick{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:9px 0}
+  .quickcard{min-height:90px;padding:11px}
+  .quickcard:last-child{grid-column:1/-1}
+  .quickcard b{font-size:10px}
+  .quickcard small{font-size:9px;line-height:1.4}
+  .projects{border-radius:10px}
+  .row{grid-template-columns:minmax(0,1fr) auto;gap:8px;padding:12px;font-size:10px}
+  .row>div{min-width:0;overflow-wrap:anywhere}
+  .row>span{font-size:8px;white-space:nowrap}
+  .row .date{display:none}
+  .right{display:flex;flex-direction:column;gap:10px;margin-top:0}
+  .panel{margin:0;padding:13px}
+  .panel h3{font-size:11px;margin-bottom:10px}
+  .item{padding:10px 0}
+  .item b{font-size:10px}
+  .item small{font-size:9px}
+  .placeholder{padding:20px 16px;min-height:300px}
+  .placeholder h1{font-size:25px;overflow-wrap:anywhere}
+  .placeholder p{font-size:12px}
+  .toast{left:12px;right:12px;bottom:calc(82px + env(safe-area-inset-bottom));text-align:center}
+}
+@media(max-width:390px){
+  .visual{padding:17px 16px 15px}
+  .visual p{font-size:11px}
+  .login-side{padding:22px 16px 28px}
+  .main{padding-left:10px;padding-right:10px}
+  .top{gap:3px}
+  .search{font-size:12px}
+  .icon{width:30px}
+  .actions{grid-template-columns:1fr}
+  .action:first-child{grid-column:auto}
+  .quick{grid-template-columns:1fr}
+  .quickcard:last-child{grid-column:auto}
+  .nav{flex-basis:61px;min-width:61px}
+}
+@media(min-width:761px) and (max-width:1050px){
+  #app{grid-template-columns:220px minmax(0,1fr)}
+  .sidebar{padding:18px 10px}
+  .main{padding:18px}
+  .workspace{grid-template-columns:minmax(0,1fr)}
+  .right{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+}
+
+
+.lang-switch{display:flex;align-items:center;gap:6px;color:var(--m);font-size:10px;letter-spacing:.8px}
+.lang-switch select{background:#0d1b28;color:var(--t);border:1px solid var(--line);border-radius:8px;padding:8px 28px 8px 10px;font:inherit;font-size:11px;min-height:36px;cursor:pointer}
+.login-lang{position:static;justify-content:flex-end;margin-top:16px;padding-top:12px;border-top:1px solid var(--line)}
+.top-lang{flex:none}
+@media(max-width:760px){.login-lang{margin-top:14px;padding-top:10px}.login-lang select{min-height:36px}.top-lang .lang-label{display:none}}
+
+
+/* TYPOGRAPHY REFINEMENT — MAIN WORKSPACE ONLY */
+#app{font-size:15px}
+#app .navlabel,#app .system b,#app .system small,#app .version,#app .user small,
+#app .sectionhead a,#app .action b,#app .quickcard b,#app .row,#app .pill,
+#app .panel h3,#app .item b,#app .nav strong,#app .nav small{font-size:12px}
+#app .sidebrand small{font-size:11px}
+#app .action span,#app .quickcard small,#app .row small,#app .item small,
+#app .welcome p,#app .placeholder p{font-size:14px}
+#app .eyebrow{font-size:13px}
+#app .sectionhead h3{font-size:14px}
+#app .welcome h1{font-size:clamp(27px,3.2vw,38px)}
+#app .main input,#app .main select,#app .main textarea{font-size:15px}
+#app .main label{font-size:14px}
+@media(max-width:760px){
+  #app .nav strong{font-size:10px}
+  #app .action b,#app .quickcard b,#app .row,#app .pill,#app .panel h3,#app .item b{font-size:11px}
+  #app .action span,#app .quickcard small,#app .row small,#app .item small,
+  #app .welcome p,#app .placeholder p{font-size:13px}
+  #app .main input,#app .main select,#app .main textarea{font-size:15px}
+  #app .main label{font-size:13px}
+  #app .welcome h1{font-size:clamp(26px,7vw,33px)}
+  #app .sectionhead h3{font-size:13px}
+}
+@media(max-width:390px){
+  #app .row>span{font-size:10px}
+}
+
+/* ALSO PROJECTS LOGIN — QUIET PREMIUM REFINEMENT
+   Scope: login page only. Preserve the existing design tokens and type scale. */
+#login .visual{
+  border-color:#1a3447;
+  background:
+    radial-gradient(ellipse at 78% 22%,#00e5ff12,transparent 38%),
+    radial-gradient(ellipse at 28% 72%,#0879f918,transparent 48%),
+    linear-gradient(145deg,#0b1a27,#06111b 68%,#02070c);
+}
+#login .visual:after{
+  opacity:.42;
+  background-size:56px 56px;
+  mask-image:linear-gradient(#000,transparent 78%);
+}
+#login .hud{
+  background:#06172280;
+  border-color:#174457;
+  letter-spacing:1.6px;
+}
+#login .brand{margin-bottom:24px}
+#login .tag{letter-spacing:1.35px}
+#login .visual p{max-width:560px;color:#bdcbd6}
+#login .chips{gap:8px;margin-top:25px}
+#login .chip{
+  background:#081925a8;
+  border-color:#214456;
+  color:#cbd9e3;
+}
+#login .foot{color:#8293a2}
+#login .login-side{padding:28px 34px}
+#login .card{
+  padding:30px;
+  border:1px solid #1b3040;
+  border-radius:14px;
+  background:linear-gradient(160deg,#0a1722,#07111a);
+  box-shadow:0 18px 48px #0005;
+}
+#login .status{color:#aebdca}
+#login .card h2{letter-spacing:-.45px}
+#login .field{background:#081522;border-color:#20384a}
+#login .field:focus{border-color:var(--c);box-shadow:0 0 0 3px #00e5ff12}
+#login .primary{box-shadow:0 5px 18px #0879f91c}
+#login .social{background:#0a1722;border-color:#20384a}
+#login .social:hover{border-color:#39718a;background:#0c1d2a}
+#login .login-lang{border-color:#1b3040}
+@media(max-width:760px){
+  #login .visual{
+    border-bottom:1px solid #173044;
+    background:
+      radial-gradient(ellipse at 82% 18%,#00e5ff10,transparent 42%),
+      linear-gradient(145deg,#0b1a27,#06111b 72%,#071018);
+  }
+  #login .visual:after{opacity:.28;background-size:48px 48px}
+  #login .brand{margin-bottom:14px}
+  #login .chips{margin-top:13px}
+  #login .login-side{padding:25px 20px 32px}
+  #login .card{
+    padding:0;
+    border:0;
+    border-radius:0;
+    background:transparent;
+    box-shadow:none;
+  }
+}
+@media(max-width:390px){
+  #login .login-side{padding:22px 16px 28px}
+}
+</style></head><body>
+<section id="login"><div class="visual"><div class="hud">● &nbsp; PROJECT OPERATIONS &nbsp;//&nbsp; CONNECTED WORKSPACE</div><div><div class="brand"><div class="wordmark">ALSO</div><div class="bar"></div><span>Projects<br>Platform</span></div><div class="tag">PLAN &nbsp; • &nbsp; COORDINATE &nbsp; • &nbsp; DELIVER</div><h1>Every project.<br>Moving forward.</h1><p>Bring your projects, people, tasks, schedules and documents together in one connected workspace. Plan with clarity, coordinate your team and keep delivery moving.</p><div class="chips"><span class="chip">Project Planning</span><span class="chip">Team Collaboration</span><span class="chip">Task &amp; Schedule Tracking</span><span class="chip">Project Reporting</span></div></div><div class="foot">ALSO PROJECTS &nbsp; • &nbsp; WEB PREVIEW</div></div>
+<div class="login-side"><div class="card"><div class="status"><i>●</i> &nbsp; SYSTEM ONLINE &nbsp;//&nbsp; SECURE ACCESS</div><h2>Sign in to your account</h2><p class="sub">Welcome back. Sign in to access your ALSO Projects workspace.</p><label class="label">Email / Username</label><input class="field" id="email" placeholder="Enter your email or username"><label class="label">Password</label><div class="pass"><input class="field" id="password" type="password" placeholder="Enter your password"><button class="ghost" id="toggle">Show</button></div><div class="options"><label><input type="checkbox" checked> Remember me</label><a href="#" class="notready">Forgot password?</a></div><button class="primary" id="signin">SIGN IN</button><div class="or">OR</div><button class="social notready">Continue with Google</button><button class="social notready">Continue with Microsoft</button><button class="social" id="guest">Continue with Guest Preview</button><div class="signup">Don't have an account? <a href="#" class="notready">Sign up</a></div><div class="lang-switch login-lang"><label for="loginLanguage">BAHASA / LANGUAGE</label><select id="loginLanguage" aria-label="Language"><option value="en">English</option><option value="id">Bahasa Indonesia</option></select></div><div class="note">INTERFACE PREVIEW ONLY — authentication, account recovery and social sign-in are not connected. Do not enter real credentials.</div></div></div></section>
+
+<div id="disclaimer" class="modal-backdrop hide" role="dialog" aria-modal="true" aria-labelledby="disclaimerTitle">
+  <section class="disclaimer-card">
+    <div class="disclaimer-kicker">ALSO PROJECTS · WEB PREVIEW</div>
+    <h2 id="disclaimerTitle">Important Notice &amp; Disclaimer</h2>
+    <p class="disclaimer-lead">Please review this notice before entering the workspace.</p>
+    <div class="disclaimer-body">
+      <p><strong>1. Preview environment.</strong> This web version is a demonstration interface. Some screens and controls are prototypes and may not perform production operations.</p>
+      <p><strong>2. No specialist reliance.</strong> Do not use preview content, sample data, reports, outputs, or displayed information as the sole basis for operational, financial, contractual, compliance, or safety decisions.</p>
+      <p><strong>3. No connected services.</strong> Authentication, backend services, project storage, integrations, and data persistence are not currently connected unless explicitly identified otherwise.</p>
+      <p><strong>4. Verify independently.</strong> Any specialist work must be checked by qualified professionals against applicable project requirements and governing standards before use.</p>
+      <p><strong>5. Data and privacy.</strong> Do not enter confidential, personal, commercially sensitive, or live project information into this preview.</p>
+    </div>
+    <label class="disclaimer-check"><input id="disclaimerAck" type="checkbox"><span>I have read and understood this notice. I will use this preview for demonstration and evaluation only.</span></label>
+    <div class="disclaimer-actions">
+      <button id="disclaimerBack" class="disclaimer-secondary" type="button">Back to Sign In</button>
+      <button id="disclaimerContinue" class="disclaimer-primary" type="button" disabled>Continue to Workspace</button>
+    </div>
+  </section>
+</div>
+<section id="app" class="hide"><aside class="sidebar"><div class="sidebrand"><div class="wordmark">ALSO</div><div><b>PROJECTS</b><small>PROJECT MANAGEMENT · WEB PREVIEW</small></div></div><div class="navlabel">WORKSPACE</div><nav id="nav">
+<button class="nav active" data-page="HOME"><span class="glyph">⌂</span><span><strong>HOME</strong><small>Dashboard &amp; Overview</small></span></button><button class="nav" data-page="PROJECTS"><span class="glyph">▦</span><span><strong>PROJECTS</strong><small>Planning &amp; Coordination</small></span></button><button class="nav" data-page="DOCUMENTS"><span class="glyph">▤</span><span><strong>DOCUMENTS</strong><small>Reports &amp; Deliverables</small></span></button><button class="nav" data-page="RESOURCES"><span class="glyph">◫</span><span><strong>RESOURCES</strong><small>Shared Project Resources</small></span></button><button class="nav" data-page="REVIEW"><span class="glyph">✓</span><span><strong>REVIEW</strong><small>Reviews &amp; Approvals</small></span></button><button class="nav" data-page="SYSTEM"><span class="glyph">⚙</span><span><strong>SYSTEM</strong><small>Settings &amp; Administration</small></span></button></nav><div class="bottom"><div class="system"><b>SYSTEM STATUS</b><p>● &nbsp;Preview environment active</p><small>Demo data · No backend connection</small></div><div class="version">ALSO Projects<br>Web preview · Concept build</div></div></aside>
+<main class="main"><header class="top"><input class="search" id="search" placeholder="Search projects, documents, codes, standards..."><div class="spacer"></div><button class="icon">◌</button><button class="icon">?</button><button class="icon" data-jump="SYSTEM">⚙</button><div class="user" id="user">Guest<small>Preview access</small></div><button class="icon" id="logout">↪</button></header><div id="content"><div class="workspace"><div><section class="welcome"><div class="eyebrow" id="greeting">WELCOME BACK</div><h1>Welcome to<br>ALSO Projects</h1><p>Unified Project Delivery &nbsp; • &nbsp; Coordinated Engines &nbsp; • &nbsp; Verified Outputs</p></section><div class="actions"><button class="action" data-jump="PROJECT"><b>＋ &nbsp; NEW PROJECT</b><span>Create a new project</span></button><button class="action" data-jump="PROJECT"><b>↗ &nbsp; OPEN PROJECT</b><span>Open an existing project</span></button><button class="action" data-jump="PROJECT"><b>▣ &nbsp; PROJECT INFO</b><span>View project information</span></button></div><div class="sectionhead"><h3>QUICK ACCESS</h3><a href="#" data-jump="PROJECTS">VIEW ALL MODULES →</a></div><div class="quick"><div class="quickcard"><span class="qi">⌁</span><b>Projects</b><small>Project planning, coordination &amp; delivery</small></div><div class="quickcard"><span class="qi">▦</span><b>Project Management</b><small>Project data &amp; coordination</small></div><div class="quickcard"><span class="qi">▤</span><b>Documents</b><small>Reports &amp; deliverables</small></div></div><div class="sectionhead"><h3>RECENT PROJECTS</h3><a href="#" data-jump="PROJECT">VIEW PROJECTS →</a></div><div class="projects"><div class="row"><div><b>Product Launch — Sample Project</b><small>Planning · Demonstration record</small></div><span class="pill">IN PROGRESS</span><small class="date">—</small></div><div class="row"><div><b>Research Program — Sample</b><small>BIM Coordination · Demonstration record</small></div><span class="pill blue">REVIEW</span><small class="date">—</small></div></div></div><aside class="right"><section class="panel"><h3>WHAT'S NEW</h3><div class="item"><b>ALSO Projects</b><small>Unified workspace concept preview.</small></div><div class="item"><b>Project workflows</b><small>Desktop capabilities are being assessed for web integration.</small></div><div class="item"><b>Web preview</b><small>Demonstration content only.</small></div></section><section class="panel"><h3>RECENT ACTIVITY</h3><div class="item activity"><span class="dot"></span><div><b>Preview session started</b><small>You're viewing the web interface concept.</small></div></div><div class="item activity"><span class="dot"></span><div><b>Workspace loaded</b><small>Dashboard components are interactive.</small></div></div></section></aside></div></div></main></section><div id="toast" class="toast hide"></div>
+<script>
+
+const translations={
+en:{
+hud:"●  PROJECT OPERATIONS  //  CONNECTED WORKSPACE",tag:"PLAN  •  COORDINATE  •  DELIVER",
+heroTitle:"Every project.<br>Moving forward.",
+heroText:"Bring your projects, people, tasks, schedules and documents together in one connected workspace. Plan with clarity, coordinate your team and keep delivery moving.",
+chips:["Project Planning","Team Collaboration","Task & Schedule Tracking","Project Reporting"],
+foot:"ALSO PROJECTS  •  WEB PREVIEW",status:"●  SYSTEM ONLINE  //  SECURE ACCESS",
+loginTitle:"Sign in to your account",loginSub:"Welcome back. Sign in to access your ALSO Projects workspace.",
+emailLabel:"Email / Username",emailPlaceholder:"Enter your email or username",passwordLabel:"Password",show:"Show",hide:"Hide",
+remember:"Remember me",forgot:"Forgot password?",signin:"SIGN IN",or:"OR",google:"Continue with Google",microsoft:"Continue with Microsoft",
+guest:"Continue with Guest Preview",
+disclaimerTitle:"Important Notice & Disclaimer",disclaimerLead:"Please review this notice before entering the workspace.",
+disclaimerItems:["Preview environment. This web version is a demonstration interface. Some screens and controls are prototypes and may not perform production operations.","No production reliance. Do not use preview content, sample records, reports, or displayed information as the sole basis for contractual, financial, operational, safety, or project-delivery decisions.","No connected services. Authentication, backend services, project storage, integrations, and data persistence are not currently connected unless explicitly identified otherwise.","Verify project information. Users remain responsible for checking project records, schedules, approvals, deliverables, and decisions against authoritative project sources and applicable requirements.","Data and privacy. Do not enter confidential, personal, commercially sensitive, or live project information into this preview."],
+disclaimerAck:"I have read and understood this notice. I will use this preview for demonstration and evaluation only.",disclaimerBack:"Back to Sign In",disclaimerContinue:"Continue to Workspace",
+signup:"Don't have an account?",signupLink:"Sign up",
+notice:"INTERFACE PREVIEW ONLY — authentication, account recovery and social sign-in are not connected. Do not enter real credentials.",
+workspace:"WORKSPACE",nav:[["HOME","Dashboard & Overview"],["PROJECTS","Planning & Coordination"],["DOCUMENTS","Documents & Records"],["RESOURCES","Shared Project Resources"],["REVIEW","Reviews & Approvals"],["SYSTEM","Settings & Administration"]],
+systemStatus:"SYSTEM STATUS",previewActive:"●  Preview environment active",demoData:"Demo data · No backend connection",
+search:"Search projects, documents, codes, standards...",welcome:"Welcome to<br>ALSO Projects",
+welcomeSub:"One platform to manage projects across industries",
+newProject:"＋  NEW PROJECT",newProjectSub:"Create a new project",openProject:"↗  OPEN PROJECT",openProjectSub:"Open an existing project",projectInfo:"▣  PROJECT INFO",projectInfoSub:"View project information",
+quick:"QUICK ACCESS",viewModules:"VIEW ALL MODULES →",engineering:"Project Workspace",engineeringSub:"Plan, coordinate and deliver project work",
+projectManagement:"Project Management",projectSub:"Project data & coordination",documents:"Documents",documentsSub:"Reports & deliverables",
+recentProjects:"RECENT PROJECTS",viewProjects:"VIEW PROJECTS →",sampleStructural:"Structural Design — Sample Project",engineeringRecord:"Engineering · Demonstration record",
+sampleBim:"Building Information Model — Sample",bimRecord:"BIM Coordination · Demonstration record",inProgress:"IN PROGRESS",reviewStatus:"REVIEW",
+whatsNew:"WHAT'S NEW",news1:"Unified workspace concept preview.",news2:"Desktop capabilities are being assessed for web integration.",news3:"Demonstration content only.",
+activity:"RECENT ACTIVITY",activity1:"Preview session started",activity1Sub:"You're viewing the web interface concept.",activity2:"Workspace loaded",activity2Sub:"Dashboard components are interactive.",
+moduleDescriptions:{"PROJECTS":"Project planning and coordination","DOCUMENTS":"Documents and records","RESOURCES":"Shared resources and reference materials","REVIEW":"Reviews, decisions and approvals","SYSTEM":"Platform settings and administration"},
+moduleIntro:"This is a navigation prototype. Production modules will connect to their corresponding ALSO services after the repository and backend integration review.",
+moduleChips:["Web interface planned","Backend not connected","No production data"],
+toastName:"Enter a display name to preview the workspace.",toastAuth:"Authentication services are not connected in this preview.",toastEnded:"Preview session ended.",previewAccess:"Preview access",welcomeBack:"WELCOME BACK, "
+},
+id:{
+hud:"●  OPERASIONAL PROYEK  //  RUANG KERJA TERHUBUNG",tag:"RENCANAKAN  •  KOORDINASIKAN  •  TUNTASKAN",
+heroTitle:"Setiap proyek.<br>Terus bergerak.",
+heroText:"Satukan proyek, tim, tugas, jadwal, dan dokumen dalam satu ruang kerja terpadu. Rencanakan dengan jelas, koordinasikan tim, dan jaga kemajuan proyek.",
+chips:["Perencanaan Proyek","Kolaborasi Tim","Pelacakan Tugas & Jadwal","Pelaporan Proyek"],
+foot:"ALSO PROJECTS  •  PRATINJAU WEB",status:"●  SISTEM AKTIF  //  AKSES AMAN",
+loginTitle:"Masuk ke akun Anda",loginSub:"Selamat datang kembali. Masukkan kredensial untuk mengakses ALSO Projects Platform.",
+emailLabel:"Email / Nama Pengguna",emailPlaceholder:"Masukkan email atau nama pengguna",passwordLabel:"Kata Sandi",show:"Tampilkan",hide:"Sembunyikan",
+remember:"Ingat saya",forgot:"Lupa kata sandi?",signin:"MASUK",or:"ATAU",google:"Lanjutkan dengan Google",microsoft:"Lanjutkan dengan Microsoft",
+guest:"Lanjutkan sebagai Tamu (Pratinjau)",
+disclaimerTitle:"Pemberitahuan & Penafian Penting",disclaimerLead:"Harap tinjau pemberitahuan ini sebelum masuk ke ruang kerja.",
+disclaimerItems:["Lingkungan pratinjau. Versi web ini merupakan antarmuka demonstrasi. Beberapa layar dan kontrol masih berupa prototipe dan mungkin belum menjalankan operasi produksi.","Bukan acuan produksi. Jangan gunakan konten pratinjau, data contoh, laporan, atau informasi yang ditampilkan sebagai satu-satunya dasar keputusan kontraktual, keuangan, operasional, keselamatan, atau pelaksanaan proyek.","Layanan belum terhubung. Autentikasi, layanan backend, penyimpanan proyek, integrasi, dan penyimpanan data belum terhubung, kecuali dinyatakan secara jelas.","Verifikasi informasi proyek. Pengguna tetap bertanggung jawab memeriksa catatan proyek, jadwal, persetujuan, hasil pekerjaan, dan keputusan terhadap sumber proyek yang sah serta persyaratan yang berlaku.","Data dan privasi. Jangan masukkan informasi rahasia, pribadi, sensitif secara komersial, atau data proyek aktif ke dalam pratinjau ini."],
+disclaimerAck:"Saya telah membaca dan memahami pemberitahuan ini. Saya akan menggunakan pratinjau ini hanya untuk demonstrasi dan evaluasi.",disclaimerBack:"Kembali ke Halaman Masuk",disclaimerContinue:"Lanjutkan ke Ruang Kerja",
+signup:"Belum memiliki akun?",signupLink:"Daftar",
+notice:"HANYA PRATINJAU ANTARMUKA — autentikasi, pemulihan akun, dan masuk melalui media sosial belum terhubung. Jangan masukkan kredensial asli.",
+workspace:"RUANG KERJA",nav:[["BERANDA","Dasbor & Ikhtisar"],["PROYEK","Perencanaan & Koordinasi"],["DOKUMEN","Dokumen & Catatan"],["SUMBER DAYA","Sumber Daya Proyek"],["TINJAUAN","Peninjauan & Persetujuan"],["SISTEM","Pengaturan & Administrasi"]],
+systemStatus:"STATUS SISTEM",previewActive:"●  Lingkungan pratinjau aktif",demoData:"Data demo · Belum terhubung ke backend",
+search:"Cari proyek, dokumen, kode, standar...",welcome:"Selamat datang di<br>ALSO Projects",
+welcomeSub:"Satu platform untuk mengelola proyek lintas industri",
+newProject:"＋  PROYEK BARU",newProjectSub:"Buat proyek baru",openProject:"↗  BUKA PROYEK",openProjectSub:"Buka proyek rekayasa yang sudah ada",projectInfo:"▣  INFO PROYEK",projectInfoSub:"Lihat informasi proyek",
+quick:"AKSES CEPAT",viewModules:"LIHAT SEMUA MODUL →",engineering:"Ruang Kerja Proyek",engineeringSub:"Perencanaan dan koordinasi proyek",
+projectManagement:"Manajemen Proyek",projectSub:"Data & koordinasi proyek",documents:"Dokumen",documentsSub:"Laporan & dokumen hasil",
+recentProjects:"PROYEK TERBARU",viewProjects:"LIHAT PROYEK →",sampleStructural:"Peluncuran Produk — Proyek Contoh",engineeringRecord:"Perencanaan · Data demonstrasi",
+sampleBim:"Program Riset — Contoh",bimRecord:"Riset · Data demonstrasi",inProgress:"SEDANG BERJALAN",reviewStatus:"TINJAU",
+whatsNew:"INFORMASI TERBARU",news1:"Pratinjau konsep ruang kerja terpadu.",news2:"Kapabilitas desktop sedang dievaluasi untuk integrasi web.",news3:"Hanya konten demonstrasi.",
+activity:"AKTIVITAS TERBARU",activity1:"Sesi pratinjau dimulai",activity1Sub:"Anda sedang melihat konsep antarmuka web.",activity2:"Ruang kerja dimuat",activity2Sub:"Komponen dasbor dapat digunakan.",
+moduleDescriptions:{"PROYEK":"Manajemen Proyek","REKAYASA":"EOS · Alur kerja rekayasa","DOKUMEN":"Laporan & Dokumen","DATA & STANDAR":"Sumber daya dan referensi bersama","TINJAUAN":"Peninjauan & Persetujuan","SISTEM":"Pengaturan dan administrasi platform"},
+moduleIntro:"Ini adalah prototipe navigasi. Modul produksi akan terhubung ke layanan ALSO masing-masing setelah peninjauan repositori dan integrasi backend.",
+moduleChips:["Antarmuka web direncanakan","Backend belum terhubung","Belum ada data produksi"],
+toastName:"Masukkan nama tampilan untuk melihat ruang kerja.",toastAuth:"Layanan autentikasi belum terhubung pada pratinjau ini.",toastEnded:"Sesi pratinjau berakhir.",previewAccess:"Akses pratinjau",welcomeBack:"SELAMAT DATANG KEMBALI, "
+}};
+let currentLanguage="en";
+function setLanguage(lang){
+ currentLanguage=translations[lang]?lang:"en";try{localStorage.setItem("also.language",currentLanguage)}catch(e){}const selector=$("#loginLanguage");if(selector)selector.value=currentLanguage;const t=translations[currentLanguage];
+ document.documentElement.lang=currentLanguage;
+ const put=(sel,val)=>{const e=$(sel);if(e)e.innerHTML=val};
+ put(".hud",t.hud);put(".tag",t.tag);put(".visual h1",t.heroTitle);put(".visual p",t.heroText);
+ document.querySelectorAll(".visual .chip").forEach((e,i)=>e.textContent=t.chips[i]||e.textContent);
+ put(".foot",t.foot);put(".status",t.status);put(".card h2",t.loginTitle);put(".sub",t.loginSub);
+ document.querySelectorAll(".login-side .label")[0].textContent=t.emailLabel;
+ document.querySelectorAll(".login-side .label")[1].textContent=t.passwordLabel;
+ $("#email").placeholder=t.emailPlaceholder;$("#password").placeholder=t.passwordLabel;
+ $("#toggle").textContent=$("#password").type==="password"?t.show:t.hide;
+ document.querySelector(".options label").lastChild.textContent=" "+t.remember;
+ document.querySelector(".options a").textContent=t.forgot;$("#signin").textContent=t.signin;
+ document.querySelector(".or").textContent=t.or;
+ document.querySelectorAll(".social")[0].textContent=t.google;
+ document.querySelectorAll(".social")[1].textContent=t.microsoft;
+ $("#guest").textContent=t.guest;
+ document.querySelector(".signup").childNodes[0].textContent=t.signup+" ";const langLabel=$("#loginLanguage");if(langLabel&&langLabel.previousElementSibling)langLabel.previousElementSibling.textContent=currentLanguage==="id"?"BAHASA":"LANGUAGE";
+ document.querySelector(".signup a").textContent=t.signupLink;document.querySelector(".note").textContent=t.notice;
+ put("#disclaimerTitle",t.disclaimerTitle);put(".disclaimer-lead",t.disclaimerLead);
+ const disclaimerParagraphs=document.querySelectorAll(".disclaimer-body p");
+ t.disclaimerItems.forEach((v,i)=>{const split=v.indexOf(". ");disclaimerParagraphs[i].innerHTML="<strong>"+v.slice(0,split+1)+"</strong>"+v.slice(split+1)});
+ document.querySelector(".disclaimer-check span").textContent=t.disclaimerAck;
+ $("#disclaimerBack").textContent=t.disclaimerBack;$("#disclaimerContinue").textContent=t.disclaimerContinue;
+ put(".navlabel",t.workspace);
+ document.querySelectorAll(".nav").forEach((e,i)=>{e.querySelector("strong").textContent=t.nav[i][0];e.querySelector("small").textContent=t.nav[i][1]});
+ document.querySelector(".system b").textContent=t.systemStatus;document.querySelector(".system p").textContent=t.previewActive;document.querySelector(".system small").textContent=t.demoData;
+ $("#search").placeholder=t.search;put(".welcome h1",t.welcome);put(".welcome p",t.welcomeSub);
+ const acts=document.querySelectorAll(".action");[[t.newProject,t.newProjectSub],[t.openProject,t.openProjectSub],[t.projectInfo,t.projectInfoSub]].forEach((a,i)=>{acts[i].querySelector("b").textContent=a[0];acts[i].querySelector("span").textContent=a[1]});
+ const heads=document.querySelectorAll(".sectionhead");heads[0].querySelector("h3").textContent=t.quick;heads[0].querySelector("a").textContent=t.viewModules;heads[1].querySelector("h3").textContent=t.recentProjects;heads[1].querySelector("a").textContent=t.viewProjects;
+ const qc=document.querySelectorAll(".quickcard");[[t.engineering,t.engineeringSub],[t.projectManagement,t.projectSub],[t.documents,t.documentsSub]].forEach((a,i)=>{qc[i].querySelector("b").textContent=a[0];qc[i].querySelector("small").textContent=a[1]});
+ const rows=document.querySelectorAll(".projects .row");[[t.sampleStructural,t.engineeringRecord,t.inProgress],[t.sampleBim,t.bimRecord,t.reviewStatus]].forEach((a,i)=>{rows[i].querySelector("b").textContent=a[0];rows[i].querySelector("small").textContent=a[1];rows[i].querySelector(".pill").textContent=a[2]});
+ const panels=document.querySelectorAll(".right .panel");panels[0].querySelector("h3").textContent=t.whatsNew;panels[1].querySelector("h3").textContent=t.activity;
+ const news=panels[0].querySelectorAll(".item");[t.news1,t.news2,t.news3].forEach((v,i)=>news[i].querySelector("small").textContent=v);
+ const activities=panels[1].querySelectorAll(".item");[[t.activity1,t.activity1Sub],[t.activity2,t.activity2Sub]].forEach((a,i)=>{activities[i].querySelector("b").textContent=a[0];activities[i].querySelector("small").textContent=a[1]});
+ if($("#user").textContent.trim()){$("#user").lastChild.textContent=t.previewAccess}
+ if($("#greeting"))$("#greeting").textContent=t.welcomeBack+($("#user").childNodes[0]?.textContent||"GUEST").toUpperCase();
+ if(!$("#app").classList.contains("hide")){const active=document.querySelector(".nav.active");if(active){const key=active.dataset.page; if(key!=="HOME")renderModule(key)}}
+}
+const $=s=>document.querySelector(s);
+function renderModule(p){
+ const t=translations[currentLanguage];
+ const idKeys={"PROJECT":"PROYEK","ENGINEERING":"REKAYASA","DOCUMENTS":"DOKUMEN","DATA & STANDARDS":"DATA & STANDAR","REVIEW":"TINJAUAN","SYSTEM":"SISTEM"};
+ const enTitles={"PROJECT":"PROJECT","ENGINEERING":"ENGINEERING","DOCUMENTS":"DOCUMENTS","DATA & STANDARDS":"DATA & STANDARDS","REVIEW":"REVIEW","SYSTEM":"SYSTEM"};
+ const idTitles={"PROJECT":"PROYEK","ENGINEERING":"REKAYASA","DOCUMENTS":"DOKUMEN","DATA & STANDARDS":"DATA & STANDAR","REVIEW":"TINJAUAN","SYSTEM":"SISTEM"};
+ const title=currentLanguage==="id"?idTitles[p]:enTitles[p];
+ const desc=t.moduleDescriptions[currentLanguage==="id"?idKeys[p]:p]||"";
+ $("#content").innerHTML=`<section class="placeholder"><span class="chip">ALSO ENGINEERING PLATFORM</span><h1>${title||p}</h1><p>${desc}.</p><p>${t.moduleIntro}</p><div class="chips">${t.moduleChips.map(x=>`<span class="chip">${x}</span>`).join("")}</div></section>`;
+}
+
+function toast(s){let t=$("#toast");t.textContent=s;t.classList.remove("hide");clearTimeout(window.tt);window.tt=setTimeout(()=>t.classList.add("hide"),2800)}
+$("#loginLanguage").addEventListener("change",e=>setLanguage(e.target.value));
+let initialLanguage="id";try{initialLanguage=localStorage.getItem("also.language")||"id"}catch(e){}setLanguage(initialLanguage);
+let pendingUser="Guest";
+function enter(n){pendingUser=n||"Guest";$("#app").classList.add("hide");$("#login").classList.add("hide");$("#disclaimer").classList.remove("hide");$("#disclaimer").classList.add("is-open");$("#disclaimerAck").checked=false;$("#disclaimerContinue").disabled=true}
+function continueToWorkspace(){if(!$("#disclaimerAck").checked)return;const q=new URLSearchParams({lang:currentLanguage,user:pendingUser});location.href="project-management.html?"+q.toString()}
+$("#disclaimerAck").addEventListener("change",e=>{$("#disclaimerContinue").disabled=!e.target.checked});
+$("#disclaimerContinue").addEventListener("click",continueToWorkspace);
+$("#disclaimerBack").addEventListener("click",()=>{$("#disclaimer").classList.remove("is-open");$("#disclaimer").classList.add("hide");$("#login").classList.remove("hide");pendingUser="Guest"});
+$("#signin").type="button";$("#guest").type="button";$("#signin").addEventListener("click",()=>{let n=$("#email").value.trim();if(!n){toast(translations[currentLanguage].toastName);$("#email").focus();return}enter(n.split("@")[0])});$("#guest").addEventListener("click",()=>enter("Guest"));$("#toggle").onclick=()=>{let p=$("#password");p.type=p.type==="password"?"text":"password";$("#toggle").textContent=p.type==="password"?"Show":"Hide"};document.querySelectorAll(".notready").forEach(x=>x.onclick=e=>{e.preventDefault();toast(translations[currentLanguage].toastAuth)});$("#logout").onclick=()=>{$("#app").classList.add("hide");$("#login").classList.remove("hide");toast(translations[currentLanguage].toastEnded)};
+const homeMarkup=$("#content").innerHTML;function page(p){const routes={"HOME":"overview","PROJECTS":"overview","DOCUMENTS":"documents","RESOURCES":"documents","REVIEW":"documents","SYSTEM":"system"};const q=new URLSearchParams({lang:currentLanguage,user:pendingUser});location.href="project-workspace-prototype.html?"+q.toString()+"#"+(routes[p]||"overview")}
+document.querySelectorAll(".nav").forEach(b=>b.onclick=()=>page(b.dataset.page));document.addEventListener("click",e=>{let b=e.target.closest("[data-jump]");if(b){e.preventDefault();page(b.dataset.jump)}});$("#search").onkeydown=e=>{if(e.key==="Enter")toast("Search preview only — no project index is connected.")};
+// The login selector is the single source of truth. Do not override it with device locale.
+</script></body></html>
