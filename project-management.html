@@ -318,7 +318,10 @@ window.addPendingEmail=async()=>{const el=$("#newInviteEmail"),email=D.normEmail
   if(email===D.normEmail(user.email)){toast(t("You are already the Owner.","Anda sudah menjadi Owner."));return}
   const c=accepted().find(x=>D.normEmail(x.other.email)===email);
   if(c){const box=document.querySelector(`.pickContact[value="${c.other.uid}"]`);if(box){box.checked=true;box.closest(".person").querySelector(".pickRole").value=role}el.value="";toast(t(`${c.other.name} is a contact, ticked above.`,`${c.other.name} adalah kontak, sudah dicentang.`));return}
-  pendingEmails=pendingEmails.filter(x=>x.email!==email).concat([{email,role}]);el.value="";drawPending()};
+  const account=await D.findAccount(email).catch(()=>null);
+  pendingEmails=pendingEmails.filter(x=>x.email!==email).concat([{email,role,registered:!!account,name:account?.name||""}]);el.value="";drawPending();
+  if(account)toast(t(`${account.name||email} already has an ALSO account. A direct project invitation will be sent; no contact request is needed.`,`${account.name||email} sudah memiliki akun ALSO. Undangan proyek akan dikirim langsung tanpa permintaan kontak.`))
+};
 window.removePendingEmail=email=>{pendingEmails=pendingEmails.filter(x=>x.email!==email);drawPending()};
 function drawPending(){$("#pendingEmails").innerHTML=pendingEmails.map(x=>`<span class="chip">${esc(x.name||x.email)} · ${esc(roleLabel(x.role))} · ${x.registered?t("ALSO account","Akun ALSO"):t("Email invitation","Undangan email")}<button type="button" aria-label="Remove" onclick="removePendingEmail('${esc(x.email)}')">✕</button></span>`).join("")}
 window.createProject=async()=>{
