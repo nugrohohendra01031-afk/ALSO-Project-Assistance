@@ -1,5 +1,6 @@
 // ALSO Project Assistant: shared Firebase Authentication setup for every page.
 import { initializeApp } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-app.js";
+import { getFunctions, httpsCallable } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-functions.js";
 import { initializeAuth, indexedDBLocalPersistence, browserLocalPersistence, browserSessionPersistence,
   browserPopupRedirectResolver, setPersistence, signOut, connectAuthEmulator } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-auth.js";
 
@@ -26,6 +27,8 @@ export function rememberChoice(){try{return localStorage.getItem(REMEMBER_KEY)!=
 const persistenceFor=remember=>remember?[indexedDBLocalPersistence,browserLocalPersistence]:[browserSessionPersistence];
 
 export const app=initializeApp(firebaseConfig);
+export const functions=getFunctions(app,"asia-southeast2");
+export const sendProjectInvitation=httpsCallable(functions,"sendProjectInvitation");
 export const auth=initializeAuth(app,{persistence:persistenceFor(rememberChoice()),popupRedirectResolver:browserPopupRedirectResolver});
 
 // Local testing only: on localhost, "?emulator" uses the Firebase emulators instead of the real project.

@@ -5,7 +5,7 @@
 //   contacts/{uidA_uidB}                  contact link, "pending" until the other person accepts
 //   projects/{id}                         project; roles {uid: owner|admin|member|viewer}
 //   projects/{id}/invites/{email}         email invitation for someone who is not a contact yet
-import { app, displayName, useEmulator } from "./also-firebase.js";
+import { app, displayName, useEmulator, sendProjectInvitation } from "./also-firebase.js";
 import { getFirestore, connectFirestoreEmulator, doc, collection, collectionGroup, query, where,
   getDoc, setDoc, updateDoc, deleteDoc, onSnapshot, writeBatch, arrayUnion, arrayRemove, deleteField,
   serverTimestamp } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-firestore.js";
@@ -119,8 +119,9 @@ export async function inviteByEmail(u,project,email,role="member"){
   email=normEmail(email);
   if(!isEmail(email))throw new Error("That email address doesn't look right.");
   if(email===normEmail(u.email))throw new Error("That's your own email.");
-  await setDoc(doc(db,"projects",project.id,"invites",email),{email,role,projectId:project.id,projectName:project.name||"",
-    invitedBy:u.uid,invitedByName:displayName(u),createdAt:serverTimestamp()});
+  const result=await sendProjectInvitation({projectId:project.id,email,role});
+  if(!result.data?.ok||result.data.emailStatus!=="sent")throw new Error("The invitation email was not confirmed as sent.");
+  return result.data;
 }
 export function watchProjectInvites(pid,cb,onError){
   return onSnapshot(collection(db,"projects",pid,"invites"),s=>cb(s.docs.map(d=>d.data())),onError);
