@@ -5,7 +5,7 @@
 //   contacts/{uidA_uidB}                  contact link, "pending" until the other person accepts
 //   projects/{id}                         project; roles {uid: owner|admin|member|viewer}
 //   projects/{id}/invites/{email}         email invitation for someone who is not a contact yet
-import { app, displayName, useEmulator } from "./also-firebase.js";
+import { app, displayName, useEmulator, sendProjectInvitation } from "./also-firebase.js";
 import { getFirestore, connectFirestoreEmulator, doc, collection, collectionGroup, query, where,
   getDoc, setDoc, updateDoc, deleteDoc, onSnapshot, writeBatch, arrayUnion, arrayRemove, deleteField,
   serverTimestamp } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-firestore.js";
