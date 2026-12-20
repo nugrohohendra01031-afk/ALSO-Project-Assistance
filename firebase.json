@@ -18,5 +18,9 @@
       "supabase/**",
       "README.md"
     ]
+  },
+  "functions": {
+    "source": "functions",
+    "runtime": "nodejs20"
   }
 }
