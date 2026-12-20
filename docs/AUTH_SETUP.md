@@ -3,8 +3,7 @@
 The login page uses Firebase Authentication in the Firebase project
 `also-project-assistance`. The code is done; these switches live in the Firebase console.
 
-Live site: `https://also-project-assistance.vercel.app` (Vercel updates it after every
-change on `main`). The `also-project-assistance.web.app` copy is old and is not linked to GitHub.
+Live site: `https://also-project-assistance.web.app` (Firebase Hosting, the only host).
 
 ## 1. Turn on Authentication (once)
 
@@ -21,14 +20,11 @@ change on `main`). The `also-project-assistance.web.app` copy is old and is not 
 1. **Sign-in method** tab > **Add new provider** > **Google** > turn on **Enable**.
 2. **Project support email**: pick your Gmail address > **Save**.
 
-## 4. Allow the site's address
+## 4. Allowed addresses
 
-1. **Settings** tab > **Authorized domains** > **Add domain**.
-2. Type `also-project-assistance.vercel.app` > **Add**.
-   (`localhost`, `also-project-assistance.web.app` and `also-project-assistance.firebaseapp.com`
-   are already in the list.)
-3. Optional, to test a Vercel preview before merging, add that preview's address too, e.g.
-   `also-project-assistance-git-fix-04ced0-nugrohohendra01031-6970.vercel.app`.
+Nothing to do: `also-project-assistance.web.app`, `also-project-assistance.firebaseapp.com` and
+`localhost` are on **Settings > Authorized domains** by default. Add a domain there only if the
+site later gets its own domain name.
 
 ## 5. Microsoft (later, needs a Microsoft Entra app)
 

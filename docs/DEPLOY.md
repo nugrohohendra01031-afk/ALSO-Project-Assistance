@@ -1,0 +1,20 @@
+# Publishing to Firebase Hosting
+
+Host: Firebase Hosting only. Live address: https://also-project-assistance.web.app
+
+Every change merged into `main` is published by the GitHub Action
+`.github/workflows/firebase-hosting.yml`. It needs one secret, set once:
+
+1. Firebase console > gear icon > **Project settings** > **Service accounts** tab >
+   **Generate new private key** > **Generate key**. A `.json` file downloads.
+2. GitHub repo > **Settings** > **Secrets and variables** > **Actions** >
+   **New repository secret**.
+   - Name: `FIREBASE_SERVICE_ACCOUNT`
+   - Secret: open the downloaded `.json` file in Notepad, copy everything, paste.
+   - **Add secret**. Then delete the downloaded file; it is a password to the project.
+
+If the first run fails with a permission error, give that service account the role
+**Firebase Hosting Admin** in Google Cloud console > IAM.
+
+To publish again without a code change: GitHub > **Actions** > **Publish to Firebase Hosting** >
+**Run workflow**.
