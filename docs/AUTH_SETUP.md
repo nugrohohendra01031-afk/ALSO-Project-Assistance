@@ -20,6 +20,20 @@ Live site: `https://also-project-assistance.web.app` (Firebase Hosting, the only
 1. **Sign-in method** tab > **Add new provider** > **Google** > turn on **Enable**.
 2. **Project support email**: pick your Gmail address > **Save**.
 
+## 3b. Google sign-in in the same tab (once)
+
+The Google and Microsoft buttons open the sign-in page in the same tab and come back to
+`https://also-project-assistance.web.app/__/auth/handler`. Google must know that address:
+
+1. https://console.cloud.google.com > pick project **also-project-assistance**.
+2. **APIs & Services > Credentials** > under **OAuth 2.0 Client IDs** open
+   **Web client (auto created by Google Service)**.
+3. **Authorized redirect URIs > Add URI** > `https://also-project-assistance.web.app/__/auth/handler`
+4. **Authorized JavaScript origins > Add URI** > `https://also-project-assistance.web.app`
+5. **Save**. It can take a few minutes to apply.
+
+Without it, Google shows `Error 400: redirect_uri_mismatch`.
+
 ## 4. Allowed addresses
 
 Nothing to do: `also-project-assistance.web.app`, `also-project-assistance.firebaseapp.com` and

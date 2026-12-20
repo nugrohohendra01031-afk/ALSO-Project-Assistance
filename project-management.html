@@ -159,4 +159,11 @@ function openModal(title,content){document.getElementById('modalTitle').textCont
 function closeModal(){document.getElementById('modal').classList.remove('show')}
 function toast(message){var el=document.getElementById('toast');el.textContent=message;el.style.display='block';setTimeout(function(){el.style.display='none'},2600)}
 document.querySelector('.navlabel').textContent=isID?'PORTOFOLIO':'PORTFOLIO';document.querySelector('.portfolio-side .nav button.active').lastChild.textContent=isID?'Semua Proyek':'All Projects';document.querySelector('.portfolio-side .nav button:not(.active)').lastChild.textContent=isID?'Buat Proyek':'Create Project';document.querySelector('.tiny').textContent=isID?'Project Admin · Admin Proyek':'Project Admin · Project Admin';renderProjects();
-</script></body></html>
+</script><script type="module">
+// Pages behind the login: send signed-out visitors to the login page, show who is signed in.
+import { requireUser, showSignedInUser } from "./assets/js/also-firebase.js";
+const user=await requireUser();
+if(user){const id=new URLSearchParams(location.search).get("lang")==="id";
+  showSignedInUser(user,{nameEl:document.querySelector(".topright .tiny"),avatarEl:document.querySelector(".topright .avatar"),afterEl:document.querySelector(".topright .tiny"),label:id?"Keluar":"Sign out"});}
+</script>
+</body></html>
