@@ -38,6 +38,28 @@ export async function ensureProfile(u){
   if(!u?.email||!u.emailVerified)return;
   const email=normEmail(u.email);
   await setDoc(doc(db,"userEmails",email),{uid:u.uid,email,name:displayName(u),updatedAt:serverTimestamp()});
+  const inviteRef=doc(db,"appInvites",email);
+  const inviteSnap=await getDoc(inviteRef);
+  if(inviteSnap.exists()){
+    const invite=inviteSnap.data(), inviterUid=invite.invitedBy;
+    if(inviterUid && inviterUid!==u.uid){
+      const id=pairId(inviterUid,u.uid), contactRef=doc(db,"contacts",id);
+      const existing=await getDoc(contactRef);
+      if(!existing.exists()){
+        await setDoc(contactRef,{users:[inviterUid,u.uid].sort(),requestedBy:inviterUid,requestedTo:u.uid,status:"pending",
+          info:{[inviterUid]:{name:invite.inviterName||"ALSO member",email:invite.inviterEmail||""},[u.uid]:me(u)},createdAt:serverTimestamp()});
+      }
+      await deleteDoc(inviteRef);
+    }
+  }
+}
+export async function sendContactInvitation(u,email){
+  email=normEmail(email);
+  if(!isEmail(email))throw new Error("That email address doesn't look right.");
+  if(email===normEmail(u.email))throw new Error("That's your own email.");
+  const result=await sendProjectInvitation({type:"contact",email});
+  if(!result.data?.ok||result.data.emailStatus!=="sent")throw new Error("The invitation email was not confirmed as sent.");
+  return result.data;
 }
 export async function findAccount(email){
   const s=await getDoc(doc(db,"userEmails",normEmail(email)));
