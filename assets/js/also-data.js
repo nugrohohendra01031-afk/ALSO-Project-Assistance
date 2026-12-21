@@ -190,11 +190,12 @@ export function watchProjectExitRequests(pid,u,role,cb,onError){
   return ()=>{a();b();};
 }
 export const acknowledgeProjectHandover=(pid,id)=>updateDoc(doc(db,'projects',pid,'exitRequests',id),{receiverAcknowledged:true,receiverAcknowledgedAt:serverTimestamp(),updatedAt:serverTimestamp()});
-export async function reviewProjectExit(pid,request,decision,note=''){
+export async function reviewProjectExit(pid,request,decision,note='',reviewerUid=''){
   if(!['approved','rejected'].includes(decision))throw new Error('Invalid exit request decision.');
+  if(!reviewerUid)throw new Error('Reviewer identity is required.');
   const batch=writeBatch(db),projectRef=doc(db,'projects',pid),requestRef=doc(db,'projects',pid,'exitRequests',request.id);
   if(decision==='approved')batch.update(projectRef,{[`roles.${request.requesterUid}`]:deleteField(),memberUids:arrayRemove(request.requesterUid),[`memberInfo.${request.requesterUid}`]:deleteField(),updatedAt:serverTimestamp()});
-  batch.update(requestRef,{status:decision,reviewNote:String(note||'').trim().slice(0,1000),reviewedBy:(await getDoc(projectRef)).data()?.ownerUid||'',reviewedAt:serverTimestamp(),updatedAt:serverTimestamp()});
+  batch.update(requestRef,{status:decision,reviewNote:String(note||'').trim().slice(0,1000),reviewedBy:reviewerUid,reviewedAt:serverTimestamp(),updatedAt:serverTimestamp()});
   return batch.commit();
 }
 
