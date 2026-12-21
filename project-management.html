@@ -160,6 +160,12 @@ var u=new URL(location.href);u.searchParams.set("v",j.build);location.replace(u.
 .notice{border:1px solid #1d4a63;background:#0c2232;border-radius:9px;padding:11px 12px;font-size:12px;line-height:1.55;margin-top:10px}
 .notice.warn{border-color:#6a5130;background:#2a2114;color:#f3d6a8}
 .notice code{background:#07121c;padding:2px 6px;border-radius:5px;word-break:break-all}
+.project-card.pending{opacity:.62;filter:grayscale(.85);border-style:dashed}
+.project-card.pending:hover{opacity:.85}
+.project-card.pending .btn{filter:none}
+.pill.red{background:#e5484d}
+.section-gap{margin-top:26px}
+.top-badge{display:inline-flex;align-items:center;justify-content:center;min-width:18px;height:18px;padding:0 6px;border-radius:9px;background:#e5484d;color:#fff;font-size:10px;font-weight:800;margin-left:8px;cursor:pointer;border:0}
 .invite-card{border:1px solid #1f5470;background:linear-gradient(120deg,#0c2232,#0b1721);border-radius:11px;padding:14px;margin-bottom:10px;display:flex;align-items:center;gap:12px;flex-wrap:wrap}
 .invite-card .who{flex:1 1 240px;min-width:0}
 .invite-card b{font-size:14px}
@@ -182,14 +188,14 @@ var u=new URL(location.href);u.searchParams.set("v",j.build);location.replace(u.
 </style>
 <link rel="stylesheet" href="assets/css/also-mobile.css"><script src="assets/js/also-mobile.js" defer></script></head><body>
 <div class="portfolio-shell">
-<aside class="portfolio-side"><div class="brand"><div class="word">ALSO</div><div class="brand-divider"></div><div class="brand-name">Project<br>Assistant</div></div><div class="navlabel" id="navLabel">PORTFOLIO</div><nav class="nav"><button type="button" data-view="projects" class="active"><span class="ico">▦</span><span class="lbl">All Projects</span><span class="count pill" id="navInviteCount" hidden></span></button><button type="button" data-view="contacts"><span class="ico">◍</span><span class="lbl">Contacts</span><span class="count pill" id="navContactCount" hidden></span></button><button type="button" id="navCreate" onclick="openCreateProject()"><span class="ico">＋</span><span class="lbl">Create Project</span></button></nav><div class="sidefoot">ALSO Project Assistant<br><span style="color:#28c993">● Preview environment</span><br><span style="color:#6f8796">Version __ALSO_BUILD__</span></div></aside>
+<aside class="portfolio-side"><div class="brand"><div class="word">ALSO</div><div class="brand-divider"></div><div class="brand-name">Project<br>Assistant</div></div><div class="navlabel" id="navLabel">PORTFOLIO</div><nav class="nav"><button type="button" data-view="projects" class="active"><span class="ico">▦</span><span class="lbl">All Projects</span><span class="count pill red" id="navInviteCount" hidden></span></button><button type="button" data-view="contacts"><span class="ico">◍</span><span class="lbl">Contacts</span><span class="count pill" id="navContactCount" hidden></span></button><button type="button" id="navCreate" onclick="openCreateProject()"><span class="ico">＋</span><span class="lbl">Create Project</span></button></nav><div class="sidefoot">ALSO Project Assistant<br><span style="color:#28c993">● Preview environment</span><br><span style="color:#6f8796">Version __ALSO_BUILD__</span></div></aside>
 <main class="portfolio-main"><header class="portfolio-top"><div class="crumb">ALSO Project Assistant <span style="color:var(--c)" id="crumbView"> / Projects</span></div><div class="topright"><span class="avatar">PA</span><span class="tiny">Signed in</span></div></header>
 <div class="portfolio-wrap">
-<div class="tabs view-tabs" id="viewTabs"><button type="button" data-view="projects" class="active"><span class="lbl">Projects</span> <span class="pill" id="tabInviteCount" hidden></span></button><button type="button" data-view="contacts"><span class="lbl">Contacts</span> <span class="pill" id="tabContactCount" hidden></span></button></div>
+<div class="tabs view-tabs" id="viewTabs"><button type="button" data-view="projects" class="active"><span class="lbl">Projects</span> <span class="pill red" id="tabInviteCount" hidden></span></button><button type="button" data-view="contacts"><span class="lbl">Contacts</span> <span class="pill" id="tabContactCount" hidden></span></button></div>
 <div id="projectsView">
 <section class="portfolio-hero"><span class="eyebrow">ALL PROJECTS</span><h1>Your projects</h1><p>Manage your projects in one place. Create a project, choose its industry template, or open an existing project.</p><button class="btn primary" style="margin-top:8px" onclick="openCreateProject()">＋ Create new project</button></section>
 <div id="inviteBox"></div><div id="localBox"></div>
-<div class="sectiontop"><h2 id="projectsHeading">Projects you can access</h2><span class="tiny muted" id="projectCount"></span></div><div class="portfolio-grid" id="projectGrid"><p class="muted">Loading your projects…</p></div><p class="tiny muted" style="margin-top:16px" id="projectsNote">Projects are saved in your ALSO account. Only the members of a project can open it.</p>
+<div id="projectSections"><div class="sectiontop"><h2 id="projectsHeading">Projects you can access</h2><span class="tiny muted" id="projectCount"></span></div><div class="portfolio-grid" id="projectGrid"><p class="muted">Loading your projects…</p></div></div><p class="tiny muted" style="margin-top:16px" id="projectsNote">Projects are saved in your ALSO account. Only the members of a project can open it.</p>
 </div>
 <div id="contactsView" hidden></div>
 </div></main></div>
@@ -224,7 +230,7 @@ const TEMPLATES=[["Construction & Engineering",t("WBS, BOQ, drawings, site repor
 const roleOptions=(sel,roles=D.INVITE_ROLES)=>roles.map(r=>`<option value="${r}" ${r===sel?"selected":""}>${roleLabel(r)}</option>`).join("");
 
 // ---------- state ----------
-let user=null,projects=null,contacts=[],myInvites=[],view="projects",projectError="";
+let user=null,projects=null,contacts=[],myInvites=[],view="projects",projectError="",inviteError="";
 // Online status of your contacts (green dot, "Active now" / "Last seen …").
 const presence=D.presenceWatcher(data=>D.paintPresence(data,uiLanguage));
 setInterval(()=>D.paintPresence(presence.data,uiLanguage),60000);
@@ -246,27 +252,40 @@ function render(){renderCounts();if(view==="projects")renderProjects();else rend
 function renderCounts(){
   const inv=myInvites.length,req=contacts.filter(c=>c.incoming).length;
   for(const [id,n] of [["navInviteCount",inv],["tabInviteCount",inv],["navContactCount",req],["tabContactCount",req]]){const el=document.getElementById(id);el.hidden=!n;el.textContent=n}
+  // Red badge by your name: invitations and contact requests waiting for you.
+  const top=$(".topright");let b=document.getElementById("topBadge");
+  if(top&&!b){b=document.createElement("button");b.type="button";b.id="topBadge";b.className="top-badge";b.onclick=()=>setView(myInvites.length?"projects":"contacts");top.querySelector(".tiny")?.after(b)}
+  if(b){b.hidden=!(inv+req);b.textContent=inv+req;b.title=t(`${inv} project invitation(s), ${req} contact request(s)`,`${inv} undangan proyek, ${req} permintaan kontak`)}
 }
 
 function renderProjects(){
-  // invitations for you
-  $("#inviteBox").innerHTML=myInvites.length?`<div class="sectiontop"><h2>${t("Invitations for you","Undangan untuk Anda")}</h2></div>`+myInvites.map((v,i)=>
-    `<div class="invite-card"><div class="who"><b>${esc(v.projectName||t("A project","Sebuah proyek"))}</b><small>${esc(v.invitedByName||"")} ${t("invited you as","mengundang Anda sebagai")} <span class="role-badge ${esc(v.role)}">${esc(roleLabel(v.role))}</span></small></div>
-     <button class="btn primary" onclick="acceptInvite(${i})">${t("Accept","Terima")}</button><button class="btn" onclick="declineInvite(${i})">${t("Decline","Tolak")}</button></div>`).join(""):"";
+  $("#inviteBox").innerHTML="";
   // projects saved only in this browser
   const local=localProjects();
   $("#localBox").innerHTML=local.length&&projects?`<div class="notice warn" style="margin:0 0 14px">${local.length} ${t(local.length>1?"projects are":"project is","proyek")} ${t("saved only in this browser, so nobody else can see them.","tersimpan hanya di peramban ini, sehingga orang lain tidak dapat melihatnya.")}
      <div style="margin-top:8px"><button class="btn primary small" onclick="moveLocal()">${t("Move to my account","Pindahkan ke akun saya")}</button></div></div>`:"";
-  // project cards
-  if(projects===null){$("#projectGrid").innerHTML=projectError?`<div class="notice warn">${esc(projectError)}</div>`:`<p class="muted">${t("Loading your projects…","Memuat proyek…")}</p>`;$("#projectCount").textContent="";return}
-  $("#projectCount").textContent=projects.length+(isID?" proyek":projects.length===1?" project":" projects");
-  if(!projects.length){$("#projectGrid").innerHTML=`<div class="people-card" style="grid-column:1/-1"><h2>${t("No projects yet","Belum ada proyek")}</h2><p class="lead">${t("Create a project and add the people you work with, like starting a group chat.","Buat proyek dan tambahkan orang yang bekerja dengan Anda.")}</p><button class="btn primary" onclick="openCreateProject()">${t("＋ Create new project","＋ Buat proyek baru")}</button></div>`;return}
-  $("#projectGrid").innerHTML=projects.map(p=>{
-    const role=D.projectRole(p,user.uid),n=(p.memberUids||[]).length,a=activity[p.id]||{};
+  if(projects===null){const g=$("#projectGrid");if(g)g.innerHTML=projectError?`<div class="notice warn">${esc(projectError)}</div>`:`<p class="muted">${t("Loading your projects…","Memuat proyek…")}</p>`;return}
+  const mine=projects.filter(p=>D.projectRole(p,user.uid)==="owner"),shared=projects.filter(p=>D.projectRole(p,user.uid)!=="owner");
+  const count=n=>n+(isID?" proyek":n===1?" project":" projects");
+  const card=p=>{
+    const role=D.projectRole(p,user.uid),n=(p.memberUids||[]).length,a=activity[p.id]||{},owner=p.memberInfo?.[p.ownerUid]?.name;
     return `<article class="project-card"><div class="row" style="border:0;padding:0"><span class="badge blue">${esc(p.template||"Custom Project")}</span><span class="role-badge ${esc(role)}">${esc(roleLabel(role))}</span></div><h3>${esc(p.name)}</h3><p>${esc(p.description||"")}</p>
-      <div class="project-meta"><span>${esc(p.code||"")}</span><span>· ${esc(p.location||t("Not specified","Belum ditentukan"))}</span><span>· ${n} ${t(n===1?"member":"members","anggota")}</span></div>
+      <div class="project-meta"><span>${esc(p.code||"")}</span><span>· ${esc(p.location||t("Not specified","Belum ditentukan"))}</span><span>· ${n} ${t(n===1?"member":"members","anggota")}</span>${role!=="owner"&&owner?`<span>· ${t("by","oleh")} ${esc(owner)}</span>`:""}</div>
       <div class="project-priority"><span class="project-unread">● ${Number(a.unreadMessages||0)} ${t("unread","belum dibaca")}</span><span class="project-unread mention-bubble">@ ${Number(a.unreadMentions||0)} ${t("mentions","sebutan")}</span></div>
-      <button class="btn primary" onclick="openProject('${esc(p.id)}')">${t("Open project →","Buka proyek →")}</button></article>`}).join("");
+      <button class="btn primary" onclick="openProject('${esc(p.id)}')">${t("Open project →","Buka proyek →")}</button></article>`};
+  // An invitation you haven't answered: grey until you accept.
+  const pending=(v,i)=>`<article class="project-card pending"><div class="row" style="border:0;padding:0"><span class="badge">${t("Invitation","Undangan")}</span><span class="role-badge ${esc(v.role)}">${esc(roleLabel(v.role))}</span></div><h3>${esc(v.projectName||t("A project","Sebuah proyek"))}</h3>
+      <p>${esc(v.invitedByName||t("Someone","Seseorang"))} ${t("invited you to join as","mengundang Anda bergabung sebagai")} ${esc(roleLabel(v.role))}.</p>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px"><button class="btn primary" onclick="acceptInvite(${i})">${t("Accept","Terima")}</button><button class="btn" onclick="declineInvite(${i})">${t("Decline","Tolak")}</button></div></article>`;
+  const unconfirmed=!user.emailVerified?`<div class="notice warn" style="grid-column:1/-1">${t("Your email address is not confirmed yet, so invitations sent to it can't show here.","Alamat email Anda belum dikonfirmasi, jadi undangan ke email ini belum dapat tampil di sini.")} <button type="button" class="btn small" onclick="sendConfirm()">${t("Send confirmation email","Kirim email konfirmasi")}</button></div>`:"";
+  const invErr=inviteError?`<div class="notice warn" style="grid-column:1/-1">${t("Invitations could not be loaded:","Undangan tidak dapat dimuat:")} ${esc(inviteError)}</div>`:"";
+  const sharedCards=myInvites.map(pending).join("")+shared.map(card).join("");
+  const emptyShared=`<div class="people-card" style="grid-column:1/-1"><p class="lead" style="margin:0">${t("Projects other people add you to appear here. Invitations sent to","Proyek dari orang lain akan tampil di sini. Undangan yang dikirim ke")} <b>${esc(user.email||"")}</b> ${t("show up here first, in grey, for you to accept.","tampil di sini lebih dulu, berwarna abu-abu, untuk Anda terima.")}</p></div>`;
+  $("#projectSections").innerHTML=`
+    <div class="sectiontop"><h2>${t("My projects","Proyek saya")}</h2><span class="tiny muted">${count(mine.length)}</span></div>
+    <div class="portfolio-grid">${mine.length?mine.map(card).join(""):`<div class="people-card" style="grid-column:1/-1"><h2>${t("No projects yet","Belum ada proyek")}</h2><p class="lead">${t("Create a project and add the people you work with, like starting a group chat.","Buat proyek dan tambahkan orang yang bekerja dengan Anda.")}</p><button class="btn primary" onclick="openCreateProject()">${t("＋ Create new project","＋ Buat proyek baru")}</button></div>`}</div>
+    <div class="sectiontop section-gap"><h2>${t("Shared with me","Dibagikan kepada saya")}</h2><span class="tiny muted">${count(shared.length)}${myInvites.length?` · ${myInvites.length} ${t(myInvites.length===1?"invitation":"invitations","undangan")}`:""}</span></div>
+    <div class="portfolio-grid">${invErr}${unconfirmed}${sharedCards||emptyShared}</div>`;
 }
 
 function renderContacts(){
@@ -395,7 +414,7 @@ if(user){
   D.watchMyProjects(user,list=>{projects=list;projectError="";render()},fail);
   D.watchContacts(user,list=>{contacts=list;presence.watch(accepted().map(c=>c.other.uid));render()},e=>console.error("ALSO contacts:",e));
   D.startPresence(user);
-  D.watchMyInvites(user,list=>{myInvites=list;render()},e=>console.error("ALSO invitations:",e));
+  D.watchMyInvites(user,list=>{myInvites=list;inviteError="";render()},e=>{console.error("ALSO invitations:",e);inviteError=D.errorText(e);render()});
   setView(location.hash==="#contacts"?"contacts":"projects");
   try{const f=sessionStorage.getItem("also.flash");if(f){sessionStorage.removeItem("also.flash");toast(f)}}catch(e){}
 }
