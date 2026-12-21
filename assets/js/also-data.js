@@ -172,7 +172,12 @@ export const addContactToProject=(pid,c,role="member")=>updateDoc(doc(db,"projec
 export const setMemberRole=(pid,uid,role)=>updateDoc(doc(db,"projects",pid),{[`roles.${uid}`]:role,updatedAt:serverTimestamp()});
 export const removeMember=(pid,uid)=>updateDoc(doc(db,"projects",pid),{
   [`roles.${uid}`]:deleteField(),memberUids:arrayRemove(uid),[`memberInfo.${uid}`]:deleteField(),updatedAt:serverTimestamp()});
-export const leaveProject=(pid,u)=>removeMember(pid,u.uid);
+ // Voluntary exit starts with a request; membership remains manager-controlled.
+export async function requestProjectExit(pid,u,reason=''){
+  const name=displayName(u)||u.email||'Member';
+  return addDoc(collection(db,'projects',pid,'exitRequests'),{requesterUid:u.uid,requesterName:name,requesterEmail:normEmail(u.email),status:'pending',reason:String(reason||'').trim().slice(0,1000),createdAt:serverTimestamp(),updatedAt:serverTimestamp()});
+}
+export const leaveProject=(pid,u)=>requestProjectExit(pid,u);
 
 // ---------- email invitations ----------
 export async function inviteByEmail(u,project,email,role="member"){
