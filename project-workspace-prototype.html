@@ -578,8 +578,8 @@ if(user){
       return `<div class="people-card"><div class="sectiontop" style="margin-bottom:6px"><h2>${list.length} ${t(list.length===1?"member":"members","anggota")}</h2><span class="role-badge ${esc(myRole())}">${t("Your role","Peran Anda")}: ${esc(roleLabel(myRole()))}</span></div>
         <p class="lead">${manage?t("You can add people from your contacts, invite others by email, change roles and remove people. The Owner can't be removed.","Anda dapat menambah orang dari kontak, mengundang lewat email, mengubah peran, dan mengeluarkan orang."):t("Only the Owner and Admins can add or remove people.","Hanya Owner dan Admin yang dapat menambah atau mengeluarkan orang.")}</p>
         ${list.map(row).join("")}</div>
-        ${manage&&invites.length?`<div class="people-card"><h2>${t("Invitations waiting","Undangan menunggu")}</h2><p class="lead">${t("They see the invitation when they sign in to ALSO with that email. Send them the link if they don't have an account yet.","Mereka melihat undangan saat masuk ke ALSO dengan email itu.")}</p>
-          ${invites.map(v=>`<div class="person"><span class="avatar">✉</span><div class="who"><b>${esc(v.email)}</b><small>${esc(roleLabel(v.role))} · ${t("invited by","diundang oleh")} ${esc(v.invitedByName||"")}</small></div><div class="acts"><button class="btn small" onclick="alsoMembers.copyLink()">${t("Copy link","Salin tautan")}</button><button class="btn small danger" onclick="alsoMembers.cancelInvite('${esc(v.email)}')">${t("Cancel","Batalkan")}</button></div></div>`).join("")}</div>`:""}
+        ${manage&&invites.length?`<div class="people-card"><h2>${t("Invitations waiting","Undangan menunggu")}</h2><p class="lead">${t("They see the invitation when they sign in to ALSO with that email. You can also let them know by WhatsApp or Gmail.","Mereka melihat undangan saat masuk ke ALSO dengan email itu. Anda juga dapat memberi tahu lewat WhatsApp atau Gmail.")}</p>
+          ${invites.map(v=>`<div class="person"><span class="avatar">✉</span><div class="who"><b>${esc(v.email)}</b><small>${esc(roleLabel(v.role))} · ${t("invited by","diundang oleh")} ${esc(v.invitedByName||"")}</small></div><div class="acts">${shareButtons(v.email,D.inviteMessage({lang:isID()?"id":"en",inviterName:myName(),email:v.email,projectName:project.name||""}))}<button class="btn small danger" onclick="alsoMembers.cancelInvite('${esc(v.email)}')">${t("Cancel","Batalkan")}</button></div></div>`).join("")}</div>`:""}
         <div class="people-card"><h2>${t("Roles","Peran")}</h2>${D.ROLES.map(r=>`<div class="person"><span class="role-badge ${r}" style="min-width:64px;justify-content:center">${roleLabel(r)}</span><div class="who"><small style="white-space:normal">${esc(D.ROLE_HELP[r])}</small></div></div>`).join("")}</div>`;
     },
     async setRole(uid,role){try{await D.setMemberRole(projectId,uid,role);toast(t("Role changed.","Peran diubah."))}catch(e){toast(D.errorText(e));rerender()}},
@@ -621,7 +621,7 @@ if(user){
       closeModal();
       if(problems.length)alert(t("Some people could not be added:\n\n","Beberapa orang tidak dapat ditambahkan:\n\n")+problems.join("\n"));
       if(sent.length)inviteShareModal(t(`${picked.length} added, ${sent.length} invited`,`${picked.length} ditambahkan, ${sent.length} diundang`),
-        sent.map(x=>({email:x.email,msg:D.inviteMessage({lang:isID()?"id":"en",inviterName:myName(),email:x.email,projectName:project.name||"",role:roleLabel(x.role)})})));
+        sent.map(x=>({email:x.email,msg:D.inviteMessage({lang:isID()?"id":"en",inviterName:myName(),inviteeName:x.name||"",email:x.email,projectName:project.name||""})})));
       else if(!problems.length)toast(t(`${picked.length} added.`,`${picked.length} ditambahkan.`));
     }
   };
@@ -629,8 +629,9 @@ if(user){
   // Ready-written invitation the inviter sends from their own WhatsApp or Gmail.
   window.__share=[];
   window.copyShare=async i=>{const s=window.__share[i]||"";try{await navigator.clipboard.writeText(s);toast(t("Message copied.","Pesan disalin."))}catch(e){prompt(t("Copy this message:","Salin pesan ini:"),s)}};
-  const shareRow=(email,msg)=>{const l=D.shareLinks(email,msg),i=window.__share.push(msg.text)-1;
-    return `<div style="margin-top:8px;display:flex;gap:8px;flex-wrap:wrap;align-items:center"><span class="tiny muted" style="min-width:0;overflow-wrap:anywhere">${esc(email)}</span><a class="btn small" href="${esc(l.whatsapp)}" target="_blank" rel="noopener">${t("Send on WhatsApp","Kirim lewat WhatsApp")}</a><a class="btn small" href="${esc(l.gmail)}" target="_blank" rel="noopener">${t("Send with Gmail","Kirim lewat Gmail")}</a><button type="button" class="btn small" onclick="copyShare(${i})">${t("Copy message","Salin pesan")}</button></div>`};
+  const shareButtons=(email,msg)=>{const l=D.shareLinks(email,msg),i=window.__share.push(msg.text)-1;
+    return `<a class="btn small" href="${esc(l.whatsapp)}" target="_blank" rel="noopener">${t("Send on WhatsApp","Kirim lewat WhatsApp")}</a><a class="btn small" href="${esc(l.gmail)}" target="_blank" rel="noopener">${t("Send with Gmail","Kirim lewat Gmail")}</a><button type="button" class="btn small" onclick="copyShare(${i})">${t("Copy message","Salin pesan")}</button>`};
+  const shareRow=(email,msg)=>`<div style="margin-top:8px;display:flex;gap:8px;flex-wrap:wrap;align-items:center"><span class="tiny muted" style="min-width:0;overflow-wrap:anywhere">${esc(email)}</span>${shareButtons(email,msg)}</div>`;
   const inviteShareModal=(title,list,after)=>{openModal(title,`<p class="lead" style="margin:0 0 6px">${t("The invitations are saved in ALSO. They see them when they sign in with that email. To let them know now, send the message from your own WhatsApp or Gmail:","Undangan tersimpan di ALSO. Mereka melihatnya saat masuk dengan email itu. Agar mereka segera tahu, kirim pesan dari WhatsApp atau Gmail Anda:")}</p>${list.map(x=>shareRow(x.email,x.msg)).join("")}${after||""}`)};
 
   // ---------- project chat (live, from the shared database) ----------
