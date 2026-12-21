@@ -1,0 +1,53 @@
+/* ALSO Project Assistant: phone fixes, loaded after each page's own styles.
+   Only fixes that stop a phone user from doing something; no restyling. */
+
+/* Project template picker (every screen size): the radio button was stretched across the card
+   and sat above the text, so the choice was hard to see and tap. */
+.template-option{display:flex!important;flex-wrap:wrap;align-items:center;gap:0 9px}
+.template-option input{width:18px!important;height:18px;min-height:0!important;flex:0 0 18px;margin:0!important;padding:0!important}
+.template-option small{flex:1 0 100%;margin:6px 0 0 27px!important}
+
+/* Drop-down lists (role, reporting period): some phone browsers drew them as an empty white box,
+   so the chosen value could not be read. Draw them dark with the value visible. */
+select:not(.language-control select){-webkit-appearance:none;appearance:none;
+  background-color:#07121c;color:var(--t,#eef4f8);
+  background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 8'%3E%3Cpath fill='none' stroke='%238fa6b8' stroke-width='1.6' d='M1 1.5l5 5 5-5'/%3E%3C/svg%3E");
+  background-repeat:no-repeat;background-position:right 10px center;background-size:11px 8px;padding-right:30px!important}
+select option{background:#07121c;color:#eef4f8}
+
+/* Touch screens */
+@media (pointer:coarse),(max-width:680px){
+  /* text fields at 16 px: below that, iPhone and iPad zoom the page in when a field is tapped */
+  input:not([type=checkbox]):not([type=radio]),textarea,select:not(.language-control select){font-size:16px!important}
+  /* buttons and fields big enough for a finger (about 44 px) */
+  button:not(.chip button),.btn,a.btn,input:not([type=checkbox]):not([type=radio]),select:not(.language-control select){min-height:44px}
+  .btn.small,button.small{min-height:40px}
+  input[type=checkbox],input[type=radio]{width:22px!important;height:22px!important;flex:0 0 22px}
+  #forgotPassword,#signupToggle{display:inline-block;padding:12px 4px;margin:-12px -4px}
+}
+
+/* Phones */
+@media (max-width:680px){
+  /* project top bar: the project name wrapped onto four lines and was cut off; keep it on one line */
+  .top>div:first-child{flex:1 1 auto;min-width:0}
+  .crumb,.project-context-btn{min-width:0;max-width:100%}
+  .project-context-name{display:block;min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+  .topright{flex:0 0 auto}
+  #workspaceUser,.portfolio-top .topright .tiny{display:none!important}
+  #signOutButton,#primaryAction{white-space:nowrap}
+
+  /* dialogs (create project, add people, new task ...) fill the screen; the close button stays at the top */
+  .modal{padding:0!important;align-items:stretch!important;justify-items:stretch!important}
+  .modalbox{width:100%!important;max-width:100%!important;height:100dvh;max-height:100dvh!important;border-radius:0!important;
+    padding:0 16px calc(20px + env(safe-area-inset-bottom))!important}
+  .modalbox>.sectiontop{position:sticky;top:0;z-index:2;margin:0 -16px 12px!important;padding:10px 12px 10px 16px;background:#0b1721;border-bottom:1px solid #1d3242}
+  .modalbox .inline-form{flex-wrap:wrap}
+  .modalbox .inline-form input{flex:1 1 100%}
+
+  /* sign-in notice: the Continue button was below the bottom of the screen; keep it in view */
+  .modal-backdrop{padding:0!important;align-items:stretch!important}
+  .disclaimer-card{max-height:100dvh!important;height:100dvh;width:100%!important;border-radius:0!important;padding:20px 16px 0!important;display:flex;flex-direction:column}
+  .disclaimer-body{flex:1 1 auto;overflow:auto;min-height:0}
+  .disclaimer-actions{flex:0 0 auto;flex-direction:column-reverse;gap:8px;margin:0 -16px;padding:12px 16px calc(12px + env(safe-area-inset-bottom));background:#08121b;border-top:1px solid #1d3242}
+  .disclaimer-actions button{width:100%}
+}
