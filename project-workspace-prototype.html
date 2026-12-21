@@ -167,6 +167,27 @@
 @media(max-width:680px){.view-tabs{display:flex}}
 @media(max-width:680px){.person{flex-wrap:wrap}.person .acts{width:100%;justify-content:flex-start;padding-left:42px}}
 </style>
+<style>
+/* PROJECT CHAT */
+.chatlayout .msg{position:relative;margin-bottom:12px;padding-right:26px}
+.chatlayout .msg.cont{margin-top:-8px}
+.chatlayout .msg.cont .avatar{visibility:hidden;height:1px}
+.chatlayout .bubble{white-space:pre-wrap}
+.chatlayout .bubble a{color:var(--c);text-decoration:underline;overflow-wrap:anywhere}
+.chatlayout .cont-time{position:absolute;right:26px;top:5px;font-size:10px;color:var(--m);opacity:0}
+.chatlayout .msg.cont:hover .cont-time{opacity:1}
+.chat-del{position:absolute;right:0;top:0;width:24px;height:24px;border:0;border-radius:6px;background:none;color:var(--m);font-size:11px;opacity:0}
+.chatlayout .msg:hover .chat-del,.chat-del:focus{opacity:1}
+.chat-del:hover{background:#3c2024;color:#f18d91}
+@media(hover:none){.chat-del{opacity:.55}.chatlayout .cont-time{opacity:1}}
+.chat-day{display:flex;align-items:center;gap:10px;margin:6px 0 14px;color:var(--m);font-size:10px;font-weight:700;letter-spacing:.5px}
+.chat-day:before,.chat-day:after{content:"";flex:1;height:1px;background:var(--line)}
+.chat-empty{color:var(--m);font-size:12px;text-align:center;margin:40px 10px}
+.chat-older{text-align:center;margin:0 0 14px}
+.chat-readonly{color:var(--m);font-size:12px;line-height:1.5;background:#09141e}
+.channels button .pill{margin-left:6px;vertical-align:middle}
+.chatlayout .composefoot{gap:8px}
+</style>
 </head><body><div class="app">
 <aside class="side"><div class="brand"><div class="word">ALSO</div><div class="brand-divider"></div><div class="brand-name">Project<br>Assistant</div></div>
 </section>
@@ -336,7 +357,7 @@ function documents(){
 function documentRequest(){return documents()}
 function msg(i,n,t,txt,file){var safe=txt.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/@([A-Za-z ]+)/g,'<span class="mention">@$1</span>');return '<div class="msg"><div class="avatar sm">'+i+'</div><div class="msgbody"><div class="msghead">'+n+'<time>'+t+'</time></div><div class="bubble">'+safe+'</div>'+(file?'<div class="attach">▤ '+file+'</div>':'')+'</div></div>'}
 var activeChatChannel='general';
-function setChatChannel(name){activeChatChannel=name;render()}
+function setChatChannel(name){if(window.alsoChat)window.alsoChat.setChannel(name);activeChatChannel=name;render()}
 function openChannelMembers(){go('members')}
 var notificationMode='all',notificationsRead=false;
 function notifications(){var id=window.workspaceLanguage==='id',chat=notificationMode==='chat',items=[
@@ -349,7 +370,9 @@ var rows=items.map(function(x){return '<article class="card" style="display:flex
 return '<div class="card"><div class="sectiontop"><div><h2>'+(id?'Pusat Notifikasi':'Notification Center')+'</h2><p class="muted tiny">'+(id?'Semua pembaruan proyek dan aktivitas obrolan.':'Project-wide updates and chat activity in one place.')+'</p></div><button class="btn" onclick="markNotificationsRead()">'+(id?'Tandai semua dibaca':'Mark all as read')+'</button></div><div class="tabs" style="margin:12px 0 14px"><button class="'+(!chat?'active':'')+'" onclick="openNotifications(\'all\')">'+(id?'Semua Notifikasi':'All Notifications')+'</button><button class="'+(chat?'active':'')+'" onclick="openNotifications(\'chat\')">'+(id?'Notifikasi Obrolan':'Chat Notifications')+'</button></div>'+(rows||'<p class="muted tiny">'+(id?'Tidak ada notifikasi.':'No notifications.')+'</p>')+'</div>'}
 function openNotifications(mode){notificationMode=mode||'all';current='notifications';location.hash='notifications';render();window.scrollTo(0,0)}
 function markNotificationsRead(){notificationsRead=true;if(activeProject){var a=projectActivity(activeProject);a.unreadMessages=0;a.unreadMentions=0;persistProjects()}render();toast(window.workspaceLanguage==='id'?'Notifikasi ditandai telah dibaca.':'Notifications marked as read.')}
-function connect(){return '<div class="chatlayout"><aside class="channels"><div class="navlabel">CHANNELS</div>'+['general','announcements','updates','questions','ideas'].map(function(n){return '<button class="'+(activeChatChannel===n?'active':'')+'" data-channel="'+n+'" onclick="setChatChannel(this.dataset.channel)"># '+n+'</button>'}).join('')+'<div class="navlabel" style="margin-top:15px">DIRECT MESSAGES</div><button>Project Analyst</button><button>Project Designer</button><button>Project Coordinator</button></aside><section class="chatmain"><div class="chatbar"><div><b style="font-size:13px"># '+activeChatChannel+'</b><div class="tiny muted">Project-wide discussion · 32 members</div></div><div style="display:flex;gap:6px"><button class="btn primary chat-action" onclick="openMeetings()" aria-label="Meetings"><svg class="chat-action-icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="6" width="13" height="12" rx="2" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="m16 10 5-3v10l-5-3z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg><span>Meetings</span></button><button class="btn chat-action" onclick="openChannelMembers()" aria-label="Members"><svg class="chat-action-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M3 19c0-3 2.5-5 6-5s6 2 6 5M17 5.5a3 3 0 0 1 0 5.8M18 14c2 .5 3 2 3 4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg><span>Members</span></button></div></div><div class="messages" id="messages">'+msg('SM','Project Coordinator','08:22','Good morning team. Today’s priorities are underway. The team has updated the shared project board.')+msg('SE','Project Analyst','08:35','Please keep the review items accessible. I will check the latest documents before the next milestone.')+msg('AC','Project Designer','08:48','The revised project plan is available in Documents. Please review and share your feedback.','Project Plan Rev. 03.pdf')+msg('PM','Project Administrator','09:02','Please confirm the outstanding decisions and update the linked tasks before 11:00.')+projectReportPosts.map(function(p){return msg('RP',p.author,p.time,'📄 '+p.type+' report published: '+p.title+' · '+p.period+'\\n'+p.summary+(p.actions?'\\nActions: '+p.actions:''),p.files.length?p.files.join(', '):null)}).join('')+'</div><div class="composer"><div class="suggest"><textarea id="chatInput" placeholder="Write a project update... Type @ to mention a person" oninput="mentionSuggest(this)" onkeydown="chatKey(event)"></textarea><div class="suggestbox" id="suggestbox"></div></div><div class="composefoot"><div><label class="btn">＋ Attach <input id="chatFile" type="file" multiple hidden onchange="showFiles(this)"></label> <span class="tiny muted" id="fileNames"></span></div><div><button class="btn" onclick="toast(\'Message saved as draft (demo).\')">Save draft</button><button class="btn primary" onclick="sendMessage()">Send ↑</button></div></div></div></section></div>'}
+function chatActions(){return '<div style="display:flex;gap:6px"><button class="btn primary chat-action" onclick="openMeetings()" aria-label="Meetings"><svg class="chat-action-icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="6" width="13" height="12" rx="2" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="m16 10 5-3v10l-5-3z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg><span>Meetings</span></button><button class="btn chat-action" onclick="openChannelMembers()" aria-label="Members"><svg class="chat-action-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M3 19c0-3 2.5-5 6-5s6 2 6 5M17 5.5a3 3 0 0 1 0 5.8M18 14c2 .5 3 2 3 4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg><span>Members</span></button></div>'}
+// The chat is drawn by the database module at the bottom of this page (window.alsoChat).
+function connect(){if(window.alsoChat)return window.alsoChat.markup();return '<div class="card"><p class="muted">'+(window.workspaceLanguage==='id'?'Memuat obrolan…':'Loading chat…')+'</p></div>'}
 function stakeholders(){var org=[['Project Sponsor','Sponsor','3','Owner'],['ALSO Project Team','Delivery Team','14','Execution'],['Design Group','Design Team','5','Contributor'],['Research Group','Research Team','4','Contributor'],['Operations Group','Operations Team','6','Contributor']];return '<div class="card"><div class="sectiontop"><h2>Project organizations & members</h2><button class="btn primary" onclick="toast(\'Invitation workflow prototype.\')">＋ Invite member</button></div><table><thead><tr><th>ORGANIZATION</th><th>PROJECT ROLE</th><th>MEMBERS</th><th>ACCESS</th></tr></thead><tbody>'+org.map(function(x){return '<tr><td><b>'+x[0]+'</b></td><td>'+x[1]+'</td><td>'+x[2]+'</td><td>'+badge(x[3],'blue')+'</td></tr>'}).join('')+'</tbody></table></div><div class="grid cols" style="margin-top:14px"><div class="card"><h2>Key project contacts</h2>'+[['Project Lead','Project Administrator','Project coordination'],['Coordinator','Project Coordinator','Daily activity tracking'],['Analyst','Project Analyst','Research and review'],['Designer','Project Designer','Design and planning'],['Team Member','Team Member Setiawan','Document management']].map(function(x){return '<div class="row"><div><strong>'+x[1]+'</strong><small>'+x[0]+' · '+x[2]+'</small></div></div>'}).join('')+'</div><div class="card"><h2>Permission principles</h2><p class="muted" style="font-size:12px;line-height:1.7">Access is assigned by organization, project role and specific workflow authority. Consultants may review assigned submissions without automatically receiving contractor schedule-editing or commercial approval rights.</p></div></div>'}
 var reportMode='Daily',projectReportPosts=[];
 function reports(){return '<div class="card"><div class="sectiontop"><div><h2>Reports</h2><div class="tiny muted">All project reporting in one place.</div></div><button class="btn primary" onclick="openReportModal(reportMode)">＋ Create report</button></div><div class="tabs" style="margin:10px 0 14px"><button class="'+(reportMode==='Daily'?'active':'')+'" onclick="setReportMode(\'Daily\')">Daily</button><button class="'+(reportMode==='Weekly'?'active':'')+'" onclick="setReportMode(\'Weekly\')">Weekly</button><button class="'+(reportMode==='Progress'?'active':'')+'" onclick="setReportMode(\'Progress\')">Progress</button><button class="'+(reportMode==='Summary'?'active':'')+'" onclick="setReportMode(\'Summary\')">Summary</button></div><div id="reportModeContent">'+reportModeContent()+'</div></div>'}
@@ -358,7 +381,7 @@ function reportModeContent(){if(reportMode==='Daily')return daily();var id=windo
 function escReport(v){return String(v||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;')}
 function openReportModal(period){period=period||reportMode;openModal('Create '+period.toLowerCase()+' report','<div class="reportform"><div class="field"><label>REPORT TYPE</label><select id="reportType" onchange="reportTypeChanged(this.value)"><option '+(period==='Daily'?'selected':'')+'>Daily</option><option '+(period==='Weekly'?'selected':'')+'>Weekly</option><option '+(period==='Progress'?'selected':'')+'>Progress</option></select></div><div class="field"><label>REPORT TITLE</label><input id="reportTitle" placeholder="e.g. Weekly Project Progress – Week 51"></div><div class="field"><label>PERIOD FROM</label><input id="reportFrom" type="date"></div><div class="field"><label>PERIOD TO</label><input id="reportTo" type="date"></div><div class="field full"><label>SUMMARY / WORK COMPLETED</label><textarea id="reportSummary" placeholder="Describe work completed, progress, resources, constraints and key observations"></textarea></div><div class="field full"><label>ISSUES / ACTIONS / NEXT PERIOD</label><textarea id="reportActions" placeholder="Record delays, responsible parties, actions and upcoming work"></textarea></div><div class="field full"><label>ATTACHMENTS</label><input id="reportFiles" type="file" multiple></div><div class="field full"><p class="tiny muted">When submitted, the report will automatically appear as a project update in Percakapan.</p><button class="btn primary" onclick="submitProjectReport()">Submit report & post to Percakapan</button></div></div>')}
 function reportTypeChanged(v){reportMode=v}
-function submitProjectReport(){var type=$('#reportType').value,title=$('#reportTitle').value.trim(),from=$('#reportFrom').value,to=$('#reportTo').value,summary=$('#reportSummary').value.trim(),actions=$('#reportActions').value.trim(),files=$('#reportFiles').files;if(!title||!summary){toast('Enter a report title and summary.');return}var period=(from||'Date not set')+(to?' to '+to:'');var fileNames=Array.prototype.map.call(files,function(f){return f.name});var post={type:type,title:title,period:period,summary:summary,actions:actions,files:fileNames,author:'Current user',time:new Date().toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'})};projectReportPosts.unshift(post);closeModal();if(current==='connect')render();else if(current==='reports')render();toast('Report posted to the project conversation.');}
+function submitProjectReport(){var type=$('#reportType').value,title=$('#reportTitle').value.trim(),from=$('#reportFrom').value,to=$('#reportTo').value,summary=$('#reportSummary').value.trim(),actions=$('#reportActions').value.trim(),files=$('#reportFiles').files;if(!title||!summary){toast('Enter a report title and summary.');return}var period=(from||'Date not set')+(to?' to '+to:'');var fileNames=Array.prototype.map.call(files,function(f){return f.name});var post={type:type,title:title,period:period,summary:summary,actions:actions,files:fileNames,author:'Current user',time:new Date().toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'})};projectReportPosts.unshift(post);closeModal();if(current==='connect')render();else if(current==='reports')render();toast('Report saved in Reports.');}
 function monitoring(){return '<div class="grid stats"><div class="card"><div class="statlabel">SCHEDULE VARIANCE</div><div class="statnum">−4 days</div>'+badge('Behind baseline','amber')+'</div><div class="card"><div class="statlabel">TASKS COMPLETED</div><div class="statnum">86 / 142</div><div class="statfoot">61% of tracked tasks</div></div><div class="card"><div class="statlabel">OPEN ISSUES</div><div class="statnum">7</div>'+badge('2 overdue','red')+'</div><div class="card"><div class="statlabel">DAILY REPORTS</div><div class="statnum">28 / 30</div><div class="statfoot">Reporting coverage this month</div></div></div><div class="grid cols"><div class="card"><h2>Planned vs actual progress</h2><div class="phase"><div class="phasehead"><span>Planned progress</span><b>46%</b></div><div class="bar"><i style="width:46%"></i></div></div><div class="phase"><div class="phasehead"><span>Actual progress</span><b>42%</b></div><div class="bar"><i style="width:42%;background:linear-gradient(90deg,#d99a3d,#f0bd70)"></i></div></div><p class="muted tiny">Illustrative metrics. Production progress requires approved measurement rules and evidence.</p></div><div class="card"><h2>Items requiring attention</h2>'+[['Document response overdue','2','red'],['document review overdue','4','amber'],['Daily report missing','2','amber'],['review upcoming','3','blue']].map(function(x){return '<div class="row"><strong>'+x[0]+'</strong>'+badge(x[1],x[2])+'</div>'}).join('')+'</div></div>'}
 
 function opendocument(title){
@@ -426,14 +449,14 @@ function render(){
  $('#crumbProject').style.display='inline-flex';
  $('#pageTitle').textContent=window.workspaceLanguage==='id'?({overview:'Ikhtisar',plan:'Jadwal & Tugas',reports:'Laporan',documents:'Dokumen',connect:'Obrolan',notifications:'Notifikasi',members:'Anggota'}[current]||'Modul ALSO'):(titles[current]||['ALSO Module',''])[0];
  $('#pageSub').textContent=current==='overview'?(activeProject.description||(window.workspaceLanguage==='id'?'Tambahkan deskripsi singkat proyek ini.':'Add a short description for this project.')):(window.workspaceLanguage==='id'?({plan:'Rencanakan aktivitas, tetapkan penanggung jawab dan tenggat, lalu pantau progres.',reports:'Laporan harian, mingguan, progres, dan periode khusus.',documents:'Kelola berkas, catatan, revisi, pemeriksaan, dan sumber daya bersama.',connect:'Percakapan dan rapat proyek dalam satu ruang bersama.',members:'Orang-orang dalam proyek ini dan apa yang dapat mereka lakukan.',notifications:'Pembaruan proyek, sebutan, penugasan, dan aktivitas obrolan.'}[current]||''):(titles[current]||['',''])[1]);
- $('#crumbProject .project-context-name').textContent=activeProject.name;var pa=projectActivity(activeProject),chatUnread=Number(pa.unreadMessages||0),mentionUnread=Number(pa.unreadMentions||0),unreadTotal=chatUnread+mentionUnread;$('#chatUnreadCount').textContent=String(chatUnread);$('#chatUnreadCount').style.display=chatUnread>0?'inline-flex':'none';var chatTab=$('#chatTabUnreadCount'),mentionTab=$('#mentionTabUnreadCount');if(chatTab)chatTab.textContent=String(chatUnread);if(mentionTab)mentionTab.textContent=String(mentionUnread);var nb=$('#notificationUnreadCount'),bb=$('#notificationBellCount');if(nb){nb.textContent=String(unreadTotal);nb.style.display=unreadTotal>0?'inline-flex':'none'}if(bb){bb.textContent=String(unreadTotal);bb.style.display=unreadTotal>0?'inline-flex':'none'}
+ $('#crumbProject .project-context-name').textContent=activeProject.name;var pa=projectActivity(activeProject);if(window.alsoChat)window.alsoChat.syncCounts(pa);var chatUnread=Number(pa.unreadMessages||0),mentionUnread=Number(pa.unreadMentions||0),unreadTotal=chatUnread+mentionUnread;$('#chatUnreadCount').textContent=String(chatUnread);$('#chatUnreadCount').style.display=chatUnread>0?'inline-flex':'none';var chatTab=$('#chatTabUnreadCount'),mentionTab=$('#mentionTabUnreadCount');if(chatTab)chatTab.textContent=String(chatUnread);if(mentionTab)mentionTab.textContent=String(mentionUnread);var nb=$('#notificationUnreadCount'),bb=$('#notificationBellCount');if(nb){nb.textContent=String(unreadTotal);nb.style.display=unreadTotal>0?'inline-flex':'none'}if(bb){bb.textContent=String(unreadTotal);bb.style.display=unreadTotal>0?'inline-flex':'none'}
  $$('[data-page]').forEach(function(b){b.classList.toggle('active',b.dataset.page===current)});
  var pageRenderer=({overview:overview,plan:plan,reports:reports,documents:documents,connect:connect,notifications:notifications,members:members}[current]||function(){return platformPage(current)});
  var pageMarkup='';
  try{pageMarkup=pageRenderer();}catch(renderError){console.error('ALSO workspace renderer failed:',renderError);pageMarkup='<div class="card"><h2>Workspace content could not be rendered</h2><p class="muted">Please reload this preview. The error has been logged for debugging.</p></div>';}
- if(current!=='members')try{pageMarkup=translateWorkspaceHTML(pageMarkup);}catch(languageError){console.error('ALSO workspace translation failed:',languageError);}
- $('#view').innerHTML=pageMarkup;
- $('#primaryAction').style.display=current==='notifications'||(current==='members'&&!(window.alsoMembers&&window.alsoMembers.canManage()))||(current==='overview'&&window.alsoMembers&&!window.alsoMembers.canManage())?'none':'';$('#primaryAction').textContent=current==='members'?(window.workspaceLanguage==='id'?'＋ Tambah orang':'＋ Add people'):current==='overview'?'✎ Edit description':current==='connect'?'＋ New message':current==='reports'?'＋ Create report':current==='plan'?'＋ New task':'＋ New update';
+ if(current!=='members'&&current!=='connect')try{pageMarkup=translateWorkspaceHTML(pageMarkup);}catch(languageError){console.error('ALSO workspace translation failed:',languageError);}
+ $('#view').innerHTML=pageMarkup;if(current==='connect'&&window.alsoChat)window.alsoChat.afterRender();
+ $('#primaryAction').style.display=current==='notifications'||(current==='connect'&&window.alsoChat&&!window.alsoChat.canPost())||(current==='members'&&!(window.alsoMembers&&window.alsoMembers.canManage()))||(current==='overview'&&window.alsoMembers&&!window.alsoMembers.canManage())?'none':'';$('#primaryAction').textContent=current==='members'?(window.workspaceLanguage==='id'?'＋ Tambah orang':'＋ Add people'):current==='overview'?'✎ Edit description':current==='connect'?'＋ New message':current==='reports'?'＋ Create report':current==='plan'?'＋ New task':'＋ New update';
 }
 function go(p){if(!activeProject){location.hash='projects';render();return}var pages=['connect','notifications','overview','plan','reports','documents','members'];if(pages.indexOf(p)<0)return;current=p;location.hash=p;if(p==='connect'){var a=projectActivity(activeProject);a.unreadMessages=0;persistProjects();}if(p==='notifications')notificationMode='all';render();window.scrollTo(0,0)}
 document.addEventListener('click',function(e){var b=e.target.closest('[data-page]');if(b){e.preventDefault();go(b.dataset.page)}});
@@ -485,7 +508,7 @@ function saveTask(){var title=$('#newTaskTitle').value.trim();if(!title){toast('
 function mentionSuggest(el){var pos=el.selectionStart,txt=el.value.slice(0,pos),m=txt.match(/@([\\w ]*)$/),box=$('#suggestbox');if(!m){box.classList.remove('show');return}var q=m[1].toLowerCase(),matches=mentions.filter(function(x){return x.toLowerCase().includes(q)});box.innerHTML=matches.map(function(x){return '<button onclick="insertMention(\''+x.replace(/'/g,"\\'")+'\')">◉ '+x+'</button>'}).join('')||'<span class="tiny muted">No project members found</span>';box.classList.add('show')}
 function insertMention(name){var el=$('#chatInput'),p=el.selectionStart,before=el.value.slice(0,p).replace(/@([\\w ]*)$/,'');el.value=before+'@'+name.split(' · ')[0]+' '+el.value.slice(p);$('#suggestbox').classList.remove('show');el.focus()}
 function showFiles(el){$('#fileNames').textContent=Array.prototype.map.call(el.files,function(x){return x.name}).join(', ')}
-function sendMessage(){var el=$('#chatInput'),v=el.value.trim();if(!v){toast('Write a message first.');return}var wrap=$('#messages'),div=document.createElement('div');div.innerHTML=msg('PA','Project Administrator','Just now',v,$('#chatFile').files.length?Array.prototype.map.call($('#chatFile').files,function(f){return f.name}).join(', '):null);wrap.append(div.firstElementChild);if(activeProject){var a=projectActivity(activeProject);a.messages++;a.lastActivity=new Date().toISOString()}el.value='';$('#chatFile').value='';$('#fileNames').textContent='';$('#suggestbox').classList.remove('show');wrap.scrollTop=wrap.scrollHeight;toast('Message added to this project session. Portfolio activity count updated.')}
+function sendMessage(){if(window.alsoChat)window.alsoChat.send()}
 function chatKey(e){if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();sendMessage()}}
 // Called by the module script once the project has been read from the shared database.
 window.startWorkspace=function(project){
@@ -587,6 +610,107 @@ if(user){
     }
   };
 
+  // ---------- project chat (live, from the shared database) ----------
+  const CH=D.CHAT_CHANNELS,PAGE=50,FIVE_MIN=5*60*1000;
+  const chat={msgs:{},more:{},limit:{},unsub:{},errors:{},drafts:{},active:"general",sending:false,started:false};
+  const readKey=`also.chatRead.${user.uid}.${projectId}`;
+  let readAt={};try{readAt=JSON.parse(localStorage.getItem(readKey)||"null")||null}catch(e){readAt=null}
+  if(!readAt){readAt={};const now=Date.now();CH.forEach(c=>readAt[c]=now)}   // first visit on this device: start counting from now
+  const saveRead=()=>{try{localStorage.setItem(readKey,JSON.stringify(readAt))}catch(e){}};
+  const onChat=()=>typeof current!=="undefined"&&current==="connect";
+  const myName=()=>(project?.memberInfo?.[user.uid]?.name)||user.displayName||user.email||"";
+  const nameOf=m=>(project?.memberInfo?.[m.uid]?.name)||m.name||t("Former member","Mantan anggota");
+  const mentionsMe=m=>{const n=myName().toLowerCase();return !!n&&m.text.toLowerCase().includes("@"+n)};
+  const unread=c=>(chat.msgs[c]||[]).filter(m=>m.uid!==user.uid&&m.at>(readAt[c]||0));
+  const totals=()=>{let msgs=0,ment=0;CH.forEach(c=>{const u=unread(c);msgs+=u.length;ment+=u.filter(mentionsMe).length});return {msgs,ment}};
+  const dayKey=ms=>new Date(ms).toDateString();
+  const dayLabel=ms=>{const d=new Date(ms),today=new Date(),y=new Date(Date.now()-864e5);
+    if(d.toDateString()===today.toDateString())return t("Today","Hari ini");
+    if(d.toDateString()===y.toDateString())return t("Yesterday","Kemarin");
+    return d.toLocaleDateString(isID()?"id-ID":"en-GB",{weekday:"short",day:"numeric",month:"short",year:"numeric"})};
+  const timeLabel=ms=>new Date(ms).toLocaleTimeString(isID()?"id-ID":"en-GB",{hour:"2-digit",minute:"2-digit"});
+  // Message text: escaped, links clickable, @names of project members highlighted.
+  const bodyHTML=text=>{
+    let h=esc(text).replace(/(https?:\/\/[^\s<]+)/g,u=>`<a href="${u}" target="_blank" rel="noopener noreferrer">${u}</a>`);
+    const names=members().map(m=>m.name||"").filter(n=>n.length>1).sort((a,b)=>b.length-a.length).map(n=>esc(n).replace(/[.*+?^${}()|[\]\\]/g,"\\$&"));
+    if(names.length)h=h.replace(new RegExp("@("+names.join("|")+")","gi"),'<span class="mention">@$1</span>');
+    return h};
+  const canDelete=m=>m.uid===user.uid||D.canManage(myRole());
+  function messagesHTML(){
+    const c=chat.active,list=chat.msgs[c];
+    if(chat.errors[c])return `<p class="chat-empty">${esc(chat.errors[c])}</p>`;
+    if(!list)return `<p class="chat-empty">${t("Loading messages…","Memuat pesan…")}</p>`;
+    if(!list.length)return `<p class="chat-empty">${t(`No messages in #${c} yet.`,`Belum ada pesan di #${c}.`)}${D.canPostInChat(myRole())?" "+t("Write the first one below.","Tulis pesan pertama di bawah."):""}</p>`;
+    let out=chat.more[c]?`<div class="chat-older"><button class="btn" onclick="alsoChat.older()">${t("Show older messages","Tampilkan pesan lebih lama")}</button></div>`:"",prev=null;
+    for(const m of list){
+      if(!prev||dayKey(prev.at)!==dayKey(m.at))out+=`<div class="chat-day"><span>${esc(dayLabel(m.at))}</span></div>`;
+      const cont=prev&&prev.uid===m.uid&&dayKey(prev.at)===dayKey(m.at)&&m.at-prev.at<FIVE_MIN;
+      const del=canDelete(m)&&!m.pending?`<button class="chat-del" title="${t("Delete message","Hapus pesan")}" aria-label="${t("Delete message","Hapus pesan")}" onclick="alsoChat.remove('${esc(m.id)}')">✕</button>`:"";
+      const when=m.pending?t("Sending…","Mengirim…"):timeLabel(m.at);
+      out+=cont
+        ?`<div class="msg cont${m.uid===user.uid?" mine":""}"><div class="avatar sm" aria-hidden="true"></div><div class="msgbody"><div class="bubble">${bodyHTML(m.text)}</div></div><time class="cont-time">${esc(when)}</time>${del}</div>`
+        :`<div class="msg${m.uid===user.uid?" mine":""}"><div class="avatar sm">${esc(initials(nameOf(m)))}</div><div class="msgbody"><div class="msghead">${esc(nameOf(m))}${m.uid===user.uid?` <span class="tiny muted">(${t("you","Anda")})</span>`:""}<time>${esc(when)}</time></div><div class="bubble">${bodyHTML(m.text)}</div></div>${del}</div>`;
+      prev=m}
+    return out}
+  function paintMessages(){
+    const box=$("#messages");if(!box)return;
+    const nearBottom=box.scrollHeight-box.scrollTop-box.clientHeight<120;
+    box.innerHTML=messagesHTML();
+    if(nearBottom||chat.forceBottom)box.scrollTop=box.scrollHeight;chat.forceBottom=false}
+  function paintCounts(){
+    const pa=activeProject&&projectActivity(activeProject);if(!pa)return;
+    window.alsoChat.syncCounts(pa);const n=pa.unreadMessages,m=pa.unreadMentions;
+    const set=(sel,v)=>{const el=$(sel);if(el){el.textContent=String(v);el.style.display=v>0?"inline-flex":"none"}};
+    set("#chatUnreadCount",n);set("#notificationUnreadCount",n+m);set("#notificationBellCount",n+m);
+    const ct=$("#chatTabUnreadCount"),mt=$("#mentionTabUnreadCount");if(ct)ct.textContent=String(n);if(mt)mt.textContent=String(m);
+    CH.forEach(c=>{const el=document.querySelector(`.channels [data-channel="${c}"] .pill`);if(el){const u=c===chat.active&&onChat()?0:unread(c).length;el.textContent=u>99?"99+":String(u);el.hidden=!u}})}
+  function markRead(){
+    if(!onChat()||document.visibilityState!=="visible")return;
+    const list=chat.msgs[chat.active]||[];if(!list.length)return;
+    const last=list[list.length-1].at;if(last>(readAt[chat.active]||0)){readAt[chat.active]=last;saveRead()}}
+  function watch(c){
+    if(chat.unsub[c])chat.unsub[c]();
+    chat.unsub[c]=D.watchChannel(projectId,c,chat.limit[c]||PAGE,(list,more)=>{
+      chat.msgs[c]=list;chat.more[c]=more;delete chat.errors[c];
+      if(onChat()&&c===chat.active){markRead();paintMessages()}
+      paintCounts();
+    },e=>{console.error("ALSO chat:",e);chat.errors[c]=e?.code==="permission-denied"?t("The chat can't be read. You may not be a member of this project any more.","Obrolan tidak dapat dibaca. Anda mungkin bukan anggota proyek ini lagi."):D.errorText(e);
+      if(onChat()&&c===chat.active)paintMessages()})}
+  function startChat(){if(chat.started)return;chat.started=true;CH.forEach(watch)}
+  function stopChat(){CH.forEach(c=>{if(chat.unsub[c])chat.unsub[c]();delete chat.unsub[c]})}
+  document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible"){markRead();paintCounts()}});
+
+  window.alsoChat={
+    canPost:()=>D.canPostInChat(myRole()),
+    syncCounts(pa){const s=totals();pa.unreadMessages=s.msgs;pa.unreadMentions=s.ment},
+    markup(){
+      const c=chat.active=CH.includes(activeChatChannel)?activeChatChannel:"general";
+      const n=(project?.memberUids||[]).length;
+      const chans=CH.map(x=>{const u=x===c?0:unread(x).length;return `<button class="${x===c?"active":""}" data-channel="${x}" onclick="setChatChannel(this.dataset.channel)"># ${x} <span class="pill"${u?"":" hidden"}>${u>99?"99+":u}</span></button>`}).join("");
+      const composer=this.canPost()
+        ?`<div class="composer"><div class="suggest"><textarea id="chatInput" maxlength="${D.CHAT_MAX_LENGTH}" placeholder="${t(`Message #${c}… Type @ to mention someone`,`Tulis pesan di #${c}… Ketik @ untuk menyebut anggota`)}" oninput="alsoChat.draft(this.value);mentionSuggest(this)" onkeydown="chatKey(event)">${esc(chat.drafts[c]||"")}</textarea><div class="suggestbox" id="suggestbox"></div></div><div class="composefoot"><span class="tiny muted">${t("Enter to send · Shift+Enter for a new line","Enter untuk kirim · Shift+Enter untuk baris baru")}</span><button class="btn primary" id="chatSend" onclick="sendMessage()">${t("Send","Kirim")} ↑</button></div></div>`
+        :`<div class="composer chat-readonly">${t("You're a Viewer in this project, so you can read the chat but not post.","Anda Viewer di proyek ini, jadi Anda dapat membaca obrolan tetapi tidak dapat mengirim pesan.")}</div>`;
+      return `<div class="chatlayout"><aside class="channels"><div class="navlabel">${t("CHANNELS","KANAL")}</div>${chans}</aside><section class="chatmain"><div class="chatbar"><div><b style="font-size:13px"># ${esc(c)}</b><div class="tiny muted">${t("Project chat","Obrolan proyek")} · ${n} ${t(n===1?"member":"members","anggota")}</div></div>${chatActions()}</div><div class="messages" id="messages">${messagesHTML()}</div>${composer}</section></div>`},
+    afterRender(){chat.forceBottom=true;markRead();paintMessages();paintCounts()},
+    setChannel(c){if(!CH.includes(c))return;const el=$("#chatInput");if(el)chat.drafts[chat.active]=el.value;chat.active=c;chat.forceBottom=true},
+    draft(v){chat.drafts[chat.active]=v},
+    async send(){
+      const el=$("#chatInput");if(!el||chat.sending)return;
+      const text=el.value.trim();if(!text){toast(t("Write a message first.","Tulis pesan terlebih dahulu."));return}
+      if(!this.canPost()){toast(t("Viewers can't post in the chat.","Viewer tidak dapat mengirim pesan."));return}
+      const c=chat.active;chat.sending=true;el.value="";chat.drafts[c]="";chat.forceBottom=true;
+      const box=$("#suggestbox");if(box)box.classList.remove("show");
+      try{await D.sendChatMessage(projectId,c,user,myName(),text)}
+      catch(e){toast(D.errorText(e));if(!el.value){el.value=text;chat.drafts[c]=text}}
+      finally{chat.sending=false;el.focus()}},
+    async remove(id){
+      const m=(chat.msgs[chat.active]||[]).find(x=>x.id===id);if(!m)return;
+      if(!confirm(m.uid===user.uid?t("Delete your message for everyone?","Hapus pesan Anda untuk semua orang?"):t(`Delete ${nameOf(m)}'s message for everyone?`,`Hapus pesan ${nameOf(m)} untuk semua orang?`)))return;
+      try{await D.deleteChatMessage(projectId,chat.active,id);toast(t("Message deleted.","Pesan dihapus."))}catch(e){toast(D.errorText(e))}},
+    older(){const c=chat.active;chat.limit[c]=(chat.limit[c]||PAGE)+PAGE;const box=$("#messages"),h=box?box.scrollHeight:0;
+      watch(c);const keep=()=>{const b=$("#messages");if(b&&b.scrollHeight>h)b.scrollTop=b.scrollHeight-h};setTimeout(keep,400)}
+  };
+
   const applyMembersToChat=()=>{
     window.mentions=members().map(m=>`${m.name||m.email} · ${roleLabel(m.role)}`);
     const n=(project.memberUids||[]).length,el=$("#memberCountNav");if(el)el.textContent=n;
@@ -594,9 +718,9 @@ if(user){
   };
   let watchingInvites=null;
   D.watchProject(projectId,p=>{
-    if(!p||!D.projectRole(p,user.uid)){backToProjects();return}
+    if(!p||!D.projectRole(p,user.uid)){stopChat();backToProjects();return}
     project=p;
-    if(!started){started=true;applyMembersToChat();window.startWorkspace({...p});}
+    if(!started){started=true;applyMembersToChat();startChat();window.startWorkspace({...p});}
     else{applyMembersToChat();window.updateWorkspaceProject({...p});}
     if(D.canManage(myRole())&&!watchingInvites)watchingInvites=D.watchProjectInvites(projectId,l=>{invites=l;rerender()},()=>{});
     if(!D.canManage(myRole())&&watchingInvites){watchingInvites();watchingInvites=null;invites=[]}

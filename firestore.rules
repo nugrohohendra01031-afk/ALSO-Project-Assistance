@@ -6,6 +6,7 @@ rules_version = '2';
 //   contacts/{uidA_uidB}        a contact link between two accounts (pending, then accepted)
 //   projects/{projectId}        a project; roles = {uid: owner|admin|member|viewer}
 //   projects/{projectId}/invites/{email}   an email invitation waiting to be accepted
+//   projects/{projectId}/channels/{channel}/messages/{messageId}   project chat
 //
 // Roles: owner (one per project, the creator), admin and owner manage members,
 // member and viewer can open the project. Anyone but the owner can leave.
@@ -142,6 +143,30 @@ service cloud.firestore {
           && request.resource.data.invitedBy == me();
         allow read, delete: if signedIn() && (isManager(pid) || (verified() && email == myEmail()));
       }
+    }
+
+    // ---------- project chat ----------
+    // Every member reads. Owner, Admin and Member post as themselves; Viewers only read.
+    // Messages can't be edited. The sender, or an Owner/Admin, can delete one.
+    match /projects/{pid}/channels/{channel}/messages/{messageId} {
+      function chatRole() { return roleOf(projectData(pid), me()); }
+      allow read: if signedIn() && chatRole() != '';
+      allow create: if signedIn()
+        && channel in ['general', 'announcements', 'updates', 'questions', 'ideas']
+        && chatRole() in ['owner', 'admin', 'member']
+        && request.resource.data.keys().hasOnly(['text', 'uid', 'name', 'createdAt'])
+        && request.resource.data.keys().hasAll(['text', 'uid', 'name', 'createdAt'])
+        && request.resource.data.uid == me()
+        && request.resource.data.text is string
+        && request.resource.data.text.size() >= 1
+        && request.resource.data.text.size() <= 4000
+        && request.resource.data.text.matches('(?s).*\\S.*')
+        && request.resource.data.name is string
+        && request.resource.data.name.size() <= 120
+        && request.resource.data.createdAt == request.time;
+      allow update: if false;
+      allow delete: if signedIn()
+        && ((resource.data.uid == me() && chatRole() != '') || chatRole() in ['owner', 'admin']);
     }
 
     // Your own invitations across all projects (collection-group query by email).

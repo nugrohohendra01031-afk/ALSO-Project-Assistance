@@ -1,9 +1,16 @@
-# Database rules test
+# Database rules tests
 
-`firestore-rules.test.mjs` checks `firestore.rules` against the Firestore emulator
-(contacts, projects, roles, invitations: 51 checks).
+Run against the Firebase emulators (needs Java and Node):
 
 ```
 npm i --no-save firebase-tools@13 firebase@10 @firebase/rules-unit-testing@3
-npx firebase emulators:exec --only firestore --project demo-also "node tests/firestore-rules.test.mjs"
+npx firebase emulators:exec --config tests/firebase.emulators.json --only firestore --project demo-also "node tests/firestore-rules.test.mjs"
+npx firebase emulators:exec --config tests/firebase.emulators.json --only firestore --project demo-also "node tests/chat-rules.test.mjs"
+npx firebase emulators:exec --config tests/firebase.emulators.json --only firestore,auth --project demo-also "node tests/chat-two-accounts.test.mjs"
 ```
+
+- `firestore-rules.test.mjs`: contacts, projects, roles, invitations (51 checks).
+- `chat-rules.test.mjs`: project chat, who can read, post and delete (34 checks).
+- `chat-two-accounts.test.mjs`: the app's own chat code (`assets/js/also-data.js`) with three real
+  accounts (Owner, Member, Viewer): live delivery, Viewer can't post, delete, older messages,
+  removed member cut off (14 checks). It writes helper copies to `tests/.e2e-tmp/`.
