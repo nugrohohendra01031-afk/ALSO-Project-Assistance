@@ -196,6 +196,15 @@ var u=new URL(location.href);u.searchParams.set("v",j.build);location.replace(u.
 .chat-readonly{color:var(--m);font-size:12px;line-height:1.5;background:#09141e}
 .channels button .pill{margin-left:6px;vertical-align:middle}
 .chatlayout .composefoot{gap:8px}
+/* Computers: the chat fills the window below the page title; only the message list scrolls, the message box stays in view. */
+@media(min-width:681px){
+.chatlayout{height:var(--chat-h,calc(100dvh - 120px));min-height:420px;grid-template-rows:minmax(0,1fr)}
+.chatlayout .channels{position:static;align-self:stretch;max-height:none;min-height:0;overflow-y:auto}
+.chatlayout .chatmain{display:flex;flex-direction:column;min-height:0;overflow:hidden}
+.chatlayout .chatbar{flex:0 0 auto}
+.chatlayout .messages{flex:1 1 auto;min-height:0;max-height:none;overflow-y:auto}
+.chatlayout .composer{flex:0 0 auto}
+}
 </style>
 <link rel="stylesheet" href="assets/css/also-mobile.css"><script src="assets/js/also-mobile.js" defer></script></head><body><div class="app">
 <aside class="side"><div class="brand"><div class="word">ALSO</div><div class="brand-divider"></div><div class="brand-name">Project<br>Assistant</div></div>
@@ -704,6 +713,12 @@ if(user){
   function stopChat(){CH.forEach(c=>{if(chat.unsub[c])chat.unsub[c]();delete chat.unsub[c]})}
   document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible"){markRead();paintCounts()}});
 
+  // On a computer, make the chat exactly as tall as the window space below the page title.
+  function sizeChat(){const el=document.querySelector(".chatlayout");if(!el)return;
+    if(window.innerWidth<=680){el.style.removeProperty("--chat-h");return}
+    const top=el.getBoundingClientRect().top+window.scrollY,bottom=24;
+    el.style.setProperty("--chat-h",Math.max(420,Math.floor(window.innerHeight-top-bottom))+"px")}
+  window.addEventListener("resize",()=>{if(onChat()){sizeChat();paintMessages()}});
   window.alsoChat={
     canPost:()=>D.canPostInChat(myRole()),
     syncCounts(pa){const s=totals();pa.unreadMessages=s.msgs;pa.unreadMentions=s.ment},
@@ -715,7 +730,7 @@ if(user){
         ?`<div class="composer"><div class="suggest"><textarea id="chatInput" maxlength="${D.CHAT_MAX_LENGTH}" placeholder="${t(`Message #${c}… Type @ to mention someone`,`Tulis pesan di #${c}… Ketik @ untuk menyebut anggota`)}" oninput="alsoChat.draft(this.value);mentionSuggest(this)" onkeydown="chatKey(event)">${esc(chat.drafts[c]||"")}</textarea><div class="suggestbox" id="suggestbox"></div></div><div class="composefoot"><span class="tiny muted">${t("Enter to send · Shift+Enter for a new line","Enter untuk kirim · Shift+Enter untuk baris baru")}</span><button class="btn primary" id="chatSend" onclick="sendMessage()">${t("Send","Kirim")} ↑</button></div></div>`
         :`<div class="composer chat-readonly">${t("You're a Viewer in this project, so you can read the chat but not post.","Anda Viewer di proyek ini, jadi Anda dapat membaca obrolan tetapi tidak dapat mengirim pesan.")}</div>`;
       return `<div class="chatlayout"><aside class="channels"><div class="navlabel">${t("CHANNELS","KANAL")}</div>${chans}<div class="navlabel" style="margin-top:16px">${t("PEOPLE","ORANG")}</div><div id="chatPeople"></div></aside><section class="chatmain"><div class="chatbar"><div><b style="font-size:13px"># ${esc(c)}</b><div class="tiny muted">${t("Project chat","Obrolan proyek")} · ${n} ${t(n===1?"member":"members","anggota")} · <span id="onlineCount"></span></div></div>${chatActions()}</div><div class="messages" id="messages">${messagesHTML()}</div>${composer}</section></div>`},
-    afterRender(){chat.forceBottom=true;markRead();paintMessages();paintCounts();paintOnline()},
+    afterRender(){sizeChat();chat.forceBottom=true;markRead();paintMessages();paintCounts();paintOnline()},
     setChannel(c){if(!CH.includes(c))return;const el=$("#chatInput");if(el)chat.drafts[chat.active]=el.value;chat.active=c;chat.forceBottom=true},
     draft(v){chat.drafts[chat.active]=v},
     async send(){
