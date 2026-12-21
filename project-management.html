@@ -271,10 +271,8 @@ window.addContact=async()=>{
   if(email===D.normEmail(user.email)){out.innerHTML=`<div class="notice warn">${t("That's your own email.","Itu email Anda sendiri.")}</div>`;return}
   btn.disabled=true;
   try{
-    const acc=await D.findAccount(email);
-    if(!acc){const link=D.appLink();out.innerHTML=`<div class="notice warn">${t("No ALSO account uses this email yet. Send them this link to sign up, then add them again:","Belum ada akun ALSO dengan email ini. Kirim tautan ini agar mereka mendaftar:")}<div style="margin-top:6px"><code>${esc(link)}</code> <button type="button" class="btn small" onclick="copyText('${esc(link)}')">${t("Copy link","Salin tautan")}</button></div><div class="field-help" style="margin-top:6px">${t("You can also invite them to a project by email: they join when they sign up with that email.","Anda juga dapat mengundang mereka ke proyek lewat email.")}</div></div>`;return}
-    const r=await D.requestContact(user,acc);
-    out.innerHTML=`<div class="notice">${r==="accepted"?t(`${esc(acc.name)} had already asked you. You are now contacts.`,`${esc(acc.name)} sudah meminta lebih dulu. Kalian sekarang kontak.`):r==="already"?t(`${esc(acc.name)} is already in your contacts or has a request waiting.`,`${esc(acc.name)} sudah ada di kontak atau permintaan sedang menunggu.`):t(`Request sent to ${esc(acc.name)}. They'll see it on their Contacts page.`,`Permintaan terkirim ke ${esc(acc.name)}.`)}</div>`;
+    const result=await D.sendContactInvitation(user,email);
+    out.innerHTML=`<div class="notice">${t("Invitation email sent. If they already have an ALSO account, a contact request is waiting for them. Otherwise, it will appear after they register and verify this email address.","Email undangan berhasil dikirim. Jika mereka sudah memiliki akun ALSO, permintaan kontak sudah menunggu. Jika belum, permintaan akan muncul setelah mereka mendaftar dan memverifikasi alamat email ini.")}</div>`;
     $("#contactEmail").value="";
   }catch(e){out.innerHTML=`<div class="notice warn">${esc(D.errorText(e))}</div>`}
   finally{btn.disabled=false}
