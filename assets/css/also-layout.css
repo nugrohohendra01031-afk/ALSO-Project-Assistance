@@ -1,0 +1,24 @@
+/* ALSO Project Assistant: fixed frame, loaded after each page's own styles.
+   The left panel and the top bar stay where they are; only the page content moves when you scroll.
+   Both stay part of the page layout (sticky, not floating), so nothing on the page is covered or shifted. */
+:root{--also-top-h:66px}
+
+/* Top bar: stays at the top of the window on every screen size. Opaque, so content passes under it.
+   Below dialogs (8) and messages (9), above the page content. */
+.top,.portfolio-top{position:sticky;top:0;z-index:7;background:var(--bg,#071018)}
+
+/* Left panel (computers and tablets; phones have no left panel): always the full window height.
+   If its own list is taller than the window, it scrolls by itself and leaves the page where it is. */
+@media(min-width:681px){
+  .app,.portfolio-shell{align-items:start}
+  .side,.portfolio-side{position:sticky;top:0;height:100vh;height:100dvh;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:#253442 transparent}
+}
+
+/* Phones: the bar is 56 px high; anything that sticks inside the page stops below it, not under it. */
+@media(max-width:680px){
+  :root{--also-top-h:56px}
+  .chatlayout .channels{top:var(--also-top-h)!important}
+}
+
+/* Jumping to a section (or a field getting focus) keeps it clear of the bar. */
+html{scroll-padding-top:calc(var(--also-top-h) + 10px)}

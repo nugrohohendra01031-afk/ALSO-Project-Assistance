@@ -43,9 +43,9 @@ jobs:
       - name: Stamp code files with this build's version
         run: |
           V="${GITHUB_SHA::7}"
-          sed -i -E "s#(assets/js/[A-Za-z0-9_-]+\.js)\"#\1?v=${V}\"#g" *.html
+          sed -i -E "s#(assets/(js|css)/[A-Za-z0-9_-]+\.(js|css))\"#\1?v=${V}\"#g" *.html
           sed -i -E "s#from \"\./([A-Za-z0-9_-]+\.js)\"#from \"./\1?v=${V}\"#g" assets/js/*.js
-          if grep -nE 'assets/js/[A-Za-z0-9_-]+\.js"' *.html; then echo "::error::A code file was left without a version"; exit 1; fi
+          if grep -nE 'assets/(js|css)/[A-Za-z0-9_-]+\.(js|css)"' *.html; then echo "::error::A code file was left without a version"; exit 1; fi
           if grep -nE 'from "\./[A-Za-z0-9_-]+\.js"' assets/js/*.js; then echo "::error::A code import was left without a version"; exit 1; fi
           sed -i "s/__ALSO_BUILD__/${V}/g" *.html
           printf '{"build":"%s"}\n' "${V}" > version.json
