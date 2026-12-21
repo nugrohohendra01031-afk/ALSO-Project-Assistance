@@ -49,6 +49,42 @@ function invitationEmail({ registered, recipient, projectName, inviter, role, ap
   };
 }
 
+// Contact invitation for someone who has no ALSO account yet. The invitation record lets the app
+// create the contact request automatically once they sign up with this address and confirm it.
+function contactEmail({ recipient, inviter, inviterEmail, appUrl }: any) {
+  return {
+    subject: "Undangan Kontak – ALSO Engineering Platform",
+    html: `<!doctype html><html lang="id"><body style="margin:0;background:#f3f6fa;font-family:Arial,sans-serif;color:#172333"><table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="padding:32px 12px"><tr><td align="center"><table role="presentation" width="600" cellspacing="0" cellpadding="0" style="max-width:600px;background:#fff;border:1px solid #e3e9f0;border-radius:12px"><tr><td style="padding:32px"><div style="font-size:13px;font-weight:bold;letter-spacing:1px;color:#0879f9">ALSO ENGINEERING PLATFORM</div><h1 style="font-size:24px;margin:24px 0 16px">Anda diundang menjadi kontak</h1><p>Halo ${esc(recipient)},</p><p>${esc(inviter)} (${esc(inviterEmail)}) ingin menambahkan Anda sebagai kontak di ALSO Project Assistant.</p><p>Buat akun ALSO menggunakan alamat email ini dan verifikasi alamat email Anda. Setelah itu, permintaan kontak akan muncul di halaman Kontak sehingga Anda dapat menerima atau menolaknya.</p><p style="margin:28px 0"><a href="${esc(appUrl)}" style="display:inline-block;background:#0879f9;color:#fff;text-decoration:none;padding:13px 22px;border-radius:7px;font-weight:bold">Daftar Sekarang</a></p><p style="font-size:12px;color:#667587">Jika tombol tidak berfungsi, buka: <a href="${esc(appUrl)}">${esc(appUrl)}</a></p><p style="margin-top:28px">Salam,<br><strong>ALSO Engineering Platform</strong></p></td></tr></table></td></tr></table></body></html>`,
+    text: `Halo ${recipient},\n\n${inviter} (${inviterEmail}) ingin menambahkan Anda sebagai kontak di ALSO Project Assistant. Daftar ke ALSO menggunakan email ini, verifikasi alamat email, lalu buka halaman Kontak untuk menerima atau menolak permintaan.\n\n${appUrl}\n\nALSO Engineering Platform`,
+  };
+}
+async function sendContactInvitation(body: any, actor: { uid: string; actorEmail: string; inviter: string }, token: string) {
+  const email = norm(body?.email);
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return json({ error: "Alamat email undangan tidak valid." }, 400);
+  if (email === actor.actorEmail) return json({ error: "Anda tidak dapat mengundang email sendiri." }, 400);
+  // An existing account gets the contact request inside the app instead of an email.
+  if (await firestoreGet(`userEmails/${encodeURIComponent(email)}`, token)) {
+    return json({ error: "Email ini sudah memiliki akun ALSO. Kirim permintaan kontak dari halaman Kontak." }, 409);
+  }
+  const invitePath = `appInvites/${encodeURIComponent(email)}`;
+  const inviteFields = {
+    email: { stringValue: email }, invitedBy: { stringValue: actor.uid }, inviterName: { stringValue: actor.inviter },
+    inviterEmail: { stringValue: actor.actorEmail }, createdAt: { timestampValue: new Date().toISOString() },
+  };
+  await firestorePatch(invitePath, inviteFields, token);
+  if (!RESEND_API_KEY) return json({ error: "Invitation saved, but email delivery is not configured. Add RESEND_API_KEY to the Supabase Edge Function secrets." }, 503);
+  const appUrl = new URL("index.html", APP_BASE_URL.replace(/\/$/, "") + "/").toString();
+  const message = contactEmail({ recipient: email, inviter: actor.inviter, inviterEmail: actor.actorEmail, appUrl });
+  const response = await fetch("https://api.resend.com/emails", {
+    method: "POST",
+    headers: { Authorization: `Bearer ${RESEND_API_KEY}`, "Content-Type": "application/json" },
+    body: JSON.stringify({ from: MAIL_FROM, to: [email], subject: message.subject, html: message.html, text: message.text }),
+  });
+  if (!response.ok) return json({ error: "Undangan tersimpan, tetapi email belum berhasil dikirim. Silakan coba lagi." }, 502);
+  const result = await response.json().catch(() => ({}));
+  return json({ ok: true, registered: false, emailStatus: "sent", emailProviderId: result.id || "" });
+}
+
 Deno.serve(async (req: Request) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
   if (req.method !== "POST") return json({ error: "Method not allowed." }, 405);
@@ -68,6 +104,7 @@ Deno.serve(async (req: Request) => {
     if (!uid || payload.email_verified !== true || !actorEmail) return json({ error: "Verify your email before inviting members." }, 403);
 
     const body = await req.json();
+    if (body?.type === "contact") return await sendContactInvitation(body, { uid, actorEmail, inviter: String(payload.name || actorEmail) }, token);
     const projectId = String(body?.projectId || "").trim();
     const email = norm(body?.email);
     const role = String(body?.role || "member");

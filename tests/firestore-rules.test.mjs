@@ -69,5 +69,17 @@ await t('owner lists invites', ok(getDocs(collection(A,'projects/'+P+'/invites')
 await t('bob cannot delete project', no(deleteDoc(doc(B,'projects/'+P))));
 await t('either side removes contact', ok(deleteDoc(doc(A,'contacts/'+pair))));
 await t('owner deletes project', ok(deleteDoc(doc(A,'projects/'+P))));
+// Contact invitation for someone who signs up later (appInvites)
+const E = env.authenticatedContext('erin', tok('erin@x.com')).firestore();
+const erinReq={users:['alice','erin'],requestedBy:'alice',requestedTo:'erin',status:'pending',info:{}};
+await t('erin cannot make a request from alice without an invitation', no(setDoc(doc(E,'contacts/alice_erin'),erinReq)));
+await t('bob cannot write an invitation in alice\'s name', no(setDoc(doc(B,'appInvites/erin@x.com'),{email:'erin@x.com',invitedBy:'alice'})));
+await t('alice invites erin by email', ok(setDoc(doc(A,'appInvites/erin@x.com'),{email:'erin@x.com',invitedBy:'alice',inviterName:'Alice'})));
+await t('erin reads her invitation', ok(getDoc(doc(E,'appInvites/erin@x.com'))));
+await t('bob cannot read erin\'s invitation', no(getDoc(doc(B,'appInvites/erin@x.com'))));
+await t('erin cannot fake a request from bob', no(setDoc(doc(E,'contacts/bob_erin'),{users:['bob','erin'],requestedBy:'bob',requestedTo:'erin',status:'pending',info:{}})));
+await t('erin creates the pending request from alice', ok(setDoc(doc(E,'contacts/alice_erin'),erinReq)));
+await t('erin accepts it', ok(updateDoc(doc(E,'contacts/alice_erin'),{status:'accepted'})));
+await t('a request to yourself is refused', no(setDoc(doc(A,'contacts/alice_alice'),{users:['alice','alice'],requestedBy:'alice',requestedTo:'alice',status:'pending',info:{}})));
 console.log(`\n${pass} PASS, ${fail} FAIL`);
 await env.cleanup(); process.exit(fail?1:0);

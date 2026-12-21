@@ -64,7 +64,7 @@ service cloud.firestore {
         && request.resource.data.users.size() == 2
         && me() in request.resource.data.users
         && request.resource.data.requestedTo in request.resource.data.users
-        && request.resource.data.requestedTo != me()
+        && request.resource.data.requestedTo != request.resource.data.requestedBy
         && pid == pairId(request.resource.data.users[0], request.resource.data.users[1])
         && request.resource.data.keys().hasOnly(['users', 'requestedBy', 'requestedTo', 'status', 'info', 'createdAt']);
       // Only the person who was asked can accept; only their own name card may change.
