@@ -177,17 +177,20 @@ export const appLink=()=>location.origin+location.pathname.replace(/[^/]*$/,"");
 
 // ---------- sharing an invitation yourself (WhatsApp, Gmail) ----------
 // Invitations wait inside ALSO; these build a ready-written message the inviter sends from their own app.
-export function inviteMessage({lang="en",inviterName="",email="",projectName="",role=""}={}){
-  const link=appLink(),id=lang==="id",who=inviterName||(id?"Saya":"I");
-  const subject=projectName
-    ?(id?`Undangan proyek "${projectName}" di ALSO Project Assistant`:`Invitation to "${projectName}" on ALSO Project Assistant`)
-    :(id?"Ayo terhubung di ALSO Project Assistant":"Let's connect on ALSO Project Assistant");
-  const what=projectName
-    ?(id?`${who} mengundang Anda ke proyek "${projectName}"${role?` sebagai ${role}`:""} di ALSO Project Assistant.`:`${who==="I"?"I've":who+" has"} invited you to the project "${projectName}"${role?` as ${role}`:""} on ALSO Project Assistant.`)
-    :(id?`${who} ingin terhubung dengan Anda di ALSO Project Assistant.`:`${who==="I"?"I'd":who+" would"} like to connect with you on ALSO Project Assistant.`);
-  const how=id?`Masuk atau buat akun dengan email ${email} di sini, undangannya sudah menunggu: ${link}`
-    :`Sign in or create an account with ${email} here, and the invitation will be waiting: ${link}`;
-  return {subject,text:`${id?"Halo":"Hi"}! ${what}\n\n${how}`};
+export function inviteMessage({lang="en",inviterName="",inviteeName="",email="",projectName=""}={}){
+  const link=appLink(),id=lang==="id",sender=inviterName||(id?"Tim ALSO":"The ALSO team");
+  if(id){
+    const subject=projectName?`Undangan bergabung dalam proyek ${projectName} di ALSO | Project Assistant`:"Undangan terhubung di ALSO | Project Assistant";
+    const ask=projectName
+      ?`Dengan hormat, saya mengundang Bapak/Ibu untuk bergabung dalam proyek ${projectName} di ALSO | Project Assistant, platform yang kami gunakan untuk koordinasi pekerjaan proyek.`
+      :"Dengan hormat, saya mengundang Bapak/Ibu untuk terhubung dengan saya di ALSO | Project Assistant, platform yang kami gunakan untuk koordinasi pekerjaan proyek.";
+    return {subject,text:`Yth. Bapak/Ibu${inviteeName?" "+inviteeName:""},\n\n${ask}\n\nSilakan masuk atau mendaftar menggunakan alamat email ini (${email}) melalui tautan berikut. Undangan sudah tersedia di akun Bapak/Ibu.\n${link}\n\nAtas perhatian dan kerja samanya, saya ucapkan terima kasih.\n\nHormat saya,\n${sender}`};
+  }
+  const subject=projectName?`Invitation to join ${projectName} on ALSO | Project Assistant`:"Invitation to connect on ALSO | Project Assistant";
+  const ask=projectName
+    ?`I would like to invite you to join the project ${projectName} on ALSO | Project Assistant, the platform we use to coordinate our project work.`
+    :"I would like to invite you to connect with me on ALSO | Project Assistant, the platform we use to coordinate our project work.";
+  return {subject,text:`${inviteeName?"Dear "+inviteeName:"Dear Sir or Madam"},\n\nI hope this message finds you well. ${ask}\n\nPlease sign in or register with this email address (${email}) through the link below. The invitation will be waiting in your account.\n${link}\n\nThank you, and I look forward to working with you.\n\nBest regards,\n${sender}`};
 }
 export function shareLinks(email,{subject,text}){
   return {
