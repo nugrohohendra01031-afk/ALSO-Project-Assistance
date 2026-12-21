@@ -206,7 +206,26 @@ var u=new URL(location.href);u.searchParams.set("v",j.build);location.replace(u.
 .chatlayout .composer{flex:0 0 auto}
 }
 </style>
-<link rel="stylesheet" href="assets/css/also-mobile.css"><script src="assets/js/also-mobile.js" defer></script></head><body><div class="app">
+<link rel="stylesheet" href="assets/css/also-mobile.css"><script src="assets/js/also-mobile.js" defer></script><style id="also-chat-mobile-fix">
+/* Compact chat controls and protect the conversation width on phones. */
+@media(max-width:680px){
+  .chatlayout{width:100%;min-width:0}
+  .chatlayout .channels{display:flex;flex-wrap:nowrap;align-items:center;gap:5px;overflow-x:auto;overflow-y:hidden;white-space:nowrap;max-width:100%;min-width:0}
+  .chatlayout .channels .navlabel{flex:0 0 auto;margin:0 5px!important}
+  .chatlayout .channels button{flex:0 0 auto;width:auto;max-width:none;white-space:nowrap}
+  .chatlayout .chatbar{display:flex;align-items:center;gap:8px;min-width:0}
+  .chatlayout .chatbar>div:first-child{flex:1 1 auto;min-width:0}
+  .chatlayout .chatbar>div:last-child{flex:0 0 auto;min-width:0}
+  .chatlayout .chatbar>div:first-child b{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .chatlayout .chat-action{min-width:0;width:auto;min-height:38px;flex-direction:row;gap:5px;padding:7px 9px;font-size:11px;white-space:nowrap}
+  .chatlayout .chat-action-icon{width:17px;height:17px}
+  .chatlayout .messages{min-width:0;width:100%}
+  .chatlayout .composer{min-width:0}
+  .chatlayout .composefoot{gap:8px;flex-wrap:wrap}
+  .chatlayout .composefoot .tiny{flex:1 1 150px;min-width:0}
+  .chatlayout .composefoot button{flex:0 0 auto}
+}
+</style></head><body><div class="app">
 <aside class="side"><div class="brand"><div class="word">ALSO</div><div class="brand-divider"></div><div class="brand-name">Project<br>Assistant</div></div>
 </section>
 <div class="navlabel">PROJECT WORKSPACE</div><div id="projectWorkspaceNav"><nav class="nav" id="nav">
