@@ -9,7 +9,7 @@ npx firebase emulators:exec --config tests/firebase.emulators.json --only firest
 npx firebase emulators:exec --config tests/firebase.emulators.json --only firestore,auth --project demo-also "node tests/chat-two-accounts.test.mjs"
 ```
 
-- `firestore-rules.test.mjs`: contacts, projects, roles, invitations (51 checks).
+- `firestore-rules.test.mjs`: contacts, projects, roles, invitations (63 checks).
 - `chat-rules.test.mjs`: project chat, who can read, post and delete (34 checks).
 - `chat-two-accounts.test.mjs`: the app's own chat code (`assets/js/also-data.js`) with three real
   accounts (Owner, Member, Viewer): live delivery, Viewer can't post, delete, older messages,

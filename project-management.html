@@ -202,6 +202,7 @@ setTimeout(function(){var g=document.getElementById('projectGrid');if(g&&/Loadin
 // ALSO Project Assistant: project portfolio and contacts (shared database: assets/js/also-data.js).
 import { requireUser, showSignedInUser, displayName } from "./assets/js/also-firebase.js";
 import * as D from "./assets/js/also-data.js";
+import { sendEmailVerification } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-auth.js";
 
 const uiLanguage=new URLSearchParams(location.search).get("lang")||"en";document.documentElement.lang=uiLanguage;
 const isID=uiLanguage==="id";const t=(en,id)=>isID?id:en;
@@ -270,6 +271,7 @@ function renderContacts(){
   const person=(c,acts)=>`<div class="person"><span class="avatar">${esc(initials(c.other.name||c.other.email))}</span><div class="who"><b>${esc(c.other.name||c.other.email)}</b><small>${esc(c.other.email||"")}</small></div><div class="acts">${acts}</div></div>`;
   $("#contactsView").innerHTML=`
   <section class="portfolio-hero"><span class="eyebrow">${t("CONTACTS","KONTAK")}</span><h1>${t("Your contacts","Kontak Anda")}</h1><p>${t("People you work with who have an ALSO account. Add them by email; once they accept, you can add them to any of your projects. Nobody is added to a project unless you pick them.","Orang yang bekerja dengan Anda dan memiliki akun ALSO. Tambahkan lewat email; setelah mereka menerima, Anda dapat menambahkan mereka ke proyek Anda.")}</p></section>
+  ${user&&!user.emailVerified?`<div class="notice warn">${t("Your email address is not confirmed yet, so other people can't find you by email and you can't see invitations sent to it. Requests you send still work.","Alamat email Anda belum dikonfirmasi, jadi orang lain belum bisa menemukan Anda lewat email dan undangan ke email Anda belum terlihat. Permintaan yang Anda kirim tetap berfungsi.")} <button type="button" class="btn small" onclick="sendConfirm()">${t("Send confirmation email","Kirim email konfirmasi")}</button></div>`:""}
   <div class="people-card"><h2>${t("Add a contact","Tambah kontak")}</h2><p class="lead">${t("Type the email they use to sign in to ALSO. They get a request and decide.","Ketik email yang mereka gunakan untuk masuk ke ALSO.")}</p>
    <form class="inline-form" onsubmit="event.preventDefault();addContact()"><input id="contactEmail" type="email" autocomplete="off" placeholder="name@example.com"><button class="btn primary" id="addContactBtn">${t("Send request","Kirim permintaan")}</button></form><div id="contactResult"></div></div>
   ${inc.length?`<div class="people-card"><h2>${t("Requests for you","Permintaan untuk Anda")}</h2>${inc.map(c=>person(c,`<button class="btn primary small" onclick="acceptContact('${c.id}')">${t("Accept","Terima")}</button><button class="btn small" onclick="removeContact('${c.id}','decline')">${t("Decline","Tolak")}</button>`)).join("")}</div>`:""}
@@ -294,6 +296,10 @@ window.addContact=async()=>{
     $("#contactEmail").value="";
   }catch(e){out.innerHTML=`<div class="notice warn">${esc(D.errorText(e))}</div>`}
   finally{btn.disabled=false}
+};
+window.sendConfirm=async()=>{
+  try{await sendEmailVerification(user,{url:D.appLink()+"project-management.html#contacts"});toast(t(`Confirmation email sent to ${user.email}. Open its link, then come back here.`,`Email konfirmasi dikirim ke ${user.email}. Buka tautannya, lalu kembali ke sini.`))}
+  catch(e){toast(e?.code==="auth/too-many-requests"?t("An email was sent a moment ago. Check your inbox, or try again in a few minutes.","Email baru saja dikirim. Periksa kotak masuk, atau coba lagi beberapa menit lagi."):D.errorText(e))}
 };
 window.acceptContact=async id=>{try{await D.acceptContact(user,id);toast(t("Contact added.","Kontak ditambahkan."))}catch(e){toast(D.errorText(e))}};
 window.removeContact=async(id,kind)=>{
@@ -367,6 +373,8 @@ function translateStatic(){
 translateStatic();
 user=await requireUser();
 if(user){
+  // Pick up an email confirmation made in another tab or on the phone since the last sign-in.
+  if(!user.emailVerified){try{await user.reload()}catch(e){}}
   showSignedInUser(user,{nameEl:$(".topright .tiny"),avatarEl:$(".topright .avatar"),afterEl:$(".topright .tiny"),label:t("Sign out","Keluar")});
   try{await D.ensureProfile(user)}catch(e){console.error("ALSO: account profile synchronisation failed",e);toast(t("Your ALSO account profile could not be synchronised. Account discovery may be unavailable until this is resolved.","Profil akun ALSO gagal disinkronkan. Pencarian akun mungkin belum tersedia."))}
   const fail=e=>{console.error("ALSO database:",e);projectError=D.errorText(e)+" "+t("If this keeps happening, the shared database may not be set up yet.","Jika terus terjadi, database bersama mungkin belum disiapkan.");render()};
