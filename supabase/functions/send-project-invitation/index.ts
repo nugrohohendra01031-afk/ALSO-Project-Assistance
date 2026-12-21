@@ -53,7 +53,7 @@ Deno.serve(async (req: Request) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
   if (req.method !== "POST") return json({ error: "Method not allowed." }, 405);
   const origin = req.headers.get("origin") || "";
-  if (origin !== "https://also-project-assistance.web.app" && origin !== "https://alsoengineering.com" && origin !== "https://www.alsoengineering.com") {
+  if (origin && origin !== "https://also-project-assistance.web.app" && origin !== "https://alsoengineering.com" && origin !== "https://www.alsoengineering.com") {
     return json({ error: "Origin not allowed." }, 403);
   }
   try {
