@@ -442,9 +442,20 @@ function toast(t){var e=$('#toast');e.textContent=t;e.style.display='block';clea
 function primaryAction(){if(current==='members'){if(window.alsoMembers)window.alsoMembers.openAddPeople();return}if(current==='overview')openProjectDescriptionEditor();else if(current==='connect')$('#chatInput').focus();else if(current==='plan')openTask();else if(current==='reports')openReportModal();else toast('Select the relevant project workspace action.')}
 function returnToProjects(){location.replace('project-management.html?lang='+encodeURIComponent(window.workspaceLanguage||'en'))}
 function openProjectDescriptionEditor(){
- openModal('Edit project description','<div class="field full"><label for="projectDescriptionInput">PROJECT DESCRIPTION</label><textarea id="projectDescriptionInput" rows="4" maxlength="240" placeholder="Briefly describe this project">'+escReport(activeProject.description||'')+'</textarea><small class="muted">This description appears below the Overview title.</small></div><div class="actions" style="display:flex;justify-content:flex-end;gap:8px;margin-top:14px"><button class="btn" onclick="closeModal()">Cancel</button><button class="btn primary" onclick="saveProjectDescription()">Save description</button></div>');
+ var name=escReport(activeProject.name||''),description=escReport(activeProject.description||''),locationName=escReport(activeProject.location||''),projectType=escReport(activeProject.template||'Custom Project');
+ openModal('Edit project details','<div class="reportform"><div class="field full"><label for="projectNameInput">PROJECT NAME *</label><input id="projectNameInput" type="text" maxlength="100" required value="'+name+'" placeholder="Enter project name"></div><div class="field full"><label for="projectDescriptionInput">PROJECT DESCRIPTION</label><textarea id="projectDescriptionInput" rows="3" maxlength="500" placeholder="Briefly describe this project">'+description+'</textarea></div><div class="field"><label for="projectLocationInput">PROJECT LOCATION</label><input id="projectLocationInput" type="text" maxlength="120" value="'+locationName+'" placeholder="City, site or address"></div><div class="field"><label for="projectTypeInput">PROJECT TYPE</label><input id="projectTypeInput" type="text" maxlength="80" value="'+projectType+'" placeholder="e.g. Building construction"></div></div><div class="actions" style="display:flex;justify-content:flex-end;gap:8px;margin-top:14px"><button class="btn" onclick="closeModal()">Cancel</button><button class="btn primary" onclick="saveProjectDescription()">Save changes</button></div>');
 }
-function saveProjectDescription(){var field=$('#projectDescriptionInput');if(!field)return;var text=field.value.trim();if(!window.alsoMembers){toast('Not connected to the database yet.');return}window.alsoMembers.saveFields({description:text}).then(function(){activeProject.description=text;closeModal();render();toast('Project description saved.')}).catch(function(e){toast(window.alsoMembers.errorText(e))});}
+function saveProjectDescription(){
+ var nameField=$('#projectNameInput'),descriptionField=$('#projectDescriptionInput'),locationField=$('#projectLocationInput'),typeField=$('#projectTypeInput');
+ if(!nameField||!descriptionField||!locationField||!typeField)return;
+ var name=nameField.value.trim(),description=descriptionField.value.trim(),locationName=locationField.value.trim(),template=typeField.value.trim();
+ if(!name){toast('Project name is required.');nameField.focus();return}
+ if(!window.alsoMembers){toast('Not connected to the database yet.');return}
+ window.alsoMembers.saveFields({name:name,description:description,location:locationName,template:template||'Custom Project'}).then(function(){
+  activeProject.name=name;activeProject.description=description;activeProject.location=locationName;activeProject.template=template||'Custom Project';
+  closeModal();render();toast('Project details updated.');
+ }).catch(function(e){toast(window.alsoMembers.errorText(e))});
+}
 function openModal(title,content){$('#modalTitle').textContent=title;$('#modalContent').innerHTML=content;$('#modal').classList.add('show')}function closeModal(){$('#modal').classList.remove('show')}
 var scheduledMeetings=[];
 var meetingView='upcoming';
