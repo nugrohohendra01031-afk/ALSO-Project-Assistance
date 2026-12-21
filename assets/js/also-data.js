@@ -6,13 +6,21 @@
 //   projects/{id}                         project; roles {uid: owner|admin|member|viewer}
 //   projects/{id}/invites/{email}         email invitation for someone who is not a contact yet
 //   projects/{id}/channels/{ch}/messages/{msgId}   project chat message {text, uid, name, createdAt}
-import { app, displayName, useEmulator, freshIdToken } from "./also-firebase.js";
-import { getFirestore, connectFirestoreEmulator, doc, collection, collectionGroup, query, where,
-  getDoc, setDoc, updateDoc, deleteDoc, onSnapshot, writeBatch, arrayUnion, arrayRemove, deleteField,
-  serverTimestamp, addDoc, orderBy, limit } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-firestore.js";
+import * as F from "./also-firebase.js";
+import { initializeFirestore, persistentLocalCache, persistentMultipleTabManager, terminate, clearIndexedDbPersistence,
+  connectFirestoreEmulator, doc, collection, collectionGroup, query, where, getDoc, getDocs, setDoc, updateDoc, deleteDoc,
+  onSnapshot, writeBatch, arrayUnion, arrayRemove, deleteField, serverTimestamp, addDoc, orderBy, limit,
+  Timestamp } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-firestore.js";
+const { app, displayName, useEmulator, freshIdToken }=F;
 
-export const db=getFirestore(app);
+// Free-plan friendly: with "Remember me" on, each device keeps a copy of what it has already read.
+// Opening a page again within 30 minutes then costs reads only for what changed, not for everything.
+// With "Remember me" off (a shared computer), nothing is kept, and signing out deletes the copy.
+const keepLocalCopy=(()=>{try{return typeof indexedDB!=="undefined"&&localStorage.getItem("also.remember")!=="0"}catch(e){return false}})();
+export const db=initializeFirestore(app,keepLocalCopy?{localCache:persistentLocalCache({tabManager:persistentMultipleTabManager()})}:{});
 if(useEmulator)connectFirestoreEmulator(db,"127.0.0.1",8085);
+export async function clearLocalCopy(){try{await terminate(db);await clearIndexedDbPersistence(db)}catch(e){console.warn("ALSO: local copy not cleared",e?.code||e)}}
+if(Array.isArray(F.signOutHooks))F.signOutHooks.push(clearLocalCopy);
 
 export const ROLES=["owner","admin","member","viewer"];
 export const INVITE_ROLES=["admin","member","viewer"];
@@ -35,8 +43,11 @@ export function errorText(e){
 }
 
 // ---------- your account card (so others can find you by email) ----------
+// Runs once per browser session (not on every page), which saves a write and a read per page opened.
 export async function ensureProfile(u){
   if(!u?.email||!u.emailVerified)return;
+  const doneKey="also.profileSynced."+u.uid;
+  try{if(typeof sessionStorage!=="undefined"&&sessionStorage.getItem(doneKey))return}catch(e){}
   await freshIdToken(u);
   const email=normEmail(u.email);
   await setDoc(doc(db,"userEmails",email),{uid:u.uid,email,name:displayName(u),updatedAt:serverTimestamp()});
@@ -55,6 +66,7 @@ export async function ensureProfile(u){
       await deleteDoc(inviteRef);
     }
   }
+  try{if(typeof sessionStorage!=="undefined")sessionStorage.setItem(doneKey,"1")}catch(e){}
 }
 export async function sendContactInvitation(u,email){
   email=normEmail(email);
@@ -258,8 +270,9 @@ export function shareLinks(email,{subject,text}){
 // Each open ALSO tab writes presence/{uid} = {online, lastSeen} every few minutes while it is visible,
 // and online:false when it is hidden. Someone counts as online if their last beat is recent.
 // Free-plan friendly: one small write every BEAT_MS per open tab, and pages only watch the few
-// people they show (contacts, project members).
-export const BEAT_MS=3*60*1000, ONLINE_MS=5*60*1000+30*1000;
+// people they show (contacts, project members). Every beat is also one read for each person watching,
+// so beats are 5 minutes apart; closing or hiding the tab still shows "offline" at once.
+export const BEAT_MS=5*60*1000, ONLINE_MS=8*60*1000;
 let beatTimer=null;
 export function startPresence(u){
   if(!u||beatTimer)return;
@@ -310,14 +323,26 @@ if(typeof document!=="undefined"&&!document.getElementById("alsoPresenceStyle"))
 export const CHAT_CHANNELS=["general","announcements","updates","questions","ideas"];
 export const CHAT_MAX_LENGTH=4000;
 export const canPostInChat=role=>role==="owner"||role==="admin"||role==="member";
+const messageOf=d=>{const x=d.data({serverTimestamps:"estimate"});
+  return {id:d.id,text:String(x.text||""),uid:x.uid||"",name:x.name||"",kind:x.kind||"message",reportId:x.reportId||"",reportType:x.reportType||"",reportTitle:x.reportTitle||"",reportDate:x.reportDate||"",reportSummary:x.reportSummary||"",at:x.createdAt?.toMillis?x.createdAt.toMillis():Date.now(),pending:d.metadata.hasPendingWrites}};
+const messagesOf=(pid,ch)=>collection(db,"projects",pid,"channels",ch,"messages");
 // Live list of the newest `count` messages of one channel. cb(messages, maybeMore).
 export function watchChannel(pid,ch,count,cb,onError){
-  const q=query(collection(db,"projects",pid,"channels",ch,"messages"),orderBy("createdAt","desc"),limit(count));
-  return onSnapshot(q,snap=>{
-    const list=snap.docs.map(d=>{const x=d.data({serverTimestamps:"estimate"});
-      return {id:d.id,text:String(x.text||""),uid:x.uid||"",name:x.name||"",kind:x.kind||"message",reportId:x.reportId||"",reportType:x.reportType||"",reportTitle:x.reportTitle||"",reportDate:x.reportDate||"",reportSummary:x.reportSummary||"",at:x.createdAt?.toMillis?x.createdAt.toMillis():Date.now(),pending:d.metadata.hasPendingWrites}}).reverse();
-    cb(list,snap.size>=count);
-  },onError);
+  const q=query(messagesOf(pid,ch),orderBy("createdAt","desc"),limit(count));
+  return onSnapshot(q,snap=>cb(snap.docs.map(messageOf).reverse(),snap.size>=count),onError);
+}
+// Live list of only the messages newer than `sinceMs` (at most `max`), oldest first. Used for the
+// channels you are not looking at: they need just the unread messages for their counters, so they
+// read almost nothing until someone writes there.
+export function watchChannelSince(pid,ch,sinceMs,cb,onError,max=100){
+  const q=query(messagesOf(pid,ch),where("createdAt",">",Timestamp.fromMillis(Math.max(0,sinceMs||0))),orderBy("createdAt"),limit(max));
+  return onSnapshot(q,snap=>cb(snap.docs.map(messageOf)),onError);
+}
+// One-time read of the `count` messages just before `beforeMs` ("Show older messages").
+// Returns {list (oldest first), more}. The live list keeps watching only the newest messages.
+export async function loadOlderMessages(pid,ch,beforeMs,count){
+  const s=await getDocs(query(messagesOf(pid,ch),where("createdAt","<",Timestamp.fromMillis(beforeMs)),orderBy("createdAt","desc"),limit(count)));
+  return {list:s.docs.map(messageOf).reverse(),more:s.size>=count};
 }
 export function sendChatMessage(pid,ch,u,name,text){
   text=String(text||"").trim();
@@ -340,8 +365,8 @@ export async function saveProjectReport(pid,u,authorName,report){
     reportId:reportRef.id,reportType:clean.type,reportTitle:clean.title,reportDate:clean.reportDate,reportSummary:(clean.activities||clean.progress).slice(0,240)});
   await b.commit();return {id:reportRef.id,...clean};
 }
-export function watchProjectReports(pid,cb,onError){
-  return onSnapshot(query(collection(db,"projects",pid,"reports"),orderBy("createdAt","desc"),limit(100)),s=>cb(s.docs.map(d=>({id:d.id,...d.data({serverTimestamps:"estimate"})}))),onError);
+export function watchProjectReports(pid,cb,onError,count=50){
+  return onSnapshot(query(collection(db,"projects",pid,"reports"),orderBy("createdAt","desc"),limit(count)),s=>cb(s.docs.map(d=>({id:d.id,...d.data({serverTimestamps:"estimate"})}))),onError);
 }
 export async function getProjectReport(pid,id){
   const s=await getDoc(doc(db,"projects",pid,"reports",id));if(!s.exists())throw new Error("This report is no longer available.");
