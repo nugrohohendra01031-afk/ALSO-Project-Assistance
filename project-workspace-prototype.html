@@ -206,7 +206,15 @@ var u=new URL(location.href);u.searchParams.set("v",j.build);location.replace(u.
 .chatlayout .composer{flex:0 0 auto}
 }
 </style>
-<link rel="stylesheet" href="assets/css/also-mobile.css"><script src="assets/js/also-mobile.js" defer></script><style id="also-chat-mobile-fix">
+<link rel="stylesheet" href="assets/css/also-mobile.css"><script src="assets/js/also-mobile.js" defer></script><style id="also-chat-responsive-actions">
+/* Keep chat header actions compact and horizontal on tablets and desktops too. */
+.chatlayout .chatbar{display:flex;align-items:center;justify-content:space-between;gap:10px;min-width:0}
+.chatlayout .chatbar>div:first-child{flex:1 1 auto;min-width:0}
+.chatlayout .chat-actions{display:flex;flex:0 0 auto;flex-direction:row;align-items:center;justify-content:flex-end;gap:8px;min-width:0}
+.chatlayout .chat-actions .chat-action{display:inline-flex;flex:0 0 auto;flex-direction:row;align-items:center;justify-content:center;gap:6px;width:auto;min-width:0;max-width:none;height:40px;min-height:40px;padding:7px 12px;font-size:12px;white-space:nowrap}
+.chatlayout .chat-actions .chat-action-icon{display:block;width:18px;height:18px;flex:0 0 18px}
+</style>
+<style id="also-chat-mobile-fix">
 /* Compact chat controls and protect the conversation width on phones. */
 @media(max-width:680px){
   .chatlayout{width:100%;min-width:0}
