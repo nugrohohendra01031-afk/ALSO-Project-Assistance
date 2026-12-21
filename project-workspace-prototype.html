@@ -337,7 +337,7 @@ function documentRequest(){return documents()}
 function msg(i,n,t,txt,file){var safe=txt.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/@([A-Za-z ]+)/g,'<span class="mention">@$1</span>');return '<div class="msg"><div class="avatar sm">'+i+'</div><div class="msgbody"><div class="msghead">'+n+'<time>'+t+'</time></div><div class="bubble">'+safe+'</div>'+(file?'<div class="attach">▤ '+file+'</div>':'')+'</div></div>'}
 var activeChatChannel='general';
 function setChatChannel(name){activeChatChannel=name;render()}
-function openChannelMembers(){openModal('Channel members','<div class="card">'+mentions.map(function(m){return '<div class="row"><strong>'+escReport(m.split(' · ')[0])+'</strong><span class="tiny muted">'+escReport(m.split(' · ')[1]||'Project member')+'</span></div>'}).join('')+'</div>')}
+function openChannelMembers(){go('members')}
 var notificationMode='all',notificationsRead=false;
 function notifications(){var id=window.workspaceLanguage==='id',chat=notificationMode==='chat',items=[
 {type:'chat',title:id?'Pesan baru di #general':'New message in #general',body:id?'Project Coordinator mengirim pembaruan proyek.':'Project Coordinator posted a project update.',time:id?'5 menit lalu':'5 minutes ago',unread:!notificationsRead},
