@@ -130,6 +130,30 @@ var u=new URL(location.href);u.searchParams.set("v",j.build);location.replace(u.
 .priority-metrics strong{display:block;font-size:20px;line-height:1.1;color:#f3f7fa}.priority-metrics small{display:block;margin-top:5px;color:#9aabba;font-size:9px;line-height:1.3}
 .priority-note{font-size:10px;color:#a9b7c2;margin-top:10px;line-height:1.4}
 @media(max-width:680px){.priority-metrics strong{font-size:18px}.priority-metrics small{font-size:9px}}
+
+/* PERSONAL PROJECT PORTFOLIO — Board and List share the same categories */
+.portfolio-toolbar{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:0 0 18px}
+.portfolio-view-switch{display:flex;gap:5px}
+.portfolio-view-switch .btn.active{border-color:var(--c);color:var(--c);background:#102b40}
+.portfolio-category{border:1px solid var(--line);background:#09141d;border-radius:12px;padding:14px;margin:0 0 17px;transition:border-color .15s}
+.portfolio-category.drop-target{border-color:var(--c);background:#0b1d29}
+.portfolio-category .sectiontop{margin-bottom:12px}
+.portfolio-category .sectiontop>div:first-child{display:flex;align-items:baseline;gap:10px;min-width:0}
+.category-actions{display:flex;gap:6px;flex-wrap:wrap}
+.portfolio-category .portfolio-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+.portfolio-project{cursor:grab}
+.portfolio-project:active{cursor:grabbing}
+.portfolio-card-actions{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:7px;align-items:center}
+.portfolio-card-actions select,.portfolio-list-row select{min-width:0;max-width:100%;background:#07121c;border:1px solid #2a3c4b;border-radius:7px;padding:8px;color:var(--t);font-size:11px}
+.portfolio-card-actions .btn{width:auto}
+.portfolio-empty{border:1px dashed #344b5d;border-radius:8px;padding:17px;color:var(--m);font-size:11px;text-align:center}
+.portfolio-list{display:grid;gap:7px}
+.portfolio-list-row{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(110px,160px) auto;align-items:center;gap:10px;padding:10px 12px;border:1px solid var(--line);border-radius:8px;background:var(--s);cursor:grab}
+.portfolio-list-row>div{min-width:0}
+.portfolio-list-row strong{display:block;font-size:12px;overflow-wrap:anywhere}
+.portfolio-list-row small{display:block;color:var(--m);font-size:10px;margin-top:4px}
+.portfolio-invitations{margin-top:24px}
+@media(max-width:680px){.portfolio-category{padding:10px}.portfolio-category .portfolio-grid{grid-template-columns:1fr}.portfolio-list-row{grid-template-columns:minmax(0,1fr) auto;gap:8px}.portfolio-list-row select{grid-column:1}.portfolio-list-row .btn{grid-column:2;grid-row:2}.portfolio-toolbar{align-items:flex-start}.portfolio-card-actions{grid-template-columns:minmax(0,1fr)}.portfolio-card-actions .btn{width:100%}}
 </style>
 <style>
 .portfolio-shell{min-height:100vh;display:grid;grid-template-columns:238px minmax(0,1fr)}.portfolio-side{background:#09141e;border-right:1px solid var(--line);padding:20px 14px;display:flex;flex-direction:column}.portfolio-main{min-width:0}.portfolio-top{height:66px;border-bottom:1px solid var(--line);display:flex;align-items:center;justify-content:space-between;padding:0 26px}.portfolio-wrap{padding:26px 28px;max-width:1450px;margin:auto}.portfolio-hero{padding:25px;border:1px solid var(--line);border-radius:13px;background:linear-gradient(120deg,#0b1925,#0b1721 65%,#0b2230);margin-bottom:22px}.portfolio-hero h1{font-size:26px;margin:8px 0}.portfolio-hero p{color:var(--m);line-height:1.6;max-width:680px}.portfolio-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}.project-card{background:var(--s);border:1px solid var(--line);border-radius:11px;padding:17px;min-width:0}.project-card h3{margin:12px 0 5px;font-size:17px}.project-card p{color:var(--m);font-size:12px;line-height:1.55;min-height:36px}.project-card .project-meta{display:flex;gap:9px;flex-wrap:wrap;color:var(--m);font-size:10px;margin:12px 0}.project-card .btn{width:100%}.template-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px;margin:10px 0}.template-option{display:block;border:1px solid var(--line);border-radius:9px;padding:12px;background:var(--s);cursor:pointer}.template-option:has(input:checked){border-color:var(--c);background:#0d2634}.template-option input{accent-color:var(--c);margin-right:7px}.template-option small{display:block;color:var(--m);font-size:10px;line-height:1.5;margin:6px 0 0 22px}.project-priority{display:flex;gap:8px;min-height:28px;margin:9px 0 12px}.project-unread{display:inline-flex;align-items:center;gap:6px;padding:5px 8px;border:1px solid #71383f;border-radius:7px;background:#321d24;color:#ffd5d6;font-size:10px}.mention-bubble{border-color:#5a477c;background:#261f37;color:#e2d5ff}.eyebrow{font-size:10px;color:var(--c);letter-spacing:1.4px;font-weight:800}.portfolio-side .navlabel{margin-top:28px}.portfolio-side .sidefoot{margin-top:auto;border-top:1px solid var(--line);padding:14px 8px 0;color:var(--m);font-size:11px;line-height:1.6}
@@ -230,7 +254,7 @@ const TEMPLATES=[["Construction & Engineering",t("WBS, BOQ, drawings, site repor
 const roleOptions=(sel,roles=D.INVITE_ROLES)=>roles.map(r=>`<option value="${r}" ${r===sel?"selected":""}>${roleLabel(r)}</option>`).join("");
 
 // ---------- state ----------
-let user=null,projects=null,contacts=[],myInvites=[],view="projects",projectError="",inviteError="";
+let user=null,projects=null,contacts=[],myInvites=[],view="projects",projectError="",inviteError="";\nlet portfolioPrefs={mode:"board",categories:[{id:"uncategorized",name:"Uncategorized"}],assignments:{}},portfolioPrefsReady=false;
 // Online status of your contacts (green dot, "Active now" / "Last seen …").
 const presence=D.presenceWatcher(data=>D.paintPresence(data,uiLanguage));
 setInterval(()=>D.paintPresence(presence.data,uiLanguage),60000);
@@ -258,34 +282,81 @@ function renderCounts(){
   if(b){b.hidden=!(inv+req);b.textContent=inv+req;b.title=t(`${inv} project invitation(s), ${req} contact request(s)`,`${inv} undangan proyek, ${req} permintaan kontak`)}
 }
 
+function savePortfolioPrefs(next){
+  portfolioPrefs=next;
+  return D.savePortfolioPreferences(user,next).then(()=>{portfolioPrefsReady=true;renderProjects()})
+    .catch(e=>{console.error("ALSO portfolio preferences:",e);toast(D.errorText(e));});
+}
+function categoryFor(p){
+  const id=portfolioPrefs.assignments?.[p.id];
+  return portfolioPrefs.categories.find(c=>c.id===id)?.id||"uncategorized";
+}
+function moveProjectToCategory(projectId,categoryId){
+  if(!portfolioPrefs.categories.some(c=>c.id===categoryId))return;
+  const next={...portfolioPrefs,assignments:{...(portfolioPrefs.assignments||{}),[projectId]:categoryId}};
+  savePortfolioPrefs(next);
+}
+function addPortfolioCategory(){
+  if(portfolioPrefs.categories.length>=40){toast(t("You can create up to 40 categories.","Anda dapat membuat maksimal 40 kategori."));return}
+  const name=prompt(t("New category name","Nama kategori baru"));
+  if(!name||!name.trim())return;
+  const clean=name.trim().slice(0,50);
+  if(portfolioPrefs.categories.some(c=>c.name.toLowerCase()===clean.toLowerCase())){toast(t("That category already exists.","Kategori tersebut sudah ada."));return}
+  const id="cat-"+Date.now().toString(36);
+  savePortfolioPrefs({...portfolioPrefs,categories:[...portfolioPrefs.categories,{id,name:clean}]});
+}
+function renamePortfolioCategory(id){
+  if(id==="uncategorized")return;
+  const current=portfolioPrefs.categories.find(c=>c.id===id);if(!current)return;
+  const name=prompt(t("Rename category","Ubah nama kategori"),current.name);
+  if(!name||!name.trim())return;
+  const clean=name.trim().slice(0,50);
+  if(portfolioPrefs.categories.some(c=>c.id!==id&&c.name.toLowerCase()===clean.toLowerCase())){toast(t("That category already exists.","Kategori tersebut sudah ada."));return}
+  savePortfolioPrefs({...portfolioPrefs,categories:portfolioPrefs.categories.map(c=>c.id===id?{...c,name:clean}:c)});
+}
+function deletePortfolioCategory(id){
+  if(id==="uncategorized")return;
+  const current=portfolioPrefs.categories.find(c=>c.id===id);if(!current)return;
+  if(!confirm(t("Delete this category? Projects will be moved to Uncategorized; no project data will be deleted.","Hapus kategori ini? Proyek akan dipindahkan ke Uncategorized; tidak ada data proyek yang dihapus.")))return;
+  const assignments={...(portfolioPrefs.assignments||{})};
+  for(const [pid,cid] of Object.entries(assignments))if(cid===id)delete assignments[pid];
+  savePortfolioPrefs({...portfolioPrefs,categories:portfolioPrefs.categories.filter(c=>c.id!==id),assignments});
+}
+function setPortfolioMode(mode){
+  if(mode!=="board"&&mode!=="list")return;
+  savePortfolioPrefs({...portfolioPrefs,mode});
+}
 function renderProjects(){
   $("#inviteBox").innerHTML="";
-  // projects saved only in this browser
   const local=localProjects();
-  $("#localBox").innerHTML=local.length&&projects?`<div class="notice warn" style="margin:0 0 14px">${local.length} ${t(local.length>1?"projects are":"project is","proyek")} ${t("saved only in this browser, so nobody else can see them.","tersimpan hanya di peramban ini, sehingga orang lain tidak dapat melihatnya.")}
-     <div style="margin-top:8px"><button class="btn primary small" onclick="moveLocal()">${t("Move to my account","Pindahkan ke akun saya")}</button></div></div>`:"";
-  if(projects===null){const g=$("#projectGrid");if(g)g.innerHTML=projectError?`<div class="notice warn">${esc(projectError)}</div>`:`<p class="muted">${t("Loading your projects…","Memuat proyek…")}</p>`;return}
-  const mine=projects.filter(p=>D.projectRole(p,user.uid)==="owner"),shared=projects.filter(p=>D.projectRole(p,user.uid)!=="owner");
+  $("#localBox").innerHTML=local.length&&projects?'<div class="notice warn" style="margin:0 0 14px">'+local.length+' '+t("project(s) are saved only in this browser.","proyek tersimpan hanya di browser ini.")+' <div style="margin-top:8px"><button class="btn primary small" onclick="moveLocal()">'+t("Move to my account","Pindahkan ke akun saya")+'</button></div></div>':"";
+  if(projects===null){$("#projectGrid").innerHTML=projectError?'<div class="notice warn">'+esc(projectError)+'</div>':'<p class="muted">'+t("Loading your projects…","Memuat proyek…")+'</p>';return}
+  if(!portfolioPrefsReady){$("#projectSections").innerHTML='<p class="muted">'+t("Loading your portfolio preferences…","Memuat pengaturan portofolio…")+'</p>';return}
   const count=n=>n+(isID?" proyek":n===1?" project":" projects");
+  const all=[...projects];
+  const categories=portfolioPrefs.categories.length?portfolioPrefs.categories:[{id:"uncategorized",name:"Uncategorized"}];
   const card=p=>{
     const role=D.projectRole(p,user.uid),n=(p.memberUids||[]).length,a=activity[p.id]||{},owner=p.memberInfo?.[p.ownerUid]?.name;
-    return `<article class="project-card"><div class="row" style="border:0;padding:0"><span class="badge blue">${esc(p.template||"Custom Project")}</span><span class="role-badge ${esc(role)}">${esc(roleLabel(role))}</span></div><h3>${esc(p.name)}</h3><p>${esc(p.description||"")}</p>
-      <div class="project-meta"><span>${esc(p.code||"")}</span><span>· ${esc(p.location||t("Not specified","Belum ditentukan"))}</span><span>· ${n} ${t(n===1?"member":"members","anggota")}</span>${role!=="owner"&&owner?`<span>· ${t("by","oleh")} ${esc(owner)}</span>`:""}</div>
-      <div class="project-priority"><span class="project-unread">● ${Number(a.unreadMessages||0)} ${t("unread","belum dibaca")}</span><span class="project-unread mention-bubble">@ ${Number(a.unreadMentions||0)} ${t("mentions","sebutan")}</span></div>
-      <button class="btn primary" onclick="openProject('${esc(p.id)}')">${t("Open project →","Buka proyek →")}</button></article>`};
-  // An invitation you haven't answered: grey until you accept.
-  const pending=(v,i)=>`<article class="project-card pending"><div class="row" style="border:0;padding:0"><span class="badge">${t("Invitation","Undangan")}</span><span class="role-badge ${esc(v.role)}">${esc(roleLabel(v.role))}</span></div><h3>${esc(v.projectName||t("A project","Sebuah proyek"))}</h3>
-      <p>${esc(v.invitedByName||t("Someone","Seseorang"))} ${t("invited you to join as","mengundang Anda bergabung sebagai")} ${esc(roleLabel(v.role))}.</p>
-      <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px"><button class="btn primary" onclick="acceptInvite(${i})">${t("Accept","Terima")}</button><button class="btn" onclick="declineInvite(${i})">${t("Decline","Tolak")}</button></div></article>`;
-  const unconfirmed=!user.emailVerified?`<div class="notice warn" style="grid-column:1/-1">${t("Your email address is not confirmed yet, so invitations sent to it can't show here.","Alamat email Anda belum dikonfirmasi, jadi undangan ke email ini belum dapat tampil di sini.")} <button type="button" class="btn small" onclick="sendConfirm()">${t("Send confirmation email","Kirim email konfirmasi")}</button></div>`:"";
-  const invErr=inviteError?`<div class="notice warn" style="grid-column:1/-1">${t("Invitations could not be loaded:","Undangan tidak dapat dimuat:")} ${esc(inviteError)}</div>`:"";
-  const sharedCards=myInvites.map(pending).join("")+shared.map(card).join("");
-  const emptyShared=`<div class="people-card" style="grid-column:1/-1"><p class="lead" style="margin:0">${t("Projects other people add you to appear here. Invitations sent to","Proyek dari orang lain akan tampil di sini. Undangan yang dikirim ke")} <b>${esc(user.email||"")}</b> ${t("show up here first, in grey, for you to accept.","tampil di sini lebih dulu, berwarna abu-abu, untuk Anda terima.")}</p></div>`;
-  $("#projectSections").innerHTML=`
-    <div class="sectiontop"><h2>${t("My projects","Proyek saya")}</h2><span class="tiny muted">${count(mine.length)}</span></div>
-    <div class="portfolio-grid">${mine.length?mine.map(card).join(""):`<div class="people-card" style="grid-column:1/-1"><h2>${t("No projects yet","Belum ada proyek")}</h2><p class="lead">${t("Create a project and add the people you work with, like starting a group chat.","Buat proyek dan tambahkan orang yang bekerja dengan Anda.")}</p><button class="btn primary" onclick="openCreateProject()">${t("＋ Create new project","＋ Buat proyek baru")}</button></div>`}</div>
-    <div class="sectiontop section-gap"><h2>${t("Shared with me","Dibagikan kepada saya")}</h2><span class="tiny muted">${count(shared.length)}${myInvites.length?` · ${myInvites.length} ${t(myInvites.length===1?"invitation":"invitations","undangan")}`:""}</span></div>
-    <div class="portfolio-grid">${invErr}${unconfirmed}${sharedCards||emptyShared}</div>`;
+    const options=categories.map(c=>'<option value="'+esc(c.id)+'" '+(categoryFor(p)===c.id?"selected":"")+'>'+esc(c.name)+'</option>').join("");
+    return '<article class="project-card portfolio-project" draggable="true" data-project-id="'+esc(p.id)+'"><div class="row" style="border:0;padding:0"><span class="badge blue">'+esc(p.template||"Custom Project")+'</span><span class="role-badge '+esc(role)+'">'+esc(roleLabel(role))+'</span></div><h3>'+esc(p.name)+'</h3><p>'+esc(p.description||"")+'</p><div class="project-meta"><span>'+esc(p.code||"")+'</span><span>· '+esc(p.location||t("Not specified","Belum ditentukan"))+'</span><span>· '+n+' '+t(n===1?"member":"members","anggota")+'</span>'+(role!=="owner"&&owner?'<span>· '+t("by","oleh")+' '+esc(owner)+'</span>':"")+'</div><div class="project-priority"><span class="project-unread">● '+Number(a.unreadMessages||0)+' '+t("unread","belum dibaca")+'</span><span class="project-unread mention-bubble">@ '+Number(a.unreadMentions||0)+' '+t("mentions","sebutan")+'</span></div><div class="portfolio-card-actions"><select aria-label="'+t("Move to category","Pindahkan ke kategori")+'" onchange="moveProjectToCategory(\''+esc(p.id)+'\',this.value)">'+options+'</select><button class="btn primary" onclick="openProject(\''+esc(p.id)+'\')">'+t("Open project →","Buka proyek →")+'</button></div></article>';
+  };
+  const categoryGroups=categories.map(c=>{
+    const items=all.filter(p=>categoryFor(p)===c.id);
+    const content=items.length?(portfolioPrefs.mode==="board"?'<div class="portfolio-grid">'+items.map(card).join("")+'</div>':'<div class="portfolio-list">'+items.map(p=>'<div class="portfolio-list-row" draggable="true" data-project-id="'+esc(p.id)+'"><div><strong>'+esc(p.name)+'</strong><small>'+esc(p.code||"")+' · '+esc(p.location||t("Not specified","Belum ditentukan"))+'</small></div><span class="role-badge '+esc(D.projectRole(p,user.uid))+'">'+esc(roleLabel(D.projectRole(p,user.uid)))+'</span><select aria-label="'+t("Move to category","Pindahkan ke kategori")+'" onchange="moveProjectToCategory(\''+esc(p.id)+'\',this.value)">'+categories.map(x=>'<option value="'+esc(x.id)+'" '+(x.id===c.id?"selected":"")+'>'+esc(x.name)+'</option>').join("")+'</select><button class="btn primary" onclick="openProject(\''+esc(p.id)+'\')">'+t("Open","Buka")+'</button></div>').join("")+'</div>')
+      :'<div class="portfolio-empty">'+t("Drop projects here or move them using the category selector.","Letakkan proyek di sini atau pindahkan melalui pilihan kategori.")+'</div>';
+    return '<section class="portfolio-category" data-category-id="'+esc(c.id)+'"><div class="sectiontop"><div><h2>'+esc(c.name)+'</h2><span class="tiny muted">'+count(items.length)+'</span></div><div class="category-actions">'+(c.id!=="uncategorized"?'<button class="btn small" onclick="renamePortfolioCategory(\''+esc(c.id)+'\')">'+t("Rename","Ubah nama")+'</button><button class="btn small" onclick="deletePortfolioCategory(\''+esc(c.id)+'\')">'+t("Delete","Hapus")+'</button>':"")+'</div></div>'+content+'</section>';
+  }).join("");
+  const pending=(v,i)=>'<article class="project-card pending"><div class="row" style="border:0;padding:0"><span class="badge">'+t("Invitation","Undangan")+'</span><span class="role-badge '+esc(v.role)+'">'+esc(roleLabel(v.role))+'</span></div><h3>'+esc(v.projectName||t("A project","Sebuah proyek"))+'</h3><p>'+esc(v.invitedByName||t("Someone","Seseorang"))+' '+t("invited you to join as","mengundang Anda bergabung sebagai")+' '+esc(roleLabel(v.role))+'.</p><div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px"><button class="btn primary" onclick="acceptInvite('+i+')">'+t("Accept","Terima")+'</button><button class="btn" onclick="declineInvite('+i+')">'+t("Decline","Tolak")+'</button></div></article>';
+  const unconfirmed=!user.emailVerified?'<div class="notice warn" style="grid-column:1/-1">'+t("Your email address is not confirmed yet, so invitations sent to it can't show here.","Alamat email Anda belum dikonfirmasi, jadi undangan ke email ini belum dapat tampil di sini.")+' <button type="button" class="btn small" onclick="sendConfirm()">'+t("Send confirmation email","Kirim email konfirmasi")+'</button></div>':"";
+  const invErr=inviteError?'<div class="notice warn" style="grid-column:1/-1">'+t("Invitations could not be loaded:","Undangan tidak dapat dimuat:")+' '+esc(inviteError)+'</div>':"";
+  const inviteCards=myInvites.map(pending).join("");
+  $("#projectSections").innerHTML='<div class="portfolio-toolbar"><div class="portfolio-view-switch"><button class="btn '+(portfolioPrefs.mode==="board"?"active":"")+'" onclick="setPortfolioMode(\'board\')">▦ '+t("Board","Papan")+'</button><button class="btn '+(portfolioPrefs.mode==="list"?"active":"")+'" onclick="setPortfolioMode(\'list\')">☷ '+t("List","Daftar")+'</button></div><button class="btn primary" onclick="addPortfolioCategory()">＋ '+t("Add category","Tambah kategori")+'</button><span class="tiny muted">'+count(all.length)+'</span></div>'+categoryGroups+'<section class="portfolio-invitations"><div class="sectiontop"><h2>'+t("Shared project invitations","Undangan proyek bersama")+'</h2><span class="tiny muted">'+myInvites.length+'</span></div><div class="portfolio-grid">'+invErr+unconfirmed+(inviteCards||'<p class="muted">'+t("No pending invitations.","Tidak ada undangan tertunda.")+'</p>')+'</div></section>';
+  $$(".portfolio-category").forEach(section=>{
+    section.addEventListener("dragover",e=>{e.preventDefault();section.classList.add("drop-target")});
+    section.addEventListener("dragleave",e=>{if(!section.contains(e.relatedTarget))section.classList.remove("drop-target")});
+    section.addEventListener("drop",e=>{e.preventDefault();section.classList.remove("drop-target");const id=e.dataTransfer?.getData("text/plain");if(id)moveProjectToCategory(id,section.dataset.categoryId)});
+  });
+  $$(".portfolio-project,[data-project-id].portfolio-list-row").forEach(el=>el.addEventListener("dragstart",e=>{e.dataTransfer?.setData("text/plain",el.dataset.projectId);if(e.dataTransfer)e.dataTransfer.effectAllowed="move"}));
 }
 
 function renderContacts(){
@@ -411,7 +482,7 @@ if(user){
   showSignedInUser(user,{nameEl:$(".topright .tiny"),avatarEl:$(".topright .avatar"),afterEl:$(".topright .tiny"),label:t("Sign out","Keluar")});
   try{await D.ensureProfile(user)}catch(e){console.error("ALSO: account profile synchronisation failed",e);toast(t("Your ALSO account profile could not be synchronised. Account discovery may be unavailable until this is resolved.","Profil akun ALSO gagal disinkronkan. Pencarian akun mungkin belum tersedia."))}
   const fail=e=>{console.error("ALSO database:",e);projectError=D.errorText(e)+" "+t("If this keeps happening, the shared database may not be set up yet.","Jika terus terjadi, database bersama mungkin belum disiapkan.");render()};
-  D.watchMyProjects(user,list=>{projects=list;projectError="";render()},fail);
+  D.watchMyProjects(user,list=>{projects=list;projectError="";render()},fail);\n  D.watchPortfolioPreferences(user,prefs=>{portfolioPrefs=prefs;portfolioPrefsReady=true;render()},e=>{console.error("ALSO portfolio preferences:",e);portfolioPrefsReady=true;toast(D.errorText(e));render()});
   D.watchContacts(user,list=>{contacts=list;presence.watch(accepted().map(c=>c.other.uid));render()},e=>console.error("ALSO contacts:",e));
   D.startPresence(user);
   D.watchMyInvites(user,list=>{myInvites=list;inviteError="";render()},e=>{console.error("ALSO invitations:",e);inviteError=D.errorText(e);render()});
