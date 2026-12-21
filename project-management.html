@@ -298,7 +298,7 @@ window.moveLocal=async()=>{const list=localProjects();if(!list.length)return;
   try{const n=await D.moveLocalProjects(user,list);
     try{const all=JSON.parse(localStorage.getItem("also.projects.v1")||"[]");localStorage.setItem("also.projects.v1",JSON.stringify(all.filter(p=>String(p.id||"").startsWith("DEMO-"))))}catch(e){}
     toast(t(`${n} moved to your account.`,`${n} proyek dipindahkan.`));render()}catch(e){toast(D.errorText(e))}};
-window.openProject=id=>{location.href="project-workspace-prototype.html?project="+encodeURIComponent(id)+"&lang="+uiLanguage+"#overview"};
+window.openProject=id=>{location.href="project-workspace-prototype.html?project="+encodeURIComponent(id)+"&lang="+uiLanguage+"&build=15a9e1c#overview"};
 
 // Create project: like creating a group chat. Pick contacts (they go straight in) or invite by email.
 let pendingEmails=[];
