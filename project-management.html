@@ -326,6 +326,11 @@ function setPortfolioMode(mode){
   if(mode!=="board"&&mode!=="list")return;
   savePortfolioPrefs({...portfolioPrefs,mode});
 }
+window.moveProjectToCategory=moveProjectToCategory;
+window.addPortfolioCategory=addPortfolioCategory;
+window.renamePortfolioCategory=renamePortfolioCategory;
+window.deletePortfolioCategory=deletePortfolioCategory;
+window.setPortfolioMode=setPortfolioMode;
 function renderProjects(){
   $("#inviteBox").innerHTML="";
   const local=localProjects();
