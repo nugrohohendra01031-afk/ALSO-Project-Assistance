@@ -132,15 +132,7 @@ service cloud.firestore {
           && (addedUids().size() == 0
               || (addedUids() == [d.lastAddedUid].toSet() && areContacts(me(), d.lastAddedUid)));
       }
-      // Anyone but the owner can leave.
-      function selfLeave() {
-        return roleOf(resource.data, me()) in ['admin', 'member', 'viewer']
-          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['roles', 'memberUids', 'memberInfo', 'updatedAt'])
-          && removedUids() == [me()].toSet()
-          && addedUids().size() == 0
-          && newRoles().diff(resource.data.roles).affectedKeys() == [me()].toSet()
-          && rolesValid(request.resource.data);
-      }
+      // Membership changes are manager-controlled; members submit exit requests instead.
       // Accepting an email invitation adds yourself with the invited role.
       function inviteeJoins() {
         let invitePath = /databases/$(database)/documents/projects/$(pid)/invites/$(myEmail());
@@ -161,9 +153,24 @@ service cloud.firestore {
         && request.resource.data.roles.keys() == [me()]
         && request.resource.data.roles[me()] == 'owner'
         && request.resource.data.memberUids == [me()];
-      allow update: if signedIn() && (managerUpdate() || selfLeave() || inviteeJoins());
+      allow update: if signedIn() && (managerUpdate() || inviteeJoins());
       allow delete: if signedIn() && roleOf(resource.data, me()) == 'owner';
 
+
+      // Members can request to leave, but cannot remove their own membership.
+      match /exitRequests/{requestId} {
+        allow read: if signedIn() && (request.auth.uid == resource.data.requesterUid || roleOf(projectData(pid), me()) in ['owner','admin']);
+        allow create: if signedIn() && roleOf(projectData(pid), me()) in ['admin','member','viewer']
+          && request.resource.data.keys().hasOnly(['requesterUid','requesterName','requesterEmail','status','reason','createdAt','updatedAt'])
+          && request.resource.data.requesterUid == me() && request.resource.data.status == 'pending'
+          && request.resource.data.reason is string && request.resource.data.reason.size() <= 1000
+          && request.resource.data.createdAt == request.time && request.resource.data.updatedAt == request.time;
+        allow update: if signedIn() && roleOf(projectData(pid), me()) in ['owner','admin']
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status','reviewNote','reviewedBy','reviewedAt','updatedAt'])
+          && request.resource.data.status in ['approved','rejected'] && request.resource.data.reviewedBy == me()
+          && request.resource.data.reviewedAt == request.time && request.resource.data.updatedAt == request.time;
+        allow delete: if false;
+      }
 
       match /reports/{reportId} {
         function reportRole() { return roleOf(projectData(pid), me()); }
