@@ -188,7 +188,7 @@ service cloud.firestore {
             && request.resource.data.reviewedAt == request.time && request.resource.data.updatedAt == request.time
             && (request.resource.data.status == 'rejected'
               || (resource.data.get('receiverAcknowledged', false) == true
-                && getAfter(/databases/$(database)/documents/projects/$(pid)).data.roles.get(resource.data.requesterUid, '') == '')));
+                && getAfter(/databases/$(database)/documents/projects/$(pid)).data.roles.get(resource.data.requesterUid, '') == ''))));
         allow delete: if false;
       }
 
