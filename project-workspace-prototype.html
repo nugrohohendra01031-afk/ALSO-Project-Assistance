@@ -634,7 +634,7 @@ if(user){
         const self=m.uid===user.uid,owner=m.role==="owner";
         let acts="";
         if(manage&&!owner&&!self)acts=`<select aria-label="Role" onchange="alsoMembers.setRole('${esc(m.uid)}',this.value)">${roleOptions(m.role)}</select><button class="btn small danger" onclick="alsoMembers.remove('${esc(m.uid)}')">${t("Remove","Keluarkan")}</button>`;
-        else acts=`<span class="role-badge ${esc(m.role)}">${esc(roleLabel(m.role))}</span>`+(self&&!owner?`<button class="btn small" onclick="alsoMembers.leave()">${t("Leave project","Keluar dari proyek")}</button>`:"");
+        else acts=`<span class="role-badge ${esc(m.role)}">${esc(roleLabel(m.role))}</span>`+(self&&!owner?`<button class="btn small" onclick="alsoMembers.leave()">${t("Request to leave","Ajukan keluar")}</button>`:"");
         const contactBtn=self?"":window.alsoMembers.contactButton(m.uid);
         return `<div class="person"><span class="avatar">${esc(initials(m.name||m.email))}</span><div class="who"><b>${self?"":`<span data-presence-uid="${esc(m.uid)}"></span>`}${esc(m.name||m.email||t("Member","Anggota"))}${self?` <span class="tiny muted">(${t("you","Anda")})</span>`:""}</b><small>${esc(m.email||"")}${self?"":` · <span class="presence-line" data-presence-text="${esc(m.uid)}"></span>`}</small></div><div class="acts">${contactBtn}${acts}</div></div>`;
       };
@@ -649,8 +649,8 @@ if(user){
     async remove(uid){const m=members().find(x=>x.uid===uid);if(!m)return;
       if(!confirm(t(`Remove ${m.name||m.email} from this project?`,`Keluarkan ${m.name||m.email} dari proyek ini?`)))return;
       try{await D.removeMember(projectId,uid);toast(t("Removed from the project.","Dikeluarkan dari proyek."))}catch(e){toast(D.errorText(e))}},
-    async leave(){if(!confirm(t("Leave this project? You will need a new invitation to come back.","Keluar dari proyek ini? Anda perlu undangan baru untuk kembali.")))return;
-      try{await D.leaveProject(projectId,user);backToProjects(t("You left the project.","Anda keluar dari proyek."))}catch(e){toast(D.errorText(e))}},
+    async leave(){if(!confirm(t("Submit a request to leave this project? The Owner must review it before your membership changes.","Ajukan permintaan untuk keluar dari proyek ini? Owner harus meninjaunya sebelum keanggotaan Anda berubah.")))return;
+      try{await D.requestProjectExit(projectId,user);toast(t("Exit request submitted. You remain a project member until it is reviewed.","Permintaan keluar dikirim. Anda tetap menjadi anggota sampai permintaan ditinjau."));rerender()}catch(e){toast(D.errorText(e))}},
     async cancelInvite(email){try{await D.cancelInvite(projectId,email);toast(t("Invitation cancelled.","Undangan dibatalkan."))}catch(e){toast(D.errorText(e))}},
     async copyLink(){const s=D.appLink();try{await navigator.clipboard.writeText(s);toast(t("Link copied.","Tautan disalin."))}catch(e){prompt(t("Copy this link:","Salin tautan ini:"),s)}},
     openAddPeople(){
