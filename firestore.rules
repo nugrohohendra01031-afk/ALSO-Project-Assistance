@@ -198,7 +198,7 @@ service cloud.firestore {
       function chatRole() { return roleOf(projectData(pid), me()); }
       allow read: if signedIn() && chatRole() != '';
       allow create: if signedIn()
-        && channel in ['general', 'announcements', 'updates', 'questions', 'ideas']
+        && (channel in ['general', 'announcements', 'updates', 'questions', 'ideas'] || (exists(/databases/$(database)/documents/projects/$(pid)/channels/$(channel)) && get(/databases/$(database)/documents/projects/$(pid)/channels/$(channel)).data.archived == false))
         && chatRole() in ['owner', 'admin', 'member']
         && request.resource.data.uid == me()
         && request.resource.data.text is string
