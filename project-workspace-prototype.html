@@ -645,7 +645,7 @@ if(user){
   const inviteShareModal=(title,list,after)=>{openModal(title,`<p class="lead" style="margin:0 0 6px">${t("The invitations are saved in ALSO. They see them when they sign in with that email. To let them know now, send the message from your own WhatsApp or Gmail:","Undangan tersimpan di ALSO. Mereka melihatnya saat masuk dengan email itu. Agar mereka segera tahu, kirim pesan dari WhatsApp atau Gmail Anda:")}</p>${list.map(x=>shareRow(x.email,x.msg)).join("")}${after||""}`)};
 
   // ---------- project chat (live, from the shared database) ----------
-  const CH=D.CHAT_CHANNELS,PAGE=50,FIVE_MIN=5*60*1000;
+  const CH=D.CHAT_CHANNELS,PAGE=50,FIVE_MIN=5*60*1000;\n  const customChannels=[];const allChannels=()=>CH.concat(customChannels.map(x=>x.id));const channelLabel=id=>(customChannels.find(x=>x.id===id)||{}).name||id;
   const chat={msgs:{},more:{},limit:{},unsub:{},errors:{},drafts:{},active:"general",sending:false,started:false};
   const readKey=`also.chatRead.${user.uid}.${projectId}`;
   let readAt={};try{readAt=JSON.parse(localStorage.getItem(readKey)||"null")||null}catch(e){readAt=null}
@@ -656,7 +656,7 @@ if(user){
   const nameOf=m=>(project?.memberInfo?.[m.uid]?.name)||m.name||t("Former member","Mantan anggota");
   const mentionsMe=m=>{const n=myName().toLowerCase();return !!n&&m.text.toLowerCase().includes("@"+n)};
   const unread=c=>(chat.msgs[c]||[]).filter(m=>m.uid!==user.uid&&m.at>(readAt[c]||0));
-  const totals=()=>{let msgs=0,ment=0;CH.forEach(c=>{const u=unread(c);msgs+=u.length;ment+=u.filter(mentionsMe).length});return {msgs,ment}};
+  const totals=()=>{let msgs=0,ment=0;allChannels().forEach(c=>{const u=unread(c);msgs+=u.length;ment+=u.filter(mentionsMe).length});return {msgs,ment}};
   const dayKey=ms=>new Date(ms).toDateString();
   const dayLabel=ms=>{const d=new Date(ms),today=new Date(),y=new Date(Date.now()-864e5);
     if(d.toDateString()===today.toDateString())return t("Today","Hari ini");
@@ -678,6 +678,7 @@ if(user){
     let out=chat.more[c]?`<div class="chat-older"><button class="btn" onclick="alsoChat.older()">${t("Show older messages","Tampilkan pesan lebih lama")}</button></div>`:"",prev=null;
     for(const m of list){
       if(!prev||dayKey(prev.at)!==dayKey(m.at))out+=`<div class="chat-day"><span>${esc(dayLabel(m.at))}</span></div>`;
+      if(m.kind==="report"){out+='<article class="card" style="margin:8px 0 16px;border-color:#176078;background:#0d1d29"><div class="tiny muted">'+esc(m.reportType||"Project")+' report · '+esc(nameOf(m))+' · '+esc(timeLabel(m.at))+'</div><strong style="display:block;margin:7px 0">'+esc(m.reportTitle||m.text)+'</strong><p class="bubble">'+esc(m.reportSummary||"A project report was submitted.")+'</p><button class="btn primary" style="margin-top:8px" onclick="alsoReports.open(\''+esc(m.reportId)+'\')">View original report</button></article>';prev=m;continue;}
       const cont=prev&&prev.uid===m.uid&&dayKey(prev.at)===dayKey(m.at)&&m.at-prev.at<FIVE_MIN;
       const del=canDelete(m)&&!m.pending?`<button class="chat-del" title="${t("Delete message","Hapus pesan")}" aria-label="${t("Delete message","Hapus pesan")}" onclick="alsoChat.remove('${esc(m.id)}')">✕</button>`:"";
       const when=m.pending?t("Sending…","Mengirim…"):timeLabel(m.at);
@@ -697,7 +698,7 @@ if(user){
     const set=(sel,v)=>{const el=$(sel);if(el){el.textContent=String(v);el.style.display=v>0?"inline-flex":"none"}};
     set("#chatUnreadCount",n);set("#notificationUnreadCount",n+m);set("#notificationBellCount",n+m);
     const ct=$("#chatTabUnreadCount"),mt=$("#mentionTabUnreadCount");if(ct)ct.textContent=String(n);if(mt)mt.textContent=String(m);
-    CH.forEach(c=>{const el=document.querySelector(`.channels [data-channel="${c}"] .pill`);if(el){const u=c===chat.active&&onChat()?0:unread(c).length;el.textContent=u>99?"99+":String(u);el.hidden=!u}})}
+    allChannels().forEach(c=>{const el=document.querySelector(`.channels [data-channel="${c}"] .pill`);if(el){const u=c===chat.active&&onChat()?0:unread(c).length;el.textContent=u>99?"99+":String(u);el.hidden=!u}})}
   function markRead(){
     if(!onChat()||document.visibilityState!=="visible")return;
     const list=chat.msgs[chat.active]||[];if(!list.length)return;
@@ -710,8 +711,8 @@ if(user){
       paintCounts();
     },e=>{console.error("ALSO chat:",e);chat.errors[c]=e?.code==="permission-denied"?t("The chat can't be read. You may not be a member of this project any more.","Obrolan tidak dapat dibaca. Anda mungkin bukan anggota proyek ini lagi."):D.errorText(e);
       if(onChat()&&c===chat.active)paintMessages()})}
-  function startChat(){if(chat.started)return;chat.started=true;CH.forEach(watch)}
-  function stopChat(){CH.forEach(c=>{if(chat.unsub[c])chat.unsub[c]();delete chat.unsub[c]})}
+  function startChat(){if(chat.started)return;chat.started=true;allChannels().forEach(watch)}
+  function stopChat(){Object.keys(chat.unsub).forEach(c=>{chat.unsub[c]();delete chat.unsub[c]})}
   document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible"){markRead();paintCounts()}});
 
   // On a computer, make the chat exactly as tall as the window space below the page title.
@@ -724,15 +725,16 @@ if(user){
     canPost:()=>D.canPostInChat(myRole()),
     syncCounts(pa){const s=totals();pa.unreadMessages=s.msgs;pa.unreadMentions=s.ment},
     markup(){
-      const c=chat.active=CH.includes(activeChatChannel)?activeChatChannel:"general";
+      const c=chat.active=allChannels().includes(activeChatChannel)?activeChatChannel:"general";
       const n=(project?.memberUids||[]).length;
-      const chans=CH.map(x=>{const u=x===c?0:unread(x).length;return `<button class="${x===c?"active":""}" data-channel="${x}" onclick="setChatChannel(this.dataset.channel)"># ${x} <span class="pill"${u?"":" hidden"}>${u>99?"99+":u}</span></button>`}).join("");
+      const chans=allChannels().map(x=>{const u=x===c?0:unread(x).length;return `<button class="${x===c?"active":""}" data-channel="${x}" onclick="setChatChannel(this.dataset.channel)"># ${esc(channelLabel(x))} <span class="pill"${u?"":" hidden"}>${u>99?"99+":u}</span></button>`}).join("");
       const composer=this.canPost()
         ?`<div class="composer"><div class="suggest"><textarea id="chatInput" maxlength="${D.CHAT_MAX_LENGTH}" placeholder="${t(`Message #${c}… Type @ to mention someone`,`Tulis pesan di #${c}… Ketik @ untuk menyebut anggota`)}" oninput="alsoChat.draft(this.value);mentionSuggest(this)" onkeydown="chatKey(event)">${esc(chat.drafts[c]||"")}</textarea><div class="suggestbox" id="suggestbox"></div></div><div class="composefoot"><span class="tiny muted">${t("Enter to send · Shift+Enter for a new line","Enter untuk kirim · Shift+Enter untuk baris baru")}</span><button class="btn primary" id="chatSend" onclick="sendMessage()">${t("Send","Kirim")} ↑</button></div></div>`
         :`<div class="composer chat-readonly">${t("You're a Viewer in this project, so you can read the chat but not post.","Anda Viewer di proyek ini, jadi Anda dapat membaca obrolan tetapi tidak dapat mengirim pesan.")}</div>`;
-      return `<div class="chatlayout"><aside class="channels"><div class="navlabel">${t("CHANNELS","KANAL")}</div>${chans}<div class="navlabel" style="margin-top:16px">${t("PEOPLE","ORANG")}</div><div id="chatPeople"></div></aside><section class="chatmain"><div class="chatbar"><div><b style="font-size:13px"># ${esc(c)}</b><div class="tiny muted">${t("Project chat","Obrolan proyek")} · ${n} ${t(n===1?"member":"members","anggota")} · <span id="onlineCount"></span></div></div>${chatActions()}</div><div class="messages" id="messages">${messagesHTML()}</div>${composer}</section></div>`},
+      return `<div class="chatlayout"><aside class="channels"><div class="navlabel">${t("CHANNELS","KANAL")}</div>${chans}${D.canManage(myRole())?`<button class="btn" style="margin-top:8px;width:100%" onclick="alsoChat.manageChannels()">＋ Manage channels</button>`:""}<div class="navlabel" style="margin-top:16px">${t("PEOPLE","ORANG")}</div><div id="chatPeople"></div></aside><section class="chatmain"><div class="chatbar"><div><b style="font-size:13px"># ${esc(channelLabel(c))}</b><div class="tiny muted">${t("Project chat","Obrolan proyek")} · ${n} ${t(n===1?"member":"members","anggota")} · <span id="onlineCount"></span></div></div>${chatActions()}</div><div class="messages" id="messages">${messagesHTML()}</div>${composer}</section></div>`},
     afterRender(){sizeChat();chat.forceBottom=true;markRead();paintMessages();paintCounts();paintOnline()},
-    setChannel(c){if(!CH.includes(c))return;const el=$("#chatInput");if(el)chat.drafts[chat.active]=el.value;chat.active=c;chat.forceBottom=true},
+    setChannel(c){if(!allChannels().includes(c))return;const el=$("#chatInput");if(el)chat.drafts[chat.active]=el.value;chat.active=c;chat.forceBottom=true},
+    async manageChannels(){if(!D.canManage(myRole()))return;const choice=prompt("Type NEW to create a channel, or enter an existing custom channel name to manage it.");if(choice===null)return;try{if(choice.trim().toLowerCase()==="new"){const name=prompt("New channel name (e.g. structural):");if(!name)return;const desc=prompt("Channel purpose (optional):")||"";const id=await D.createProjectChannel(projectId,user,name,desc);toast("Channel #"+id+" created.");return;}const ch=customChannels.find(x=>x.id===choice.trim().replace(/^#+/,"").toLowerCase());if(!ch){toast("Custom channel not found.");return;}const action=prompt("For #"+ch.name+", type RENAME or ARCHIVE.");if(!action)return;if(action.toLowerCase()==="rename"){const name=prompt("New channel name:",ch.name);if(name)await D.updateProjectChannel(projectId,user,ch.id,name,ch.description||"");toast("Channel renamed.");}else if(action.toLowerCase()==="archive"){if(confirm("Archive #"+ch.name+"? Message history will be preserved.")){await D.archiveProjectChannel(projectId,user,ch.id);toast("Channel archived.");}}}catch(e){toast(D.errorText(e));}},
     draft(v){chat.drafts[chat.active]=v},
     async send(){
       const el=$("#chatInput");if(!el||chat.sending)return;
@@ -782,6 +784,7 @@ if(user){
   },e=>{console.error("ALSO project:",e);backToProjects(e?.code==="permission-denied"?t("You are not a member of that project.","Anda bukan anggota proyek itu."):D.errorText(e))});
   window.alsoReports={save:async data=>{const result=await D.saveProjectReport(projectId,user,myName(),data);toast('Report saved and published in #updates.');return result;},open:async id=>{try{const r=await D.getProjectReport(projectId,id);const html='<div class="reportform"><div class="field"><label>REPORT TYPE</label><p>'+esc(r.type)+'</p></div><div class="field"><label>REPORT DATE</label><p>'+esc(r.reportDate||'—')+'</p></div><div class="field full"><label>PARTICIPANTS</label><p>'+esc(r.participants||'—')+'</p></div><div class="field full"><label>RESOURCES</label><p>'+esc(r.resources||'—')+'</p></div><div class="field full"><label>ACTIVITIES COMPLETED</label><p>'+esc(r.activities||'—')+'</p></div><div class="field full"><label>PROGRESS / OBSERVATIONS</label><p>'+esc(r.progress||'—')+'</p></div><div class="field full"><label>ISSUES / FOLLOW-UP</label><p>'+esc(r.issues||'—')+'</p></div><div class="field full tiny muted">Submitted by '+esc(r.authorName||'')+'</div></div>';openModal(r.title||'Project report',html)}catch(e){toast(D.errorText(e))}}};
   D.watchProjectReports(projectId,list=>{projectReportPosts=list.map(r=>({type:r.type,title:r.title,period:(r.periodFrom||r.reportDate||'Date not set')+(r.periodTo?' to '+r.periodTo:''),author:r.authorName||'',summary:r.activities||r.progress||'',id:r.id}));if(typeof current!=='undefined'&&current==='reports')render()},e=>console.error('ALSO reports:',e));
+  D.watchCustomChannels(projectId,list=>{const before=allChannels();customChannels.splice(0,customChannels.length,...list);const after=allChannels();before.filter(c=>!after.includes(c)).forEach(c=>{if(chat.unsub[c]){chat.unsub[c]();delete chat.unsub[c]}delete chat.msgs[c]});after.filter(c=>!before.includes(c)).forEach(c=>{if(chat.started)watch(c)});if(!after.includes(chat.active)){chat.active="general";activeChatChannel="general"}if(onChat())render();},e=>console.error("ALSO channels:",e));
   D.watchContacts(user,l=>{contacts=l},()=>{});
 }
 </script>
