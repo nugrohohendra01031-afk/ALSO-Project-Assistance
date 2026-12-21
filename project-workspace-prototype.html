@@ -616,12 +616,22 @@ if(user){
       if(!picked.length&&!emails.length){toast(t("Tick a contact or add an email first.","Centang kontak atau tambahkan email dulu."));return}
       const btn=$("#addPeopleBtn");btn.disabled=true;const problems=[];
       for(const c of picked){try{await D.addContactToProject(projectId,c,c.role)}catch(e){problems.push(`${c.name||c.email}: ${D.errorText(e)}`)}}
-      for(const x of emails){try{await D.inviteByEmail(user,project,x.email,x.role)}catch(e){problems.push(`${x.email}: ${D.errorText(e)}`)}}
+      const sent=[];
+      for(const x of emails){try{await D.inviteByEmail(user,project,x.email,x.role);sent.push(x)}catch(e){problems.push(`${x.email}: ${D.errorText(e)}`)}}
       closeModal();
       if(problems.length)alert(t("Some people could not be added:\n\n","Beberapa orang tidak dapat ditambahkan:\n\n")+problems.join("\n"));
-      else toast(t(`${picked.length} added, ${emails.length} invited.`,`${picked.length} ditambahkan, ${emails.length} diundang.`));
+      if(sent.length)inviteShareModal(t(`${picked.length} added, ${sent.length} invited`,`${picked.length} ditambahkan, ${sent.length} diundang`),
+        sent.map(x=>({email:x.email,msg:D.inviteMessage({lang:isID()?"id":"en",inviterName:myName(),email:x.email,projectName:project.name||"",role:roleLabel(x.role)})})));
+      else if(!problems.length)toast(t(`${picked.length} added.`,`${picked.length} ditambahkan.`));
     }
   };
+
+  // Ready-written invitation the inviter sends from their own WhatsApp or Gmail.
+  window.__share=[];
+  window.copyShare=async i=>{const s=window.__share[i]||"";try{await navigator.clipboard.writeText(s);toast(t("Message copied.","Pesan disalin."))}catch(e){prompt(t("Copy this message:","Salin pesan ini:"),s)}};
+  const shareRow=(email,msg)=>{const l=D.shareLinks(email,msg),i=window.__share.push(msg.text)-1;
+    return `<div style="margin-top:8px;display:flex;gap:8px;flex-wrap:wrap;align-items:center"><span class="tiny muted" style="min-width:0;overflow-wrap:anywhere">${esc(email)}</span><a class="btn small" href="${esc(l.whatsapp)}" target="_blank" rel="noopener">${t("Send on WhatsApp","Kirim lewat WhatsApp")}</a><a class="btn small" href="${esc(l.gmail)}" target="_blank" rel="noopener">${t("Send with Gmail","Kirim lewat Gmail")}</a><button type="button" class="btn small" onclick="copyShare(${i})">${t("Copy message","Salin pesan")}</button></div>`};
+  const inviteShareModal=(title,list,after)=>{openModal(title,`<p class="lead" style="margin:0 0 6px">${t("The invitations are saved in ALSO. They see them when they sign in with that email. To let them know now, send the message from your own WhatsApp or Gmail:","Undangan tersimpan di ALSO. Mereka melihatnya saat masuk dengan email itu. Agar mereka segera tahu, kirim pesan dari WhatsApp atau Gmail Anda:")}</p>${list.map(x=>shareRow(x.email,x.msg)).join("")}${after||""}`)};
 
   // ---------- project chat (live, from the shared database) ----------
   const CH=D.CHAT_CHANNELS,PAGE=50,FIVE_MIN=5*60*1000;
