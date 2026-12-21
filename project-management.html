@@ -482,7 +482,8 @@ if(user){
   showSignedInUser(user,{nameEl:$(".topright .tiny"),avatarEl:$(".topright .avatar"),afterEl:$(".topright .tiny"),label:t("Sign out","Keluar")});
   try{await D.ensureProfile(user)}catch(e){console.error("ALSO: account profile synchronisation failed",e);toast(t("Your ALSO account profile could not be synchronised. Account discovery may be unavailable until this is resolved.","Profil akun ALSO gagal disinkronkan. Pencarian akun mungkin belum tersedia."))}
   const fail=e=>{console.error("ALSO database:",e);projectError=D.errorText(e)+" "+t("If this keeps happening, the shared database may not be set up yet.","Jika terus terjadi, database bersama mungkin belum disiapkan.");render()};
-  D.watchMyProjects(user,list=>{projects=list;projectError="";render()},fail);\n  D.watchPortfolioPreferences(user,prefs=>{portfolioPrefs=prefs;portfolioPrefsReady=true;render()},e=>{console.error("ALSO portfolio preferences:",e);portfolioPrefsReady=true;toast(D.errorText(e));render()});
+  D.watchMyProjects(user,list=>{projects=list;projectError="";render()},fail);
+  D.watchPortfolioPreferences(user,prefs=>{portfolioPrefs=prefs;portfolioPrefsReady=true;render()},e=>{console.error("ALSO portfolio preferences:",e);portfolioPrefsReady=true;toast(D.errorText(e));render()});
   D.watchContacts(user,list=>{contacts=list;presence.watch(accepted().map(c=>c.other.uid));render()},e=>console.error("ALSO contacts:",e));
   D.startPresence(user);
   D.watchMyInvites(user,list=>{myInvites=list;inviteError="";render()},e=>{console.error("ALSO invitations:",e);inviteError=D.errorText(e);render()});
