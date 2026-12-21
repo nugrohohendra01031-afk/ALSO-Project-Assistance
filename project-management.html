@@ -352,7 +352,7 @@ function renderProjects(){
   if(!portfolioPrefsReady){$("#projectSections").innerHTML='<p class="muted">'+t("Loading your portfolio preferences…","Memuat pengaturan portofolio…")+'</p>';return}
   const count=n=>n+(isID?" proyek":n===1?" project":" projects");
   const all=[...projects];
-  const categories=portfolioPrefs.categories.length?portfolioPrefs.categories:[{id:"uncategorized",name:"Uncategorized"}];
+  const categories=[{id:"uncategorized",name:t("Uncategorized","Tanpa kategori")},...portfolioPrefs.categories.filter(c=>c.id!=="uncategorized")];
   const card=p=>{
     const categoryPicker=(projectId,selectedId)=>{const selected=categories.find(x=>x.id===selectedId)||categories[0];return '<details class="portfolio-category-picker"><summary aria-label="'+t("Move to category","Pindahkan ke kategori")+'">'+esc(selected.name)+'</summary><div class="portfolio-category-menu">'+categories.map(x=>'<button type="button" class="portfolio-category-option" data-project-id="'+esc(projectId)+'" data-category-id="'+esc(x.id)+'" aria-current="'+(x.id===selected.id?'true':'false')+'" onclick="moveProjectToCategory(this.dataset.projectId,this.dataset.categoryId);this.closest(\'details\').removeAttribute(\'open\')">'+esc(x.name)+'</button>').join("")+'</div></details>'};
     const role=D.projectRole(p,user.uid),n=(p.memberUids||[]).length,a=activity[p.id]||{},owner=p.memberInfo?.[p.ownerUid]?.name;
