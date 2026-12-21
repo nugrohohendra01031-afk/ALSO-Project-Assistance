@@ -38,6 +38,16 @@ jobs:
           export GOOGLE_APPLICATION_CREDENTIALS="$RUNNER_TEMP/sa.json"
           echo "Deploying as service account: $(jq -r .client_email "$RUNNER_TEMP/sa.json")"
           npx --yes firebase-tools@13 deploy --only firestore --project also-project-assistance --non-interactive $DRY_RUN
+      # Give every code file a new address on each publish (assets/js/x.js?v=<commit>), so browsers
+      # can never pair a new page with an old saved copy of a code file. Only this run's copy changes.
+      - name: Stamp code files with this build's version
+        run: |
+          V="${GITHUB_SHA::7}"
+          sed -i -E "s#(assets/js/[A-Za-z0-9_-]+\.js)\"#\1?v=${V}\"#g" *.html
+          sed -i -E "s#from \"\./([A-Za-z0-9_-]+\.js)\"#from \"./\1?v=${V}\"#g" assets/js/*.js
+          if grep -nE 'assets/js/[A-Za-z0-9_-]+\.js"' *.html; then echo "::error::A code file was left without a version"; exit 1; fi
+          if grep -nE 'from "\./[A-Za-z0-9_-]+\.js"' assets/js/*.js; then echo "::error::A code import was left without a version"; exit 1; fi
+          echo "Code files stamped with v=${V}"
       - uses: FirebaseExtended/action-hosting-deploy@v0
         with:
           repoToken: ${{ secrets.GITHUB_TOKEN }}
