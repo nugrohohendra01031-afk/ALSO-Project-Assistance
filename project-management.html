@@ -289,10 +289,10 @@ window.addContact=async()=>{
     const result=await D.sendContactInvitation(user,email);
     const nm=esc(result.name||email);
     out.innerHTML=`<div class="notice">${result.mode!=="request"
-      ?t("No ALSO account uses this email yet. Send them this link to sign up with this address; your contact request will be waiting for them.","Belum ada akun ALSO dengan email ini. Kirim tautan ini agar mereka mendaftar dengan alamat ini; permintaan kontak Anda akan menunggu mereka.")+`<div style="margin-top:6px"><code>${esc(D.appLink())}</code> <button type="button" class="btn small" onclick="copyText('${esc(D.appLink())}')">${t("Copy link","Salin tautan")}</button></div>`
+      ?t("No ALSO account uses this email yet. Your contact request will be waiting for them when they sign up with this address. Let them know:","Belum ada akun ALSO dengan email ini. Permintaan kontak Anda akan menunggu saat mereka mendaftar dengan alamat ini. Beri tahu mereka:")+shareRow(email,D.inviteMessage({lang:uiLanguage,inviterName:displayName(user),email}))
       :result.result==="accepted"?t(`${nm} had already asked you. You are now contacts.`,`${nm} sudah meminta lebih dulu. Kalian sekarang kontak.`)
       :result.result==="already"?t(`${nm} is already in your contacts or has a request waiting.`,`${nm} sudah ada di kontak atau permintaan sedang menunggu.`)
-      :t(`Request sent to ${nm}. They will see it on their Contacts page.`,`Permintaan terkirim ke ${nm}. Mereka akan melihatnya di halaman Kontak.`)}</div>`;
+      :t(`Request sent to ${nm}. They will see it on their Contacts page.`,`Permintaan terkirim ke ${nm}. Mereka akan melihatnya di halaman Kontak.`)+shareRow(email,D.inviteMessage({lang:uiLanguage,inviterName:displayName(user),email}))}</div>`;
     $("#contactEmail").value="";
   }catch(e){out.innerHTML=`<div class="notice warn">${esc(D.errorText(e))}</div>`}
   finally{btn.disabled=false}
@@ -301,6 +301,12 @@ window.sendConfirm=async()=>{
   try{await sendEmailVerification(user,{url:D.appLink()+"project-management.html#contacts"});toast(t(`Confirmation email sent to ${user.email}. Open its link, then come back here.`,`Email konfirmasi dikirim ke ${user.email}. Buka tautannya, lalu kembali ke sini.`))}
   catch(e){toast(e?.code==="auth/too-many-requests"?t("An email was sent a moment ago. Check your inbox, or try again in a few minutes.","Email baru saja dikirim. Periksa kotak masuk, atau coba lagi beberapa menit lagi."):D.errorText(e))}
 };
+// Ready-written invitation the inviter sends from their own WhatsApp or Gmail.
+window.__share=[];
+window.copyShare=async i=>{const s=window.__share[i]||"";try{await navigator.clipboard.writeText(s);toast(t("Message copied.","Pesan disalin."))}catch(e){prompt(t("Copy this message:","Salin pesan ini:"),s)}};
+const shareRow=(email,msg)=>{const l=D.shareLinks(email,msg),i=window.__share.push(msg.text)-1;
+  return `<div style="margin-top:8px;display:flex;gap:8px;flex-wrap:wrap;align-items:center"><span class="tiny muted" style="min-width:0;overflow-wrap:anywhere">${esc(email)}</span><a class="btn small" href="${esc(l.whatsapp)}" target="_blank" rel="noopener">${t("Send on WhatsApp","Kirim lewat WhatsApp")}</a><a class="btn small" href="${esc(l.gmail)}" target="_blank" rel="noopener">${t("Send with Gmail","Kirim lewat Gmail")}</a><button type="button" class="btn small" onclick="copyShare(${i})">${t("Copy message","Salin pesan")}</button></div>`};
+const inviteShareModal=(title,list,after)=>{openModal(title,`<p class="lead" style="margin:0 0 6px">${t("The invitations are saved in ALSO. They see them when they sign in with that email. To let them know now, send the message from your own WhatsApp or Gmail:","Undangan tersimpan di ALSO. Mereka melihatnya saat masuk dengan email itu. Agar mereka segera tahu, kirim pesan dari WhatsApp atau Gmail Anda:")}</p>${list.map(x=>shareRow(x.email,x.msg)).join("")}${after||""}`)};
 window.acceptContact=async id=>{try{await D.acceptContact(user,id);toast(t("Contact added.","Kontak ditambahkan."))}catch(e){toast(D.errorText(e))}};
 window.removeContact=async(id,kind)=>{
   const c=contacts.find(x=>x.id===id);if(!c)return;
@@ -355,6 +361,9 @@ window.createProject=async()=>{
   try{
     const r=await D.createProject(user,{name,description:description||t("New project.","Proyek baru."),template:choice?choice.value:"Custom Project",location:"Not specified",status:"New"},{contacts:picked,emails:pendingEmails});
     if(r.problems.length){alert(t("The project was created, but some people could not be added:\n\n","Proyek dibuat, tetapi beberapa orang tidak dapat ditambahkan:\n\n")+r.problems.join("\n"))}
+    const failed=new Set(r.problems.map(p=>p.split(":")[0])),sent=pendingEmails.filter(x=>!failed.has(x.email));
+    if(sent.length){inviteShareModal(t("Project created","Proyek dibuat"),sent.map(x=>({email:x.email,msg:D.inviteMessage({lang:uiLanguage,inviterName:displayName(user),email:x.email,projectName:name,role:roleLabel(x.role)})})),
+      `<div style="margin-top:14px"><button class="btn primary" onclick="openProject('${esc(r.id)}')">${t("Open the project","Buka proyek")}</button></div>`);return}
     closeModal();openProject(r.id);
   }catch(e){toast(D.errorText(e));btn.disabled=false;btn.textContent=t("Create project","Buat proyek")}
 };

@@ -175,6 +175,27 @@ export const declineInvite=inv=>deleteDoc(doc(db,"projects",inv.projectId,"invit
 // Link people can open to sign up or sign in.
 export const appLink=()=>location.origin+location.pathname.replace(/[^/]*$/,"");
 
+// ---------- sharing an invitation yourself (WhatsApp, Gmail) ----------
+// Invitations wait inside ALSO; these build a ready-written message the inviter sends from their own app.
+export function inviteMessage({lang="en",inviterName="",email="",projectName="",role=""}={}){
+  const link=appLink(),id=lang==="id",who=inviterName||(id?"Saya":"I");
+  const subject=projectName
+    ?(id?`Undangan proyek "${projectName}" di ALSO Project Assistant`:`Invitation to "${projectName}" on ALSO Project Assistant`)
+    :(id?"Ayo terhubung di ALSO Project Assistant":"Let's connect on ALSO Project Assistant");
+  const what=projectName
+    ?(id?`${who} mengundang Anda ke proyek "${projectName}"${role?` sebagai ${role}`:""} di ALSO Project Assistant.`:`${who==="I"?"I've":who+" has"} invited you to the project "${projectName}"${role?` as ${role}`:""} on ALSO Project Assistant.`)
+    :(id?`${who} ingin terhubung dengan Anda di ALSO Project Assistant.`:`${who==="I"?"I'd":who+" would"} like to connect with you on ALSO Project Assistant.`);
+  const how=id?`Masuk atau buat akun dengan email ${email} di sini, undangannya sudah menunggu: ${link}`
+    :`Sign in or create an account with ${email} here, and the invitation will be waiting: ${link}`;
+  return {subject,text:`${id?"Halo":"Hi"}! ${what}\n\n${how}`};
+}
+export function shareLinks(email,{subject,text}){
+  return {
+    whatsapp:"https://wa.me/?text="+encodeURIComponent(text),
+    gmail:"https://mail.google.com/mail/?view=cm&fs=1&to="+encodeURIComponent(email)+"&su="+encodeURIComponent(subject)+"&body="+encodeURIComponent(text)
+  };
+}
+
 // ---------- project chat ----------
 // Channels are fixed for now; each channel is its own message list, newest last.
 export const CHAT_CHANNELS=["general","announcements","updates","questions","ideas"];
