@@ -53,7 +53,13 @@ export async function requireUser(){
   if(!isAcceptedUser(u)){location.replace("index.html");return null;}
   return u;
 }
-export async function signOutToLogin(){await signOut(auth);location.replace("index.html");}
+// Other modules add clean-up steps here (also-data.js deletes this device's copy of the database).
+export const signOutHooks=[];
+export async function signOutToLogin(){
+  await signOut(auth);
+  for(const f of signOutHooks){try{await f()}catch(e){}}
+  location.replace("index.html");
+}
 
 export function showSignedInUser(u,{nameEl,avatarEl,afterEl,label="Sign out"}){
   const name=displayName(u);
