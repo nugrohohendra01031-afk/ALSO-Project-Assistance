@@ -75,6 +75,9 @@ const erinReq={users:['alice','erin'],requestedBy:'alice',requestedTo:'erin',sta
 await t('erin cannot make a request from alice without an invitation', no(setDoc(doc(E,'contacts/alice_erin'),erinReq)));
 await t('bob cannot write an invitation in alice\'s name', no(setDoc(doc(B,'appInvites/erin@x.com'),{email:'erin@x.com',invitedBy:'alice'})));
 await t('alice invites erin by email', ok(setDoc(doc(A,'appInvites/erin@x.com'),{email:'erin@x.com',invitedBy:'alice',inviterName:'Alice'})));
+await t('an account whose email is not confirmed yet can invite by email', ok(setDoc(doc(Cu,'appInvites/frank@x.com'),{email:'frank@x.com',invitedBy:'carol2',inviterName:'Carol',inviterEmail:'carol@x.com'})));
+await t('an invitation cannot carry extra fields', no(setDoc(doc(A,'appInvites/gina@x.com'),{email:'gina@x.com',invitedBy:'alice',role:'owner'})));
+await t('an unconfirmed account cannot read an invitation for its email', no(getDoc(doc(env.authenticatedContext('frank0',tok('frank@x.com',false)).firestore(),'appInvites/frank@x.com'))));
 await t('erin reads her invitation', ok(getDoc(doc(E,'appInvites/erin@x.com'))));
 await t('bob cannot read erin\'s invitation', no(getDoc(doc(B,'appInvites/erin@x.com'))));
 await t('erin cannot fake a request from bob', no(setDoc(doc(E,'contacts/bob_erin'),{users:['bob','erin'],requestedBy:'bob',requestedTo:'erin',status:'pending',info:{}})));
