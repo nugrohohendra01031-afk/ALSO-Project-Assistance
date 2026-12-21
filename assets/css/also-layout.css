@@ -20,8 +20,31 @@
   .chatlayout .channels{top:var(--also-top-h)!important}
 }
 
-/* Jumping to a section (or a field getting focus) keeps it clear of the bar. */
-html{scroll-padding-top:calc(var(--also-top-h) + 10px)}
+/* Jumping to a section (or a field getting focus) keeps it clear of the bar (and of the project header). */
+html{scroll-padding-top:calc(var(--also-head-h,var(--also-top-h)) + 10px)}
+
+/* Project pages work like the Chat tab: the window itself never scrolls. The top bar, the page
+   title and the tab row stay put as the project header, and only the area under the tabs scrolls.
+   (A scrolling window makes phone and tablet browsers slide their address bar in and out, which
+   shifts the whole page; an inner scrolling area does not.) */
+.app{height:100vh;height:100dvh;overflow:hidden}
+.app>.main{display:flex;flex-direction:column;height:100%;min-height:0;min-width:0}
+.app>.main>.top{flex:0 0 auto}
+.app>.main>.wrap{flex:1 1 auto;min-height:0;width:100%;overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain;
+  -webkit-overflow-scrolling:touch;scrollbar-width:thin;scrollbar-color:#253442 transparent;
+  scroll-padding-top:calc(var(--ws-sticky-h,0px) + 10px)}
+/* Title + tabs: stuck to the top of that scrolling area. The scrolling area has no top padding (a
+   sticky item can't rise into it); the header carries that space itself. Side margins match .wrap's
+   padding so the header covers it edge to edge. */
+.app>.main>.wrap{padding-top:0}
+.ws-sticky{position:sticky;top:0;z-index:6;background:var(--bg,#071018);display:flow-root;
+  margin:0 -28px;padding:24px 28px 0}
+.ws-sticky>.tabs{margin-bottom:0}
+.ws-sticky+#view{padding-top:20px}
+@media(max-width:950px){.ws-sticky{margin:0 -20px;padding:20px 20px 0}}
+@media(max-width:680px){.ws-sticky{margin:0 -13px;padding:17px 13px 0}.ws-sticky+#view{padding-top:14px}
+  .ws-sticky .head{margin-bottom:10px}
+  .chatlayout .channels{position:static!important}}
 
 /* Notifications: a bell in the top bar, just before the account icon. It opens a panel under it. */
 .notif-wrap{position:relative;display:inline-flex;flex:0 0 auto}
