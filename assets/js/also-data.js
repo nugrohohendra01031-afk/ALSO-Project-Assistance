@@ -5,10 +5,11 @@
 //   contacts/{uidA_uidB}                  contact link, "pending" until the other person accepts
 //   projects/{id}                         project; roles {uid: owner|admin|member|viewer}
 //   projects/{id}/invites/{email}         email invitation for someone who is not a contact yet
+//   projects/{id}/channels/{ch}/messages/{msgId}   project chat message {text, uid, name, createdAt}
 import { app, displayName, useEmulator, freshIdToken } from "./also-firebase.js";
 import { getFirestore, connectFirestoreEmulator, doc, collection, collectionGroup, query, where,
   getDoc, setDoc, updateDoc, deleteDoc, onSnapshot, writeBatch, arrayUnion, arrayRemove, deleteField,
-  serverTimestamp } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-firestore.js";
+  serverTimestamp, addDoc, orderBy, limit } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-firestore.js";
 
 export const db=getFirestore(app);
 if(useEmulator)connectFirestoreEmulator(db,"127.0.0.1",8085);
@@ -173,3 +174,25 @@ export const declineInvite=inv=>deleteDoc(doc(db,"projects",inv.projectId,"invit
 
 // Link people can open to sign up or sign in.
 export const appLink=()=>location.origin+location.pathname.replace(/[^/]*$/,"");
+
+// ---------- project chat ----------
+// Channels are fixed for now; each channel is its own message list, newest last.
+export const CHAT_CHANNELS=["general","announcements","updates","questions","ideas"];
+export const CHAT_MAX_LENGTH=4000;
+export const canPostInChat=role=>role==="owner"||role==="admin"||role==="member";
+// Live list of the newest `count` messages of one channel. cb(messages, maybeMore).
+export function watchChannel(pid,ch,count,cb,onError){
+  const q=query(collection(db,"projects",pid,"channels",ch,"messages"),orderBy("createdAt","desc"),limit(count));
+  return onSnapshot(q,snap=>{
+    const list=snap.docs.map(d=>{const x=d.data({serverTimestamps:"estimate"});
+      return {id:d.id,text:String(x.text||""),uid:x.uid||"",name:x.name||"",at:x.createdAt?.toMillis?x.createdAt.toMillis():Date.now(),pending:d.metadata.hasPendingWrites}}).reverse();
+    cb(list,snap.size>=count);
+  },onError);
+}
+export function sendChatMessage(pid,ch,u,name,text){
+  text=String(text||"").trim();
+  if(!text)return Promise.reject(new Error("Write a message first."));
+  if(text.length>CHAT_MAX_LENGTH)return Promise.reject(new Error(`A message can have at most ${CHAT_MAX_LENGTH} characters.`));
+  return addDoc(collection(db,"projects",pid,"channels",ch,"messages"),{text,uid:u.uid,name:String(name||"").slice(0,120),createdAt:serverTimestamp()});
+}
+export const deleteChatMessage=(pid,ch,id)=>deleteDoc(doc(db,"projects",pid,"channels",ch,"messages",id));
