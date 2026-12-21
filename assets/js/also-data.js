@@ -5,7 +5,7 @@
 //   contacts/{uidA_uidB}                  contact link, "pending" until the other person accepts
 //   projects/{id}                         project; roles {uid: owner|admin|member|viewer}
 //   projects/{id}/invites/{email}         email invitation for someone who is not a contact yet
-import { app, displayName, useEmulator, sendProjectInvitation, freshIdToken } from "./also-firebase.js";
+import { app, displayName, useEmulator, freshIdToken } from "./also-firebase.js";
 import { getFirestore, connectFirestoreEmulator, doc, collection, collectionGroup, query, where,
   getDoc, setDoc, updateDoc, deleteDoc, onSnapshot, writeBatch, arrayUnion, arrayRemove, deleteField,
   serverTimestamp } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-firestore.js";
@@ -62,10 +62,11 @@ export async function sendContactInvitation(u,email){
   // Someone who already has an ALSO account gets the request straight in the app; no email needed.
   const account=await findAccount(email);
   if(account&&account.uid!==u.uid){const r=await requestContact(u,account);return {mode:"request",result:r,name:account.name||email};}
-  // Otherwise send an invitation email; the request appears once they sign up with this address.
-  const result=await sendProjectInvitation({type:"contact",email});
-  if(!result.data?.ok||result.data.emailStatus!=="sent")throw new Error("The invitation email was not confirmed as sent.");
-  return {mode:"email",...result.data};
+  // No account yet: keep an invitation in the database. When they sign up with this address,
+  // the app creates your contact request for them automatically. (No email is sent: share the link.)
+  await freshIdToken(u);
+  await setDoc(doc(db,"appInvites",email),{email,invitedBy:u.uid,inviterName:displayName(u),inviterEmail:normEmail(u.email),createdAt:serverTimestamp()});
+  return {mode:"invite",name:email};
 }
 export async function findAccount(email){
   const s=await getDoc(doc(db,"userEmails",normEmail(email)));
@@ -147,9 +148,10 @@ export async function inviteByEmail(u,project,email,role="member"){
   email=normEmail(email);
   if(!isEmail(email))throw new Error("That email address doesn't look right.");
   if(email===normEmail(u.email))throw new Error("That's your own email.");
-  const result=await sendProjectInvitation({projectId:project.id,email,role});
-  if(!result.data?.ok||result.data.emailStatus!=="sent")throw new Error("The invitation email was not confirmed as sent.");
-  return result.data;
+  // Saved in the database: the person sees it in the app when they sign in with this address.
+  await setDoc(doc(db,"projects",project.id,"invites",email),{email,role,projectId:project.id,projectName:project.name||"",
+    invitedBy:u.uid,invitedByName:displayName(u),createdAt:serverTimestamp()});
+  return {ok:true};
 }
 export function watchProjectInvites(pid,cb,onError){
   return onSnapshot(collection(db,"projects",pid,"invites"),s=>cb(s.docs.map(d=>d.data())),onError);

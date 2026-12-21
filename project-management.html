@@ -274,7 +274,7 @@ window.addContact=async()=>{
     const result=await D.sendContactInvitation(user,email);
     const nm=esc(result.name||email);
     out.innerHTML=`<div class="notice">${result.mode!=="request"
-      ?t("No ALSO account uses this email yet, so we sent them an invitation email. The contact request appears for them after they sign up with this address and confirm it.","Belum ada akun ALSO dengan email ini, jadi kami mengirim email undangan. Permintaan kontak akan muncul setelah mereka mendaftar dengan alamat ini dan memverifikasinya.")
+      ?t("No ALSO account uses this email yet. Send them this link to sign up with this address; your contact request will be waiting for them.","Belum ada akun ALSO dengan email ini. Kirim tautan ini agar mereka mendaftar dengan alamat ini; permintaan kontak Anda akan menunggu mereka.")+`<div style="margin-top:6px"><code>${esc(D.appLink())}</code> <button type="button" class="btn small" onclick="copyText('${esc(D.appLink())}')">${t("Copy link","Salin tautan")}</button></div>`
       :result.result==="accepted"?t(`${nm} had already asked you. You are now contacts.`,`${nm} sudah meminta lebih dulu. Kalian sekarang kontak.`)
       :result.result==="already"?t(`${nm} is already in your contacts or has a request waiting.`,`${nm} sudah ada di kontak atau permintaan sedang menunggu.`)
       :t(`Request sent to ${nm}. They will see it on their Contacts page.`,`Permintaan terkirim ke ${nm}. Mereka akan melihatnya di halaman Kontak.`)}</div>`;

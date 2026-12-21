@@ -29,18 +29,3 @@ The Resend API key is server-side only and must never be placed in browser code 
 ## Verification
 
 Test one existing verified ALSO account and one email address with no ALSO account. Check inbox and spam, verify the sender and Indonesian email copy, and confirm that both recipients can accept or decline the invitation in ALSO.
-
-## Contact invitations
-
-- Contacts page, email that already has an ALSO account: the contact request is created inside the app. No email is sent.
-- Email with no ALSO account: the app calls the same Edge Function with `{"type":"contact","email":...}`. The function writes `appInvites/{email}` with the inviter's token (Firestore rules check `invitedBy`), then sends the contact email. When that person signs up with the address and confirms it, the app creates the pending contact request from the inviter.
-
-## Updating the Edge Function after a change
-
-The Edge Function is not published by GitHub Actions. After `supabase/functions/send-project-invitation/index.ts` changes:
-
-1. Supabase Dashboard → project `ALSO-Engineering-Development` → **Edge Functions** → **send-project-invitation**.
-2. Open the **Code** tab, select all the code, delete it, and paste the whole file from GitHub (`supabase/functions/send-project-invitation/index.ts`, **Raw** view).
-3. Press **Deploy**.
-
-(With the Supabase CLI: `supabase functions deploy send-project-invitation --no-verify-jwt`.)
