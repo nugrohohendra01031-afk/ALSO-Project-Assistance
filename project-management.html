@@ -185,6 +185,10 @@
 <div id="contactsView" hidden></div>
 </div></main></div>
 <div class="toast" id="toast"></div><div class="modal" id="modal"><div class="modalbox"><div class="sectiontop"><h2 id="modalTitle">Create project</h2><button class="btn" onclick="closeModal()">✕</button></div><div id="modalContent"></div></div></div>
+<script>
+// If the app code fails to start (for example an old copy kept by the browser), say so instead of loading forever.
+setTimeout(function(){var g=document.getElementById('projectGrid');if(g&&/Loading your projects|Memuat proyek/.test(g.textContent))g.innerHTML='<div class="notice warn">This page did not finish loading. Press Reload. If it still does not load, close the tab and open the site again.<div style="margin-top:8px"><button class="btn primary small" onclick="location.reload()">Reload</button></div></div>'},15000);
+</script>
 <script type="module">
 // ALSO Project Assistant: project portfolio and contacts (shared database: assets/js/also-data.js).
 import { requireUser, showSignedInUser, displayName } from "./assets/js/also-firebase.js";
