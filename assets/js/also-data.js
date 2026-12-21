@@ -173,11 +173,30 @@ export const setMemberRole=(pid,uid,role)=>updateDoc(doc(db,"projects",pid),{[`r
 export const removeMember=(pid,uid)=>updateDoc(doc(db,"projects",pid),{
   [`roles.${uid}`]:deleteField(),memberUids:arrayRemove(uid),[`memberInfo.${uid}`]:deleteField(),updatedAt:serverTimestamp()});
  // Voluntary exit starts with a request; membership remains manager-controlled.
-export async function requestProjectExit(pid,u,reason=''){
-  const name=displayName(u)||u.email||'Member';
-  return addDoc(collection(db,'projects',pid,'exitRequests'),{requesterUid:u.uid,requesterName:name,requesterEmail:normEmail(u.email),status:'pending',reason:String(reason||'').trim().slice(0,1000),createdAt:serverTimestamp(),updatedAt:serverTimestamp()});
+export async function requestProjectExit(pid,u,{receiverUid,reason='',handoverSummary='',handoverLinks=''}={}){
+  if(!receiverUid||receiverUid===u.uid)throw new Error('Choose another current project member to receive the handover.');
+  return addDoc(collection(db,'projects',pid,'exitRequests'),{
+    requesterUid:u.uid,requesterName:displayName(u)||u.email||'Member',requesterEmail:normEmail(u.email),receiverUid,
+    reason:String(reason||'').trim().slice(0,1000),handoverSummary:String(handoverSummary||'').trim().slice(0,1000),
+    handoverLinks:String(handoverLinks||'').trim().slice(0,2000),status:'pending',createdAt:serverTimestamp(),updatedAt:serverTimestamp()
+  });
 }
-export const leaveProject=(pid,u)=>requestProjectExit(pid,u);
+export function watchProjectExitRequests(pid,u,role,cb,onError){
+  const base=collection(db,'projects',pid,'exitRequests');
+  if(canManage(role))return onSnapshot(base,s=>cb(s.docs.map(d=>({id:d.id,...d.data()}))),onError);
+  const rows={requester:[],receiver:[]},emit=()=>cb([...new Map([...rows.requester,...rows.receiver].map(x=>[x.id,x])).values()]);
+  const a=onSnapshot(query(base,where('requesterUid','==',u.uid)),s=>{rows.requester=s.docs.map(d=>({id:d.id,...d.data()}));emit();},onError);
+  const b=onSnapshot(query(base,where('receiverUid','==',u.uid)),s=>{rows.receiver=s.docs.map(d=>({id:d.id,...d.data()}));emit();},onError);
+  return ()=>{a();b();};
+}
+export const acknowledgeProjectHandover=(pid,id)=>updateDoc(doc(db,'projects',pid,'exitRequests',id),{receiverAcknowledged:true,receiverAcknowledgedAt:serverTimestamp(),updatedAt:serverTimestamp()});
+export async function reviewProjectExit(pid,request,decision,note=''){
+  if(!['approved','rejected'].includes(decision))throw new Error('Invalid exit request decision.');
+  const batch=writeBatch(db),projectRef=doc(db,'projects',pid),requestRef=doc(db,'projects',pid,'exitRequests',request.id);
+  if(decision==='approved')batch.update(projectRef,{[`roles.${request.requesterUid}`]:deleteField(),memberUids:arrayRemove(request.requesterUid),[`memberInfo.${request.requesterUid}`]:deleteField(),updatedAt:serverTimestamp()});
+  batch.update(requestRef,{status:decision,reviewNote:String(note||'').trim().slice(0,1000),reviewedBy:(await getDoc(projectRef)).data()?.ownerUid||'',reviewedAt:serverTimestamp(),updatedAt:serverTimestamp()});
+  return batch.commit();
+}
 
 // ---------- email invitations ----------
 export async function inviteByEmail(u,project,email,role="member"){
