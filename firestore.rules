@@ -204,7 +204,7 @@ service cloud.firestore {
         && request.resource.data.text is string
         && request.resource.data.text.size() >= 1
         && request.resource.data.text.size() <= 4000
-        && request.resource.data.text.matches('(?s).*\\\\S.*')
+        && request.resource.data.text.matches('(?s).*\\S.*')
         && request.resource.data.name is string
         && request.resource.data.name.size() <= 120
         && request.resource.data.createdAt == request.time
