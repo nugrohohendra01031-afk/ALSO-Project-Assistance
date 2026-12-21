@@ -53,6 +53,18 @@ service cloud.firestore {
       allow read, delete: if verified() && email == myEmail();
     }
 
+    // ---------- online status ----------
+    // Any signed-in account may look up one person's status; nobody can list everyone.
+    match /presence/{uid} {
+      allow get: if signedIn();
+      allow list: if false;
+      allow create, update: if signedIn() && uid == me()
+        && request.resource.data.keys().hasOnly(['online', 'lastSeen'])
+        && request.resource.data.online is bool
+        && request.resource.data.lastSeen == request.time;
+      allow delete: if signedIn() && uid == me();
+    }
+
     // ---------- contacts ----------
     match /contacts/{pid} {
       allow read: if signedIn() && me() in resource.data.users;
