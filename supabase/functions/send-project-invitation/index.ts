@@ -6,11 +6,12 @@ const RESEND_API_KEY = Deno.env.get("RESEND_API_KEY") || "";
 const MAIL_FROM = Deno.env.get("ALSO_MAIL_FROM") || "ALSO Engineering Platform <invitations@alsoengineering.com>";
 const APP_BASE_URL = Deno.env.get("ALSO_APP_BASE_URL") || "https://also-project-assistance.web.app";
 const JWKS = createRemoteJWKSet(new URL("https://www.googleapis.com/service_accounts/v1/jwk/securetoken@system.gserviceaccount.com"));
+// The handler verifies Firebase ID tokens itself and enforces an explicit
+// origin allow-list below. It does not use cookies or credentialed requests.
 const cors = {
-  "Access-Control-Allow-Origin": "https://also-project-assistance.web.app",
+  "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Headers": "authorization, apikey, content-type, x-client-info",
   "Access-Control-Allow-Methods": "POST, OPTIONS",
-  "Vary": "Origin",
 };
 
 const json = (data: unknown, status = 200) =>
