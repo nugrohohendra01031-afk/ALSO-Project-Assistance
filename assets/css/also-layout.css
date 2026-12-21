@@ -20,5 +20,58 @@
   .chatlayout .channels{top:var(--also-top-h)!important}
 }
 
-/* Jumping to a section (or a field getting focus) keeps it clear of the bar. */
-html{scroll-padding-top:calc(var(--also-top-h) + 10px)}
+/* Jumping to a section (or a field getting focus) keeps it clear of the bar (and of the project header). */
+html{scroll-padding-top:calc(var(--also-head-h,var(--also-top-h)) + 10px)}
+
+/* Project pages work like the Chat tab: the window itself never scrolls. The top bar, the page
+   title and the tab row stay put as the project header, and only the area under the tabs scrolls.
+   (A scrolling window makes phone and tablet browsers slide their address bar in and out, which
+   shifts the whole page; an inner scrolling area does not.) */
+.app{height:100vh;height:100dvh;overflow:hidden}
+.app>.main{display:flex;flex-direction:column;height:100%;min-height:0;min-width:0}
+.app>.main>.top{flex:0 0 auto}
+.app>.main>.wrap{flex:1 1 auto;min-height:0;width:100%;overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain;
+  -webkit-overflow-scrolling:touch;scrollbar-width:thin;scrollbar-color:#253442 transparent;
+  scroll-padding-top:calc(var(--ws-sticky-h,0px) + 10px)}
+/* Title + tabs: stuck to the top of that scrolling area. The scrolling area has no top padding (a
+   sticky item can't rise into it); the header carries that space itself. Side margins match .wrap's
+   padding so the header covers it edge to edge. */
+.app>.main>.wrap{padding-top:0}
+.ws-sticky{position:sticky;top:0;z-index:6;background:var(--bg,#071018);display:flow-root;
+  margin:0 -28px;padding:24px 28px 0}
+.ws-sticky>.tabs{margin-bottom:0}
+.ws-sticky+#view{padding-top:20px}
+@media(max-width:950px){.ws-sticky{margin:0 -20px;padding:20px 20px 0}}
+@media(max-width:680px){.ws-sticky{margin:0 -13px;padding:17px 13px 0}.ws-sticky+#view{padding-top:14px}
+  .ws-sticky .head{margin-bottom:10px}
+  .chatlayout .channels{position:static!important}}
+
+/* Notifications: a bell in the top bar, just before the account icon. It opens a panel under it. */
+.notif-wrap{position:relative;display:inline-flex;flex:0 0 auto}
+.notif-bell{position:relative;display:inline-flex;align-items:center;justify-content:center;width:42px;height:42px;min-height:42px;padding:0!important}
+.notif-bell svg{width:20px;height:20px;display:block}
+.notif-bell.active,.notif-bell:hover{border-color:var(--c);color:var(--c)}
+.notif-badge{position:absolute;top:-7px;right:-7px;display:inline-flex;align-items:center;justify-content:center;min-width:19px;height:19px;padding:0 5px;border-radius:10px;background:#e5484d;color:#fff;font-size:10px;font-weight:800;line-height:1;border:2px solid var(--bg)}
+.notif-panel{position:absolute;top:calc(100% + 10px);right:0;width:min(440px,calc(100vw - 24px));max-height:calc(100vh - var(--also-top-h,66px) - 24px);max-height:calc(100dvh - var(--also-top-h,66px) - 24px);overflow-y:auto;overscroll-behavior:contain;z-index:20;background:#0b1721;border:1px solid #2a3c4b;border-radius:12px;box-shadow:0 18px 40px #000b;text-align:left}
+.notif-panel>.card{border:0;background:transparent;margin:0;padding:14px}
+.notif-panel .sectiontop{gap:10px;align-items:flex-start}
+.notif-panel .sectiontop h2{font-size:16px;margin:0 0 3px}
+.notif-panel .sectiontop .btn{flex:0 0 auto;white-space:nowrap;font-size:12px;padding:7px 10px}
+.notif-panel article.card{padding:11px 12px}
+@media(max-width:680px){
+  .notif-bell{width:40px;height:40px;min-height:40px}
+  .notif-panel{position:fixed;top:calc(var(--also-top-h,56px) + 6px);left:8px;right:8px;width:auto;max-height:calc(100dvh - var(--also-top-h,56px) - 16px)}
+}
+/* Bell panel rows on the projects page */
+.notif-panel>.notif-head{padding:14px 14px 4px}
+.notif-panel .notif-head h2{font-size:16px;margin:0}
+.notif-empty{color:var(--m,#9aa8b5);font-size:12px;line-height:1.5;margin:6px 14px 4px}
+.notif-row{display:flex;align-items:center;gap:11px;margin:8px 14px;padding:10px 12px;border:1px solid var(--line,#253442);border-radius:9px;background:#0a141d}
+.notif-row:last-child{margin-bottom:14px}
+.notif-count{flex:0 0 auto;display:inline-flex;align-items:center;justify-content:center;min-width:24px;height:24px;padding:0 7px;border-radius:12px;background:#e5484d;color:#fff;font-size:11px;font-weight:800}
+.notif-count.zero{background:#1b2a35;color:var(--m,#9aa8b5)}
+.notif-text{flex:1;min-width:0}.notif-text b{display:block;font-size:13px}.notif-text small{display:block;color:var(--m,#9aa8b5);font-size:11px;margin-top:2px;line-height:1.4}
+
+/* Top bar: the account name shortens with "…" instead of running under the buttons next to it. */
+.topright{min-width:0}
+.topright .tiny,#workspaceUser{display:inline-block;vertical-align:middle;min-width:0;max-width:clamp(90px,22vw,260px);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}

@@ -170,6 +170,7 @@ var u=new URL(location.href);u.searchParams.set("v",j.build);location.replace(u.
 <style>
 .portfolio-shell{min-height:100vh;display:grid;grid-template-columns:238px minmax(0,1fr)}.portfolio-side{background:#09141e;border-right:1px solid var(--line);padding:20px 14px;display:flex;flex-direction:column}.portfolio-main{min-width:0}.portfolio-top{height:66px;border-bottom:1px solid var(--line);display:flex;align-items:center;justify-content:space-between;padding:0 26px}.portfolio-wrap{padding:26px 28px;max-width:1450px;margin:auto}.portfolio-hero{padding:25px;border:1px solid var(--line);border-radius:13px;background:linear-gradient(120deg,#0b1925,#0b1721 65%,#0b2230);margin-bottom:22px}.portfolio-hero h1{font-size:26px;margin:8px 0}.portfolio-hero p{color:var(--m);line-height:1.6;max-width:680px}.portfolio-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}.project-card{background:var(--s);border:1px solid var(--line);border-radius:11px;padding:17px;min-width:0}.project-card h3{margin:12px 0 5px;font-size:17px}.project-card p{color:var(--m);font-size:12px;line-height:1.55;min-height:36px}.project-card .project-meta{display:flex;gap:9px;flex-wrap:wrap;color:var(--m);font-size:10px;margin:12px 0}.project-card .btn{width:100%}.template-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px;margin:10px 0}.template-option{display:block;border:1px solid var(--line);border-radius:9px;padding:12px;background:var(--s);cursor:pointer}.template-option:has(input:checked){border-color:var(--c);background:#0d2634}.template-option input{accent-color:var(--c);margin-right:7px}.template-option small{display:block;color:var(--m);font-size:10px;line-height:1.5;margin:6px 0 0 22px}.project-priority{display:flex;gap:8px;min-height:28px;margin:9px 0 12px}.project-unread{display:inline-flex;align-items:center;gap:6px;padding:5px 8px;border:1px solid #71383f;border-radius:7px;background:#321d24;color:#ffd5d6;font-size:10px}.mention-bubble{border-color:#5a477c;background:#261f37;color:#e2d5ff}.eyebrow{font-size:10px;color:var(--c);letter-spacing:1.4px;font-weight:800}.portfolio-side .navlabel{margin-top:28px}.portfolio-side .sidefoot{margin-top:auto;border-top:1px solid var(--line);padding:14px 8px 0;color:var(--m);font-size:11px;line-height:1.6}
 @media(max-width:680px){.portfolio-shell{display:block}.portfolio-side{display:none}.portfolio-top{height:56px;padding:0 14px}.portfolio-wrap{padding:17px 13px}.portfolio-hero{padding:18px}.portfolio-hero h1{font-size:22px}.portfolio-grid,.template-grid{grid-template-columns:1fr}.project-card p{min-height:0}}
+</style>
 <style>
 /* CONTACTS, INVITATIONS AND MEMBERS */
 [hidden]{display:none!important}
@@ -225,7 +226,7 @@ var u=new URL(location.href);u.searchParams.set("v",j.build);location.replace(u.
 <link rel="stylesheet" href="assets/css/also-mobile.css"><link rel="stylesheet" href="assets/css/also-layout.css"><script src="assets/js/also-mobile.js" defer></script></head><body>
 <div class="portfolio-shell">
 <aside class="portfolio-side"><div class="brand"><div class="word">ALSO</div><div class="brand-divider"></div><div class="brand-name">Project<br>Assistant</div></div><div class="navlabel" id="navLabel">PORTFOLIO</div><nav class="nav"><button type="button" data-view="projects" class="active"><span class="ico">▦</span><span class="lbl">All Projects</span><span class="count pill red" id="navInviteCount" hidden></span></button><button type="button" data-view="contacts"><span class="ico">◍</span><span class="lbl">Contacts</span><span class="count pill" id="navContactCount" hidden></span></button><button type="button" id="navCreate" onclick="openCreateProject()"><span class="ico">＋</span><span class="lbl">Create Project</span></button></nav><div class="sidefoot">ALSO Project Assistant<br><span style="color:#28c993">● Preview environment</span><br><span style="color:#6f8796">Version __ALSO_BUILD__</span></div></aside>
-<main class="portfolio-main"><header class="portfolio-top"><div class="crumb">ALSO Project Assistant <span style="color:var(--c)" id="crumbView"> / Projects</span></div><div class="topright"><span class="avatar">PA</span><span class="tiny">Signed in</span></div></header>
+<main class="portfolio-main"><header class="portfolio-top"><div class="crumb">ALSO Project Assistant <span style="color:var(--c)" id="crumbView"> / Projects</span></div><div class="topright"><div class="notif-wrap"><button class="btn notif-bell" id="topBell" type="button" onclick="toggleTopBell()" aria-label="Notifications" aria-haspopup="true" aria-expanded="false" aria-controls="topBellPanel" title="Notifications"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 10a6 6 0 0 1 12 0c0 4 1.5 6 2.5 7h-17C4.5 16 6 14 6 10z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="M10 20a2 2 0 0 0 4 0" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg><span class="notif-badge" id="topBadge" hidden></span></button><div class="notif-panel" id="topBellPanel" role="dialog" aria-label="Notifications" hidden></div></div><span class="avatar">PA</span><span class="tiny">Signed in</span></div></header>
 <div class="portfolio-wrap">
 <div class="tabs view-tabs" id="viewTabs"><button type="button" data-view="projects" class="active"><span class="lbl">Projects</span> <span class="pill red" id="tabInviteCount" hidden></span></button><button type="button" data-view="contacts"><span class="lbl">Contacts</span> <span class="pill" id="tabContactCount" hidden></span></button></div>
 <div id="projectsView">
@@ -289,12 +290,26 @@ function render(){renderCounts();if(view==="projects")renderProjects();else rend
 function renderCounts(){
   const inv=myInvites.length,req=contacts.filter(c=>c.incoming).length;
   for(const [id,n] of [["navInviteCount",inv],["tabInviteCount",inv],["navContactCount",req],["tabContactCount",req]]){const el=document.getElementById(id);el.hidden=!n;el.textContent=n}
-  // Red badge by your name: invitations and contact requests waiting for you.
-  const top=$(".topright");let b=document.getElementById("topBadge");
-  if(top&&!b){b=document.createElement("button");b.type="button";b.id="topBadge";b.className="top-badge";b.onclick=()=>setView(myInvites.length?"projects":"contacts");top.querySelector(".tiny")?.after(b)}
-  if(b){b.hidden=!(inv+req);b.textContent=inv+req;b.title=t(`${inv} project invitation(s), ${req} contact request(s)`,`${inv} undangan proyek, ${req} permintaan kontak`)}
+  // Bell before the account icon: red count of invitations and contact requests waiting for you (hidden at 0).
+  const b=document.getElementById("topBadge"),bell=document.getElementById("topBell");
+  if(b){b.hidden=!(inv+req);b.textContent=inv+req>99?"99+":String(inv+req)}
+  if(bell){const label=t("Notifications","Notifikasi")+(inv+req?` (${inv+req})`:"");bell.title=label;bell.setAttribute("aria-label",label)}
+  paintTopBell();
 }
 
+// Bell panel: what is waiting for you, each with a way to open it.
+function paintTopBell(){const p=document.getElementById("topBellPanel");if(!p||p.hidden)return;
+  const inv=myInvites.length,req=contacts.filter(c=>c.incoming).length;
+  const row=(n,label,help,act)=>`<div class="notif-row"><span class="notif-count${n?"":" zero"}">${n}</span><div class="notif-text"><b>${label}</b><small>${help}</small></div><button type="button" class="btn small" onclick="${act}">${t("Open","Buka")}</button></div>`;
+  p.innerHTML=`<div class="notif-head"><h2>${t("Notifications","Notifikasi")}</h2></div>`+
+    (inv+req?"":`<p class="notif-empty">${t("Nothing new. Project invitations and contact requests show here.","Tidak ada yang baru. Undangan proyek dan permintaan kontak muncul di sini.")}</p>`)+
+    row(inv,t("Project invitations","Undangan proyek"),t("Projects someone invited you to join","Proyek yang mengundang Anda bergabung"),"openTopBellItem('invites')")+
+    row(req,t("Contact requests","Permintaan kontak"),t("People who want to add you as a contact","Orang yang ingin menambahkan Anda sebagai kontak"),"openTopBellItem('contacts')")}
+function showTopBell(open){const p=document.getElementById("topBellPanel"),bell=document.getElementById("topBell");if(!p)return;p.hidden=!open;if(bell){bell.setAttribute("aria-expanded",open?"true":"false");bell.classList.toggle("active",!!open)}if(open)paintTopBell()}
+window.toggleTopBell=()=>{const p=document.getElementById("topBellPanel");showTopBell(!!(p&&p.hidden))};
+window.openTopBellItem=what=>{showTopBell(false);if(what==="contacts"){setView("contacts");return}setView("projects");const box=document.querySelector(".portfolio-invitations");if(box)box.scrollIntoView({behavior:"smooth",block:"start"})};
+document.addEventListener("click",e=>{const p=document.getElementById("topBellPanel");if(!p||p.hidden)return;if(e.composedPath().some(n=>n.classList&&n.classList.contains("notif-wrap")))return;showTopBell(false)});
+document.addEventListener("keydown",e=>{if(e.key==="Escape"){const p=document.getElementById("topBellPanel");if(p&&!p.hidden){showTopBell(false);document.getElementById("topBell")?.focus()}}});
 function savePortfolioPrefs(next){
   portfolioPrefs=next;
   return D.savePortfolioPreferences(user,next).then(()=>{portfolioPrefsReady=true;renderProjects()})
