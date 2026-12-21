@@ -500,6 +500,10 @@ window.startWorkspace=function(project){
 // Called when the project changes in the database (someone renamed it, added a member, ...).
 window.updateWorkspaceProject=function(project){if(!activeProject)return;var a=activeProject.activity;Object.keys(project).forEach(function(k){activeProject[k]=project[k]});activeProject.activity=a;render()};
 </script>
+<script>
+// If the app code fails to start (for example an old copy kept by the browser), say so instead of loading forever.
+setTimeout(function(){if(window.activeProject)return;var v=document.getElementById('view');if(v)v.innerHTML='<div class="card"><p class="muted">This page did not finish loading. Press Reload. If it still does not load, close the tab and open the site again.</p><button class="btn primary" onclick="location.reload()">Reload</button></div>'},15000);
+</script>
 <script type="module">
 // Pages behind the login: send signed-out visitors to the login page, show who is signed in.
 // The project, its members and invitations come from the shared database (assets/js/also-data.js).
