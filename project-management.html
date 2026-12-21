@@ -185,6 +185,10 @@
 <div id="contactsView" hidden></div>
 </div></main></div>
 <div class="toast" id="toast"></div><div class="modal" id="modal"><div class="modalbox"><div class="sectiontop"><h2 id="modalTitle">Create project</h2><button class="btn" onclick="closeModal()">✕</button></div><div id="modalContent"></div></div></div>
+<script>
+// If the app code fails to start (for example an old copy kept by the browser), say so instead of loading forever.
+setTimeout(function(){var g=document.getElementById('projectGrid');if(g&&/Loading your projects|Memuat proyek/.test(g.textContent))g.innerHTML='<div class="notice warn">This page did not finish loading. Press Reload. If it still does not load, close the tab and open the site again.<div style="margin-top:8px"><button class="btn primary small" onclick="location.reload()">Reload</button></div></div>'},15000);
+</script>
 <script type="module">
 // ALSO Project Assistant: project portfolio and contacts (shared database: assets/js/also-data.js).
 import { requireUser, showSignedInUser, displayName } from "./assets/js/also-firebase.js";
@@ -271,10 +275,13 @@ window.addContact=async()=>{
   if(email===D.normEmail(user.email)){out.innerHTML=`<div class="notice warn">${t("That's your own email.","Itu email Anda sendiri.")}</div>`;return}
   btn.disabled=true;
   try{
-    const acc=await D.findAccount(email);
-    if(!acc){const link=D.appLink();out.innerHTML=`<div class="notice warn">${t("No ALSO account uses this email yet. Send them this link to sign up, then add them again:","Belum ada akun ALSO dengan email ini. Kirim tautan ini agar mereka mendaftar:")}<div style="margin-top:6px"><code>${esc(link)}</code> <button type="button" class="btn small" onclick="copyText('${esc(link)}')">${t("Copy link","Salin tautan")}</button></div><div class="field-help" style="margin-top:6px">${t("You can also invite them to a project by email: they join when they sign up with that email.","Anda juga dapat mengundang mereka ke proyek lewat email.")}</div></div>`;return}
-    const r=await D.requestContact(user,acc);
-    out.innerHTML=`<div class="notice">${r==="accepted"?t(`${esc(acc.name)} had already asked you. You are now contacts.`,`${esc(acc.name)} sudah meminta lebih dulu. Kalian sekarang kontak.`):r==="already"?t(`${esc(acc.name)} is already in your contacts or has a request waiting.`,`${esc(acc.name)} sudah ada di kontak atau permintaan sedang menunggu.`):t(`Request sent to ${esc(acc.name)}. They'll see it on their Contacts page.`,`Permintaan terkirim ke ${esc(acc.name)}.`)}</div>`;
+    const result=await D.sendContactInvitation(user,email);
+    const nm=esc(result.name||email);
+    out.innerHTML=`<div class="notice">${result.mode!=="request"
+      ?t("No ALSO account uses this email yet. Send them this link to sign up with this address; your contact request will be waiting for them.","Belum ada akun ALSO dengan email ini. Kirim tautan ini agar mereka mendaftar dengan alamat ini; permintaan kontak Anda akan menunggu mereka.")+`<div style="margin-top:6px"><code>${esc(D.appLink())}</code> <button type="button" class="btn small" onclick="copyText('${esc(D.appLink())}')">${t("Copy link","Salin tautan")}</button></div>`
+      :result.result==="accepted"?t(`${nm} had already asked you. You are now contacts.`,`${nm} sudah meminta lebih dulu. Kalian sekarang kontak.`)
+      :result.result==="already"?t(`${nm} is already in your contacts or has a request waiting.`,`${nm} sudah ada di kontak atau permintaan sedang menunggu.`)
+      :t(`Request sent to ${nm}. They will see it on their Contacts page.`,`Permintaan terkirim ke ${nm}. Mereka akan melihatnya di halaman Kontak.`)}</div>`;
     $("#contactEmail").value="";
   }catch(e){out.innerHTML=`<div class="notice warn">${esc(D.errorText(e))}</div>`}
   finally{btn.disabled=false}
@@ -298,7 +305,7 @@ window.moveLocal=async()=>{const list=localProjects();if(!list.length)return;
   try{const n=await D.moveLocalProjects(user,list);
     try{const all=JSON.parse(localStorage.getItem("also.projects.v1")||"[]");localStorage.setItem("also.projects.v1",JSON.stringify(all.filter(p=>String(p.id||"").startsWith("DEMO-"))))}catch(e){}
     toast(t(`${n} moved to your account.`,`${n} proyek dipindahkan.`));render()}catch(e){toast(D.errorText(e))}};
-window.openProject=id=>{location.href="project-workspace-prototype.html?project="+encodeURIComponent(id)+"&lang="+uiLanguage+"#overview"};
+window.openProject=id=>{location.href="project-workspace-prototype.html?project="+encodeURIComponent(id)+"&lang="+uiLanguage+"&build=15a9e1c#overview"};
 
 // Create project: like creating a group chat. Pick contacts (they go straight in) or invite by email.
 let pendingEmails=[];
@@ -313,18 +320,21 @@ window.openCreateProject=()=>{
    <div class="field full"><span class="field-help">${t("Roles: Admin adds, invites and removes people. Member works in the project. Viewer can only read. You are the Owner.","Peran: Admin menambah, mengundang dan mengeluarkan orang. Member bekerja di proyek. Viewer hanya membaca. Anda Owner.")}</span></div>
    <div class="field full"><button class="btn primary" id="createProjectBtn" onclick="createProject()">${t("Create project","Buat proyek")}</button></div></div>`);
 };
-window.addPendingEmail=()=>{const el=$("#newInviteEmail"),email=D.normEmail(el.value),role=$("#newInviteRole").value;
+window.addPendingEmail=async()=>{const el=$("#newInviteEmail"),email=D.normEmail(el.value),role=$("#newInviteRole").value;
   if(!D.isEmail(email)){toast(t("That email address doesn't look right.","Alamat email tidak valid."));return}
   if(email===D.normEmail(user.email)){toast(t("You are already the Owner.","Anda sudah menjadi Owner."));return}
   const c=accepted().find(x=>D.normEmail(x.other.email)===email);
   if(c){const box=document.querySelector(`.pickContact[value="${c.other.uid}"]`);if(box){box.checked=true;box.closest(".person").querySelector(".pickRole").value=role}el.value="";toast(t(`${c.other.name} is a contact, ticked above.`,`${c.other.name} adalah kontak, sudah dicentang.`));return}
-  pendingEmails=pendingEmails.filter(x=>x.email!==email).concat([{email,role}]);el.value="";drawPending()};
+  const account=await D.findAccount(email).catch(()=>null);
+  pendingEmails=pendingEmails.filter(x=>x.email!==email).concat([{email,role,registered:!!account,name:account?.name||""}]);el.value="";drawPending();
+  if(account)toast(t(`${account.name||email} already has an ALSO account. A direct project invitation will be sent; no contact request is needed.`,`${account.name||email} sudah memiliki akun ALSO. Undangan proyek akan dikirim langsung tanpa permintaan kontak.`))
+};
 window.removePendingEmail=email=>{pendingEmails=pendingEmails.filter(x=>x.email!==email);drawPending()};
-function drawPending(){$("#pendingEmails").innerHTML=pendingEmails.map(x=>`<span class="chip">${esc(x.email)} · ${esc(roleLabel(x.role))}<button type="button" aria-label="Remove" onclick="removePendingEmail('${esc(x.email)}')">✕</button></span>`).join("")}
+function drawPending(){$("#pendingEmails").innerHTML=pendingEmails.map(x=>`<span class="chip">${esc(x.name||x.email)} · ${esc(roleLabel(x.role))} · ${x.registered?t("ALSO account","Akun ALSO"):t("Email invitation","Undangan email")}<button type="button" aria-label="Remove" onclick="removePendingEmail('${esc(x.email)}')">✕</button></span>`).join("")}
 window.createProject=async()=>{
   const name=$("#newProjectName").value.trim(),description=$("#newProjectDescription").value.trim(),choice=document.querySelector('input[name="newProjectTemplate"]:checked');
   if(!name){toast(t("Enter a project name.","Masukkan nama proyek."));return}
-  const typed=D.normEmail($("#newInviteEmail").value);if(typed&&D.isEmail(typed)&&!pendingEmails.some(x=>x.email===typed))addPendingEmail();
+  const typed=D.normEmail($("#newInviteEmail").value);if(typed&&D.isEmail(typed)&&!pendingEmails.some(x=>x.email===typed))await addPendingEmail();
   const picked=$$(".pickContact:checked").map(b=>{const c=accepted().find(x=>x.other.uid===b.value);return {...c.other,role:document.querySelector(`.pickRole[data-uid="${b.value}"]`).value}});
   const btn=$("#createProjectBtn");btn.disabled=true;btn.textContent=t("Creating…","Membuat…");
   try{
@@ -349,7 +359,7 @@ translateStatic();
 user=await requireUser();
 if(user){
   showSignedInUser(user,{nameEl:$(".topright .tiny"),avatarEl:$(".topright .avatar"),afterEl:$(".topright .tiny"),label:t("Sign out","Keluar")});
-  D.ensureProfile(user).catch(e=>console.warn("ALSO: account card not saved",e));
+  try{await D.ensureProfile(user)}catch(e){console.error("ALSO: account profile synchronisation failed",e);toast(t("Your ALSO account profile could not be synchronised. Account discovery may be unavailable until this is resolved.","Profil akun ALSO gagal disinkronkan. Pencarian akun mungkin belum tersedia."))}
   const fail=e=>{console.error("ALSO database:",e);projectError=D.errorText(e)+" "+t("If this keeps happening, the shared database may not be set up yet.","Jika terus terjadi, database bersama mungkin belum disiapkan.");render()};
   D.watchMyProjects(user,list=>{projects=list;projectError="";render()},fail);
   D.watchContacts(user,list=>{contacts=list;render()},e=>console.error("ALSO contacts:",e));
