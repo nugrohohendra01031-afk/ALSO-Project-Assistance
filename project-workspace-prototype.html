@@ -595,6 +595,21 @@ if(user){
 
   window.alsoMembers={
     canManage:()=>D.canManage(myRole()),
+    contactButton(uid){
+      const c=contacts.find(x=>x.other.uid===uid);
+      if(c?.status==="accepted")return '<span class="tiny muted">'+t("In contacts","Sudah di kontak")+'</span>';
+      if(c?.status==="pending"&&!c.incoming)return '<span class="tiny muted">'+t("Request pending","Menunggu")+'</span>';
+      return '<button class="btn small" onclick="alsoMembers.addContact(\''+esc(uid)+'\')">'+(c?.incoming?t("Accept contact","Terima kontak"):t("Add contact","Tambah kontak"))+'</button>';
+    },
+    async addContact(uid){
+      const m=members().find(x=>x.uid===uid);if(!m||uid===user.uid)return;
+      if(!m.email){toast(t("This member has no available email address.","Email anggota ini tidak tersedia."));return;}
+      try{
+        const result=await D.requestContact(user,{uid,name:m.name||m.email,email:m.email});
+        toast(result==="requested"?t("Contact request sent.","Permintaan kontak terkirim."):result==="accepted"?t("Contact request accepted.","Permintaan kontak diterima."):t("This person is already in your contacts or has a pending request.","Orang ini sudah ada di kontak atau permintaan masih menunggu."));
+        if(typeof current!=="undefined"&&current==="members")render();else paintOnline();
+      }catch(e){toast(D.errorText(e))}
+    },
     errorText:D.errorText,
     saveFields:fields=>{if(!D.canManage(myRole()))return Promise.reject(new Error(t("Only the Owner and Admins can edit the project.","Hanya Owner dan Admin yang dapat mengubah proyek.")));return D.updateProjectFields(projectId,fields)},
     markup(){
@@ -605,7 +620,7 @@ if(user){
         let acts="";
         if(manage&&!owner&&!self)acts=`<select aria-label="Role" onchange="alsoMembers.setRole('${esc(m.uid)}',this.value)">${roleOptions(m.role)}</select><button class="btn small danger" onclick="alsoMembers.remove('${esc(m.uid)}')">${t("Remove","Keluarkan")}</button>`;
         else acts=`<span class="role-badge ${esc(m.role)}">${esc(roleLabel(m.role))}</span>`+(self&&!owner?`<button class="btn small" onclick="alsoMembers.leave()">${t("Leave project","Keluar dari proyek")}</button>`:"");
-        return `<div class="person"><span class="avatar">${esc(initials(m.name||m.email))}</span><div class="who"><b>${self?"":`<span data-presence-uid="${esc(m.uid)}"></span>`}${esc(m.name||m.email||t("Member","Anggota"))}${self?` <span class="tiny muted">(${t("you","Anda")})</span>`:""}</b><small>${esc(m.email||"")}${self?"":` · <span class="presence-line" data-presence-text="${esc(m.uid)}"></span>`}</small></div><div class="acts">${acts}</div></div>`;
+        const contactBtn=self?"":window.alsoMembers.contactButton(m.uid);\n        return `<div class="person"><span class="avatar">${esc(initials(m.name||m.email))}</span><div class="who"><b>${self?"":`<span data-presence-uid="${esc(m.uid)}"></span>`}${esc(m.name||m.email||t("Member","Anggota"))}${self?` <span class="tiny muted">(${t("you","Anda")})</span>`:""}</b><small>${esc(m.email||"")}${self?"":` · <span class="presence-line" data-presence-text="${esc(m.uid)}"></span>`}</small></div><div class="acts">${contactBtn}${acts}</div></div>`;
       };
       return `<div class="people-card"><div class="sectiontop" style="margin-bottom:6px"><h2>${list.length} ${t(list.length===1?"member":"members","anggota")}</h2><span class="role-badge ${esc(myRole())}">${t("Your role","Peran Anda")}: ${esc(roleLabel(myRole()))}</span></div>
         <p class="lead">${manage?t("You can add people from your contacts, invite others by email, change roles and remove people. The Owner can't be removed.","Anda dapat menambah orang dari kontak, mengundang lewat email, mengubah peran, dan mengeluarkan orang."):t("Only the Owner and Admins can add or remove people.","Hanya Owner dan Admin yang dapat menambah atau mengeluarkan orang.")}</p>
@@ -790,7 +805,7 @@ if(user){
     const box=$("#chatPeople");
     if(box){const sorted=others.slice().sort((a,b)=>(D.isOnline(data[b.uid])-D.isOnline(data[a.uid]))||((data[b.uid]?.lastSeen||0)-(data[a.uid]?.lastSeen||0)));
       box.innerHTML=`<div style="padding:4px 10px;font-size:12px"><span class="pdot on"></span>${esc(myName())} <span class="tiny muted">(${t("you","Anda")})</span></div>`+
-        sorted.map(m=>`<div style="padding:4px 10px;font-size:12px" title="${esc(D.presenceText(data[m.uid],wsLang()))}"><span data-presence-uid="${esc(m.uid)}"></span>${esc(m.name||m.email||t("Member","Anggota"))}<div class="presence-line" style="padding-left:15px" data-presence-text="${esc(m.uid)}"></div></div>`).join("");}
+        sorted.map(m=>`<div style="padding:5px 10px;font-size:12px" title="${esc(D.presenceText(data[m.uid],wsLang()))}"><span data-presence-uid="${esc(m.uid)}"></span>${esc(m.name||m.email||t("Member","Anggota"))}<div class="presence-line" style="padding-left:15px" data-presence-text="${esc(m.uid)}"></div><div style="padding:4px 0 0 15px">${window.alsoMembers.contactButton(m.uid)}</div></div>`).join("");}
     D.paintPresence(data,wsLang());
   }
   const presence=D.presenceWatcher(()=>paintOnline());
@@ -808,7 +823,7 @@ if(user){
   window.alsoReports={save:async data=>{const result=await D.saveProjectReport(projectId,user,myName(),data);toast('Report saved and published in #updates.');return result;},open:async id=>{try{const r=await D.getProjectReport(projectId,id);const html='<div class="reportform"><div class="field"><label>REPORT TYPE</label><p>'+esc(r.type)+'</p></div><div class="field"><label>REPORT DATE</label><p>'+esc(r.reportDate||'—')+'</p></div><div class="field full"><label>PARTICIPANTS</label><p>'+esc(r.participants||'—')+'</p></div><div class="field full"><label>RESOURCES</label><p>'+esc(r.resources||'—')+'</p></div><div class="field full"><label>ACTIVITIES COMPLETED</label><p>'+esc(r.activities||'—')+'</p></div><div class="field full"><label>PROGRESS / OBSERVATIONS</label><p>'+esc(r.progress||'—')+'</p></div><div class="field full"><label>ISSUES / FOLLOW-UP</label><p>'+esc(r.issues||'—')+'</p></div><div class="field full tiny muted">Submitted by '+esc(r.authorName||'')+'</div></div>';openModal(r.title||'Project report',html)}catch(e){toast(D.errorText(e))}}};
   D.watchProjectReports(projectId,list=>{projectReportPosts=list.map(r=>({type:r.type,title:r.title,period:(r.periodFrom||r.reportDate||'Date not set')+(r.periodTo?' to '+r.periodTo:''),author:r.authorName||'',summary:r.activities||r.progress||'',id:r.id}));if(typeof current!=='undefined'&&current==='reports')render()},e=>console.error('ALSO reports:',e));
   D.watchCustomChannels(projectId,list=>{const before=allChannels();customChannels.splice(0,customChannels.length,...list);list.forEach(x=>{if(readAt[x.id]==null)readAt[x.id]=Date.now()});const after=allChannels();before.filter(c=>!after.includes(c)).forEach(c=>{if(chat.unsub[c]){chat.unsub[c]();delete chat.unsub[c]}delete chat.msgs[c]});after.filter(c=>!before.includes(c)).forEach(c=>{if(chat.started)watch(c)});if(!after.includes(chat.active)){chat.active="general";activeChatChannel="general"}if(onChat())render();},e=>console.error("ALSO channels:",e));
-  D.watchContacts(user,l=>{contacts=l},()=>{});
+  D.watchContacts(user,l=>{contacts=l;if(typeof current!=="undefined"&&current==="members")render();else paintOnline()},e=>console.error("ALSO contacts:",e));
 }
 </script>
 </body></html>
