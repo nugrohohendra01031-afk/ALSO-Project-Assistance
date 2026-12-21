@@ -601,7 +601,7 @@ if(user){
   try{await D.ensureProfile(user)}catch(e){console.error("ALSO: account profile synchronisation failed",e);}
 
   const projectId=new URLSearchParams(location.search).get("project")||"";
-  let project=null,invites=[],contacts=[],started=false;
+  let project=null,invites=[],contacts=[],exitRequests=[],started=false,watchingExitRequests=null;
   const myRole=()=>D.projectRole(project,user.uid);
   const rerender=()=>{if(typeof current!=="undefined"&&current==="members")render()};
   const members=()=>Object.entries(project?.roles||{}).map(([uid,role])=>({uid,role,...(project.memberInfo?.[uid]||{})}))
@@ -634,13 +634,20 @@ if(user){
         const self=m.uid===user.uid,owner=m.role==="owner";
         let acts="";
         if(manage&&!owner&&!self)acts=`<select aria-label="Role" onchange="alsoMembers.setRole('${esc(m.uid)}',this.value)">${roleOptions(m.role)}</select><button class="btn small danger" onclick="alsoMembers.remove('${esc(m.uid)}')">${t("Remove","Keluarkan")}</button>`;
-        else acts=`<span class="role-badge ${esc(m.role)}">${esc(roleLabel(m.role))}</span>`+(self&&!owner?`<button class="btn small" onclick="alsoMembers.leave()">${t("Leave project","Keluar dari proyek")}</button>`:"");
+        else acts=`<span class="role-badge ${esc(m.role)}">${esc(roleLabel(m.role))}</span>`+(self&&!owner?`<button class="btn small" onclick="alsoMembers.leave()">${t("Request to leave","Ajukan keluar")}</button>`:"");
         const contactBtn=self?"":window.alsoMembers.contactButton(m.uid);
         return `<div class="person"><span class="avatar">${esc(initials(m.name||m.email))}</span><div class="who"><b>${self?"":`<span data-presence-uid="${esc(m.uid)}"></span>`}${esc(m.name||m.email||t("Member","Anggota"))}${self?` <span class="tiny muted">(${t("you","Anda")})</span>`:""}</b><small>${esc(m.email||"")}${self?"":` · <span class="presence-line" data-presence-text="${esc(m.uid)}"></span>`}</small></div><div class="acts">${contactBtn}${acts}</div></div>`;
       };
+      const exitHTML=exitRequests.length?'<div class="people-card"><h2>'+t('Project exit requests','Permintaan keluar proyek')+'</h2>'+exitRequests.map(r=>{
+        const receiver=members().find(m=>m.uid===r.receiverUid),isReceiver=r.receiverUid===user.uid,isOwner=myRole()==='owner';
+        let actions='';
+        if(isReceiver&&r.status==='pending'&&!r.receiverAcknowledged)actions+='<button class="btn small primary" onclick="alsoMembers.ackExit(\''+esc(r.id)+'\')">'+t('Acknowledge handover','Konfirmasi serah terima')+'</button>';
+        if(isOwner&&r.status==='pending'){actions+='<button class="btn small primary" '+(r.receiverAcknowledged?'':'disabled')+' onclick="alsoMembers.reviewExit(\''+esc(r.id)+'\',\'approved\')">'+t('Approve exit','Setujui keluar')+'</button><button class="btn small danger" onclick="alsoMembers.reviewExit(\''+esc(r.id)+'\',\'rejected\')">'+t('Reject','Tolak')+'</button>';}
+        return '<div class="person" style="align-items:flex-start"><div class="who"><b>'+esc(r.requesterName||'Project member')+' · '+esc(r.status)+'</b><small>'+t('Handover receiver','Penerima serah terima')+': '+esc(receiver?.name||'Project member')+'</small><p class="tiny">'+esc(r.reason||'')+'</p><p class="tiny"><b>'+t('Handover summary','Ringkasan serah terima')+':</b> '+esc(r.handoverSummary||'—')+'</p><p class="tiny"><b>'+t('Document / drive links','Tautan dokumen / drive')+':</b> '+esc(r.handoverLinks||'—')+'</p><small>'+(r.receiverAcknowledged?t('Receiver acknowledged receipt.','Penerima telah mengonfirmasi penerimaan.'):t('Waiting for receiver acknowledgement.','Menunggu konfirmasi penerima.'))+'</small>'+(r.reviewNote?'<p class="tiny">'+t('Review note','Catatan review')+': '+esc(r.reviewNote)+'</p>':'')+'</div><div class="acts">'+actions+'</div></div>';
+      }).join('')+'</div>':'';
       return `<div class="people-card"><div class="sectiontop" style="margin-bottom:6px"><h2>${list.length} ${t(list.length===1?"member":"members","anggota")}</h2><span class="role-badge ${esc(myRole())}">${t("Your role","Peran Anda")}: ${esc(roleLabel(myRole()))}</span></div>
         <p class="lead">${manage?t("You can add people from your contacts, invite others by email, change roles and remove people. The Owner can't be removed.","Anda dapat menambah orang dari kontak, mengundang lewat email, mengubah peran, dan mengeluarkan orang."):t("Only the Owner and Admins can add or remove people.","Hanya Owner dan Admin yang dapat menambah atau mengeluarkan orang.")}</p>
-        ${list.map(row).join("")}</div>
+        ${list.map(row).join("")}</div>${exitHTML}
         ${manage&&invites.length?`<div class="people-card"><h2>${t("Invitations waiting","Undangan menunggu")}</h2><p class="lead">${t("They see the invitation when they sign in to ALSO with that email. You can also let them know by WhatsApp or Gmail.","Mereka melihat undangan saat masuk ke ALSO dengan email itu. Anda juga dapat memberi tahu lewat WhatsApp atau Gmail.")}</p>
           ${invites.map(v=>`<div class="person"><span class="avatar">✉</span><div class="who"><b>${esc(v.email)}</b><small>${esc(roleLabel(v.role))} · ${t("invited by","diundang oleh")} ${esc(v.invitedByName||"")}</small></div><div class="acts">${shareButtons(v.email,D.inviteMessage({lang:isID()?"id":"en",inviterName:myName(),email:v.email,projectName:project.name||""}))}<button class="btn small danger" onclick="alsoMembers.cancelInvite('${esc(v.email)}')">${t("Cancel","Batalkan")}</button></div></div>`).join("")}</div>`:""}
         <div class="people-card"><h2>${t("Roles","Peran")}</h2>${D.ROLES.map(r=>`<div class="person"><span class="role-badge ${r}" style="min-width:64px;justify-content:center">${roleLabel(r)}</span><div class="who"><small style="white-space:normal">${esc(D.ROLE_HELP[r])}</small></div></div>`).join("")}</div>`;
@@ -649,8 +656,16 @@ if(user){
     async remove(uid){const m=members().find(x=>x.uid===uid);if(!m)return;
       if(!confirm(t(`Remove ${m.name||m.email} from this project?`,`Keluarkan ${m.name||m.email} dari proyek ini?`)))return;
       try{await D.removeMember(projectId,uid);toast(t("Removed from the project.","Dikeluarkan dari proyek."))}catch(e){toast(D.errorText(e))}},
-    async leave(){if(!confirm(t("Leave this project? You will need a new invitation to come back.","Keluar dari proyek ini? Anda perlu undangan baru untuk kembali.")))return;
-      try{await D.leaveProject(projectId,user);backToProjects(t("You left the project.","Anda keluar dari proyek."))}catch(e){toast(D.errorText(e))}},
+    async leave(){
+      if(exitRequests.some(r=>r.requesterUid===user.uid&&r.status==='pending')){toast(t('You already have a pending exit request.','Anda sudah memiliki permintaan keluar yang masih menunggu.'));return}
+      const options=members().filter(m=>m.uid!==user.uid);
+      if(!options.length){toast(t('Another project member is required to receive the handover.','Diperlukan anggota proyek lain sebagai penerima serah terima.'));return}
+      const fields='<div class="reportform"><div class="field full"><label>'+t('HANDOVER RECEIVER','PENERIMA SERAH TERIMA')+'</label><select id="exitReceiver">'+options.map(m=>'<option value="'+esc(m.uid)+'">'+esc(m.name||m.email||m.uid)+' · '+esc(roleLabel(m.role))+'</option>').join('')+'</select></div><div class="field full"><label>'+t('OUTSTANDING WORK / HANDOVER SUMMARY','PEKERJAAN TERSISA / RINGKASAN SERAH TERIMA')+'</label><textarea id="exitSummary" maxlength="1000" rows="3"></textarea></div><div class="field full"><label>'+t('FINAL DOCUMENTS / DRIVE LINKS','DOKUMEN AKHIR / TAUTAN DRIVE')+'</label><textarea id="exitLinks" maxlength="2000" rows="3" placeholder="https://..."></textarea></div><div class="field full"><label>'+t('REASON (OPTIONAL)','ALASAN (OPSIONAL)')+'</label><textarea id="exitReason" maxlength="1000" rows="2"></textarea></div><div class="field full"><button class="btn primary" onclick="alsoMembers.submitExit()">'+t('Submit exit request','Kirim permintaan keluar')+'</button></div></div>';
+      openModal(t('Request to leave project','Ajukan keluar dari proyek'),fields);
+    },
+    async submitExit(){try{await D.requestProjectExit(projectId,user,{receiverUid:$('#exitReceiver').value,reason:$('#exitReason').value,handoverSummary:$('#exitSummary').value,handoverLinks:$('#exitLinks').value});closeModal();toast(t('Exit request submitted. You remain a member until the Owner reviews it.','Permintaan keluar dikirim. Anda tetap menjadi anggota sampai Owner meninjaunya.'))}catch(e){toast(D.errorText(e))}},
+    async ackExit(id){try{await D.acknowledgeProjectHandover(projectId,id);toast(t('Handover acknowledgement recorded.','Konfirmasi serah terima tercatat.'))}catch(e){toast(D.errorText(e))}},
+    async reviewExit(id,decision){const r=exitRequests.find(x=>x.id===id);if(!r)return;if(decision==='approved'&&!r.receiverAcknowledged)return;const note=prompt(t('Review note (optional):','Catatan review (opsional):'))||'';if(!confirm(decision==='approved'?t('Approve exit and remove this member from the project?','Setujui pengunduran diri dan keluarkan anggota ini dari proyek?'):t('Reject this exit request?','Tolak permintaan keluar ini?')))return;try{await D.reviewProjectExit(projectId,r,decision,note,user.uid);toast(t(decision==='approved'?'Exit approved and membership removed.':'Exit request rejected.',decision==='approved'?'Permintaan disetujui dan keanggotaan dihapus.':'Permintaan keluar ditolak.'))}catch(e){toast(D.errorText(e))}},
     async cancelInvite(email){try{await D.cancelInvite(projectId,email);toast(t("Invitation cancelled.","Undangan dibatalkan."))}catch(e){toast(D.errorText(e))}},
     async copyLink(){const s=D.appLink();try{await navigator.clipboard.writeText(s);toast(t("Link copied.","Tautan disalin."))}catch(e){prompt(t("Copy this link:","Salin tautan ini:"),s)}},
     openAddPeople(){
@@ -834,6 +849,7 @@ if(user){
     if(!started){started=true;applyMembersToChat();startChat();window.startWorkspace({...p});}
     else{applyMembersToChat();window.updateWorkspaceProject({...p});}
     if(D.canManage(myRole())&&!watchingInvites)watchingInvites=D.watchProjectInvites(projectId,l=>{invites=l;rerender()},()=>{});
+    if(!watchingExitRequests)watchingExitRequests=D.watchProjectExitRequests(projectId,user,myRole(),l=>{exitRequests=l;rerender()},e=>console.error('ALSO exit requests:',e));
     if(!D.canManage(myRole())&&watchingInvites){watchingInvites();watchingInvites=null;invites=[]}
   },e=>{console.error("ALSO project:",e);backToProjects(e?.code==="permission-denied"?t("You are not a member of that project.","Anda bukan anggota proyek itu."):D.errorText(e))});
   window.alsoReports={save:async data=>{const result=await D.saveProjectReport(projectId,user,myName(),data);toast('Report saved and published in #updates.');return result;},open:async id=>{try{const r=await D.getProjectReport(projectId,id);const html='<div class="reportform"><div class="field"><label>REPORT TYPE</label><p>'+esc(r.type)+'</p></div><div class="field"><label>REPORT DATE</label><p>'+esc(r.reportDate||'—')+'</p></div><div class="field full"><label>PARTICIPANTS</label><p>'+esc(r.participants||'—')+'</p></div><div class="field full"><label>RESOURCES</label><p>'+esc(r.resources||'—')+'</p></div><div class="field full"><label>ACTIVITIES COMPLETED</label><p>'+esc(r.activities||'—')+'</p></div><div class="field full"><label>PROGRESS / OBSERVATIONS</label><p>'+esc(r.progress||'—')+'</p></div><div class="field full"><label>ISSUES / FOLLOW-UP</label><p>'+esc(r.issues||'—')+'</p></div><div class="field full tiny muted">Submitted by '+esc(r.authorName||'')+'</div></div>';openModal(r.title||'Project report',html)}catch(e){toast(D.errorText(e))}}};
