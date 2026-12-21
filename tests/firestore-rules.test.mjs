@@ -18,6 +18,15 @@ await t('unverified cannot write card', no(setDoc(doc(Cu,'userEmails/carol@x.com
 await ok(setDoc(doc(B,'userEmails/bob@x.com'),{uid:'bob',email:'bob@x.com',name:'Bob'}));
 await t('get by email', ok(getDoc(doc(B,'userEmails/alice@x.com'))));
 await t('cannot list emails', no(getDocs(collection(B,'userEmails'))));
+// online status
+await t('own online status', ok(setDoc(doc(A,'presence/alice'),{online:true,lastSeen:serverTimestamp()})));
+await t('unconfirmed account can write its own status', ok(setDoc(doc(Cu,'presence/carol2'),{online:false,lastSeen:serverTimestamp()})));
+await t('cannot write someone else\'s status', no(setDoc(doc(B,'presence/alice'),{online:false,lastSeen:serverTimestamp()})));
+await t('status with a made-up time is refused', no(setDoc(doc(A,'presence/alice'),{online:true,lastSeen:new Date(2030,0,1)})));
+await t('status with extra fields is refused', no(setDoc(doc(A,'presence/alice'),{online:true,lastSeen:serverTimestamp(),email:'a@x.com'})));
+await t('signed-in user reads one status', ok(getDoc(doc(B,'presence/alice'))));
+await t('nobody can list everyone\'s status', no(getDocs(collection(B,'presence'))));
+await t('signed-out visitor cannot read a status', no(getDoc(doc(env.unauthenticatedContext().firestore(),'presence/alice'))));
 // contacts
 const pair='alice_bob';
 await t('bob cannot request as alice', no(setDoc(doc(B,'contacts/'+pair),{users:['alice','bob'],requestedBy:'alice',requestedTo:'bob',status:'pending',info:{}})));

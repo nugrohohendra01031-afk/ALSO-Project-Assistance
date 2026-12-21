@@ -573,7 +573,7 @@ if(user){
         let acts="";
         if(manage&&!owner&&!self)acts=`<select aria-label="Role" onchange="alsoMembers.setRole('${esc(m.uid)}',this.value)">${roleOptions(m.role)}</select><button class="btn small danger" onclick="alsoMembers.remove('${esc(m.uid)}')">${t("Remove","Keluarkan")}</button>`;
         else acts=`<span class="role-badge ${esc(m.role)}">${esc(roleLabel(m.role))}</span>`+(self&&!owner?`<button class="btn small" onclick="alsoMembers.leave()">${t("Leave project","Keluar dari proyek")}</button>`:"");
-        return `<div class="person"><span class="avatar">${esc(initials(m.name||m.email))}</span><div class="who"><b>${esc(m.name||m.email||t("Member","Anggota"))}${self?` <span class="tiny muted">(${t("you","Anda")})</span>`:""}</b><small>${esc(m.email||"")}</small></div><div class="acts">${acts}</div></div>`;
+        return `<div class="person"><span class="avatar">${esc(initials(m.name||m.email))}</span><div class="who"><b>${self?"":`<span data-presence-uid="${esc(m.uid)}"></span>`}${esc(m.name||m.email||t("Member","Anggota"))}${self?` <span class="tiny muted">(${t("you","Anda")})</span>`:""}</b><small>${esc(m.email||"")}${self?"":` · <span class="presence-line" data-presence-text="${esc(m.uid)}"></span>`}</small></div><div class="acts">${acts}</div></div>`;
       };
       return `<div class="people-card"><div class="sectiontop" style="margin-bottom:6px"><h2>${list.length} ${t(list.length===1?"member":"members","anggota")}</h2><span class="role-badge ${esc(myRole())}">${t("Your role","Peran Anda")}: ${esc(roleLabel(myRole()))}</span></div>
         <p class="lead">${manage?t("You can add people from your contacts, invite others by email, change roles and remove people. The Owner can't be removed.","Anda dapat menambah orang dari kontak, mengundang lewat email, mengubah peran, dan mengeluarkan orang."):t("Only the Owner and Admins can add or remove people.","Hanya Owner dan Admin yang dapat menambah atau mengeluarkan orang.")}</p>
@@ -713,8 +713,8 @@ if(user){
       const composer=this.canPost()
         ?`<div class="composer"><div class="suggest"><textarea id="chatInput" maxlength="${D.CHAT_MAX_LENGTH}" placeholder="${t(`Message #${c}… Type @ to mention someone`,`Tulis pesan di #${c}… Ketik @ untuk menyebut anggota`)}" oninput="alsoChat.draft(this.value);mentionSuggest(this)" onkeydown="chatKey(event)">${esc(chat.drafts[c]||"")}</textarea><div class="suggestbox" id="suggestbox"></div></div><div class="composefoot"><span class="tiny muted">${t("Enter to send · Shift+Enter for a new line","Enter untuk kirim · Shift+Enter untuk baris baru")}</span><button class="btn primary" id="chatSend" onclick="sendMessage()">${t("Send","Kirim")} ↑</button></div></div>`
         :`<div class="composer chat-readonly">${t("You're a Viewer in this project, so you can read the chat but not post.","Anda Viewer di proyek ini, jadi Anda dapat membaca obrolan tetapi tidak dapat mengirim pesan.")}</div>`;
-      return `<div class="chatlayout"><aside class="channels"><div class="navlabel">${t("CHANNELS","KANAL")}</div>${chans}</aside><section class="chatmain"><div class="chatbar"><div><b style="font-size:13px"># ${esc(c)}</b><div class="tiny muted">${t("Project chat","Obrolan proyek")} · ${n} ${t(n===1?"member":"members","anggota")}</div></div>${chatActions()}</div><div class="messages" id="messages">${messagesHTML()}</div>${composer}</section></div>`},
-    afterRender(){chat.forceBottom=true;markRead();paintMessages();paintCounts()},
+      return `<div class="chatlayout"><aside class="channels"><div class="navlabel">${t("CHANNELS","KANAL")}</div>${chans}<div class="navlabel" style="margin-top:16px">${t("PEOPLE","ORANG")}</div><div id="chatPeople"></div></aside><section class="chatmain"><div class="chatbar"><div><b style="font-size:13px"># ${esc(c)}</b><div class="tiny muted">${t("Project chat","Obrolan proyek")} · ${n} ${t(n===1?"member":"members","anggota")} · <span id="onlineCount"></span></div></div>${chatActions()}</div><div class="messages" id="messages">${messagesHTML()}</div>${composer}</section></div>`},
+    afterRender(){chat.forceBottom=true;markRead();paintMessages();paintCounts();paintOnline()},
     setChannel(c){if(!CH.includes(c))return;const el=$("#chatInput");if(el)chat.drafts[chat.active]=el.value;chat.active=c;chat.forceBottom=true},
     draft(v){chat.drafts[chat.active]=v},
     async send(){
@@ -739,10 +739,25 @@ if(user){
     const n=(project.memberUids||[]).length,el=$("#memberCountNav");if(el)el.textContent=n;
     const wu=$("#workspaceUser");if(wu)wu.dataset.custom="1";if(wu)wu.textContent=`${(project.memberInfo?.[user.uid]?.name)||user.displayName||user.email} · ${roleLabel(myRole())}`;
   };
+  // ---------- online status (green dot, "Active now" / "Last seen …") ----------
+  const wsLang=()=>isID()?"id":"en";
+  function paintOnline(){
+    const data=presence.data,others=members().filter(m=>m.uid!==user.uid);
+    const on=others.filter(m=>D.isOnline(data[m.uid])).length+1;
+    const oc=$("#onlineCount");if(oc)oc.textContent=t(`${on} online`,`${on} online`);
+    const box=$("#chatPeople");
+    if(box){const sorted=others.slice().sort((a,b)=>(D.isOnline(data[b.uid])-D.isOnline(data[a.uid]))||((data[b.uid]?.lastSeen||0)-(data[a.uid]?.lastSeen||0)));
+      box.innerHTML=`<div style="padding:4px 10px;font-size:12px"><span class="pdot on"></span>${esc(myName())} <span class="tiny muted">(${t("you","Anda")})</span></div>`+
+        sorted.map(m=>`<div style="padding:4px 10px;font-size:12px" title="${esc(D.presenceText(data[m.uid],wsLang()))}"><span data-presence-uid="${esc(m.uid)}"></span>${esc(m.name||m.email||t("Member","Anggota"))}<div class="presence-line" style="padding-left:15px" data-presence-text="${esc(m.uid)}"></div></div>`).join("");}
+    D.paintPresence(data,wsLang());
+  }
+  const presence=D.presenceWatcher(()=>paintOnline());
+  setInterval(paintOnline,60000);
+  D.startPresence(user);
   let watchingInvites=null;
   D.watchProject(projectId,p=>{
     if(!p||!D.projectRole(p,user.uid)){stopChat();backToProjects();return}
-    project=p;
+    project=p;presence.watch((p.memberUids||[]).filter(u=>u!==user.uid));
     if(!started){started=true;applyMembersToChat();startChat();window.startWorkspace({...p});}
     else{applyMembersToChat();window.updateWorkspaceProject({...p});}
     if(D.canManage(myRole())&&!watchingInvites)watchingInvites=D.watchProjectInvites(projectId,l=>{invites=l;rerender()},()=>{});

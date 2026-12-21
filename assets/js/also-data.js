@@ -196,6 +196,57 @@ export function shareLinks(email,{subject,text}){
   };
 }
 
+// ---------- online status ----------
+// Each open ALSO tab writes presence/{uid} = {online, lastSeen} every few minutes while it is visible,
+// and online:false when it is hidden. Someone counts as online if their last beat is recent.
+// Free-plan friendly: one small write every BEAT_MS per open tab, and pages only watch the few
+// people they show (contacts, project members).
+export const BEAT_MS=3*60*1000, ONLINE_MS=5*60*1000+30*1000;
+let beatTimer=null;
+export function startPresence(u){
+  if(!u||beatTimer)return;
+  const ref=doc(db,"presence",u.uid);
+  const beat=online=>setDoc(ref,{online,lastSeen:serverTimestamp()}).catch(e=>console.warn("ALSO presence:",e?.code||e));
+  const tick=()=>{if(document.visibilityState==="visible")beat(true)};
+  tick();beatTimer=setInterval(tick,BEAT_MS);
+  document.addEventListener("visibilitychange",()=>beat(document.visibilityState==="visible"));
+  addEventListener("pagehide",()=>beat(false));
+}
+export const isOnline=p=>!!p&&p.online===true&&p.lastSeen>0&&Date.now()-p.lastSeen<ONLINE_MS;
+// "Active now", "Last seen 12 min ago", "Last seen 3 h ago", "Last seen yesterday", "Last seen 4 Dec".
+export function presenceText(p,lang="en"){
+  const id=lang==="id";
+  if(isOnline(p))return id?"Aktif sekarang":"Active now";
+  if(!p||!p.lastSeen)return id?"Belum pernah terlihat":"Not seen yet";
+  const m=Math.max(1,Math.round((Date.now()-p.lastSeen)/60000)),pre=id?"Terakhir aktif ":"Last seen ";
+  if(m<60)return pre+(id?`${m} menit lalu`:`${m} min ago`);
+  const h=Math.round(m/60);if(h<24)return pre+(id?`${h} jam lalu`:`${h} h ago`);
+  if(h<48)return pre+(id?"kemarin":"yesterday");
+  return pre+new Date(p.lastSeen).toLocaleDateString(id?"id-ID":"en-GB",{day:"numeric",month:"short"});
+}
+// Watches the presence of a changing set of people. onChange(map uid -> {online,lastSeen(ms)}).
+export function presenceWatcher(onChange){
+  const subs=new Map(),data={};
+  return {data,watch(uids){
+    const want=new Set(uids.filter(Boolean));
+    for(const [uid,un] of subs)if(!want.has(uid)){un();subs.delete(uid);delete data[uid]}
+    for(const uid of want)if(!subs.has(uid))subs.set(uid,onSnapshot(doc(db,"presence",uid),s=>{
+      const x=s.exists()?s.data({serverTimestamps:"estimate"}):null;
+      data[uid]=x?{online:x.online===true,lastSeen:x.lastSeen?.toMillis?x.lastSeen.toMillis():0}:null;onChange(data);
+    },()=>{}));
+  }};
+}
+// Paints every element marked data-presence-uid (a dot) or data-presence-text (a label).
+export function paintPresence(data,lang="en",root=document){
+  root.querySelectorAll("[data-presence-uid]").forEach(el=>{const p=data[el.dataset.presenceUid];el.classList.add("pdot");el.classList.toggle("on",isOnline(p));el.title=presenceText(p,lang)});
+  root.querySelectorAll("[data-presence-text]").forEach(el=>{el.textContent=presenceText(data[el.dataset.presenceText],lang)});
+}
+if(typeof document!=="undefined"&&!document.getElementById("alsoPresenceStyle")){
+  const st=document.createElement("style");st.id="alsoPresenceStyle";
+  st.textContent=".pdot{display:inline-block;width:9px;height:9px;border-radius:50%;background:#4b5a66;flex:none;vertical-align:middle;margin-right:6px}.pdot.on{background:#28c993;box-shadow:0 0 0 3px #28c99326}.presence-line{color:var(--m,#8aa0b2);font-size:11px}";
+  document.head.appendChild(st);
+}
+
 // ---------- project chat ----------
 // Channels are fixed for now; each channel is its own message list, newest last.
 export const CHAT_CHANNELS=["general","announcements","updates","questions","ideas"];
