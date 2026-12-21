@@ -149,6 +149,37 @@ service cloud.firestore {
       allow update: if signedIn() && (managerUpdate() || selfLeave() || inviteeJoins());
       allow delete: if signedIn() && roleOf(resource.data, me()) == 'owner';
 
+
+      match /reports/{reportId} {
+        function reportRole() { return roleOf(projectData(pid), me()); }
+        allow read: if signedIn() && reportRole() != '';
+        allow create: if signedIn() && reportRole() in ['owner','admin','member']
+          && request.resource.data.keys().hasOnly(['type','title','reportDate','periodFrom','periodTo','participants','resources','activities','progress','issues','authorUid','authorName','createdAt'])
+          && request.resource.data.authorUid == me()
+          && request.resource.data.title is string && request.resource.data.title.size() >= 1 && request.resource.data.title.size() <= 160
+          && request.resource.data.type in ['Daily','Weekly','Progress','Summary']
+          && request.resource.data.authorName is string && request.resource.data.authorName.size() <= 120
+          && request.resource.data.createdAt == request.time;
+        allow update, delete: if false;
+      }
+      match /channels/{channelId} {
+        function channelManager() { return roleOf(projectData(pid), me()) in ['owner','admin']; }
+        allow read: if signedIn() && roleOf(projectData(pid), me()) != '';
+        allow create: if signedIn() && channelManager()
+          && !(channelId in ['general','announcements','updates','questions','ideas'])
+          && request.resource.data.keys().hasOnly(['name','description','archived','createdBy','createdAt','updatedBy','updatedAt'])
+          && request.resource.data.name is string && request.resource.data.name.size() >= 2 && request.resource.data.name.size() <= 40
+          && request.resource.data.description is string && request.resource.data.description.size() <= 160
+          && request.resource.data.archived == false && request.resource.data.createdBy == me() && request.resource.data.updatedBy == me()
+          && request.resource.data.createdAt == request.time && request.resource.data.updatedAt == request.time;
+        allow update: if signedIn() && channelManager()
+          && !(channelId in ['general','announcements','updates','questions','ideas'])
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name','description','archived','updatedBy','updatedAt'])
+          && request.resource.data.name is string && request.resource.data.name.size() >= 2 && request.resource.data.name.size() <= 40
+          && request.resource.data.description is string && request.resource.data.description.size() <= 160
+          && request.resource.data.archived is bool && request.resource.data.updatedBy == me() && request.resource.data.updatedAt == request.time;
+        allow delete: if false;
+      }
       match /invites/{email} {
         allow create, update: if signedIn() && isManager(pid)
           && email == email.lower()
@@ -169,16 +200,27 @@ service cloud.firestore {
       allow create: if signedIn()
         && channel in ['general', 'announcements', 'updates', 'questions', 'ideas']
         && chatRole() in ['owner', 'admin', 'member']
-        && request.resource.data.keys().hasOnly(['text', 'uid', 'name', 'createdAt'])
-        && request.resource.data.keys().hasAll(['text', 'uid', 'name', 'createdAt'])
         && request.resource.data.uid == me()
         && request.resource.data.text is string
         && request.resource.data.text.size() >= 1
         && request.resource.data.text.size() <= 4000
-        && request.resource.data.text.matches('(?s).*\\S.*')
+        && request.resource.data.text.matches('(?s).*\\\\S.*')
         && request.resource.data.name is string
         && request.resource.data.name.size() <= 120
-        && request.resource.data.createdAt == request.time;
+        && request.resource.data.createdAt == request.time
+        && (
+          (request.resource.data.keys().hasOnly(['text','uid','name','createdAt']) && request.resource.data.keys().hasAll(['text','uid','name','createdAt']))
+          ||
+          (channel == 'updates'
+            && request.resource.data.keys().hasOnly(['text','uid','name','createdAt','kind','reportId','reportType','reportTitle','reportDate','reportSummary'])
+            && request.resource.data.kind == 'report'
+            && request.resource.data.reportId is string
+            && request.resource.data.reportType in ['Daily','Weekly','Progress','Summary']
+            && request.resource.data.reportTitle is string
+            && request.resource.data.reportDate is string
+            && request.resource.data.reportSummary is string
+            && getAfter(/databases/$(database)/documents/projects/$(pid)/reports/$(request.resource.data.reportId)).data.authorUid == me())
+        );
       allow update: if false;
       allow delete: if signedIn()
         && ((resource.data.uid == me() && chatRole() != '') || chatRole() in ['owner', 'admin']);
