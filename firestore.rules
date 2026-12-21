@@ -159,16 +159,36 @@ service cloud.firestore {
 
       // Members can request to leave, but cannot remove their own membership.
       match /exitRequests/{requestId} {
-        allow read: if signedIn() && (request.auth.uid == resource.data.requesterUid || roleOf(projectData(pid), me()) in ['owner','admin']);
-        allow create: if signedIn() && roleOf(projectData(pid), me()) in ['admin','member','viewer']
-          && request.resource.data.keys().hasOnly(['requesterUid','requesterName','requesterEmail','status','reason','createdAt','updatedAt'])
-          && request.resource.data.requesterUid == me() && request.resource.data.status == 'pending'
+        allow read: if signedIn()
+          && (roleOf(projectData(pid), me()) in ['owner','admin']
+            || request.auth.uid == resource.data.requesterUid
+            || request.auth.uid == resource.data.receiverUid);
+        allow create: if signedIn()
+          && roleOf(projectData(pid), me()) in ['admin','member','viewer']
+          && request.resource.data.keys().hasOnly(['requesterUid','requesterName','requesterEmail','receiverUid','handoverSummary','handoverLinks','reason','status','createdAt','updatedAt'])
+          && request.resource.data.requesterUid == me()
+          && request.resource.data.receiverUid is string && request.resource.data.receiverUid != me()
+          && request.resource.data.receiverUid in projectData(pid).memberUids
+          && request.resource.data.handoverSummary is string && request.resource.data.handoverSummary.size() <= 1000
+          && request.resource.data.handoverLinks is string && request.resource.data.handoverLinks.size() <= 2000
           && request.resource.data.reason is string && request.resource.data.reason.size() <= 1000
+          && request.resource.data.status == 'pending'
           && request.resource.data.createdAt == request.time && request.resource.data.updatedAt == request.time;
-        allow update: if signedIn() && roleOf(projectData(pid), me()) in ['owner','admin']
-          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status','reviewNote','reviewedBy','reviewedAt','updatedAt'])
-          && request.resource.data.status in ['approved','rejected'] && request.resource.data.reviewedBy == me()
-          && request.resource.data.reviewedAt == request.time && request.resource.data.updatedAt == request.time;
+        allow update: if signedIn() && (
+          (request.auth.uid == resource.data.receiverUid && resource.data.status == 'pending'
+            && resource.data.get('receiverAcknowledged', false) == false
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['receiverAcknowledged','receiverAcknowledgedAt','updatedAt'])
+            && request.resource.data.receiverAcknowledged == true
+            && request.resource.data.receiverAcknowledgedAt == request.time && request.resource.data.updatedAt == request.time)
+          ||
+          (roleOf(projectData(pid), me()) == 'owner' && resource.data.status == 'pending'
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status','reviewNote','reviewedBy','reviewedAt','updatedAt'])
+            && request.resource.data.status in ['approved','rejected']
+            && request.resource.data.reviewedBy == me()
+            && request.resource.data.reviewedAt == request.time && request.resource.data.updatedAt == request.time
+            && (request.resource.data.status == 'rejected'
+              || (resource.data.get('receiverAcknowledged', false) == true
+                && getAfter(/databases/$(database)/documents/projects/$(pid)).data.roles.get(resource.data.requesterUid, '') == '')));
         allow delete: if false;
       }
 
