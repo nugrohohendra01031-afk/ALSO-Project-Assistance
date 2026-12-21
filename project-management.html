@@ -254,7 +254,8 @@ const TEMPLATES=[["Construction & Engineering",t("WBS, BOQ, drawings, site repor
 const roleOptions=(sel,roles=D.INVITE_ROLES)=>roles.map(r=>`<option value="${r}" ${r===sel?"selected":""}>${roleLabel(r)}</option>`).join("");
 
 // ---------- state ----------
-let user=null,projects=null,contacts=[],myInvites=[],view="projects",projectError="",inviteError="";\nlet portfolioPrefs={mode:"board",categories:[{id:"uncategorized",name:"Uncategorized"}],assignments:{}},portfolioPrefsReady=false;
+let user=null,projects=null,contacts=[],myInvites=[],view="projects",projectError="",inviteError="";
+let portfolioPrefs={mode:"board",categories:[{id:"uncategorized",name:"Uncategorized"}],assignments:{}},portfolioPrefsReady=false;
 // Online status of your contacts (green dot, "Active now" / "Last seen …").
 const presence=D.presenceWatcher(data=>D.paintPresence(data,uiLanguage));
 setInterval(()=>D.paintPresence(presence.data,uiLanguage),60000);
