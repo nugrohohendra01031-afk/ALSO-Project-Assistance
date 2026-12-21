@@ -31,23 +31,6 @@ export async function freshIdToken(user){
   return r.token;
 }
 
-// Invitation delivery runs on Supabase Edge Functions; Firebase remains the identity and project database.
-const INVITATION_API="https://cvddqabxukdrstmddpte.supabase.co/functions/v1/send-project-invitation";
-const SUPABASE_PUBLIC_KEY="sb_publishable_4a--vFrf1DnoLFP4svaR-w_YF8RJShl";
-export async function sendProjectInvitation(data){
-  const user=auth.currentUser;
-  if(!user)throw new Error("Silakan masuk kembali ke ALSO.");
-  const idToken=await freshIdToken(user);
-  const response=await fetch(INVITATION_API,{
-    method:"POST",
-    headers:{"Content-Type":"application/json","Authorization":`Bearer ${idToken}`,"apikey":SUPABASE_PUBLIC_KEY},
-    body:JSON.stringify(data)
-  });
-  const result=await response.json().catch(()=>({}));
-  if(!response.ok)throw new Error(result.error||"Undangan gagal dikirim.");
-  return {data:result};
-}
-
 // Local testing only: on localhost, "?emulator" uses the Firebase emulators instead of the real project.
 export const useEmulator=(()=>{try{
   if(!/^(localhost|127\.0\.0\.1)$/.test(location.hostname))return false;

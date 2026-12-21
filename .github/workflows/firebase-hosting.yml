@@ -47,6 +47,9 @@ jobs:
           sed -i -E "s#from \"\./([A-Za-z0-9_-]+\.js)\"#from \"./\1?v=${V}\"#g" assets/js/*.js
           if grep -nE 'assets/js/[A-Za-z0-9_-]+\.js"' *.html; then echo "::error::A code file was left without a version"; exit 1; fi
           if grep -nE 'from "\./[A-Za-z0-9_-]+\.js"' assets/js/*.js; then echo "::error::A code import was left without a version"; exit 1; fi
+          sed -i "s/__ALSO_BUILD__/${V}/g" *.html
+          printf '{"build":"%s"}\n' "${V}" > version.json
+          if grep -n '__ALSO_BUILD__' *.html; then echo "::error::A page was left without its version"; exit 1; fi
           echo "Code files stamped with v=${V}"
       - uses: FirebaseExtended/action-hosting-deploy@v0
         with:
