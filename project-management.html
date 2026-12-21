@@ -171,7 +171,7 @@
 @media(max-width:680px){.view-tabs{display:flex}}
 @media(max-width:680px){.person{flex-wrap:wrap}.person .acts{width:100%;justify-content:flex-start;padding-left:42px}}
 </style>
-</head><body>
+<link rel="stylesheet" href="assets/css/also-mobile.css"><script src="assets/js/also-mobile.js" defer></script></head><body>
 <div class="portfolio-shell">
 <aside class="portfolio-side"><div class="brand"><div class="word">ALSO</div><div class="brand-divider"></div><div class="brand-name">Project<br>Assistant</div></div><div class="navlabel" id="navLabel">PORTFOLIO</div><nav class="nav"><button type="button" data-view="projects" class="active"><span class="ico">▦</span><span class="lbl">All Projects</span><span class="count pill" id="navInviteCount" hidden></span></button><button type="button" data-view="contacts"><span class="ico">◍</span><span class="lbl">Contacts</span><span class="count pill" id="navContactCount" hidden></span></button><button type="button" id="navCreate" onclick="openCreateProject()"><span class="ico">＋</span><span class="lbl">Create Project</span></button></nav><div class="sidefoot">ALSO Project Assistant<br><span style="color:#28c993">● Preview environment</span></div></aside>
 <main class="portfolio-main"><header class="portfolio-top"><div class="crumb">ALSO Project Assistant <span style="color:var(--c)" id="crumbView"> / Projects</span></div><div class="topright"><span class="avatar">PA</span><span class="tiny">Signed in</span></div></header>
@@ -185,6 +185,10 @@
 <div id="contactsView" hidden></div>
 </div></main></div>
 <div class="toast" id="toast"></div><div class="modal" id="modal"><div class="modalbox"><div class="sectiontop"><h2 id="modalTitle">Create project</h2><button class="btn" onclick="closeModal()">✕</button></div><div id="modalContent"></div></div></div>
+<script>
+// If the app code fails to start (for example an old copy kept by the browser), say so instead of loading forever.
+setTimeout(function(){var g=document.getElementById('projectGrid');if(g&&/Loading your projects|Memuat proyek/.test(g.textContent))g.innerHTML='<div class="notice warn">This page did not finish loading. Press Reload. If it still does not load, close the tab and open the site again.<div style="margin-top:8px"><button class="btn primary small" onclick="location.reload()">Reload</button></div></div>'},15000);
+</script>
 <script type="module">
 // ALSO Project Assistant: project portfolio and contacts (shared database: assets/js/also-data.js).
 import { requireUser, showSignedInUser, displayName } from "./assets/js/also-firebase.js";
@@ -272,7 +276,12 @@ window.addContact=async()=>{
   btn.disabled=true;
   try{
     const result=await D.sendContactInvitation(user,email);
-    out.innerHTML=`<div class="notice">${t("Invitation email sent. If they already have an ALSO account, a contact request is waiting for them. Otherwise, it will appear after they register and verify this email address.","Email undangan berhasil dikirim. Jika mereka sudah memiliki akun ALSO, permintaan kontak sudah menunggu. Jika belum, permintaan akan muncul setelah mereka mendaftar dan memverifikasi alamat email ini.")}</div>`;
+    const nm=esc(result.name||email);
+    out.innerHTML=`<div class="notice">${result.mode!=="request"
+      ?t("No ALSO account uses this email yet. Send them this link to sign up with this address; your contact request will be waiting for them.","Belum ada akun ALSO dengan email ini. Kirim tautan ini agar mereka mendaftar dengan alamat ini; permintaan kontak Anda akan menunggu mereka.")+`<div style="margin-top:6px"><code>${esc(D.appLink())}</code> <button type="button" class="btn small" onclick="copyText('${esc(D.appLink())}')">${t("Copy link","Salin tautan")}</button></div>`
+      :result.result==="accepted"?t(`${nm} had already asked you. You are now contacts.`,`${nm} sudah meminta lebih dulu. Kalian sekarang kontak.`)
+      :result.result==="already"?t(`${nm} is already in your contacts or has a request waiting.`,`${nm} sudah ada di kontak atau permintaan sedang menunggu.`)
+      :t(`Request sent to ${nm}. They will see it on their Contacts page.`,`Permintaan terkirim ke ${nm}. Mereka akan melihatnya di halaman Kontak.`)}</div>`;
     $("#contactEmail").value="";
   }catch(e){out.innerHTML=`<div class="notice warn">${esc(D.errorText(e))}</div>`}
   finally{btn.disabled=false}

@@ -23,13 +23,21 @@ const persistenceFor=remember=>remember?[indexedDBLocalPersistence,browserLocalP
 export const app=initializeApp(firebaseConfig);
 export const auth=initializeAuth(app,{persistence:persistenceFor(rememberChoice()),popupRedirectResolver:browserPopupRedirectResolver});
 
+// A sign-in token is kept for up to an hour. If the email address was confirmed after it was
+// issued, it still says "not confirmed", so ask Firebase for a new one in that case.
+export async function freshIdToken(user){
+  const r=await user.getIdTokenResult();
+  if(user.emailVerified&&r.claims.email_verified!==true)return await user.getIdToken(true);
+  return r.token;
+}
+
 // Invitation delivery runs on Supabase Edge Functions; Firebase remains the identity and project database.
 const INVITATION_API="https://cvddqabxukdrstmddpte.supabase.co/functions/v1/send-project-invitation";
 const SUPABASE_PUBLIC_KEY="sb_publishable_4a--vFrf1DnoLFP4svaR-w_YF8RJShl";
 export async function sendProjectInvitation(data){
   const user=auth.currentUser;
   if(!user)throw new Error("Silakan masuk kembali ke ALSO.");
-  const idToken=await user.getIdToken();
+  const idToken=await freshIdToken(user);
   const response=await fetch(INVITATION_API,{
     method:"POST",
     headers:{"Content-Type":"application/json","Authorization":`Bearer ${idToken}`,"apikey":SUPABASE_PUBLIC_KEY},

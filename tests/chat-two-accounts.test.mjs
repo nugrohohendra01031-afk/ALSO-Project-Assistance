@@ -14,6 +14,7 @@ export const auth=getAuth(app); connectAuthEmulator(auth,'http://127.0.0.1:9099'
 export const useEmulator=true;
 export const displayName=u=>u.displayName||u.email;
 export const sendProjectInvitation=async()=>({data:{ok:true,emailStatus:'sent'}});
+export const freshIdToken=async()=>'test-token';
 export async function signUp(email,name){const c=await createUserWithEmailAndPassword(auth,email,'secret123');await updateProfile(c.user,{displayName:name});return c.user}
 `);
   writeFileSync(new URL(`data-${u}.mjs`,dir),dataSrc.replace('"./also-firebase.js"',`"./stub-${u}.mjs"`).replace('"https://www.gstatic.com/firebasejs/13.5.1/firebase-firestore.js"','"firebase/firestore"'));
