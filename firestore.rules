@@ -94,6 +94,21 @@ service cloud.firestore {
       allow delete: if signedIn() && me() in resource.data.users;
     }
 
+    // ---------- personal project portfolio preferences ----------
+    // Categories and view mode belong to one account, not to shared project members.
+    match /portfolioPreferences/{uid} {
+      allow read: if signedIn() && me() == uid;
+      allow create, update: if signedIn() && me() == uid
+        && request.resource.data.keys().hasOnly(['mode','categories','assignments','updatedAt'])
+        && request.resource.data.mode in ['board','list']
+        && request.resource.data.categories is list
+        && request.resource.data.categories.size() >= 1
+        && request.resource.data.categories.size() <= 40
+        && request.resource.data.assignments is map
+        && request.resource.data.updatedAt == request.time;
+      allow delete: if signedIn() && me() == uid;
+    }
+
     // ---------- projects ----------
     match /projects/{pid} {
       function rolesValid(d) {
