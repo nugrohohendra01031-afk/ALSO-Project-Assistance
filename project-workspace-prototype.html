@@ -243,23 +243,6 @@ var u=new URL(location.href);u.searchParams.set("v",j.build);location.replace(u.
 .chat-header-actions .chat-action{display:inline-flex;flex-direction:row;align-items:center;justify-content:center;gap:7px;width:auto;min-width:0;max-width:none;height:42px;min-height:42px;padding:8px 14px;font-size:12px;white-space:nowrap}
 .chat-header-actions .chat-action-icon{width:18px;height:18px;flex:0 0 18px}
 @media(max-width:680px){.head-actions{width:auto;max-width:100%;gap:6px}.chat-header-actions .chat-actions{gap:6px}.chat-header-actions .chat-action{height:36px;min-height:36px;padding:6px 9px;font-size:11px}}
-</style><style id="also-notification-panel">
-/* Notifications: a bell in the top bar, just before the account icon. It opens a panel under it. */
-.notif-wrap{position:relative;display:inline-flex;flex:0 0 auto}
-.notif-bell{position:relative;display:inline-flex;align-items:center;justify-content:center;width:42px;height:42px;min-height:42px;padding:0!important}
-.notif-bell svg{width:20px;height:20px;display:block}
-.notif-bell.active,.notif-bell:hover{border-color:var(--c);color:var(--c)}
-.notif-badge{position:absolute;top:-7px;right:-7px;display:inline-flex;align-items:center;justify-content:center;min-width:19px;height:19px;padding:0 5px;border-radius:10px;background:#e5484d;color:#fff;font-size:10px;font-weight:800;line-height:1;border:2px solid var(--bg)}
-.notif-panel{position:absolute;top:calc(100% + 10px);right:0;width:min(440px,calc(100vw - 24px));max-height:calc(100vh - var(--also-top-h,66px) - 24px);max-height:calc(100dvh - var(--also-top-h,66px) - 24px);overflow-y:auto;overscroll-behavior:contain;z-index:20;background:#0b1721;border:1px solid #2a3c4b;border-radius:12px;box-shadow:0 18px 40px #000b;text-align:left}
-.notif-panel>.card{border:0;background:transparent;margin:0;padding:14px}
-.notif-panel .sectiontop{gap:10px;align-items:flex-start}
-.notif-panel .sectiontop h2{font-size:16px;margin:0 0 3px}
-.notif-panel .sectiontop .btn{flex:0 0 auto;white-space:nowrap;font-size:12px;padding:7px 10px}
-.notif-panel article.card{padding:11px 12px}
-@media(max-width:680px){
-  .notif-bell{width:40px;height:40px;min-height:40px}
-  .notif-panel{position:fixed;top:calc(var(--also-top-h,56px) + 6px);left:8px;right:8px;width:auto;max-height:calc(100dvh - var(--also-top-h,56px) - 16px)}
-}
 </style></head><body><div class="app">
 <aside class="side"><div class="brand"><div class="word">ALSO</div><div class="brand-divider"></div><div class="brand-name">Project<br>Assistant</div></div>
 </section>
