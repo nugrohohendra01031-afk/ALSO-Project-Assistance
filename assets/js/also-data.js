@@ -260,7 +260,7 @@ export function watchChannel(pid,ch,count,cb,onError){
   const q=query(collection(db,"projects",pid,"channels",ch,"messages"),orderBy("createdAt","desc"),limit(count));
   return onSnapshot(q,snap=>{
     const list=snap.docs.map(d=>{const x=d.data({serverTimestamps:"estimate"});
-      return {id:d.id,text:String(x.text||""),uid:x.uid||"",name:x.name||"",at:x.createdAt?.toMillis?x.createdAt.toMillis():Date.now(),pending:d.metadata.hasPendingWrites}}).reverse();
+      return {id:d.id,text:String(x.text||""),uid:x.uid||"",name:x.name||"",kind:x.kind||"message",reportId:x.reportId||"",reportType:x.reportType||"",reportTitle:x.reportTitle||"",reportDate:x.reportDate||"",reportSummary:x.reportSummary||"",at:x.createdAt?.toMillis?x.createdAt.toMillis():Date.now(),pending:d.metadata.hasPendingWrites}}).reverse();
     cb(list,snap.size>=count);
   },onError);
 }
@@ -271,3 +271,42 @@ export function sendChatMessage(pid,ch,u,name,text){
   return addDoc(collection(db,"projects",pid,"channels",ch,"messages"),{text,uid:u.uid,name:String(name||"").slice(0,120),createdAt:serverTimestamp()});
 }
 export const deleteChatMessage=(pid,ch,id)=>deleteDoc(doc(db,"projects",pid,"channels",ch,"messages",id));
+
+export async function saveProjectReport(pid,u,authorName,report){
+  const reportRef=doc(collection(db,"projects",pid,"reports")),eventRef=doc(collection(db,"projects",pid,"channels","updates","messages"));
+  const clean={type:String(report.type||"Daily").slice(0,30),title:String(report.title||"").trim().slice(0,160),reportDate:String(report.reportDate||""),
+    periodFrom:String(report.periodFrom||""),periodTo:String(report.periodTo||""),participants:String(report.participants||"").slice(0,1000),
+    resources:String(report.resources||"").slice(0,2000),activities:String(report.activities||"").slice(0,5000),progress:String(report.progress||"").slice(0,5000),
+    issues:String(report.issues||"").slice(0,5000),authorUid:u.uid,authorName:String(authorName||displayName(u)||"").slice(0,120),createdAt:serverTimestamp()};
+  if(!clean.title)throw new Error("Enter a report title.");
+  if(!clean.activities&&!clean.progress)throw new Error("Enter the report activities or progress.");
+  const b=writeBatch(db);b.set(reportRef,clean);
+  b.set(eventRef,{text:clean.type+" report submitted: "+clean.title,uid:u.uid,name:clean.authorName,createdAt:serverTimestamp(),kind:"report",
+    reportId:reportRef.id,reportType:clean.type,reportTitle:clean.title,reportDate:clean.reportDate,reportSummary:(clean.activities||clean.progress).slice(0,240)});
+  await b.commit();return {id:reportRef.id,...clean};
+}
+export function watchProjectReports(pid,cb,onError){
+  return onSnapshot(query(collection(db,"projects",pid,"reports"),orderBy("createdAt","desc"),limit(100)),s=>cb(s.docs.map(d=>({id:d.id,...d.data({serverTimestamps:"estimate"})}))),onError);
+}
+export async function getProjectReport(pid,id){
+  const s=await getDoc(doc(db,"projects",pid,"reports",id));if(!s.exists())throw new Error("This report is no longer available.");
+  return {id:s.id,...s.data({serverTimestamps:"estimate"})};
+}
+export function watchCustomChannels(pid,cb,onError){
+  return onSnapshot(collection(db,"projects",pid,"channels"),s=>cb(s.docs.map(d=>({id:d.id,...d.data()})).filter(x=>x.archived!==true)),onError);
+}
+export async function createProjectChannel(pid,u,name,description=""){
+  const label=String(name||"").trim().replace(/^#+/,"").toLowerCase(),id=label.replace(/[^a-z0-9-]/g,"-").replace(/-+/g,"-").replace(/^-|-$/g,"").slice(0,32);
+  if(!id||id.length<2)throw new Error("Use at least 2 letters or numbers for the channel name.");
+  if(CHAT_CHANNELS.includes(id))throw new Error("That is a reserved default channel.");
+  await setDoc(doc(db,"projects",pid,"channels",id),{name:label.slice(0,40),description:String(description||"").trim().slice(0,160),archived:false,
+    createdBy:u.uid,createdAt:serverTimestamp(),updatedBy:u.uid,updatedAt:serverTimestamp()});return id;
+}
+export async function updateProjectChannel(pid,u,id,name,description=""){
+  const label=String(name||"").trim().replace(/^#+/,"").toLowerCase();if(!label)throw new Error("Enter a channel name.");
+  await updateDoc(doc(db,"projects",pid,"channels",id),{name:label.slice(0,40),description:String(description||"").trim().slice(0,160),updatedBy:u.uid,updatedAt:serverTimestamp()});
+}
+export async function archiveProjectChannel(pid,u,id){
+  await updateDoc(doc(db,"projects",pid,"channels",id),{archived:true,updatedBy:u.uid,updatedAt:serverTimestamp()});
+}
+
