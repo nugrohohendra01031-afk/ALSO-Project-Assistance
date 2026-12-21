@@ -110,6 +110,36 @@ export function watchProject(id,cb,onError){
 }
 export const projectRole=(p,uid)=>p?.roles?.[uid]||"";
 
+// ---------- personal project portfolio preferences ----------
+// Stored separately from shared project documents. Each account can only access its own settings.
+const DEFAULT_PORTFOLIO_PREFERENCES={mode:"board",categories:[{id:"uncategorized",name:"Uncategorized"}],assignments:{}};
+export function watchPortfolioPreferences(u,cb,onError){
+  if(!u?.uid){cb({...DEFAULT_PORTFOLIO_PREFERENCES});return ()=>{};}
+  return onSnapshot(doc(db,"portfolioPreferences",u.uid),snap=>{
+    const raw=snap.exists()?snap.data():{};
+    const categories=Array.isArray(raw.categories)?raw.categories.filter(x=>x&&typeof x.id==="string"&&typeof x.name==="string").slice(0,40):[];
+    const safeCategories=categories.length?categories:DEFAULT_PORTFOLIO_PREFERENCES.categories;
+    cb({
+      mode:raw.mode==="list"?"list":"board",
+      categories:safeCategories,
+      assignments:raw.assignments&&typeof raw.assignments==="object"?raw.assignments:{}
+    });
+  },onError);
+}
+export function savePortfolioPreferences(u,prefs){
+  if(!u?.uid) return Promise.reject(new Error("Sign in to save portfolio preferences."));
+  const categories=(Array.isArray(prefs.categories)?prefs.categories:DEFAULT_PORTFOLIO_PREFERENCES.categories)
+    .slice(0,40).map(x=>({id:String(x.id).slice(0,40),name:String(x.name).trim().slice(0,50)}));
+  const assignments={};
+  for(const [id,category] of Object.entries(prefs.assignments||{})){
+    if(id.length<=128&&typeof category==="string"&&categories.some(x=>x.id===category))assignments[id]=category;
+  }
+  return setDoc(doc(db,"portfolioPreferences",u.uid),{
+    mode:prefs.mode==="list"?"list":"board",categories,assignments,updatedAt:serverTimestamp()
+  });
+}
+
+
 // Creates the project with you as Owner, then adds the contacts you picked and sends the email invites.
 // Returns {id, problems:[text]} — a problem with one person does not undo the project.
 export async function createProject(u,fields,{contacts=[],emails=[]}={}){
