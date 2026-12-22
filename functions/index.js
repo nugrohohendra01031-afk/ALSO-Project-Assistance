@@ -92,3 +92,6 @@ exports.sendProjectInvitation = onCall({region: "asia-southeast2", secrets: [RES
     throw new HttpsError("unavailable", "Undangan tersimpan, tetapi email belum berhasil dikirim. Silakan coba lagi atau hubungi administrator.");
   }
 });
+
+// R2-backed document storage callable functions.
+Object.assign(exports, require("./document-storage"));
