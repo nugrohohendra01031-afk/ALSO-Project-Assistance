@@ -15,12 +15,21 @@
    When no entry is shown, the whole section stays hidden. */
 window.ALSO_PARTNERS = [
   {
-    name: "CV. Aksara Konsultan",
-    logo: "/assets/partners/aksara-konsultan.png", // waiting for the official logo file
+    name: "Aksara Konsultan",
+    logo: "/assets/partners/aksara-konsultan-mark-light.png",
     url: "",
     order: 1,
     approved: true,
-    active: false, // set to true once the logo file above is added
-    background: "light"
+    active: true,
+    background: "none"
+  },
+  {
+    name: "Duo Warna Architect",
+    logo: "/assets/partners/duo-warna-architect-light.png",
+    url: "",
+    order: 2,
+    approved: true,
+    active: true,
+    background: "none"
   }
 ];
