@@ -20,6 +20,22 @@ The approved palette combines:
 
 The five-percent figure is a design-balance guideline, not a requirement to calculate the exact pixel area of every screen. Blue remains the dominant brand accent. Champagne gold must never compete with blue.
 
+### Mandatory visual proportion guide
+
+Every new screen and every visual refinement must follow this explicit brand-colour allocation:
+
+| Colour role | Target proportion | Implementation rule |
+|---|---:|---|
+| Neutral foundation | **80%** | White/cool-grey in light mode; charcoal/slate in dark mode. This is the dominant visual field: page backgrounds, cards, panels, and content surfaces. |
+| ALSO blue | **15%** | Brand and interaction emphasis: primary actions, links, active navigation, selected states, and restrained blue-tinted details. Do not turn large areas into saturated blue. |
+| Champagne gold | **Up to 5%** | Small decorative details only: fine separators, tiny indicators, or occasional icon accents. Five percent is a ceiling, not a target that must be filled. |
+
+These proportions describe the **overall visual balance and emphasis**, not a literal pixel-by-pixel measurement. Neutral surfaces must remain visually dominant. The 15% blue allocation is a guide across brand and interactive emphasis, not permission to use blue as a large background. Gold must never displace neutral space or become a primary control colour.
+
+Functional status colours (success, warning, error, and information) are semantic exceptions: use them only when their meaning is needed, keep them restrained, and do not treat them as additional brand accents. Never recolour status indicators gold merely to satisfy the brand palette.
+
+Apply this same proportion guide to **both light and dark themes**. Only the neutral surface values change between themes; the brand balance and restraint remain consistent. If a screen feels busy, reduce accent coverage and restore neutral space rather than adding more colours.
+
 ## 2. Canonical colour tokens
 
 The following values establish the initial shared implementation palette. Use these tokens rather than introducing unrelated one-off colours. If a future change is needed, update this document first and propagate the approved change consistently.
