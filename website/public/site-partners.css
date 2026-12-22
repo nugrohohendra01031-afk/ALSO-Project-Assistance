@@ -1,28 +1,47 @@
-/* ALSO Engineers website: OUR SUPPORTING PARTNERS logo strip (footer). Loaded only when a partner is active. */
-.partners{padding:2px 0 24px;margin-bottom:24px;border-bottom:1px solid rgba(255,255,255,.1)}
-.partners-head{display:flex;align-items:center;gap:14px;margin-bottom:16px}
-.partners-title{margin:0;font-size:11px;line-height:1.4;font-weight:800;letter-spacing:2px;color:#fff}
+/* ALSO Engineers website: OUR SUPPORTING PARTNERS logo strip. Loaded only when a partner is active.
+   Computer and tablet: one compact row at the top of the footer, heading on the left and logos beside it.
+   Phone: inside the footer row, bottom right.
+   Logo sizes: every logo has the same visual area (set in site-partners.js); --partners-k scales them all. */
+.partners{--partners-k:84px;display:flex;align-items:center;gap:28px;padding:0 0 16px;margin-bottom:22px;border-bottom:1px solid rgba(255,255,255,.1)}
+.partners-head{flex:none;display:flex;flex-direction:column;align-items:flex-start;gap:8px}
+.partners-title{margin:0;font-size:11px;line-height:1.4;font-weight:800;letter-spacing:2px;color:#fff;white-space:nowrap}
 .partners-head:after{content:"";flex:none;width:32px;height:2px;background:#C6A76A}/* champagne-gold accent */
-.partners-viewport{position:relative;width:100%;overflow:hidden;contain:paint;
+.partners-viewport{flex:1 1 auto;min-width:0}
+.partners-viewport{position:relative;overflow:hidden;contain:paint;
  -webkit-mask-image:linear-gradient(90deg,transparent,#000 6%,#000 94%,transparent);mask-image:linear-gradient(90deg,transparent,#000 6%,#000 94%,transparent)}
-.partners-track{display:flex;width:max-content;margin:0;padding:0;list-style:none;
+.partners-track{display:flex;align-items:center;width:max-content;min-height:calc(var(--partners-k)*.8);margin:0;padding:0;list-style:none;
  animation:partners-scroll var(--partners-duration,60s) linear infinite;will-change:transform}
-.partners-track{align-items:center}
-.partners-item{flex:none;display:flex;align-items:center;justify-content:center;min-width:160px;min-height:72px;padding:0 14px}
-.partners-logo{display:flex;align-items:center;justify-content:center;padding:8px 16px;border-radius:6px;background:#F7F8F7;border:1px solid rgba(255,255,255,.14);transition:opacity .2s}
-.partners-item.is-plain .partners-logo{background:transparent;border-color:transparent;padding:8px 4px}
-.partners-item img{display:block;height:var(--logo-h,40px);width:auto;max-width:240px;object-fit:contain}
-a.partners-logo:hover{opacity:.88}
+.partners-item{flex:none;display:flex;align-items:center;justify-content:center;padding:0 26px}
+.partners-logo{display:flex;align-items:center;justify-content:center;padding:6px 12px;border-radius:6px;background:#F7F8F7;transition:opacity .2s}
+.partners-item.is-plain .partners-logo{background:transparent;padding:6px 0}
+.partners-item img{display:block;height:calc(var(--partners-k)*var(--logo-f,.5));width:auto;max-width:none;object-fit:contain}
+a.partners-logo:hover{opacity:.85}
 a.partners-logo:focus-visible{outline:3px solid #78b8d8;outline-offset:2px}
 @keyframes partners-scroll{from{transform:translate3d(0,0,0)}to{transform:translate3d(-50%,0,0)}}
 @media(hover:hover){.partners-viewport:hover .partners-track{animation-play-state:paused}}
 .partners-viewport:focus-within .partners-track{animation-play-state:paused}
 :root[data-site-theme="dark"] .partners-logo{background:#E7EDF2}
 :root[data-site-theme="dark"] .partners-item.is-plain .partners-logo{background:transparent}
-@media(max-width:650px){.partners-item{min-width:120px;min-height:60px;padding:0 10px}.partners-logo{padding:6px 12px}.partners-item img{height:calc(var(--logo-h,40px)*.85);max-width:190px}}
-/* Reduced motion: no movement; each partner once, centred, wrapping if needed. */
+/* Phone: brand, then links, then the copyright line (left) beside a compact partner strip (right). */
+@media(max-width:650px){
+ .footer-row.has-partners,.footerrow.has-partners{display:grid;grid-template-columns:auto 1fr;column-gap:16px;row-gap:16px;align-items:end;
+  grid-template-areas:"brand brand" "links links" "copy partners"}
+ .has-partners>:nth-child(1){grid-area:brand}
+ .has-partners>:nth-child(2){grid-area:links}
+ .has-partners>:nth-child(3){grid-area:copy}
+ .has-partners>.partners{grid-area:partners;--partners-k:60px;display:block;justify-self:end;width:100%;max-width:230px;min-width:0;padding:0;margin:0;border:0}
+ .has-partners .partners-head{flex-direction:row;align-items:center;gap:8px;margin-bottom:4px}
+ .has-partners .partners-viewport{width:100%}
+ .has-partners .partners-title{font-size:9px;letter-spacing:1.3px}
+ .has-partners .partners-head:after{width:18px}
+ .has-partners .partners-viewport{-webkit-mask-image:linear-gradient(90deg,transparent,#000 12%,#000 88%,transparent);mask-image:linear-gradient(90deg,transparent,#000 12%,#000 88%,transparent)}
+ .has-partners .partners-item{padding:0 12px}
+}
+/* Reduced motion (device set to show fewer animations, e.g. Windows "Animation effects" off): no movement;
+   each partner once, left aligned with the heading, wrapping if needed. */
 @media(prefers-reduced-motion:reduce){
- .partners-viewport{-webkit-mask-image:none;mask-image:none}
- .partners-track{animation:none;width:auto;flex-wrap:wrap;justify-content:center;row-gap:8px}
+ .partners-viewport{-webkit-mask-image:none!important;mask-image:none!important}
+ .partners-track{animation:none;width:auto;flex-wrap:wrap;justify-content:flex-start;row-gap:6px}
+ .partners-item:first-child{padding-left:0}
  .partners-item[aria-hidden="true"]{display:none}
 }
