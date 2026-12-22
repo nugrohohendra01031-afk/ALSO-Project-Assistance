@@ -43,6 +43,11 @@ for (const link of internal) {
 const logo = await get("/assets/branding/ALSO_logo.svg");
 ok(logo.status === 200 && (logo.headers.get("content-type") || "").includes("svg"), "logo served as SVG");
 
+const darkLogo = await get("/assets/branding/ALSO_logo_dark.svg");
+ok(darkLogo.status === 200 && (darkLogo.headers.get("content-type") || "").includes("svg"), "dark-theme logo served as SVG");
+const darkLogoSvg = await darkLogo.text();
+ok(darkLogoSvg.includes('fill="#F5F8FC"') && darkLogoSvg.includes('fill="#65B5DC"'), "dark-theme logo uses light wordmark and blue tagline");
+
 const redirects = [
   ["/login", APP + "/"],
   ["/project-management.html", APP + "/project-management.html"],

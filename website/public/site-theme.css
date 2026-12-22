@@ -41,8 +41,8 @@
 .site-theme-toggle:focus-visible{outline:3px solid #78b8d8;outline-offset:2px}
 .site-theme-label{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);clip-path:inset(50%);white-space:nowrap}
 
-/* Official logo stays unchanged: in dark mode it sits on a light plate so the navy mark stays readable. */
-:root[data-site-theme="dark"] .brand-logo{background:#f5f7f8;border-radius:4px;padding:5px 8px}
+/* Dark theme: use the exact official vector paths with light wordmark and blue tagline. */
+:root[data-site-theme="dark"] .brand-logo{content:url("/assets/branding/ALSO_logo_dark.svg");background:transparent;padding:0}
 /* Keep the menu on one row: "Project Assistant" never wraps. */
 .nav-cta{white-space:nowrap}
 @media(max-width:1000px){.navlinks,.links{gap:16px}.nav{gap:14px}.brand-logo{width:180px}}
