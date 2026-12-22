@@ -15,8 +15,7 @@
 :root[data-also-theme="light"] .search{background:#f7f9fa!important;border-color:var(--line)!important;color:var(--t)!important}
 :root[data-also-theme="light"] .brand,
 :root[data-also-theme="light"] .sidebrand{border-color:var(--line)!important}
-:root[data-also-theme="light"] .brand-divider,
-:root[data-also-theme="light"] .bar{background:var(--b)!important}
+:root[data-also-theme="light"] .brand-divider{background:var(--b)!important}
 :root[data-also-theme="light"] .nav button{color:#435766!important}
 :root[data-also-theme="light"] .nav button:hover,
 :root[data-also-theme="light"] .nav button.active{background:#EAF1F5!important;border-color:#C8D9E2!important;color:#0C496F!important}
@@ -91,6 +90,7 @@
 :root[data-also-theme="light"] #login .hud,
 :root[data-also-theme="light"] #login .chip{background:#fff!important;border-color:#C8D9E2!important;color:#176B9A!important}
 :root[data-also-theme="light"] #login .tag{color:#176B9A!important}
+:root[data-also-theme="light"] #login .brand .bar{background:#176B9A!important}
 :root[data-also-theme="light"] #login .foot{color:#61717D!important}
 :root[data-also-theme="light"] #login .login-side{background:#fff!important;border:1px solid #DCE3E7!important;border-radius:18px}
 :root[data-also-theme="light"] #login .field{background:#fff!important;border-color:#C9D5DC!important;color:#172B3A!important}
