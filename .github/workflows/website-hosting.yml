@@ -1,0 +1,163 @@
+# ALSO Engineers public website (website/). Separate from the Project Assistant app.
+# Pull requests: route checks on the Hosting emulator, then a 7-day preview channel
+#   ("website-pr-<number>") on the app's Firebase site, then the same checks, screenshots and
+#   a read-only domain report against that preview. Nothing live changes.
+# main: publishes website/public to its own Firebase Hosting site (created on first run).
+name: ALSO Engineers website
+
+on:
+  pull_request:
+    paths:
+      - "website/**"
+      - "tests/website-routes.test.mjs"
+      - "tests/app-routes.test.mjs"
+      - "firebase.json"
+      - ".github/workflows/website-hosting.yml"
+  push:
+    branches: [main]
+    paths:
+      - "website/**"
+      - ".github/workflows/website-hosting.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  checks: write
+  pull-requests: write
+
+env:
+  PROJECT_ID: also-project-assistance
+  # Firebase site that serves alsoengineers.com. Must stay equal to website/.firebaserc.
+  WEBSITE_SITE_ID: alsoengineers
+
+concurrency:
+  group: website-hosting-${{ github.event_name == 'pull_request' && format('pr-{0}', github.event.pull_request.number) || 'live' }}
+  cancel-in-progress: false
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+      - name: Install the Firebase CLI
+        run: npm install --no-save --no-package-lock firebase-tools@13
+      - name: Website routes on the Hosting emulator
+        run: |
+          mkdir -p "$RUNNER_TEMP/web"
+          cp -r website/public "$RUNNER_TEMP/web/public"
+          jq 'del(.hosting.target) | .emulators = {hosting: {port: 5055, host: "127.0.0.1"}}' website/firebase.json > "$RUNNER_TEMP/web/firebase.json"
+          T="$PWD/tests/website-routes.test.mjs"
+          (cd "$RUNNER_TEMP/web" && "$GITHUB_WORKSPACE/node_modules/.bin/firebase" emulators:exec --only hosting --project demo-website "BASE=http://127.0.0.1:5055 node $T")
+      - name: App routes unchanged on the Hosting emulator
+        run: |
+          jq '.emulators = {hosting: {port: 5056, host: "127.0.0.1"}}' firebase.json > "$RUNNER_TEMP/app-firebase.json"
+          cp "$RUNNER_TEMP/app-firebase.json" firebase.json
+          npx firebase emulators:exec --only hosting --project demo-app "BASE=http://127.0.0.1:5056 node tests/app-routes.test.mjs"
+
+  preview:
+    if: github.event_name == 'pull_request'
+    needs: check
+    runs-on: ubuntu-latest
+    outputs:
+      url: ${{ steps.deploy.outputs.details_url }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Send the preview to a channel on the app's site (live site untouched)
+        run: |
+          jq --arg p "$PROJECT_ID" '.targets[$p].hosting.website = [$p]' website/.firebaserc > "$RUNNER_TEMP/rc"
+          mv "$RUNNER_TEMP/rc" website/.firebaserc
+          cat website/.firebaserc
+      - id: deploy
+        uses: FirebaseExtended/action-hosting-deploy@v0
+        with:
+          repoToken: ${{ secrets.GITHUB_TOKEN }}
+          firebaseServiceAccount: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+          projectId: ${{ env.PROJECT_ID }}
+          entryPoint: ./website
+          target: website
+          channelId: website-pr-${{ github.event.pull_request.number }}
+          expires: 7d
+          disableComment: true
+      - name: Preview address
+        run: |
+          echo "Website preview: ${{ steps.deploy.outputs.details_url }}" | tee -a "$GITHUB_STEP_SUMMARY"
+
+  qa:
+    if: github.event_name == 'pull_request'
+    needs: preview
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+      - name: Website routes on the deployed preview
+        run: BASE="${{ needs.preview.outputs.url }}" node tests/website-routes.test.mjs
+      - name: Live Project Assistant still answers as before (read only)
+        run: BASE="https://also-project-assistance.web.app" node tests/app-routes.test.mjs
+      - name: Screenshots of the preview (tablet both ways, phone, computer)
+        run: |
+          npm install --no-save --no-package-lock playwright@1
+          npx playwright install --with-deps chromium
+          mkdir -p shots
+          node tests/website-screenshots.mjs "${{ needs.preview.outputs.url }}" shots
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: website-preview-screenshots
+          path: shots/
+          retention-days: 7
+      - name: Domain report for alsoengineers.com (read only, no changes)
+        run: |
+          sudo apt-get install -y -qq dnsutils whois >/dev/null 2>&1 || true
+          {
+            echo "## alsoengineers.com DNS today"
+            echo '```'
+            for t in NS SOA A AAAA CNAME MX TXT CAA; do echo "$t: $(dig +short alsoengineers.com $t | tr '\n' ' ')"; done
+            echo "www CNAME: $(dig +short www.alsoengineers.com CNAME | tr '\n' ' ')"
+            echo "www A: $(dig +short www.alsoengineers.com A | tr '\n' ' ')"
+            echo "_dmarc TXT: $(dig +short _dmarc.alsoengineers.com TXT | tr '\n' ' ')"
+            echo "_acme-challenge: $(dig +short _acme-challenge.alsoengineers.com TXT | tr '\n' ' ')"
+            echo '```'
+            echo "## Registration (whois, first lines)"
+            echo '```'
+            whois alsoengineers.com 2>/dev/null | grep -iE "^ *(domain name|registrar|registrar url|creation date|registry expiry date|name server|domain status|no match)" | head -20
+            echo '```'
+            echo "## Firebase site name ${WEBSITE_SITE_ID}.web.app today"
+            echo '```'
+            curl -s -o /dev/null -w "HTTP %{http_code}\n" "https://${WEBSITE_SITE_ID}.web.app/" || true
+            curl -s "https://${WEBSITE_SITE_ID}.web.app/" | grep -oiE "<title>[^<]*|site not found" | head -2 || true
+            echo '```'
+          } | tee -a "$GITHUB_STEP_SUMMARY"
+
+  live:
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    needs: check
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Make sure the website's own Firebase site exists
+        env:
+          FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+        run: |
+          trap 'rm -f "$RUNNER_TEMP/sa.json"' EXIT
+          printf '%s' "$FIREBASE_SERVICE_ACCOUNT" > "$RUNNER_TEMP/sa.json"
+          export GOOGLE_APPLICATION_CREDENTIALS="$RUNNER_TEMP/sa.json"
+          if npx --yes firebase-tools@13 hosting:sites:get "$WEBSITE_SITE_ID" --project "$PROJECT_ID" --non-interactive >/dev/null 2>&1; then
+            echo "Site $WEBSITE_SITE_ID exists."
+          else
+            npx --yes firebase-tools@13 hosting:sites:create "$WEBSITE_SITE_ID" --project "$PROJECT_ID" --non-interactive
+          fi
+      - uses: FirebaseExtended/action-hosting-deploy@v0
+        with:
+          repoToken: ${{ secrets.GITHUB_TOKEN }}
+          firebaseServiceAccount: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+          projectId: ${{ env.PROJECT_ID }}
+          entryPoint: ./website
+          target: website
+          channelId: live
