@@ -21,5 +21,5 @@ npx firebase emulators:exec --config tests/firebase.emulators.json --only firest
 - `invite-two-accounts.test.mjs`: a project invitation by email reaches the second account, shows inviter and role, and after Accept the project appears as shared with them (7 checks).
 - `workspace-chat-page.test.mjs`: the real workspace page in jsdom with the data code: chat opens on the newest 30
   messages, unopened channels count unread messages without reading the whole channel, "Show older" reads only the
-  next 30 with no gaps, reports load when the Reports tab opens, the page has only the Chat, Workspace and Overview menus, and each step stays within its read budget (27 checks).
+  next 30 with no gaps, the page has only the Chat, Documents and Overview menus, and each step stays within its read budget (25 checks).
   `counting-firestore.mjs` counts reads the way Firestore bills them.
