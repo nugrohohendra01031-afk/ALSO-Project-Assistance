@@ -11,10 +11,11 @@
   root.setAttribute('data-site-theme',theme);
   var meta=document.querySelector('meta[name="theme-color"]');
   if(meta)meta.setAttribute('content',theme==='dark'?'#111d26':'#f5f7f8');
+  var T=window.alsoT||function(x){return x};
   document.querySelectorAll('[data-site-theme-toggle]').forEach(function(b){
-   b.innerHTML=(theme==='dark'?MOON:SUN)+'<span class="site-theme-label">'+(theme==='dark'?'Switch to light appearance':'Switch to dark appearance')+'</span>';
-   b.title=theme==='dark'?'Switch to light appearance':'Switch to dark appearance';
-   b.setAttribute('aria-label',theme==='dark'?'Switch to light appearance':'Switch to dark appearance');
+   b.innerHTML=(theme==='dark'?MOON:SUN)+'<span class="site-theme-label">'+T(theme==='dark'?'Switch to light appearance':'Switch to dark appearance')+'</span>';
+   b.title=T(theme==='dark'?'Switch to light appearance':'Switch to dark appearance');
+   b.setAttribute('aria-label',T(theme==='dark'?'Switch to light appearance':'Switch to dark appearance'));
   });
   if(persist){try{localStorage.setItem(key,theme)}catch(e){}}
  }
@@ -30,4 +31,5 @@
  var media=matchMedia('(prefers-color-scheme: dark)');
  if(media.addEventListener)media.addEventListener('change',function(){if(!saved())apply(system(),false)});
  document.addEventListener('DOMContentLoaded',mount,{once:true});
+ document.addEventListener('also:lang',function(){apply(root.getAttribute('data-site-theme')||'light',false)});
 })();
