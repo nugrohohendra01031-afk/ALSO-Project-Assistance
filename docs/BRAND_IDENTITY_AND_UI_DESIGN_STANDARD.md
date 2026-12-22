@@ -30,7 +30,7 @@ The following values establish the initial shared implementation palette. Use th
 |---|---|---|
 | Brand blue | `#176B9A` | Primary brand colour, links, active navigation, primary controls |
 | Deep blue | `#0C496F` | Strong emphasis, hover/pressed states where contrast permits |
-| Champagne gold | `#C8A96B` | Restrained decorative accent only |
+| Champagne gold | `#C6A76A` | Restrained decorative accent only |
 
 ### Light theme
 
