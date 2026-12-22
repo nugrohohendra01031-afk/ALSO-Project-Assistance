@@ -1,0 +1,14 @@
+{
+  "projects": {
+    "default": "also-project-assistance"
+  },
+  "targets": {
+    "also-project-assistance": {
+      "hosting": {
+        "website": [
+          "alsoengineers"
+        ]
+      }
+    }
+  }
+}

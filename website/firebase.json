@@ -1,0 +1,57 @@
+{
+  "hosting": {
+    "target": "website",
+    "public": "public",
+    "ignore": [
+      "**/.*",
+      "**/node_modules/**"
+    ],
+    "cleanUrls": true,
+    "trailingSlash": false,
+    "redirects": [
+      {
+        "source": "/login",
+        "destination": "https://also-project-assistance.web.app/",
+        "type": 302
+      },
+      {
+        "source": "/index.html",
+        "destination": "/",
+        "type": 301
+      },
+      {
+        "source": "/project-management.html",
+        "destination": "https://also-project-assistance.web.app/project-management.html",
+        "type": 302
+      },
+      {
+        "source": "/project-workspace-prototype.html",
+        "destination": "https://also-project-assistance.web.app/project-workspace-prototype.html",
+        "type": 302
+      }
+    ],
+    "headers": [
+      {
+        "source": "**",
+        "headers": [
+          {
+            "key": "Cache-Control",
+            "value": "no-cache"
+          },
+          {
+            "key": "X-Content-Type-Options",
+            "value": "nosniff"
+          },
+          {
+            "key": "Referrer-Policy",
+            "value": "strict-origin-when-cross-origin"
+          },
+          {
+            "key": "X-Frame-Options",
+            "value": "SAMEORIGIN"
+          }
+        ]
+      }
+    ]
+  }
+}
