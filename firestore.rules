@@ -24,7 +24,8 @@ service cloud.firestore {
     // so addresses are not written here in plain text). Confirmed emails only.
     function maintenanceTeam() {
       return [
-        'ee6572bab2e9659849780f365aa04543a1253e45790f168b2977a077b0b3b5c9'
+        '14d2097f7461fcc02e6349384a491752f82ec7c904c4cd814f4edd2e3a6dfe08',
+        'b172f17da37257563ecc9bdb64bc9514c9d11dfe3d4e56f34e5d4c47e06b12ff'
       ];
     }
     function onTeam() {
