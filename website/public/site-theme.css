@@ -39,3 +39,26 @@
 .site-theme-toggle:focus-visible{outline:3px solid #78b8d8;outline-offset:3px}
 @media(max-width:650px){.site-theme-toggle{min-height:36px;padding:0 9px;font-size:11px}.nav{gap:9px}.brand-logo{width:clamp(145px,42vw,190px)}}
 @media(prefers-reduced-motion:reduce){.site-theme-toggle{transition:none}}
+
+/* Official logo stays unchanged: in dark mode it sits on a light plate so the navy mark stays readable. */
+:root[data-site-theme="dark"] .brand-logo{background:#f5f7f8;border-radius:4px;padding:5px 8px}
+/* Keep the menu on one row: "Project Assistant" never wraps; on tablets the theme button shows its icon only. */
+.nav-cta{white-space:nowrap}
+.site-theme-icon{font-size:14px;line-height:1}
+@media(max-width:1000px){
+ .site-theme-toggle{width:40px;padding:0}
+ .site-theme-label{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);clip-path:inset(50%);white-space:nowrap}
+ .navlinks,.links{gap:16px}
+ .nav{gap:14px}
+ .brand-logo{width:180px}
+}
+.site-theme-toggle{flex-shrink:0}
+/* Switch to the Menu button a little earlier, so links, Project Assistant and the theme button never crowd the row. */
+@media(max-width:780px){
+ .links,.navlinks{display:none}
+ .menu{display:block}
+ .mobilelinks{padding:0 17px 16px;display:flex;flex-wrap:wrap;gap:16px;font-size:13px}
+}
+@media(max-width:780px){.site-theme-toggle{margin-left:auto;margin-right:10px}}
+/* Dark mode: dark text on the light-blue main buttons, so the label stays readable. */
+:root[data-site-theme="dark"] .btn-primary,:root[data-site-theme="dark"] .btn.primary{color:#0b151d}

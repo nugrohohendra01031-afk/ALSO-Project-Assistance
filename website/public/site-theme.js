@@ -9,7 +9,8 @@
   var meta=document.querySelector('meta[name="theme-color"]');
   if(meta)meta.setAttribute('content',theme==='dark'?'#111d26':'#f5f7f8');
   document.querySelectorAll('[data-site-theme-toggle]').forEach(function(b){
-   b.textContent=theme==='dark'?'☀ Light':'☾ Dark';
+   b.innerHTML='<span class="site-theme-icon" aria-hidden="true">'+(theme==='dark'?'☀':'☾')+'</span><span class="site-theme-label">'+(theme==='dark'?'Light':'Dark')+'</span>';
+   b.title=theme==='dark'?'Light appearance':'Dark appearance';
    b.setAttribute('aria-label',theme==='dark'?'Switch to light appearance':'Switch to dark appearance');
    b.setAttribute('aria-pressed',String(theme==='dark'));
   });
