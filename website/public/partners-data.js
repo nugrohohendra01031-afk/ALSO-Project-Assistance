@@ -11,6 +11,8 @@
      scale     Optional (default 1, range 0.6 to 1.6). Logos are sized automatically so each takes the same
                visual area (a wide logo is shorter, a compact one taller). Use scale only to nudge a logo that
                still looks too big (below 1) or too small (above 1).
+     Logo colours are never changed (owner's rule). For the navy footer, use the original logo with a thin white
+     boundary around the letters and the mark (files ending in -footer.png; originals kept beside them).
      background  Optional. "light" (default): logo sits on a soft light tile, so dark logos stay readable
                  on the navy footer. "none": no tile, for logos made for dark backgrounds (white versions).
 
@@ -19,7 +21,7 @@
 window.ALSO_PARTNERS = [
   {
     name: "Aksara Konsultan",
-    logo: "/assets/partners/aksara-konsultan-mark-light.png",
+    logo: "/assets/partners/aksara-konsultan-footer.png",
     url: "",
     order: 1,
     approved: true,
@@ -28,11 +30,12 @@ window.ALSO_PARTNERS = [
   },
   {
     name: "Duo Warna Architect",
-    logo: "/assets/partners/duo-warna-architect-light.png",
+    logo: "/assets/partners/duo-warna-architect-footer.png",
     url: "",
     order: 2,
     approved: true,
     active: true,
+    scale: 0.8, // owner asked for Duo Warna smaller than the equal-area size
     background: "none"
   }
 ];

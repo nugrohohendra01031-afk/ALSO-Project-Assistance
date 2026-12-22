@@ -1,6 +1,6 @@
 /* ALSO Engineers website: OUR SUPPORTING PARTNERS logo strip in the footer.
    Computer and tablet: one compact row at the top of the footer (heading on the left, logos beside it). Phone (650 px and below): moved into the footer
-   row, bottom right, beside the copyright line.
+   row, across the full width between the links and the copyright line.
    Reads window.ALSO_PARTNERS (partners-data.js). The animation itself is CSS (site-partners.css);
    this script builds the list once. Nothing changes in the footer when no partner is active.
    The heading is added straight away (so the EN | ID switch can translate it); the logos are fetched only
