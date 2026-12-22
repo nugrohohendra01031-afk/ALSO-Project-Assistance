@@ -1,0 +1,65 @@
+/* ALSO Project Assistant — shared light/dark theme layer.
+   Loaded after page styles so theme tokens and component surfaces remain consistent. */
+:root{
+ color-scheme:dark;
+ --bg:#071018;--s:#0a141d;--s2:#0d1b28;--line:#253442;--t:#f4f7fa;--m:#9aa8b5;
+ --b:#0879f9;--c:#00d7f2;--green:#28c993;--amber:#e5aa55;--red:#e17b78;
+ --also-shadow:0 12px 32px rgba(0,0,0,.24);
+}
+:root[data-theme="light"]{
+ color-scheme:light;
+ --bg:#f3f6fa;--s:#ffffff;--s2:#edf2f7;--line:#d8e0e9;--t:#172536;--m:#647589;
+ --b:#1769d2;--c:#087eae;--green:#16845d;--amber:#a96812;--red:#c44949;
+ --also-shadow:0 12px 32px rgba(27,49,75,.09);
+}
+html,body{background:var(--bg);color:var(--t)}
+body{transition:background-color .18s ease,color .18s ease}
+:where(.sidebar,.side,.portfolio-side){background:var(--s)!important;border-color:var(--line)!important}
+:where(.top,.portfolio-top,.ws-sticky){background:var(--bg)!important;color:var(--t)}
+:where(.card,.panel,.stat,.doc,.project-card,.modalbox,.notif-panel,.attach,.quickcard,.row,.item,.report-card,.task-card){
+ background-color:var(--s)!important;border-color:var(--line)!important;color:var(--t)}
+:where(input,textarea,select,.search,.field,.composer textarea){
+ background-color:var(--s2);color:var(--t);border-color:var(--line)}
+:where(input,textarea,select)::placeholder{color:var(--m)}
+:where(button,.btn,.nav button,.tabs button){border-color:var(--line)}
+:where(.muted,.tiny,.sub,.crumb,.navlabel,.sidefoot,.portfolio-hero p){color:var(--m)}
+:where(.notif-row,.channels,.chatbar,.composer,.schedule-table tr){background:var(--s2)!important;border-color:var(--line)!important}
+:where(.bubble,.msgbody,.doc strong,.project-card strong){color:var(--t)}
+:where(.modal,.modal-backdrop){background:rgba(10,20,32,.62)}
+:where(.modalbox,.disclaimer-card){box-shadow:var(--also-shadow)}
+:where(.sectiontop,.chatbar,.composer){border-color:var(--line)!important}
+:where(.language-control,.language-control select){background:var(--s2);color:var(--t);border-color:var(--line)}
+:root[data-theme="light"] #login{background:#eaf0f6}
+:root[data-theme="light"] .visual{background:radial-gradient(ellipse at 75% 25%,#087eae18,transparent 35%),linear-gradient(145deg,#fff,#eaf1f8);border-color:#d7e2ed;color:#172536}
+:root[data-theme="light"] .visual p,:root[data-theme="light"] .visual .foot{color:#647589}
+:root[data-theme="light"] .disclaimer-card{background:#fff;border-color:var(--line)}
+:root[data-theme="light"] .disclaimer-body{background:#f5f8fb;border-color:var(--line)}
+:root[data-theme="light"] .disclaimer-body p,:root[data-theme="light"] .disclaimer-lead{color:#526477}
+:root[data-theme="light"] .disclaimer-body strong{color:#172536}
+:root[data-theme="light"] .channels button.active{background:#dceafa;color:#174d89}
+:root[data-theme="light"] .channels button:hover,:root[data-theme="light"] .suggestbox button:hover{background:#e7eef6}
+:root[data-theme="light"] .suggestbox{background:#fff;border-color:var(--line);box-shadow:var(--also-shadow)}
+:root[data-theme="light"] .suggestbox button{color:var(--t)}
+:root[data-theme="light"] .notif-panel{box-shadow:var(--also-shadow)}
+:root[data-theme="light"] .notif-count.zero{background:#e5ebf2;color:var(--m)}
+:root[data-theme="light"] .toast{background:#e8f3ff;color:#174d89;border-color:#b9d4f3}
+:root[data-theme="light"] .project-control{background:linear-gradient(155deg,#fff,#edf3f8 72%);border-color:var(--line);box-shadow:var(--also-shadow)}
+:root[data-theme="light"] .project-control .pc-top{color:#647589}
+:root[data-theme="light"] .schedule-table tr{background:#fff!important}
+:root[data-theme="light"] .modalbox .sectiontop{background:#fff}
+.also-theme-toggle{
+ display:inline-flex!important;align-items:center;justify-content:center;gap:7px;
+ min-width:40px;height:40px;min-height:40px;padding:0 11px!important;
+ border:1px solid var(--line)!important;border-radius:9px!important;
+ background:var(--s)!important;color:var(--t)!important;font-size:13px!important;
+ line-height:1;cursor:pointer;box-shadow:none!important;white-space:nowrap;
+}
+.also-theme-toggle:hover{border-color:var(--b)!important;background:var(--s2)!important}
+.also-theme-toggle:focus-visible{outline:3px solid color-mix(in srgb,var(--b) 45%,transparent);outline-offset:2px}
+.also-theme-toggle .theme-icon{font-size:17px}
+.also-login-theme{display:flex;justify-content:flex-end;margin-bottom:14px}
+@media(max-width:680px){
+ .also-theme-toggle{width:40px;min-width:40px;padding:0!important}
+ .also-theme-toggle .theme-label{display:none}
+}
+@media(prefers-reduced-motion:reduce){body{transition:none}}
