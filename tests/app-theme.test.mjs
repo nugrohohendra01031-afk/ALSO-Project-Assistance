@@ -17,6 +17,12 @@ for (const token of [
 ]) assert.ok(css.includes(token), "shared theme includes canonical token " + token);
 assert.match(css, /data-also-theme="light"/, "light theme selectors exist");
 assert.match(css, /data-also-theme="dark"/, "dark theme selectors exist");
+for (const selector of [
+  ".portfolio-hero", ".portfolio-category", ".project-control", ".pc-actions button",
+  ".priority-metrics>div", ".invite-card", ".pick-list", ".chat-readonly",
+  ".schedule-table tr", ".doc-editor .field input", ".channels button.active",
+  ".notif-panel", ".notif-row", ".modalbox .sectiontop", ".ws-seg button.active"
+]) assert.ok(css.includes(selector), "light theme covers legacy surface " + selector);
 const js = readFileSync("assets/js/also-theme.js", "utf8");
 assert.match(js, /also-project-assistant-theme/, "theme preference has a stable storage key");
 assert.match(js, /localStorage\.setItem/, "explicit theme choice is persisted");
