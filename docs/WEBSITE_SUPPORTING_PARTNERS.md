@@ -1,6 +1,7 @@
 # Website: OUR SUPPORTING PARTNERS (footer logo strip)
 
-A slow, continuous logo strip at the top of the footer on every page of alsoengineers.com.
+A slow, continuous logo strip in the footer on every page of alsoengineers.com: a band at the top of the footer on
+computer and tablet; on phones (650 px and below) a compact strip in the bottom-right corner, beside the copyright line.
 
 ## Where things are
 
@@ -27,15 +28,16 @@ section is hidden. Do not add a company without its agreement, and do not invent
 
 - Right to left, seamless loop (the list is repeated so each half of the track is wider than any screen;
   the track moves by exactly one half). Speed is about 40 px per second.
-- Logos keep their own proportions (`object-fit: contain`, width capped); never stretched or cropped. Default height 40 px
-  (85% on phones); an entry's optional `height` (24 to 80) gives a logo with small lettering more room.
+- Logos keep their own proportions (`object-fit: contain`); never stretched or cropped. Sizes are automatic: each logo gets
+  the same visual area (height = K / sqrt(width/height)), so a wide logo is shorter and a compact one taller and no partner
+  looks bigger than another. K is 84 px in the band and 60 px on phones. An entry's optional `scale` (0.6 to 1.6) nudges one logo.
 
 ## Current partners
 
-| Order | Name | Logo | Height |
+| Order | Name | Logo | Shown height (band / phone) |
 |---|---|---|---|
-| 1 | Aksara Konsultan | `aksara-konsultan-mark-light.png` (1264 × 286) | 44 px |
-| 2 | Duo Warna Architect | `duo-warna-architect-light.png` (1200 × 529) | 76 px (small name lettering) |
+| 1 | Aksara Konsultan | `aksara-konsultan-mark-light.png` (1264 × 286) | 40 / 29 px |
+| 2 | Duo Warna Architect | `duo-warna-architect-light.png` (1200 × 529) | 56 / 40 px |
 - Default: each logo sits on a soft light tile so dark logos stay readable on the navy footer.
   `background: "none"` drops the tile for logos made for dark backgrounds.
 - Pauses on mouse hover and while a logo link has keyboard focus. With "reduce motion" turned on in the

@@ -114,6 +114,10 @@ for (const [size, [w, h]] of Object.entries({ "tablet-upright": [800, 1280], pho
       await pg.waitForTimeout(800);
       const broken = await pg.evaluate(() => [...document.querySelectorAll(".partners img")].filter((i) => i.complete && !i.naturalWidth).length);
       if (broken) problems.push(`partners ${scheme}_${size}: ${broken} logo(s) failed to load`);
+      // Logos wider than 1.6:1 get the same visual area, so none looks bigger than another.
+      const areas = await pg.evaluate(() => [...document.querySelectorAll(".partners li:not([aria-hidden]) img")]
+        .filter((i) => i.naturalWidth / i.naturalHeight >= 1.6).map((i) => { const b = i.getBoundingClientRect(); return b.width * b.height; }));
+      if (areas.length > 1 && Math.max(...areas) / Math.min(...areas) > 1.12) problems.push(`partners ${scheme}_${size}: logo sizes uneven (areas ${areas.map(Math.round).join(", ")})`);
       const box = await pg.locator("footer").boundingBox();
       await pg.screenshot({ path: `${outDir}/partners-REAL_${scheme}_${size}_footer.png`, clip: { x: 0, y: box.y, width: w, height: Math.min(box.height, h) } });
     }
@@ -167,6 +171,9 @@ for (const [size, [w, h]] of Object.entries({ "tablet-upright": [800, 1280], pho
     if (m.tab !== 1) problems.push(`partners ${name}: expected 1 keyboard-reachable logo link, found ${m.tab}`);
     if (m.distorted) problems.push(`partners ${name}: ${m.distorted} logo(s) distorted`);
     if (m.title !== "OUR SUPPORTING PARTNERS") problems.push(`partners ${name}: heading "${m.title}"`);
+    const where = await page.evaluate(() => { const r = document.querySelector("footer .partners");
+      return { inRow: !!r.closest(".footer-row,.footerrow"), band: r.parentNode.tagName === "FOOTER" && r.parentNode.firstElementChild === r }; });
+    if (size === "phone" ? !where.inRow : !where.band) problems.push(`partners ${name}: strip in the wrong place (${size === "phone" ? "should sit in the footer row" : "should be the band at the top of the footer"})`);
     const x1 = await trackX(page); await page.waitForTimeout(700); const x2 = await trackX(page);
     if (!(x2 < x1)) problems.push(`partners ${name}: logos not moving right to left`);
     if (size === "computer") {
