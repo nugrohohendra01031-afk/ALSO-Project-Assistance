@@ -5,14 +5,20 @@
 Before starting any task, read:
 
 1. `PRIORITY_ROADMAP_PROFESSIONAL_DOMAIN_RELEASE.md`
-2. `README.md`
-3. The relevant deployment and authentication documentation under `docs/`
+2. `docs/BRAND_IDENTITY_AND_UI_DESIGN_STANDARD.md`
+3. `README.md`
+4. The relevant deployment and authentication documentation under `docs/`
 
-The roadmap is the shared, mandatory operating contract for every human and AI contributor (including ChatGPT, Claude, and other agents).
+The roadmap is the shared, mandatory operating contract for every human and AI contributor (including ChatGPT, Claude, and other agents). The brand identity and UI design standard is the mandatory visual contract for every user-facing change.
 
 ### Mandatory rules
 
 - Follow **PRESERVE → INSPECT → MAP → MODIFY → VERIFY**.
+- Follow the canonical ALSO brand identity and UI design standard for every new or modified page, feature, component, document, icon, and user-facing description.
+- Keep the shared identity blue-led; use the approved white/cool-grey light theme and charcoal/slate dark theme; use champagne gold only as a restrained decorative accent (approximately five percent of visual emphasis).
+- Treat light and dark themes as equally supported. Never remove, disable, or regress either theme or the theme switcher while changing the other.
+- Reuse semantic design tokens and approved brand assets. Do not introduce an unrelated local palette or alter the official logo without explicit approval.
+- Verify visual changes in both themes, responsive layouts, keyboard/focus states, and relevant accessibility states.
 - The highest-priority delivery objective is the professional corporate website at **https://alsoengineers.com**, integrated without breaking the existing ALSO Project Assistant application.
 - Protect the current production baseline, authentication, Firestore data/security, existing routes, and deep links.
 - Never treat a preview URL, draft PR, successful build, or vendor subdomain as the finished public deliverable.
@@ -23,4 +29,4 @@ The roadmap is the shared, mandatory operating contract for every human and AI c
 - Do not shift avoidable technical work to the user. Investigate authorised tools and access paths first; if access is genuinely unavailable, report the precise blocker and minimum required approval.
 - Update the roadmap with verified progress. Never mark a task complete without evidence.
 
-If another instruction conflicts with the production-safety rules in the roadmap, stop and resolve the conflict before making a production-impacting change.
+If another instruction conflicts with the production-safety rules in the roadmap or the brand rules in the design standard, stop and resolve the conflict before making a production-impacting or brand-level change.
