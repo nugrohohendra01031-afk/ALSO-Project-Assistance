@@ -1,8 +1,19 @@
 # ALSO Project Assistant
 
-> **P0 release priority:** All contributors must read [the professional domain and safe website release roadmap](PRIORITY_ROADMAP_PROFESSIONAL_DOMAIN_RELEASE.md) and follow the repository-wide rules in [AGENTS.md](AGENTS.md) before making changes. The canonical public domain target is https://alsoengineers.com. Production stability is non-negotiable.
+> **P0 release priority:** All contributors must read the [professional domain and safe website release roadmap](PRIORITY_ROADMAP_PROFESSIONAL_DOMAIN_RELEASE.md), the [canonical ALSO Brand Identity & UI Design Standard](docs/BRAND_IDENTITY_AND_UI_DESIGN_STANDARD.md), and [AGENTS.md](AGENTS.md) before making changes. Production stability and brand consistency are mandatory.
 
-This repository contains the isolated web application for ALSO Project Assistant.
+## Brand and design system
+
+The canonical visual identity is **professional, confident, sophisticated, and understated**.
+
+- Blue is the primary brand and interaction colour.
+- Light theme: white and cool-grey surfaces with blue-led typography and controls.
+- Dark theme: charcoal and slate surfaces with appropriately adapted blue accents.
+- Champagne gold is a restrained decorative accent only, targeted at approximately five percent of visual emphasis. It must never compete with blue or become a primary text, button, or background colour.
+- Both themes and the theme switcher must remain fully functional.
+- Every new feature, page, component, and user-facing description must follow the canonical [Brand Identity & UI Design Standard](docs/BRAND_IDENTITY_AND_UI_DESIGN_STANDARD.md).
+
+The standard defines the shared colour tokens, component and typography rules, accessibility requirements, brand-asset protections, and the mandatory **PRESERVE → INSPECT → MAP → MODIFY → VERIFY** workflow. Do not introduce a separate palette or visual language for an individual feature.
 
 ## Pages
 - `index.html` — landing and sign-in interface
