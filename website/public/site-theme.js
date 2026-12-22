@@ -20,16 +20,21 @@
   if(persist){try{localStorage.setItem(key,theme)}catch(e){}}
  }
  function mount(){
-  var nav=document.querySelector('header .nav');
-  if(!nav||nav.querySelector('[data-site-theme-toggle]'))return;
+  var nav=document.querySelector('header .nav')||document.querySelector('header nav')||document.querySelector('header');
+  if(!nav||nav.querySelector('[data-site-theme-toggle]'))return false;
   var b=document.createElement('button');b.type='button';b.className='site-theme-toggle';b.setAttribute('data-site-theme-toggle','');
   b.addEventListener('click',function(){apply(root.getAttribute('data-site-theme')==='dark'?'light':'dark',true)});
   var menu=nav.querySelector('.menu');nav.insertBefore(b,menu||null);
   apply(saved()||system(),false);
+  return true;
  }
  apply(saved()||system(),false);
  var media=matchMedia('(prefers-color-scheme: dark)');
  if(media.addEventListener)media.addEventListener('change',function(){if(!saved())apply(system(),false)});
- document.addEventListener('DOMContentLoaded',mount,{once:true});
+ document.addEventListener('DOMContentLoaded',function(){
+  if(mount())return;
+  var observer=new MutationObserver(function(){if(mount())observer.disconnect()});
+  observer.observe(document.documentElement,{childList:true,subtree:true});
+ });
  document.addEventListener('also:lang',function(){apply(root.getAttribute('data-site-theme')||'light',false)});
 })();
