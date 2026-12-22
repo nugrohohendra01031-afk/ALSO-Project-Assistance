@@ -72,50 +72,50 @@ The corporate site and the application may share one domain, but the route desig
 
 ### Phase 0 — Protect and record the production baseline (P0)
 
-- [ ] Confirm the current `main` commit SHA.
-- [ ] Confirm the active Firebase project, Hosting site/channel, and current production URL.
-- [ ] Confirm the latest successful production deployment and its source commit.
-- [ ] Record current Firebase Hosting configuration, rewrites, headers, and ignored files.
-- [ ] Record current authentication providers, authorised domains, OAuth redirect URIs, and auth-domain selection logic.
-- [ ] Identify critical application routes and data/security dependencies.
-- [ ] Confirm a practical rollback procedure and who can execute it.
+- [x] Confirm the current `main` commit SHA. — 2026-12-22: `987e77b64faff056076c5bd6a5f07caeec19f747` (three docs commits on top of `d1943b6`).
+- [x] Confirm the active Firebase project, Hosting site/channel, and current production URL. — project `also-project-assistance`, site `also-project-assistance`, channel `live`, https://also-project-assistance.web.app.
+- [x] Confirm the latest successful production deployment and its source commit. — Actions run 51034140302 (2026-12-22 10:29 UTC) from `987e77b`, release `sites/also-project-assistance/versions/3892f8a30bfe574c`.
+- [x] Record current Firebase Hosting configuration, rewrites, headers, and ignored files. — `firebase.json` on `main`: public `.`, no rewrites, no redirects, no-cache on `/` and `*.html|json`, immutable `assets/**/*.js|css`; ignore list as in the file. Code files are version-stamped at deploy (`?v=<sha>`).
+- [ ] Record current authentication providers, authorised domains, OAuth redirect URIs, and auth-domain selection logic. — partly: code uses email/password and Google (Microsoft documented as later, `docs/AUTH_SETUP.md`); `authDomain` = current host on `*.web.app`/`*.firebaseapp.com`, else `also-project-assistance.firebaseapp.com` (`assets/js/also-firebase.js`). Console settings not readable from the repo; the chosen website design changes none of them.
+- [x] Identify critical application routes and data/security dependencies. — `/` and `/index.html` (sign-in), `/project-management.html`, `/project-workspace-prototype.html?project=…`, `assets/js/*`, `assets/css/*`; Firestore rules and indexes deployed by the same workflow. Guarded by `tests/app-routes.test.mjs`.
+- [x] Confirm a practical rollback procedure and who can execute it. — see `docs/WEBSITE_DOMAIN_PLAN.md` > Rollback (revert merge on `main`, or Firebase release history; DNS back to the recorded Hostinger values).
 
 **Gate:** No public-site release work may change production until the baseline and rollback path are documented.
 
 ### Phase 1 — Inspect and isolate the corporate website (P0)
 
-- [ ] Review every changed file in PR #32 against current `main`.
-- [ ] Confirm that the public pages do not overwrite or replace `index.html`, workspace pages, application JavaScript, Firebase configuration, Firestore rules, indexes, or data.
-- [ ] Inspect all relative asset paths, navigation links, mobile navigation behavior, forms, and page metadata.
-- [ ] Verify official logo usage on every public page.
-- [ ] Identify and resolve all placeholder content, unverified claims, missing contact destinations, and unapproved portfolio references.
-- [ ] Keep public-site changes isolated from application code unless a separately reviewed integration change is essential.
+- [x] Review every changed file in PR #32 against current `main`. — 2026-12-22. Found the `/` rewrite never applies (Firebase serves `index.html` first; confirmed on the Hosting emulator) and would otherwise move the app sign-in. Website moved to its own Hosting site; see `docs/WEBSITE_DOMAIN_PLAN.md`.
+- [x] Confirm that the public pages do not overwrite or replace `index.html`, workspace pages, application JavaScript, Firebase configuration, Firestore rules, indexes, or data. — public pages live under `website/`; root `firebase.json` differs from `main` only by three ignore entries; no app file changed.
+- [x] Inspect all relative asset paths, navigation links, mobile navigation behavior, forms, and page metadata. — fixed: home logo unsized, home mobile menu always open (inline `display:flex` overrode `hidden`), relative stylesheet links; menus now report `aria-expanded`; 404 page added. No forms exist.
+- [x] Verify official logo usage on every public page. — `assets/branding/ALSO_logo.svg` moved byte-identical (sha256 `95a03ac0…26d5`); checked on every page by `tests/website-routes.test.mjs`.
+- [ ] Identify and resolve all placeholder content, unverified claims, missing contact destinations, and unapproved portfolio references. — identified. Project Assistant page now lists only released features. OPEN for owner: contact destination (none yet), portfolio items (none published), approval of About/Services wording.
+- [x] Keep public-site changes isolated from application code unless a separately reviewed integration change is essential. — no application code changed.
 
 **Gate:** Every proposed changed file has a documented purpose and has been reviewed for impact on the existing application.
 
 ### Phase 2 — Build and test without touching production (P0)
 
-- [ ] Deploy to an isolated preview/staging environment using the approved hosting architecture.
-- [ ] Test all public routes and navigation on desktop and mobile.
-- [ ] Test the official logo and all images/assets for successful loading.
-- [ ] Test responsive layout, keyboard access, readable contrast, and basic accessibility.
-- [ ] Test contact links/forms end-to-end; no dead or invented destinations.
-- [ ] Test `/login`, email/password sign-in, sign-up, password reset, Google sign-in, and Microsoft sign-in where configured.
+- [x] Deploy to an isolated preview/staging environment using the approved hosting architecture. — preview channel `website-pr-32` on the app's site (live untouched), via `.github/workflows/website-hosting.yml`, run 51036351244.
+- [x] Test all public routes and navigation on desktop and mobile. — 39/39 route and link checks on the deployed preview and on the emulator; screenshots at tablet 1280×800 and 800×1280, phone 390×844, computer 1440×900 without errors or sideways overflow.
+- [x] Test the official logo and all images/assets for successful loading. — no failed requests on any page at any size.
+- [ ] Test responsive layout, keyboard access, readable contrast, and basic accessibility. — responsive layout checked; focus outlines and `aria-expanded` present. Contrast not measured yet.
+- [ ] Test contact links/forms end-to-end; no dead or invented destinations. — BLOCKED: no approved contact destination yet; the page says so and links nowhere external.
+- [ ] Test `/login`, email/password sign-in, sign-up, password reset, Google sign-in, and Microsoft sign-in where configured. — `/login` redirect to the app verified on the preview. The app and its sign-in code are unchanged by this work; sign-in flows themselves were not re-run.
 - [ ] Test authenticated return to the existing project workspace.
-- [ ] Test existing deep links and direct navigation to application pages.
-- [ ] Confirm no console errors, missing assets, broken routes, or unintended redirects.
-- [ ] Run relevant repository tests and Firebase emulator/security regression tests.
+- [ ] Test existing deep links and direct navigation to application pages. — app routes checked on the emulator with this branch's `firebase.json` and read-only on the live app (`tests/app-routes.test.mjs`, 7/7).
+- [x] Confirm no console errors, missing assets, broken routes, or unintended redirects. — none on the preview (CI screenshot run).
+- [x] Run relevant repository tests and Firebase emulator/security regression tests. — `Firebase emulator regression tests` run 51036351074 passed on this branch.
 
 **Gate:** All critical checks pass. Any failed or untested critical check blocks release and must be reported.
 
 ### Phase 3 — Domain and infrastructure readiness (P0)
 
-- [ ] Confirm the registrar/DNS authority for `alsoengineers.com` and inspect existing DNS records before proposing changes.
-- [ ] Confirm the approved production hosting target and its ability to serve both public routes and the existing application.
-- [ ] Prefer the established, stable production architecture unless a documented technical reason and explicit approval justify a migration.
-- [ ] Do not introduce a new hosting vendor, platform dependency, paid service, or vendor affiliation by assumption.
-- [ ] Prepare the exact DNS record changes required by the selected host, including impact, TTL, verification method, and rollback values.
-- [ ] Preserve existing mail-related DNS records (MX, SPF, DKIM, DMARC and any verification records). Never replace a zone wholesale.
+- [x] Confirm the registrar/DNS authority for `alsoengineers.com` and inspect existing DNS records before proposing changes. — Hostinger (registrar and DNS), records recorded in `docs/WEBSITE_DOMAIN_PLAN.md` (2026-12-22). Account access is the owner's.
+- [x] Confirm the approved production hosting target and its ability to serve both public routes and the existing application. — proposed: second Firebase Hosting site `alsoengineers` in the same project; app stays on its site. Awaiting owner approval with the release.
+- [x] Prefer the established, stable production architecture unless a documented technical reason and explicit approval justify a migration. — same Firebase project and deploy method; no migration.
+- [x] Do not introduce a new hosting vendor, platform dependency, paid service, or vendor affiliation by assumption. — none introduced.
+- [x] Prepare the exact DNS record changes required by the selected host, including impact, TTL, verification method, and rollback values. — `docs/WEBSITE_DOMAIN_PLAN.md`; Firebase prints the final values when the domain is registered at release.
+- [x] Preserve existing mail-related DNS records (MX, SPF, DKIM, DMARC and any verification records). Never replace a zone wholesale. — plan keeps MX, SPF and every `_domainkey` record; only `@` A, `www` and new TXT records change.
 - [ ] Add the canonical domain and required subdomains to hosting configuration only after the target is verified.
 - [ ] Update Firebase Authentication authorised domains and OAuth redirect configuration only when the final domain/hosting design requires it and after current settings are inspected.
 - [ ] Verify HTTPS certificate issuance, apex domain behavior, and `www` redirect/canonicalization.
@@ -184,3 +184,14 @@ Before modifying any file or provider setting, every contributor MUST:
 6. Update this roadmap when a phase advances, a risk is found, or an acceptance check changes.
 
 **This roadmap is the shared priority contract for all contributors.** No agent or teammate may bypass it because of personal preference, tool limitations, or pressure to ship quickly.
+
+## 9. Progress log
+
+### 2026-12-22 — Claude (PR #32)
+
+- **CURRENT:** `main` = `987e77b`; live app release `sites/also-project-assistance/versions/3892f8a30bfe574c`. alsoengineers.com registered at Hostinger, showing Hostinger's default A record, mail on Hostinger.
+- **COMPLETED:** Phase 0 recorded; PR #32 reworked so the website is its own Firebase Hosting site (`website/`, `.github/workflows/website-hosting.yml`); app files untouched; preview channel deployed and checked (39/39 website checks, 7/7 app route checks, emulator regression suite green, no page errors at four screen sizes); DNS plan written (`docs/WEBSITE_DOMAIN_PLAN.md`).
+- **OPEN:** owner to provide the contact destination, decide on portfolio items (or publish without), approve page wording and the second-site architecture, give release approval (merge), then change DNS at Hostinger. Sign-in flows not re-run (app unchanged). Contrast not measured.
+- **RISK:** merge creates the Firebase site and publishes alsoengineers.web.app; app untouched. DNS change affects only the website records; mail records kept.
+- **NEXT:** owner answers; then merge, read the DNS records the workflow prints, change them at Hostinger, verify on https://alsoengineers.com.
+- **ROLLBACK:** see `docs/WEBSITE_DOMAIN_PLAN.md` > Rollback.

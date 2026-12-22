@@ -161,3 +161,38 @@ jobs:
           entryPoint: ./website
           target: website
           channelId: live
+      # Connect alsoengineers.com (and www, redirected to it) to the website's Firebase site and list
+      # the DNS records Firebase asks for. Records are changed at the registrar (Hostinger), not here.
+      # Nothing is served on the domain until those records change. Re-running is safe.
+      - name: Register the custom domain in Firebase and list the DNS records it needs
+        continue-on-error: true
+        env:
+          FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+        run: |
+          trap 'rm -f "$RUNNER_TEMP/sa.json"' EXIT
+          printf '%s' "$FIREBASE_SERVICE_ACCOUNT" > "$RUNNER_TEMP/sa.json"
+          gcloud auth activate-service-account --key-file="$RUNNER_TEMP/sa.json" --quiet
+          TOKEN="$(gcloud auth print-access-token)"
+          API="https://firebasehosting.googleapis.com/v1beta1/projects/${PROJECT_ID}/sites/${WEBSITE_SITE_ID}/customDomains"
+          add() { # $1 domain, $2 JSON body
+            code=$(curl -s -o "$RUNNER_TEMP/get.json" -w "%{http_code}" -H "Authorization: Bearer $TOKEN" "$API/$1")
+            if [ "$code" = "200" ]; then echo "$1 already registered."; return; fi
+            curl -s -X POST -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" \
+              "$API?customDomainId=$1" -d "$2" | jq -c '{name, done, error}'
+          }
+          add alsoengineers.com '{}'
+          add www.alsoengineers.com '{"redirectTarget":"alsoengineers.com"}'
+          sleep 20
+          {
+            echo "## DNS records Firebase asks for (set these at the registrar; keep MX, SPF and other mail records)"
+            for d in alsoengineers.com www.alsoengineers.com; do
+              echo "### $d"
+              echo '```'
+              curl -s -H "Authorization: Bearer $TOKEN" "$API/$d" \
+                | jq -r '"status: \(.hostState // "?") / ownership: \(.ownershipState // "?") / certificate: \(.cert.state // "?")",
+                         (.requiredDnsUpdates.desired[]?.records[]? | "\(.requiredAction)\t\(.type)\t\(.domainName)\t\(.rdata)"),
+                         "currently found:",
+                         (.requiredDnsUpdates.discovered[]?.records[]? | "  \(.type)\t\(.domainName)\t\(.rdata)")'
+              echo '```'
+            done
+          } | tee -a "$GITHUB_STEP_SUMMARY"
