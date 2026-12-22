@@ -196,6 +196,9 @@ for (const [size, [w, h]] of Object.entries({ "tablet-upright": [800, 1280], pho
   const rm = await page.evaluate(() => { const t = document.querySelector(".partners-track");
     return { anim: getComputedStyle(t).animationName, shown: [...t.children].filter((li) => getComputedStyle(li).display !== "none").length }; });
   if (rm.anim !== "none" || rm.shown !== 4) problems.push(`partners reduced motion: animation ${rm.anim}, ${rm.shown} logos shown`);
+  const leftGap = await page.evaluate(() => { const v = document.querySelector(".partners-viewport").getBoundingClientRect();
+    const first = document.querySelector(".partners-track li img").getBoundingClientRect(); return Math.round(first.left - v.left); });
+  if (leftGap > 16) problems.push(`partners reduced motion: logos not left aligned (first logo ${leftGap}px from the left edge)`);
   await page.locator("footer").scrollIntoViewIfNeeded();
   await page.screenshot({ path: `${outDir}/partners-SAMPLE_reduced-motion_footer.png`, clip: await page.locator("footer").boundingBox() });
   await page.click('[data-site-lang="id"]');
