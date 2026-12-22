@@ -83,20 +83,17 @@ w.confirm=()=>true;
 const firstDel=w.document.querySelector('#messages .msg .chat-del');
 await w.alsoChat.remove(firstDel.getAttribute('onclick').match(/remove\('([^']+)'\)/)[1]);
 t('deleting a message from the older part removes it', await until(()=>!msgs().includes('general 0')));
-// Three menus only: Chat, Workspace (Schedule & Reports, Documents) and Overview. Members sits under Chat.
+// Three menus only: Chat, Documents and Overview. Members sits under Chat.
 const pagesOf=sel=>[...w.document.querySelectorAll(sel+' button[data-page]')].map(b=>b.dataset.page).join(',');
 const activeTab=()=>[...w.document.querySelectorAll('#tabs button.active')].map(b=>b.dataset.page).join(',');
-t('side panel shows only Chat, Workspace and Overview', pagesOf('#nav')==='connect,workspace,overview', `(${pagesOf('#nav')})`);
-t('tab row shows only Chat, Workspace and Overview', pagesOf('#tabs')==='connect,workspace,overview', `(${pagesOf('#tabs')})`);
+t('side panel shows only Chat, Documents and Overview', pagesOf('#nav')==='connect,documents,overview', `(${pagesOf('#nav')})`);
+t('tab row shows only Chat, Documents and Overview', pagesOf('#tabs')==='connect,documents,overview', `(${pagesOf('#tabs')})`);
 C.resetUsage();
-w.go('workspace');
-t('Workspace opens on Schedule & Reports', w.current==='plan'&&activeTab()==='workspace'&&!!w.document.querySelector('#view .ws-switch'), `(${w.current})`);
-t('reports are not read before the Reports tab opens', !w.alsoReportsLoaded);
-w.go('reports');
-t('Reports tab lists the 12 reports', await until(()=>w.alsoReportsLoaded&&w.document.querySelectorAll('#view button[onclick^="alsoReports.open"]').length===12), `(${w.document.querySelectorAll('#view button[onclick^="alsoReports.open"]').length})`);
-t('Reports is inside Workspace', activeTab()==='workspace');
-w.go('documents');w.go('overview');w.go('workspace');
-t('Workspace reopens the last part used (Documents)', w.current==='documents');
+w.go('documents');
+t('Documents opens directly without a workspace switch', w.current==='documents'&&!w.document.querySelector('#view .ws-switch'));
+t('Documents navigation is highlighted', activeTab()==='documents');
+w.go('overview');w.go('documents');
+t('Documents can be reopened directly', w.current==='documents'&&activeTab()==='documents');
 w.go('members');
 t('Members opens from Chat, with a way back', activeTab()==='connect'&&!!w.document.querySelector('#view .ws-back button[data-page="connect"]'));
 w.go('connect');
