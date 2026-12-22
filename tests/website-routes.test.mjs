@@ -53,6 +53,12 @@ for (const [from, to] of redirects) {
   ok([301, 302].includes(r.status) && loc === to, `${from} redirects to ${to}`, `got ${r.status} ${loc}`);
 }
 
+for (const p of ["/", "/contact"]) {
+  const b = await (await get(p)).text();
+  ok(b.includes('href="mailto:info@alsoengineers.com'), `${p} links to info@alsoengineers.com`);
+  ok(!/being finalised|will be connected/i.test(b), `${p} has no "contact coming soon" text`);
+}
+
 const nf = await get("/no-such-page");
 ok(nf.status === 404 && (await nf.text()).includes("Page not found"), "unknown address shows the 404 page");
 

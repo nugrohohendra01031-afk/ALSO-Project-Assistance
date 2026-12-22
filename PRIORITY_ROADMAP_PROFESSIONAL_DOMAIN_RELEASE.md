@@ -88,7 +88,7 @@ The corporate site and the application may share one domain, but the route desig
 - [x] Confirm that the public pages do not overwrite or replace `index.html`, workspace pages, application JavaScript, Firebase configuration, Firestore rules, indexes, or data. — public pages live under `website/`; root `firebase.json` differs from `main` only by three ignore entries; no app file changed.
 - [x] Inspect all relative asset paths, navigation links, mobile navigation behavior, forms, and page metadata. — fixed: home logo unsized, home mobile menu always open (inline `display:flex` overrode `hidden`), relative stylesheet links; menus now report `aria-expanded`; 404 page added. No forms exist.
 - [x] Verify official logo usage on every public page. — `assets/branding/ALSO_logo.svg` moved byte-identical (sha256 `95a03ac0…26d5`); checked on every page by `tests/website-routes.test.mjs`.
-- [ ] Identify and resolve all placeholder content, unverified claims, missing contact destinations, and unapproved portfolio references. — identified. Project Assistant page now lists only released features. OPEN for owner: contact destination (none yet), portfolio items (none published), approval of About/Services wording.
+- [ ] Identify and resolve all placeholder content, unverified claims, missing contact destinations, and unapproved portfolio references. — identified. Project Assistant page now lists only released features. Contact destination set 2026-12-22 (info@alsoengineers.com). OPEN for owner: portfolio items (none published), approval of About/Services wording.
 - [x] Keep public-site changes isolated from application code unless a separately reviewed integration change is essential. — no application code changed.
 
 **Gate:** Every proposed changed file has a documented purpose and has been reviewed for impact on the existing application.
@@ -99,7 +99,7 @@ The corporate site and the application may share one domain, but the route desig
 - [x] Test all public routes and navigation on desktop and mobile. — 39/39 route and link checks on the deployed preview and on the emulator; screenshots at tablet 1280×800 and 800×1280, phone 390×844, computer 1440×900 without errors or sideways overflow.
 - [x] Test the official logo and all images/assets for successful loading. — no failed requests on any page at any size.
 - [ ] Test responsive layout, keyboard access, readable contrast, and basic accessibility. — responsive layout checked; focus outlines and `aria-expanded` present. Contrast not measured yet.
-- [ ] Test contact links/forms end-to-end; no dead or invented destinations. — BLOCKED: no approved contact destination yet; the page says so and links nowhere external.
+- [ ] Test contact links/forms end-to-end; no dead or invented destinations. — 2026-12-22: owner chose info@alsoengineers.com; Contact and home pages link to it (mailto), checked by `tests/website-routes.test.mjs`. Delivery to that mailbox not tested (no test mail sent); the domain's MX points to Hostinger mail.
 - [ ] Test `/login`, email/password sign-in, sign-up, password reset, Google sign-in, and Microsoft sign-in where configured. — `/login` redirect to the app verified on the preview. The app and its sign-in code are unchanged by this work; sign-in flows themselves were not re-run.
 - [ ] Test authenticated return to the existing project workspace.
 - [ ] Test existing deep links and direct navigation to application pages. — app routes checked on the emulator with this branch's `firebase.json` and read-only on the live app (`tests/app-routes.test.mjs`, 7/7).
@@ -191,7 +191,7 @@ Before modifying any file or provider setting, every contributor MUST:
 
 - **CURRENT:** `main` = `987e77b`; live app release `sites/also-project-assistance/versions/3892f8a30bfe574c`. alsoengineers.com registered at Hostinger, showing Hostinger's default A record, mail on Hostinger.
 - **COMPLETED:** Phase 0 recorded; PR #32 reworked so the website is its own Firebase Hosting site (`website/`, `.github/workflows/website-hosting.yml`); app files untouched; preview channel deployed and checked (39/39 website checks, 7/7 app route checks, emulator regression suite green, no page errors at four screen sizes); DNS plan written (`docs/WEBSITE_DOMAIN_PLAN.md`).
-- **OPEN:** owner to provide the contact destination, decide on portfolio items (or publish without), approve page wording and the second-site architecture, give release approval (merge), then change DNS at Hostinger. Sign-in flows not re-run (app unchanged). Contrast not measured.
+- **OPEN:** ~~owner to provide the contact destination~~ (info@alsoengineers.com, 2026-12-22); decide on portfolio items (or publish without), approve page wording and the second-site architecture, give release approval (merge), then change DNS at Hostinger. Sign-in flows not re-run (app unchanged). Contrast not measured.
 - **RISK:** merge creates the Firebase site and publishes alsoengineers.web.app; app untouched. DNS change affects only the website records; mail records kept.
 - **NEXT:** owner answers; then merge, read the DNS records the workflow prints, change them at Hostinger, verify on https://alsoengineers.com.
 - **ROLLBACK:** see `docs/WEBSITE_DOMAIN_PLAN.md` > Rollback.
