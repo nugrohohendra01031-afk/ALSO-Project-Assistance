@@ -23,6 +23,7 @@ footer{background:#122735;color:#c7d3d9;padding:28px 0}.footer-row{display:flex;
 #mobile-links[hidden]{display:none!important}
 @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}*,*:before,*:after{transition:none!important}}
 .brand-logo{display:block;width:210px;max-width:42vw;height:auto}.mobilelinks{padding:0 17px 16px;display:flex;flex-wrap:wrap;gap:16px;font-size:13px}[hidden]{display:none!important}a.email{color:var(--blue);text-decoration:underline;text-underline-offset:3px}</style>
+<link rel="stylesheet" href="/site-theme.css">
 </head>
 <body>
 <div class="topline"></div>
@@ -51,4 +52,4 @@ footer{background:#122735;color:#c7d3d9;padding:28px 0}.footer-row{display:flex;
 </main>
 <footer><div class="wrap footer-row"><div><div class="footer-brand">ALSO ENGINEERS</div><div class="footer-copy">Engineers &amp; Project Assistance</div></div><div class="footer-links"><a href="/">Home</a><a href="/about">About</a><a href="/services">Services</a><a href="/portfolio">Portfolio</a><a href="/contact">Contact</a><a href="/project-assistant">Project Assistant</a></div><div class="footer-copy">© <span id="year"></span> ALSO Engineers</div></div></footer>
 <script>document.getElementById("year").textContent=new Date().getFullYear();document.querySelectorAll('#mobile-links a').forEach(function(a){a.addEventListener('click',function(){document.getElementById('mobile-links').hidden=true})});</script>
-</body></html>
+<script src="/site-theme.js" defer></script></body></html>
