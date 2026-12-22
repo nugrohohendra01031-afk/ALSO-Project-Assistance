@@ -16,18 +16,14 @@ const ALLOWED_TYPES = new Set([
   "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
   "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
   "application/vnd.openxmlformats-officedocument.presentationml.presentation",
-  "application/msword", "application/vnd.ms-excel",
-  "application/vnd.ms-powerpoint"
+  "application/msword", "application/vnd.ms-excel", "application/vnd.ms-powerpoint"
 ]);
 
 function storageClient() {
   return new S3Client({
     region: "auto",
     endpoint: `https://${R2_ACCOUNT_ID.value()}.r2.cloudflarestorage.com`,
-    credentials: {
-      accessKeyId: R2_ACCESS_KEY_ID.value(),
-      secretAccessKey: R2_SECRET_ACCESS_KEY.value()
-    }
+    credentials: {accessKeyId: R2_ACCESS_KEY_ID.value(), secretAccessKey: R2_SECRET_ACCESS_KEY.value()}
   });
 }
 
@@ -78,13 +74,14 @@ exports.createDocumentUploadIntent = onCall({region: REGION, secrets, cors: true
   const sessionId = randomUUID();
   const objectKey = `projects/${projectId}/documents/${documentId}/revisions/${revisionId}/${randomUUID()}`;
   const expiresAt = Date.now() + 10 * 60 * 1000;
-  const uploadUrl = await getSignedUrl(storageClient(), new PutObjectCommand({
-    Bucket: R2_BUCKET_NAME, Key: objectKey, ContentType: mediaType
-  }), {expiresIn: 600});
-  await db.doc(`projects/${projectId}/uploadSessions/${sessionId}`).create({
+  const sessionRef = db.doc(`projects/${projectId}/uploadSessions/${sessionId}`);
+  await sessionRef.create({
     uid, projectId, documentId, revisionId, objectKey, fileName, mediaType, sizeBytes,
     status: "pending", expiresAt: new Date(expiresAt), createdAt: FieldValue.serverTimestamp()
   });
+  const uploadUrl = await getSignedUrl(storageClient(), new PutObjectCommand({
+    Bucket: R2_BUCKET_NAME, Key: objectKey, ContentType: mediaType
+  }), {expiresIn: 600});
   return {sessionId, documentId, revisionId, uploadUrl, method: "PUT",
     headers: {"Content-Type": mediaType}, expiresAt: new Date(expiresAt).toISOString()};
 });
@@ -104,6 +101,7 @@ exports.finalizeDocumentUpload = onCall({region: REGION, secrets, cors: true}, a
   if (session.status !== "pending" || session.expiresAt.toMillis() < Date.now()) {
     throw new HttpsError("deadline-exceeded", "Upload session has expired.");
   }
+
   let head;
   try {
     head = await storageClient().send(new HeadObjectCommand({Bucket: R2_BUCKET_NAME, Key: session.objectKey}));
@@ -114,16 +112,31 @@ exports.finalizeDocumentUpload = onCall({region: REGION, secrets, cors: true}, a
     await sessionRef.update({status: "rejected", updatedAt: FieldValue.serverTimestamp()});
     throw new HttpsError("failed-precondition", "Uploaded file does not match the declared size or type.");
   }
+
   const docRef = db.doc(`projects/${projectId}/documents/${session.documentId}`);
   const revisionRef = docRef.collection("revisions").doc(session.revisionId);
-  const batch = db.batch();
-  batch.set(docRef, {fileName: session.fileName, mediaType: session.mediaType, sizeBytes: session.sizeBytes,
-    currentRevisionId: session.revisionId, status: "available", createdBy: uid,
-    createdAt: FieldValue.serverTimestamp(), updatedAt: FieldValue.serverTimestamp()});
-  batch.set(revisionRef, {objectKey: session.objectKey, fileName: session.fileName, mediaType: session.mediaType,
-    sizeBytes: session.sizeBytes, status: "available", createdBy: uid, createdAt: FieldValue.serverTimestamp()});
-  batch.update(sessionRef, {status: "complete", completedAt: FieldValue.serverTimestamp()});
-  await batch.commit();
+  const privateStorageRef = db.doc(`projects/${projectId}/documentStorage/${session.revisionId}`);
+  await db.runTransaction(async tx => {
+    const freshSession = await tx.get(sessionRef);
+    if (!freshSession.exists) throw new HttpsError("not-found", "Upload session not found.");
+    const current = freshSession.data();
+    if (current.uid !== uid) throw new HttpsError("permission-denied", "This upload session belongs to another user.");
+    if (current.status === "complete") return;
+    if (current.status !== "pending" || current.expiresAt.toMillis() < Date.now()) {
+      throw new HttpsError("aborted", "Upload session is no longer active.");
+    }
+    tx.create(docRef, {
+      fileName: current.fileName, mediaType: current.mediaType, sizeBytes: current.sizeBytes,
+      currentRevisionId: current.revisionId, status: "available", createdBy: uid,
+      createdAt: FieldValue.serverTimestamp(), updatedAt: FieldValue.serverTimestamp()
+    });
+    tx.create(revisionRef, {
+      fileName: current.fileName, mediaType: current.mediaType, sizeBytes: current.sizeBytes,
+      status: "available", createdBy: uid, createdAt: FieldValue.serverTimestamp()
+    });
+    tx.create(privateStorageRef, {objectKey: current.objectKey, createdAt: FieldValue.serverTimestamp()});
+    tx.update(sessionRef, {status: "complete", completedAt: FieldValue.serverTimestamp()});
+  });
   return {ok: true, documentId: session.documentId, revisionId: session.revisionId};
 });
 
@@ -132,15 +145,17 @@ exports.createDocumentDownloadIntent = onCall({region: REGION, secrets, cors: tr
   const projectId = String(request.data?.projectId || "");
   const documentId = String(request.data?.documentId || "");
   const revisionId = String(request.data?.revisionId || "");
+  if (!documentId || !revisionId) throw new HttpsError("invalid-argument", "Document and revision are required.");
   const {db} = await projectAccess(projectId, uid, false);
   const revisionRef = db.doc(`projects/${projectId}/documents/${documentId}/revisions/${revisionId}`);
-  const snap = await revisionRef.get();
-  if (!snap.exists || snap.data().status !== "available") {
+  const privateStorageRef = db.doc(`projects/${projectId}/documentStorage/${revisionId}`);
+  const [revisionSnap, storageSnap] = await Promise.all([revisionRef.get(), privateStorageRef.get()]);
+  if (!revisionSnap.exists || revisionSnap.data().status !== "available" || !storageSnap.exists) {
     throw new HttpsError("not-found", "Document revision is not available.");
   }
-  const revision = snap.data();
+  const revision = revisionSnap.data();
   const url = await getSignedUrl(storageClient(), new GetObjectCommand({
-    Bucket: R2_BUCKET_NAME, Key: revision.objectKey,
+    Bucket: R2_BUCKET_NAME, Key: storageSnap.data().objectKey,
     ResponseContentType: revision.mediaType,
     ResponseContentDisposition: `attachment; filename="${String(revision.fileName).replace(/["\\r\\n]/g, "_")}"`
   }), {expiresIn: 300});
