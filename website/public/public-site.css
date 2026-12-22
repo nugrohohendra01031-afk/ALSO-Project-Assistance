@@ -2,3 +2,34 @@
 
 /* Keep the Project Assistant navigation label readable on hover. */
 .navlinks a.nav-cta:hover{color:#fff}
+
+/* ALSO Project Assistant feature gallery — original, lightweight vector illustrations. */
+.pa-gallery{min-width:0;overflow:hidden;background:linear-gradient(145deg,#f4f7f8,#eaf1f4);border:1px solid #d5e0e5;border-radius:10px;padding:25px 25px 18px;box-shadow:0 14px 34px #1832470b}
+.pa-gallery-head,.pa-gallery-controls{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.pa-gallery-head .number{font-size:10px;letter-spacing:1.3px}
+.pa-gallery-count{font-size:11px;font-weight:750;color:#6c818e;font-variant-numeric:tabular-nums}
+.pa-slides{position:relative;min-height:350px}
+.pa-slide{display:none;grid-template-columns:minmax(0,.9fr) minmax(0,1.1fr);align-items:center;gap:18px;padding:25px 0 15px;animation:paFade .35s ease}
+.pa-slide.is-active{display:grid}
+.pa-kicker{font-size:10px;letter-spacing:1.2px;font-weight:800;color:#176b9a}
+.pa-slide h3{font-size:clamp(20px,2vw,26px);line-height:1.18;letter-spacing:-.55px;color:#172b3a;margin:13px 0 11px}
+.pa-slide-copy p{font-size:13px;line-height:1.65;color:#586d79;margin:0 0 17px}
+.pa-status{display:inline-flex;align-items:center;border-radius:999px;padding:6px 10px;background:#e1f0e8;color:#28714f;font-size:9px;font-weight:800;letter-spacing:.7px}
+.pa-status-planned{background:#fff0d9;color:#8a5c1b}
+.pa-visual{min-width:0}
+.pa-visual svg{display:block;width:100%;height:auto;filter:drop-shadow(0 10px 14px #1734480d)}
+.pa-gallery-controls{justify-content:center;gap:17px;margin-top:4px}
+.pa-arrow{width:34px;height:34px;border:1px solid #cbd8de;border-radius:50%;background:#fff;color:#294656;font-size:17px;cursor:pointer}
+.pa-arrow:hover{background:#176b9a;color:#fff;border-color:#176b9a}
+.pa-dots{display:flex;align-items:center;gap:7px}
+.pa-dots button{width:8px;height:8px;padding:0;border:0;border-radius:50%;background:#b7c6ce;cursor:pointer}
+.pa-dots button[aria-current=true]{width:22px;border-radius:8px;background:#176b9a}
+.pa-gallery-foot{margin:13px 0 0;text-align:center;font-size:10px!important;color:#758792!important}
+@keyframes paFade{from{opacity:.35;transform:translateY(5px)}to{opacity:1;transform:translateY(0)}}
+:root[data-site-theme="dark"] .pa-gallery{background:linear-gradient(145deg,#1b2d38,#203542);border-color:#3b5361}
+:root[data-site-theme="dark"] .pa-slide h3{color:#e7edf2}
+:root[data-site-theme="dark"] .pa-slide-copy p,:root[data-site-theme="dark"] .pa-gallery-foot{color:#b2c0c9!important}
+:root[data-site-theme="dark"] .pa-arrow{background:#172630;border-color:#526b79;color:#e7edf2}
+@media(max-width:900px){.pa-slide{grid-template-columns:1fr;gap:12px}.pa-slides{min-height:0}.pa-slide-copy{max-width:560px}.pa-visual{max-width:560px;margin:auto}}
+@media(max-width:600px){.pa-gallery{padding:19px 16px 14px}.pa-slide{padding-top:20px}.pa-slide h3{font-size:22px}.pa-slide-copy p{font-size:12px}.pa-visual svg{max-height:230px}.pa-gallery-foot{line-height:1.5}}
+@media(prefers-reduced-motion:reduce){.pa-slide{animation:none}}
