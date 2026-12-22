@@ -155,3 +155,48 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,te
  :root[data-also-theme="light"] .sidebar{background:#FFFFFF;border-color:var(--line)}
  :root[data-also-theme="light"] .top{background:#F7F8F7}
 }
+
+:root[data-also-theme="dark"] body{background:#111820!important;color:#E7EDF2}
+:root[data-also-theme="dark"] .visual{background:linear-gradient(145deg,#202E38 0%,#111820 100%);border-color:#30434F}
+:root[data-also-theme="dark"] .visual:after{background-image:linear-gradient(#78AFCB0A 1px,transparent 1px),linear-gradient(90deg,#78AFCB0A 1px,transparent 1px)}
+:root[data-also-theme="dark"] .hud{color:#78AFCB;border-color:#30434F;background:#1A242D}
+:root[data-also-theme="dark"] .tag,:root[data-also-theme="dark"] .bar{color:#78AFCB;background:#78AFCB}
+:root[data-also-theme="dark"] .chip{color:#D1DCE4;border-color:#30434F;background:#1A242D}
+:root[data-also-theme="dark"] .field{background:#1A242D;border-color:#30434F;color:#E7EDF2}
+:root[data-also-theme="dark"] .field:focus{border-color:#78AFCB;box-shadow:0 0 0 3px #78AFCB20}
+:root[data-also-theme="dark"] .ghost,:root[data-also-theme="dark"] .social{background:#1A242D;border-color:#30434F;color:#E7EDF2}
+:root[data-also-theme="dark"] .primary,:root[data-also-theme="dark"] .btn.primary{background:#176B9A;border-color:#176B9A;color:#FFFFFF}
+:root[data-also-theme="dark"] .sidebar,:root[data-also-theme="dark"] .side{background:#1A242D;border-color:#30434F}
+:root[data-also-theme="dark"] .sidebrand{border-color:#30434F}
+:root[data-also-theme="dark"] .nav.active,:root[data-also-theme="dark"] .nav button.active{background:#0C496F;border-color:#176B9A;color:#FFFFFF}
+:root[data-also-theme="dark"] .welcome,:root[data-also-theme="dark"] .portfolio-hero{
+ background:linear-gradient(120deg,#1A242D,#202E38);border-color:#30434F;color:#E7EDF2
+}
+:root[data-also-theme="dark"] .action,:root[data-also-theme="dark"] .quickcard,
+:root[data-also-theme="dark"] .projects,:root[data-also-theme="dark"] .panel,
+:root[data-also-theme="dark"] .card,:root[data-also-theme="dark"] .project-switch,
+:root[data-also-theme="dark"] .task,:root[data-also-theme="dark"] .doc,
+:root[data-also-theme="dark"] .kancol,:root[data-also-theme="dark"] .chatlayout,
+:root[data-also-theme="dark"] .chatmain,:root[data-also-theme="dark"] .channels,
+:root[data-also-theme="dark"] .modalbox,:root[data-also-theme="dark"] .notif-panel{
+ background:#1A242D;border-color:#30434F;color:#E7EDF2
+}
+:root[data-also-theme="dark"] .top,:root[data-also-theme="dark"] .portfolio-top{background:#111820;border-color:#30434F;color:#E7EDF2}
+:root[data-also-theme="dark"] .field input,:root[data-also-theme="dark"] .field textarea,
+:root[data-also-theme="dark"] .field select,:root[data-also-theme="dark"] .composer textarea,
+:root[data-also-theme="dark"] input,:root[data-also-theme="dark"] textarea,:root[data-also-theme="dark"] select{
+ background:#1A242D;border-color:#30434F;color:#E7EDF2
+}
+:root[data-also-theme="dark"] .messages,:root[data-also-theme="dark"] .chatbar,
+:root[data-also-theme="dark"] .composer,:root[data-also-theme="dark"] .suggestbox{
+ background:#1A242D;border-color:#30434F;color:#E7EDF2
+}
+:root[data-also-theme="dark"] .bubble{color:#D1DCE4}
+:root[data-also-theme="dark"] .toast{background:#202E38;border-color:#30434F;color:#E7EDF2}
+:root[data-also-theme="dark"] .also-theme-toggle{background:#1A242D;border-color:#30434F;color:#E7EDF2}
+:root[data-also-theme="light"] .also-theme-login-toggle,
+:root[data-also-theme="dark"] .also-theme-login-toggle{
+ position:absolute;top:18px;right:18px;z-index:5
+}
+:root[data-also-theme="light"] .login-side,
+:root[data-also-theme="dark"] .login-side{position:relative}
