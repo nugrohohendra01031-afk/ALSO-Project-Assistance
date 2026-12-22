@@ -47,6 +47,36 @@
           }
         ]
       }
+    ],
+    "rewrites": [
+      {
+        "source": "/",
+        "destination": "/public-home.html"
+      },
+      {
+        "source": "/about",
+        "destination": "/about.html"
+      },
+      {
+        "source": "/services",
+        "destination": "/services.html"
+      },
+      {
+        "source": "/portfolio",
+        "destination": "/portfolio.html"
+      },
+      {
+        "source": "/contact",
+        "destination": "/contact.html"
+      },
+      {
+        "source": "/project-assistant",
+        "destination": "/project-assistant.html"
+      },
+      {
+        "source": "/login",
+        "destination": "/index.html"
+      }
     ]
   }
 }
