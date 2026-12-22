@@ -189,13 +189,12 @@ Before modifying any file or provider setting, every contributor MUST:
 
 ### 2026-12-23 — ChatGPT (ALSO Project Assistant shared theme implementation)
 
-- **CURRENT:** Production baseline remains unchanged. Implementation is isolated on branch `feat/also-light-theme-brand-system`, created from `main` at `b9285c408e82b638e453e54000d121cbb54200dd`.
-- **COMPLETED:** Added shared semantic light/dark theme tokens in `assets/css/also-theme.css`; added a persistent accessible theme switch in `assets/js/also-theme.js`; connected the theme assets to `index.html`, `project-management.html`, and `project-workspace-prototype.html`; added static regression checks in `tests/app-theme.test.mjs` and documented them in `tests/README.md`. Light mode is the default for new browser preferences; an explicit saved dark preference remains supported. Both modes use the canonical ALSO palette. No authentication, Firestore, route, or Firebase configuration was intentionally changed.
-- **OPEN:** Run the static regression test and repository CI; inspect the Firebase pull-request preview in both themes at desktop/tablet/mobile sizes; check login, portfolio, and project-workspace visual states and keyboard focus; refine any remaining hard-coded legacy colours before considering the theme work ready.
-- **RISK:** The existing pages contain extensive inline and hard-coded styling. The shared stylesheet covers the main application surfaces, but visual completeness cannot be claimed until the preview has been inspected. No production deployment has been made.
-- **NEXT:** Open a draft pull request to trigger isolated CI/Hosting preview, then inspect the rendered application before requesting review or merge.
-- **ROLLBACK:** Close the draft pull request and discard branch `feat/also-light-theme-brand-system`; `main` and the live Firebase Hosting release remain untouched.
-
+- **CURRENT:** Production `main` baseline remains `b9285c408e82b638e453e54000d121cbb54200dd`. Work is isolated on `feat/also-light-theme-brand-system`, current head `1d69b6e649f0add802bd9218b9af460ea9ecda1a`. Draft PR #40 is open.
+- **COMPLETED:** Added shared semantic light/dark theme tokens in `assets/css/also-theme.css`; added an accessible persistent theme switch in `assets/js/also-theme.js`; connected both assets to `index.html`, `project-management.html`, and `project-workspace-prototype.html`. New browser preferences default to the canonical light theme; a saved explicit dark preference remains supported across pages. Added `tests/app-theme.test.mjs` and documented it in `tests/README.md`. Added this progress record. Source-level verification passed 30/30 checks for page wiring, canonical tokens, JavaScript syntax, CSS brace balance, persistence, and accessibility hooks.
+- **OPEN:** The Node regression test has not yet been executed in a repository runtime. No GitHub Actions run or Firebase PR preview has been returned by the available run lookup. Rendered visual QA remains outstanding across desktop/tablet/mobile, login, portfolio and project-workspace states, including residual hard-coded colours and keyboard focus.
+- **RISK:** Existing pages contain extensive inline and hard-coded styles, so source-level checks do not establish visual completeness or runtime behavior. No production deployment has been made; authentication, Firestore, routes, and Firebase configuration were not intentionally changed.
+- **NEXT:** Obtain an executable CI/preview run and inspect the rendered pages in both themes before considering merge. Keep PR #40 unmerged until the visual and functional checks pass.
+- **ROLLBACK:** Close PR #40 and discard branch `feat/also-light-theme-brand-system`; `main` and the live Firebase Hosting release remain untouched.
 
 ### 2026-12-22 — Claude (PR #32)
 
