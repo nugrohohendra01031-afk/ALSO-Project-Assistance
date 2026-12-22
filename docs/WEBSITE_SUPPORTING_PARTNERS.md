@@ -1,7 +1,7 @@
 # Website: OUR SUPPORTING PARTNERS (footer logo strip)
 
-A slow, continuous logo strip in the footer on every page of alsoengineers.com: one compact row at the top of the footer on
-computer and tablet (heading on the left, logos beside it); on phones (650 px and below) a strip across the full width of the footer, between the links and the copyright line.
+A slow, continuous logo strip in the footer on every page of alsoengineers.com: the top of the footer on computer and tablet
+(heading above the logo row, left aligned); on phones (650 px and below) a strip across the full width of the footer, between the links and the copyright line.
 
 ## Where things are
 
