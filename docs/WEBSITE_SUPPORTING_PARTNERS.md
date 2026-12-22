@@ -37,7 +37,7 @@ section is hidden. Do not add a company without its agreement, and do not invent
 | Order | Name | Logo | Shown height (band / phone) |
 |---|---|---|---|
 | 1 | Aksara Konsultan | `aksara-konsultan-mark-light.png` (1264 × 286) | 32 / 29 px |
-| 2 | Duo Warna Architect | `duo-warna-architect-light.png` (1200 × 529) | 45 / 40 px |
+| 2 | Duo Warna Architect | `duo-warna-architect-light.png` (1200 × 529) | 36 / 32 px (scale 0.8) |
 - Default: each logo sits on a soft light tile so dark logos stay readable on the navy footer.
   `background: "none"` drops the tile for logos made for dark backgrounds.
 - Pauses on mouse hover and while a logo link has keyboard focus. With "reduce motion" turned on in the

@@ -33,6 +33,7 @@ window.ALSO_PARTNERS = [
     order: 2,
     approved: true,
     active: true,
+    scale: 0.8, // owner asked for Duo Warna smaller than the equal-area size
     background: "none"
   }
 ];
