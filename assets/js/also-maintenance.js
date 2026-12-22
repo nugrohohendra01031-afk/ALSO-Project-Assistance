@@ -66,7 +66,7 @@ background:radial-gradient(1200px 600px at 20% 10%,#0d2a3f 0%,#071018 60%);color
 #maintenance .mbadge{display:inline-block;font-size:11px;letter-spacing:1.4px;font-weight:800;color:#f0bd70;background:#3b2b18;border-radius:20px;padding:5px 11px;margin-bottom:14px}
 #maintenance h1{font-size:28px;margin:0 0 12px;line-height:1.2}#maintenance p{margin:0 0 12px;color:#c6d2dc;line-height:1.6}
 #maintenance .mdenied{color:#f18d91;background:#3c2024;border-radius:8px;padding:10px 12px}
-#maintenance a{color:#00d7f2}#maintenance .mfoot{display:flex;flex-wrap:wrap;justify-content:space-between;gap:12px;margin-top:22px;padding-top:16px;border-top:1px solid #1b3040;font-size:12px}
+#maintenance a{color:#00d7f2}#maintenance .mfoot{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px;margin-top:22px;padding-top:16px;border-top:1px solid #1b3040;font-size:12px}
 #maintenance .mlang{display:flex;gap:6px}#maintenance .mlang button,#maintenance .mteam{background:none;border:1px solid #2a3c4b;color:#9aa8b5;border-radius:7px;padding:6px 10px;font:inherit;font-size:12px;cursor:pointer}
 #maintenance .mlang button.on{border-color:#00d7f2;color:#f4f7fa}#maintenance .mteam{border:0;padding:6px 0;text-decoration:underline}
 @media(max-width:520px){#maintenance .mbox{padding:24px 18px}#maintenance h1{font-size:23px}}`;
@@ -88,8 +88,9 @@ ${onTeamSignIn ? `<button type="button" class="mteam">${t.team}</button>` : ""}<
       try { localStorage.setItem("also.language", b.dataset.l); } catch (e) {}
       render();
     }));
-    box.querySelector(".mteam")?.addEventListener("click", () => { box.remove(); onTeamSignIn(); });
+    box.querySelector(".mteam")?.addEventListener("click", () => { box.remove(); document.documentElement.style.overflow = ""; onTeamSignIn(); });
   };
   render();
+  document.documentElement.style.overflow = "hidden"; // the sign-in page underneath does not scroll
   document.title = "ALSO Project Assistant · Maintenance";
 }
