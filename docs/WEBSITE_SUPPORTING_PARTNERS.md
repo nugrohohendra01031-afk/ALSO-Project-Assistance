@@ -7,7 +7,7 @@ A slow, continuous logo strip at the top of the footer on every page of alsoengi
 | What | File |
 |---|---|
 | Partner list (the only file to edit) | `website/public/partners-data.js` |
-| Logo files | `website/public/assets/partners/` |
+| Logo files | `website/public/assets/partners/` (white versions for the navy footer, `background: "none"`) |
 | Strip builder (reads the list once) | `website/public/site-partners.js` |
 | Look and animation | `website/public/site-partners.css` (loaded only when a partner is shown) |
 | Owner's master copy of partner material | `D:\Data Kerja\ALSO\SUPPORTING PARTNER` (owner's computer) |
@@ -27,7 +27,15 @@ section is hidden. Do not add a company without its agreement, and do not invent
 
 - Right to left, seamless loop (the list is repeated so each half of the track is wider than any screen;
   the track moves by exactly one half). Speed is about 40 px per second.
-- Logos keep their own proportions (fixed height, `object-fit: contain`, width capped); never stretched or cropped.
+- Logos keep their own proportions (`object-fit: contain`, width capped); never stretched or cropped. Default height 40 px
+  (85% on phones); an entry's optional `height` (24 to 80) gives a logo with small lettering more room.
+
+## Current partners
+
+| Order | Name | Logo | Height |
+|---|---|---|---|
+| 1 | Aksara Konsultan | `aksara-konsultan-mark-light.png` (1264 × 286) | 44 px |
+| 2 | Duo Warna Architect | `duo-warna-architect-light.png` (1200 × 529) | 76 px (small name lettering) |
 - Default: each logo sits on a soft light tile so dark logos stay readable on the navy footer.
   `background: "none"` drops the tile for logos made for dark backgrounds.
 - Pauses on mouse hover and while a logo link has keyboard focus. With "reduce motion" turned on in the

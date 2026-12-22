@@ -103,6 +103,22 @@ for (const [size, [w, h]] of Object.entries({ "tablet-upright": [800, 1280], pho
     if (r.shown > 1) problems.push(`partners ${p}: strip shown twice`);
   }
   await ctx.close();
+  // Footer pictures with the real partner logos (when any is active), every size, both themes.
+  for (const scheme of ["light", "dark"]) for (const [size, [w, h]] of Object.entries(sizes)) {
+    const c = await browser.newContext({ viewport: { width: w, height: h }, hasTouch: size !== "computer", isMobile: size === "phone", colorScheme: scheme });
+    const pg = await c.newPage();
+    await pg.goto(root + "/", { waitUntil: "networkidle" });
+    if (await pg.locator("footer .partners").count()) {
+      await pg.locator("footer").scrollIntoViewIfNeeded();
+      await pg.waitForSelector(".partners-track li", { timeout: 10000 }).catch(() => problems.push(`partners ${scheme}_${size}: real logos did not appear`));
+      await pg.waitForTimeout(800);
+      const broken = await pg.evaluate(() => [...document.querySelectorAll(".partners img")].filter((i) => i.complete && !i.naturalWidth).length);
+      if (broken) problems.push(`partners ${scheme}_${size}: ${broken} logo(s) failed to load`);
+      const box = await pg.locator("footer").boundingBox();
+      await pg.screenshot({ path: `${outDir}/partners-REAL_${scheme}_${size}_footer.png`, clip: { x: 0, y: box.y, width: w, height: Math.min(box.height, h) } });
+    }
+    await c.close();
+  }
 }
 {
   const root = base.replace(/\/$/, "");

@@ -8,6 +8,8 @@
      order     Display order, lowest first.
      approved  true only when the company has agreed to be shown here.
      active    true to show it now; false to keep the entry but hide it.
+     height    Optional. Logo height in px on a computer screen (24 to 80, default 40; phones use 85%).
+               Give a logo with small lettering more height so its text stays readable.
      background  Optional. "light" (default): logo sits on a soft light tile, so dark logos stay readable
                  on the navy footer. "none": no tile, for logos made for dark backgrounds (white versions).
 
@@ -21,6 +23,7 @@ window.ALSO_PARTNERS = [
     order: 1,
     approved: true,
     active: true,
+    height: 44,
     background: "none"
   },
   {
@@ -30,6 +33,7 @@ window.ALSO_PARTNERS = [
     order: 2,
     approved: true,
     active: true,
+    height: 76, // its name lettering is small in the artwork, so it needs more height to read
     background: "none"
   }
 ];

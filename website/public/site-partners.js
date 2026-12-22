@@ -36,7 +36,10 @@
   var box=document.createElement(url?'a':'span');box.className='partners-logo';
   if(url){box.href=url;box.target='_blank';box.rel='noopener noreferrer';if(hidden)box.tabIndex=-1}
   var img=document.createElement('img');img.src=p.logo;img.alt=hidden?'':p.name.trim();img.decoding='async';
-  img.width=Math.max(1,Math.round(40*p._w/p._h));img.height=40; // real proportions: layout is fixed before drawing
+  // Optional per-logo height (px on a computer screen, 24 to 80, default 40): lets a logo with small lettering show larger.
+  var hgt=Math.min(80,Math.max(24,Math.round(Number(p.height))||40));
+  li.style.setProperty('--logo-h',hgt+'px');
+  img.width=Math.max(1,Math.round(hgt*p._w/p._h));img.height=hgt; // real proportions: layout is fixed before drawing
   box.appendChild(img);li.appendChild(box);return li;
  }
 
