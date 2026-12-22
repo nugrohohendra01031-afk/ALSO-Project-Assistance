@@ -1,13 +1,13 @@
 /* ALSO Engineers website: OUR SUPPORTING PARTNERS logo strip. Loaded only when a partner is active.
-   Computer and tablet: one compact row at the top of the footer, heading on the left and logos beside it.
-   Phone: inside the footer row, bottom right.
+   Computer and tablet: at the top of the footer, the heading on its own line with the logo row right under it.
+   Phone: inside the footer row, across the full width between the links and the copyright line.
    Logo sizes: every logo has the same visual area (set in site-partners.js), times its optional "scale" in
    partners-data.js; --partners-k scales them all. */
-.partners{--partners-k:68px;display:flex;align-items:center;gap:28px;padding:0 0 16px;margin-bottom:22px;border-bottom:1px solid rgba(255,255,255,.1)}
-.partners-head{flex:none;display:flex;flex-direction:column;align-items:flex-start;gap:8px}
+.partners{--partners-k:68px;display:block;padding:0 0 16px;margin-bottom:22px;border-bottom:1px solid rgba(255,255,255,.1)}
+.partners-head{display:flex;align-items:center;gap:12px;margin-bottom:8px}
 .partners-title{margin:0;font-size:11px;line-height:1.4;font-weight:800;letter-spacing:2px;color:#fff;white-space:nowrap}
 .partners-head:after{content:"";flex:none;width:32px;height:2px;background:#C6A76A}/* champagne-gold accent */
-.partners-viewport{flex:1 1 auto;min-width:0}
+.partners-viewport{width:100%;min-width:0}
 .partners-viewport{position:relative;overflow:hidden;contain:paint;
  -webkit-mask-image:linear-gradient(90deg,transparent,#000 6%,#000 94%,transparent);mask-image:linear-gradient(90deg,transparent,#000 6%,#000 94%,transparent)}
 .partners-track{display:flex;align-items:center;width:max-content;min-height:calc(var(--partners-k)*.8);margin:0;padding:0;list-style:none;
