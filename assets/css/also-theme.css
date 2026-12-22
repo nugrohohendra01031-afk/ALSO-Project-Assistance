@@ -234,3 +234,115 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,te
 :root[data-also-theme="light"] .portfolio-empty{
  background:#F7F8F7;border-color:#C9D5DC;color:var(--m)
 }
+
+/* LIGHT THEME SURFACE AUDIT — project portfolio, workspace, dialogs and shared controls.
+   Keep status colours semantic; replace only legacy dark container/surface treatments. */
+:root[data-also-theme="light"] .project-control{
+ background:linear-gradient(155deg,#FFFFFF 0%,#EAF1F5 100%);
+ border-color:var(--line);box-shadow:0 8px 22px #172B3A0A
+}
+:root[data-also-theme="light"] .pc-top,
+:root[data-also-theme="light"] .pc-progress>div:first-child,
+:root[data-also-theme="light"] .pc-meta{color:var(--m)}
+:root[data-also-theme="light"] .pc-name,
+:root[data-also-theme="light"] .pc-progress b{color:var(--t)}
+:root[data-also-theme="light"] .pc-progress{border-color:var(--line)}
+:root[data-also-theme="light"] .pc-track{background:#DCE3E7}
+:root[data-also-theme="light"] .pc-actions button{
+ background:#EAF1F5;border-color:#C9D5DC;color:var(--t)
+}
+:root[data-also-theme="light"] .pc-actions button:hover{background:#DCEAF1;border-color:var(--b)}
+:root[data-also-theme="light"] .pc-actions .pc-manage{
+ background:var(--b);border-color:var(--b);color:#FFFFFF
+}
+:root[data-also-theme="light"] .project-switch:hover{background:#EAF1F5}
+:root[data-also-theme="light"] .template-option:has(input:checked){
+ background:#EAF1F5;border-color:var(--b)
+}
+:root[data-also-theme="light"] .project-view-switch .btn.active,
+:root[data-also-theme="light"] .portfolio-view-switch .btn.active{
+ background:#EAF1F5;border-color:var(--b);color:var(--b)
+}
+:root[data-also-theme="light"] .priority-metrics>div{
+ background:#F7F8F7;border-color:var(--line)
+}
+:root[data-also-theme="light"] .project-quiet,
+:root[data-also-theme="light"] .quiet-count{color:var(--m)}
+:root[data-also-theme="light"] .unread-count{color:#8F3038}
+:root[data-also-theme="light"] .person select,
+:root[data-also-theme="light"] .inline-form input,
+:root[data-also-theme="light"] .inline-form select,
+:root[data-also-theme="light"] .pick-list,
+:root[data-also-theme="light"] .notice code{
+ background:#FFFFFF;border-color:#C9D5DC;color:var(--t)
+}
+:root[data-also-theme="light"] .notice{
+ background:#EAF1F5;border-color:#C9D5DC;color:var(--t)
+}
+:root[data-also-theme="light"] .notice.warn{
+ background:#FFF7E8;border-color:#E7D2A8;color:#76551F
+}
+:root[data-also-theme="light"] .invite-card{
+ background:linear-gradient(120deg,#FFFFFF,#EAF1F5);
+ border-color:#C9D5DC;color:var(--t)
+}
+:root[data-also-theme="light"] .chip{
+ background:#EAF1F5;border-color:#C9D5DC;color:#405564
+}
+:root[data-also-theme="light"] .chip button{
+ background:#DCE3E7;color:var(--t)
+}
+:root[data-also-theme="light"] .chat-readonly{background:#F7F8F7;color:var(--m)}
+:root[data-also-theme="light"] .schedule-table tr{background:#FFFFFF}
+:root[data-also-theme="light"] .doc-editor .field input,
+:root[data-also-theme="light"] .doc-editor .field textarea{
+ background:#FFFFFF;color:var(--t);border-color:#C9D5DC
+}
+:root[data-also-theme="light"] .doc-editor .field label{color:var(--m)}
+:root[data-also-theme="light"] .language-control{background:#FFFFFF;border-color:var(--line);color:var(--m)}
+:root[data-also-theme="light"] .language-control option,
+:root[data-also-theme="light"] select option{background:#FFFFFF;color:var(--t)}
+:root[data-also-theme="light"] .channels{background:#FFFFFF;border-color:var(--line)}
+:root[data-also-theme="light"] .chatlayout .channels{background:#FFFFFF}
+:root[data-also-theme="light"] .channels button{color:var(--m)}
+:root[data-also-theme="light"] .channels button.active{
+ background:#EAF1F5;color:var(--b);border:1px solid #C6D8E2
+}
+:root[data-also-theme="light"] .attach{
+ background:#F7F8F7;border-color:var(--line);color:var(--t)
+}
+:root[data-also-theme="light"] .suggestbox{
+ background:#FFFFFF;border-color:var(--line);box-shadow:0 12px 30px #172B3A20
+}
+:root[data-also-theme="light"] .suggestbox button{color:var(--t)}
+:root[data-also-theme="light"] .suggestbox button:hover{background:#EAF1F5}
+:root[data-also-theme="light"] .modalbox .sectiontop{
+ background:#FFFFFF;border-color:var(--line)
+}
+:root[data-also-theme="light"] .modalbox{
+ background:#FFFFFF;border-color:var(--line);color:var(--t)
+}
+:root[data-also-theme="light"] .notif-panel{
+ background:#FFFFFF;border-color:var(--line);box-shadow:0 18px 40px #172B3A20
+}
+:root[data-also-theme="light"] .notif-row{
+ background:#F7F8F7;border-color:var(--line)
+}
+:root[data-also-theme="light"] .notif-count.zero{background:#EAF1F5;color:var(--m)}
+:root[data-also-theme="light"] .notif-panel>.card{background:#FFFFFF}
+:root[data-also-theme="light"] .modalbox .tabs button.active{
+ background:#EAF1F5;color:var(--b);border-color:var(--b)
+}
+:root[data-also-theme="light"] .ws-seg button.active,
+:root[data-also-theme="light"] .ws-sub button.active{
+ background:#EAF1F5;border-color:var(--b);color:var(--b)
+}
+:root[data-also-theme="light"] .project-context-btn:hover{background:#EAF1F5}
+:root[data-also-theme="light"] .tab-count{background:#EAF1F5;border-color:var(--line);color:var(--m)}
+:root[data-also-theme="light"] .tab-count span{color:var(--t)}
+:root[data-also-theme="light"] .also-theme-toggle{background:#FFFFFF;border-color:var(--line);color:var(--t)}
+/* Inline report cards generated by the workspace message renderer. */
+:root[data-also-theme="light"] .messages article.card[style*="background:#0d1d29"]{
+ background:#FFFFFF!important;border-color:var(--line)!important;color:var(--t)
+}
+:root[data-also-theme="light"] .messages article.card[style*="background:#0d1d29"] .bubble{color:#405564}
