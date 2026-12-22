@@ -1,13 +1,15 @@
 /* ALSO Engineers website: OUR SUPPORTING PARTNERS logo strip. Loaded only when a partner is active.
-   Computer and tablet: a band at the top of the footer. Phone: inside the footer row, bottom right.
+   Computer and tablet: one compact row at the top of the footer, heading on the left and logos beside it.
+   Phone: inside the footer row, bottom right.
    Logo sizes: every logo has the same visual area (set in site-partners.js); --partners-k scales them all. */
-.partners{--partners-k:84px;padding:2px 0 22px;margin-bottom:24px;border-bottom:1px solid rgba(255,255,255,.1)}
-.partners-head{display:flex;align-items:center;gap:14px;margin-bottom:14px}
+.partners{--partners-k:84px;display:flex;align-items:center;gap:28px;padding:0 0 16px;margin-bottom:22px;border-bottom:1px solid rgba(255,255,255,.1)}
+.partners-head{flex:none;display:flex;flex-direction:column;align-items:flex-start;gap:8px}
 .partners-title{margin:0;font-size:11px;line-height:1.4;font-weight:800;letter-spacing:2px;color:#fff;white-space:nowrap}
 .partners-head:after{content:"";flex:none;width:32px;height:2px;background:#C6A76A}/* champagne-gold accent */
-.partners-viewport{position:relative;width:100%;overflow:hidden;contain:paint;
+.partners-viewport{flex:1 1 auto;min-width:0}
+.partners-viewport{position:relative;overflow:hidden;contain:paint;
  -webkit-mask-image:linear-gradient(90deg,transparent,#000 6%,#000 94%,transparent);mask-image:linear-gradient(90deg,transparent,#000 6%,#000 94%,transparent)}
-.partners-track{display:flex;align-items:center;width:max-content;min-height:calc(var(--partners-k)*.8 + 12px);margin:0;padding:0;list-style:none;
+.partners-track{display:flex;align-items:center;width:max-content;min-height:calc(var(--partners-k)*.8);margin:0;padding:0;list-style:none;
  animation:partners-scroll var(--partners-duration,60s) linear infinite;will-change:transform}
 .partners-item{flex:none;display:flex;align-items:center;justify-content:center;padding:0 26px}
 .partners-logo{display:flex;align-items:center;justify-content:center;padding:6px 12px;border-radius:6px;background:#F7F8F7;transition:opacity .2s}
@@ -27,8 +29,9 @@ a.partners-logo:focus-visible{outline:3px solid #78b8d8;outline-offset:2px}
  .has-partners>:nth-child(1){grid-area:brand}
  .has-partners>:nth-child(2){grid-area:links}
  .has-partners>:nth-child(3){grid-area:copy}
- .has-partners>.partners{grid-area:partners;--partners-k:60px;justify-self:end;width:100%;max-width:230px;min-width:0;padding:0;margin:0;border:0}
- .has-partners .partners-head{gap:8px;margin-bottom:4px}
+ .has-partners>.partners{grid-area:partners;--partners-k:60px;display:block;justify-self:end;width:100%;max-width:230px;min-width:0;padding:0;margin:0;border:0}
+ .has-partners .partners-head{flex-direction:row;align-items:center;gap:8px;margin-bottom:4px}
+ .has-partners .partners-viewport{width:100%}
  .has-partners .partners-title{font-size:9px;letter-spacing:1.3px}
  .has-partners .partners-head:after{width:18px}
  .has-partners .partners-viewport{-webkit-mask-image:linear-gradient(90deg,transparent,#000 12%,#000 88%,transparent);mask-image:linear-gradient(90deg,transparent,#000 12%,#000 88%,transparent)}

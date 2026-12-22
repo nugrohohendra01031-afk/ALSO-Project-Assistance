@@ -1,5 +1,5 @@
 /* ALSO Engineers website: OUR SUPPORTING PARTNERS logo strip in the footer.
-   Computer and tablet: its own band at the top of the footer. Phone (650 px and below): moved into the footer
+   Computer and tablet: one compact row at the top of the footer (heading on the left, logos beside it). Phone (650 px and below): moved into the footer
    row, bottom right, beside the copyright line.
    Reads window.ALSO_PARTNERS (partners-data.js). The animation itself is CSS (site-partners.css);
    this script builds the list once. Nothing changes in the footer when no partner is active.
@@ -35,7 +35,7 @@
  head.appendChild(h);view.appendChild(track);region.appendChild(head);region.appendChild(view);
  function place(){
   var phone=!!(PHONE&&PHONE.matches);
-  head.className=phone?'partners-head':'wrap partners-head';
+  region.className=phone?'partners':'wrap partners'; // band: heading on the left, logos beside it, one compact row
   if(phone){if(region.parentNode!==row)row.appendChild(region)}
   else if(footer.firstChild!==region)footer.insertBefore(region,footer.firstChild);
  }
