@@ -1,0 +1,33 @@
+name: R2 document storage checks
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - "functions/**"
+      - "firestore.rules"
+      - ".github/workflows/r2-document-storage.yml"
+  push:
+    branches: [feat/federated-document-storage-foundation]
+    paths:
+      - "functions/**"
+      - "firestore.rules"
+      - ".github/workflows/r2-document-storage.yml"
+
+jobs:
+  backend-syntax:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: functions
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+      - name: Install dependencies
+        run: npm install --no-audit --no-fund
+      - name: Check backend JavaScript syntax
+        run: npm run lint
