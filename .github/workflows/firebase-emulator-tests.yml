@@ -1,0 +1,55 @@
+name: Firebase emulator regression tests
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: firebase-emulator-tests-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  firestore-and-auth:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+
+      - name: Set up Java for Firebase emulators
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Install test dependencies
+        run: npm install --no-save --no-package-lock firebase-tools@13 firebase@10 @firebase/rules-unit-testing@3 jsdom@24
+
+      - name: Test Firestore security rules
+        run: npx firebase emulators:exec --config tests/firebase.emulators.json --only firestore --project demo-also "node tests/firestore-rules.test.mjs"
+
+      - name: Test project chat security rules
+        run: npx firebase emulators:exec --config tests/firebase.emulators.json --only firestore --project demo-also-chat "node tests/chat-rules.test.mjs"
+
+      - name: Test chat with multiple accounts
+        run: npx firebase emulators:exec --config tests/firebase.emulators.json --only firestore,auth --project demo-also "node tests/chat-two-accounts.test.mjs"
+
+      - name: Test presence with multiple accounts
+        run: npx firebase emulators:exec --config tests/firebase.emulators.json --only firestore,auth --project demo-also "node tests/presence-two-accounts.test.mjs"
+
+      - name: Test invitations with multiple accounts
+        run: npx firebase emulators:exec --config tests/firebase.emulators.json --only firestore,auth --project demo-also "node tests/invite-two-accounts.test.mjs"
+
+      - name: Test project workspace chat and read budgets
+        run: npx firebase emulators:exec --config tests/firebase.emulators.json --only firestore,auth --project demo-also "node tests/workspace-chat-page.test.mjs"
