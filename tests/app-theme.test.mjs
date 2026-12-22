@@ -21,13 +21,17 @@ for (const selector of [
   ".portfolio-hero", ".portfolio-category", ".project-control", ".pc-actions button",
   ".priority-metrics>div", ".invite-card", ".pick-list", ".chat-readonly",
   ".schedule-table tr", ".doc-editor .field input", ".channels button.active",
-  ".notif-panel", ".notif-row", ".modalbox .sectiontop", ".ws-seg button.active"
+  ".notif-panel", ".notif-row", ".modalbox .sectiontop", ".ws-seg button.active",
+  ".portfolio-category-picker>summary", ".portfolio-category-menu", ".priority-metrics>div",
+  ".project-unread", ".mention-bubble", ".pc-actions button", "#login .visual",
+  ".disclaimer-card", ".project-switch", ".portfolio-list-row"
 ]) assert.ok(css.includes(selector), "light theme covers legacy surface " + selector);
 const js = readFileSync("assets/js/also-theme.js", "utf8");
 assert.match(js, /also-project-assistant-theme/, "theme preference has a stable storage key");
 assert.match(js, /localStorage\.setItem/, "explicit theme choice is persisted");
 assert.match(js, /aria-label/, "theme switch has an accessible name");
 assert.match(js, /aria-pressed/, "theme switch exposes its state");
+assert.match(js, /querySelector\(\x27#signOutButton\x27\)/, "theme toggle uses the stable sign-out control id");
 assert.match(js, /Switch to light theme/);
 assert.match(js, /Switch to dark theme/);
 console.log("ALSO theme contract: " + pages.length + " pages, canonical light/dark tokens, persistence and accessible switch verified.");
