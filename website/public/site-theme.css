@@ -34,7 +34,7 @@
 :root[data-site-theme="dark"] .contact p,:root[data-site-theme="dark"] .service p{color:#b2c0c9}
 :root[data-site-theme="dark"] footer{background:#0b151d}
 :root[data-site-theme="dark"] .mobilelinks{background:#172630;color:var(--ink)}
-.site-theme-toggle{display:inline-flex;align-items:center;justify-content:center;gap:7px;min-height:40px;padding:0 12px;border:1px solid var(--blue);border-radius:4px;background:transparent;color:var(--blue);font:700 12px/1 inherit;cursor:pointer;white-space:nowrap}
+.site-theme-toggle{display:inline-flex;align-items:center;justify-content:center;gap:7px;min-height:40px;padding:0 12px;border:1px solid var(--blue);border-radius:4px;background:transparent;color:var(--blue);font-family:inherit;font-size:12px;font-weight:700;line-height:1;cursor:pointer;white-space:nowrap}
 .site-theme-toggle:hover{background:var(--pale)}
 .site-theme-toggle:focus-visible{outline:3px solid #78b8d8;outline-offset:3px}
 @media(max-width:650px){.site-theme-toggle{min-height:36px;padding:0 9px;font-size:11px}.nav{gap:9px}.brand-logo{width:clamp(145px,42vw,190px)}}
