@@ -1,0 +1,110 @@
+/* ALSO Project Assistant — canonical light theme.
+   Dark mode remains the existing default palette; this file only defines the light-mode surface. */
+:root[data-also-theme="light"]{
+  color-scheme:light;
+  --bg:#F7F8F7;--s:#FFFFFF;--s2:#EAF1F5;--line:#DCE3E7;
+  --t:#172B3A;--m:#61717D;--b:#176B9A;--c:#176B9A;
+  --green:#21845D;--amber:#A66D22;--red:#B94B50;
+}
+:root[data-also-theme="light"] body{background:var(--bg)!important;color:var(--t)!important}
+:root[data-also-theme="light"] .side,
+:root[data-also-theme="light"] .portfolio-side{background:#fff!important;border-color:var(--line)!important;color:var(--t)}
+:root[data-also-theme="light"] .top,
+:root[data-also-theme="light"] .portfolio-top{background:#fff!important;border-color:var(--line)!important;color:var(--t)}
+:root[data-also-theme="light"] .top .search,
+:root[data-also-theme="light"] .search{background:#f7f9fa!important;border-color:var(--line)!important;color:var(--t)!important}
+:root[data-also-theme="light"] .brand,
+:root[data-also-theme="light"] .sidebrand{border-color:var(--line)!important}
+:root[data-also-theme="light"] .brand-divider,
+:root[data-also-theme="light"] .bar{background:var(--b)!important}
+:root[data-also-theme="light"] .nav button{color:#435766!important}
+:root[data-also-theme="light"] .nav button:hover,
+:root[data-also-theme="light"] .nav button.active{background:#EAF1F5!important;border-color:#C8D9E2!important;color:#0C496F!important}
+:root[data-also-theme="light"] .ico{color:var(--b)!important}
+:root[data-also-theme="light"] .navlabel,
+:root[data-also-theme="light"] .sidefoot,
+:root[data-also-theme="light"] .crumb,
+:root[data-also-theme="light"] .muted,
+:root[data-also-theme="light"] .tiny,
+:root[data-also-theme="light"] .statlabel,
+:root[data-also-theme="light"] .statfoot,
+:root[data-also-theme="light"] .field label{color:var(--m)!important}
+:root[data-also-theme="light"] .project-switch,
+:root[data-also-theme="light"] .card,
+:root[data-also-theme="light"] .task,
+:root[data-also-theme="light"] .doc,
+:root[data-also-theme="light"] .chatlayout,
+:root[data-also-theme="light"] .channels,
+:root[data-also-theme="light"] .callout,
+:root[data-also-theme="light"] .modalbox,
+:root[data-also-theme="light"] .suggestbox,
+:root[data-also-theme="light"] .notif-panel,
+:root[data-also-theme="light"] .notif-row,
+:root[data-also-theme="light"] .kancol,
+:root[data-also-theme="light"] .attach{background:#fff!important;border-color:var(--line)!important;color:var(--t)!important}
+:root[data-also-theme="light"] .btn,
+:root[data-also-theme="light"] button.icon{background:#fff!important;border-color:var(--line)!important;color:#294656!important}
+:root[data-also-theme="light"] .btn.primary,
+:root[data-also-theme="light"] button.primary{background:#176B9A!important;border-color:#176B9A!important;color:#fff!important}
+:root[data-also-theme="light"] .btn:hover,
+:root[data-also-theme="light"] button.icon:hover{border-color:#176B9A!important}
+:root[data-also-theme="light"] .tabs{border-color:var(--line)!important}
+:root[data-also-theme="light"] .tabs button{color:var(--m)!important}
+:root[data-also-theme="light"] .tabs button.active{color:#176B9A!important;border-color:#176B9A!important}
+:root[data-also-theme="light"] .row,
+:root[data-also-theme="light"] .feeditem,
+:root[data-also-theme="light"] td,
+:root[data-also-theme="light"] th{border-color:#E5EBEE!important}
+:root[data-also-theme="light"] .bar{background:#E6EDF1!important}
+:root[data-also-theme="light"] .bar i{background:#176B9A!important}
+:root[data-also-theme="light"] .bubble{color:#344B5A!important}
+:root[data-also-theme="light"] .channels button{color:#61717D!important}
+:root[data-also-theme="light"] .channels button.active{background:#EAF1F5!important;color:#0C496F!important}
+:root[data-also-theme="light"] .field input,
+:root[data-also-theme="light"] .field textarea,
+:root[data-also-theme="light"] .field select,
+:root[data-also-theme="light"] .composer textarea,
+:root[data-also-theme="light"] input,
+:root[data-also-theme="light"] textarea,
+:root[data-also-theme="light"] select{background:#fff!important;color:var(--t)!important;border-color:#C9D5DC!important}
+:root[data-also-theme="light"] select option{background:#fff!important;color:var(--t)!important}
+:root[data-also-theme="light"] .modal{background:#172B3A66!important}
+:root[data-also-theme="light"] .modalbox .sectiontop{background:#fff!important;border-color:var(--line)!important}
+:root[data-also-theme="light"] .toast{background:#fff!important;color:var(--t)!important;border-color:var(--line)!important;box-shadow:0 12px 32px #172b3a1c}
+:root[data-also-theme="light"] .notif-panel{box-shadow:0 18px 40px #172b3a20!important}
+:root[data-also-theme="light"] .notif-empty,
+:root[data-also-theme="light"] .notif-text small{color:var(--m)!important}
+:root[data-also-theme="light"] .notif-text b{color:var(--t)!important}
+:root[data-also-theme="light"] .notif-row{background:#F7F9FA!important}
+:root[data-also-theme="light"] .avatar{background:#DCEAF1!important;color:#0C496F!important}
+:root[data-also-theme="light"] .suggestbox button{color:var(--t)!important}
+:root[data-also-theme="light"] .suggestbox button:hover{background:#EAF1F5!important}
+:root[data-also-theme="light"] .schedule-table tr{background:#fff!important}
+:root[data-also-theme="light"] .doc-editor .field input,
+:root[data-also-theme="light"] .doc-editor .field textarea{background:#fff!important;color:var(--t)!important}
+:root[data-also-theme="light"] .doc-editor .field label{color:var(--m)!important}
+/* Sign-in and account setup surfaces */
+:root[data-also-theme="light"] #login{background:#F1F5F7!important}
+:root[data-also-theme="light"] #login .visual{background:linear-gradient(145deg,#EAF1F5,#F7F8F7 72%)!important;border-color:#DCE3E7!important;color:#172B3A}
+:root[data-also-theme="light"] #login .visual:after{opacity:.18}
+:root[data-also-theme="light"] #login .visual p{color:#526572!important}
+:root[data-also-theme="light"] #login .hud,
+:root[data-also-theme="light"] #login .chip{background:#fff!important;border-color:#C8D9E2!important;color:#176B9A!important}
+:root[data-also-theme="light"] #login .tag{color:#176B9A!important}
+:root[data-also-theme="light"] #login .foot{color:#61717D!important}
+:root[data-also-theme="light"] #login .login-side{background:#fff!important;border:1px solid #DCE3E7!important;border-radius:18px}
+:root[data-also-theme="light"] #login .field{background:#fff!important;border-color:#C9D5DC!important;color:#172B3A!important}
+:root[data-also-theme="light"] #login .ghost{background:#F7F9FA!important;border-color:#DCE3E7!important;color:#526572!important}
+:root[data-also-theme="light"] #login .primary{background:#176B9A!important;border-color:#176B9A!important;color:#fff!important}
+:root[data-also-theme="light"] #login .options a,
+:root[data-also-theme="light"] #login .signup a{color:#176B9A!important}
+:root[data-also-theme="light"] #login .or{color:#61717D!important}
+:root[data-also-theme="light"] #login .or:before,
+:root[data-also-theme="light"] #login .or:after{background:#DCE3E7!important}
+/* Theme control */
+.also-theme-toggle{display:inline-flex;align-items:center;justify-content:center;flex:0 0 auto;width:36px;height:36px;padding:0;border:1px solid var(--line,#30434f);border-radius:9px;background:var(--s2,#0d1b28);color:var(--t,#f4f7fa);font-size:17px;line-height:1;cursor:pointer}
+.also-theme-toggle:hover{border-color:var(--b,#176b9a)}
+.also-theme-toggle:focus-visible{outline:3px solid #78b8d8;outline-offset:2px}
+.also-theme-toggle .also-theme-label{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
+.also-login-theme{position:fixed;top:16px;right:18px;z-index:1000;box-shadow:0 3px 14px #172b3a12}
+@media(max-width:680px){.also-login-theme{top:10px;right:10px}.also-theme-toggle{width:34px;height:34px}}
