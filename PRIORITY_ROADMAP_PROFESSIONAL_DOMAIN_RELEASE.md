@@ -187,6 +187,16 @@ Before modifying any file or provider setting, every contributor MUST:
 
 ## 9. Progress log
 
+### 2026-12-23 — ChatGPT (ALSO Project Assistant shared theme implementation)
+
+- **CURRENT:** Production baseline remains unchanged. Implementation is isolated on branch `feat/also-light-theme-brand-system`, created from `main` at `b9285c408e82b638e453e54000d121cbb54200dd`.
+- **COMPLETED:** Added shared semantic light/dark theme tokens in `assets/css/also-theme.css`; added a persistent accessible theme switch in `assets/js/also-theme.js`; connected the theme assets to `index.html`, `project-management.html`, and `project-workspace-prototype.html`; added static regression checks in `tests/app-theme.test.mjs` and documented them in `tests/README.md`. Light mode is the default for new browser preferences; an explicit saved dark preference remains supported. Both modes use the canonical ALSO palette. No authentication, Firestore, route, or Firebase configuration was intentionally changed.
+- **OPEN:** Run the static regression test and repository CI; inspect the Firebase pull-request preview in both themes at desktop/tablet/mobile sizes; check login, portfolio, and project-workspace visual states and keyboard focus; refine any remaining hard-coded legacy colours before considering the theme work ready.
+- **RISK:** The existing pages contain extensive inline and hard-coded styling. The shared stylesheet covers the main application surfaces, but visual completeness cannot be claimed until the preview has been inspected. No production deployment has been made.
+- **NEXT:** Open a draft pull request to trigger isolated CI/Hosting preview, then inspect the rendered application before requesting review or merge.
+- **ROLLBACK:** Close the draft pull request and discard branch `feat/also-light-theme-brand-system`; `main` and the live Firebase Hosting release remain untouched.
+
+
 ### 2026-12-22 — Claude (PR #32)
 
 - **CURRENT:** `main` = `987e77b`; live app release `sites/also-project-assistance/versions/3892f8a30bfe574c`. alsoengineers.com registered at Hostinger, showing Hostinger's default A record, mail on Hostinger.
