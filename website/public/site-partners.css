@@ -1,0 +1,28 @@
+/* ALSO Engineers website: OUR SUPPORTING PARTNERS logo strip (footer). Loaded only when a partner is active. */
+.partners{padding:2px 0 24px;margin-bottom:24px;border-bottom:1px solid rgba(255,255,255,.1)}
+.partners-head{display:flex;align-items:center;gap:14px;margin-bottom:16px}
+.partners-title{margin:0;font-size:11px;line-height:1.4;font-weight:800;letter-spacing:2px;color:#fff}
+.partners-head:after{content:"";flex:none;width:32px;height:2px;background:#C6A76A}/* champagne-gold accent */
+.partners-viewport{position:relative;width:100%;overflow:hidden;contain:paint;
+ -webkit-mask-image:linear-gradient(90deg,transparent,#000 6%,#000 94%,transparent);mask-image:linear-gradient(90deg,transparent,#000 6%,#000 94%,transparent)}
+.partners-track{display:flex;width:max-content;margin:0;padding:0;list-style:none;
+ animation:partners-scroll var(--partners-duration,60s) linear infinite;will-change:transform}
+.partners-track{align-items:center}
+.partners-item{flex:none;display:flex;align-items:center;justify-content:center;min-width:160px;min-height:72px;padding:0 14px}
+.partners-logo{display:flex;align-items:center;justify-content:center;padding:8px 16px;border-radius:6px;background:#F7F8F7;border:1px solid rgba(255,255,255,.14);transition:opacity .2s}
+.partners-item.is-plain .partners-logo{background:transparent;border-color:transparent;padding:8px 4px}
+.partners-item img{display:block;height:var(--logo-h,40px);width:auto;max-width:240px;object-fit:contain}
+a.partners-logo:hover{opacity:.88}
+a.partners-logo:focus-visible{outline:3px solid #78b8d8;outline-offset:2px}
+@keyframes partners-scroll{from{transform:translate3d(0,0,0)}to{transform:translate3d(-50%,0,0)}}
+@media(hover:hover){.partners-viewport:hover .partners-track{animation-play-state:paused}}
+.partners-viewport:focus-within .partners-track{animation-play-state:paused}
+:root[data-site-theme="dark"] .partners-logo{background:#E7EDF2}
+:root[data-site-theme="dark"] .partners-item.is-plain .partners-logo{background:transparent}
+@media(max-width:650px){.partners-item{min-width:120px;min-height:60px;padding:0 10px}.partners-logo{padding:6px 12px}.partners-item img{height:calc(var(--logo-h,40px)*.85);max-width:190px}}
+/* Reduced motion: no movement; each partner once, centred, wrapping if needed. */
+@media(prefers-reduced-motion:reduce){
+ .partners-viewport{-webkit-mask-image:none;mask-image:none}
+ .partners-track{animation:none;width:auto;flex-wrap:wrap;justify-content:center;row-gap:8px}
+ .partners-item[aria-hidden="true"]{display:none}
+}
