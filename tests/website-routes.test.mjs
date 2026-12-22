@@ -66,6 +66,31 @@ for (const p of ["/", "/contact"]) {
   ok(!/being finalised|will be connected/i.test(b), `${p} has no "contact coming soon" text`);
 }
 
+// Supporting partners strip: every page loads the partner list and the strip before the language switch,
+// and every approved, active partner's logo file exists on the site.
+for (const path of Object.keys(pages)) {
+  const b = await (await get(path)).text();
+  const i = (s) => b.indexOf(`<script src="${s}" defer></script>`);
+  ok(i("/partners-data.js") > -1 && i("/partners-data.js") < i("/site-partners.js") && i("/site-partners.js") < i("/site-i18n.js"),
+    `${path} loads the partner list and strip before the language switch`);
+}
+{
+  const r = await get("/partners-data.js");
+  ok(r.status === 200, "partner list served");
+  const sandbox = { window: {} };
+  (await import("node:vm")).runInNewContext(await r.text(), sandbox);
+  const list = sandbox.window.ALSO_PARTNERS;
+  ok(Array.isArray(list), "partner list is a list");
+  for (const p of (list || []).filter((x) => x && x.approved === true && x.active === true)) {
+    ok(typeof p.name === "string" && p.name.trim() !== "", `active partner has a name (${p.name})`);
+    ok(typeof p.logo === "string" && p.logo.startsWith("/assets/partners/"), `${p.name}: logo is under /assets/partners/`);
+    const l = await get(p.logo || "/");
+    ok(l.status === 200 && /^image\//.test(l.headers.get("content-type") || ""), `${p.name}: logo file ${p.logo} is served as an image`, `got ${l.status}`);
+    ok(!p.url || /^https:\/\//.test(p.url), `${p.name}: website link is https or empty`);
+  }
+}
+for (const f of ["/site-partners.js", "/site-partners.css"]) ok((await get(f)).status === 200, `${f} served`);
+
 const share = await get("/assets/social/also-engineers-share.jpg");
 ok(share.status === 200 && (share.headers.get("content-type") || "").includes("image/jpeg"), "link-preview image served as JPEG");
 
