@@ -1,1 +1,14 @@
-{"emulators":{"firestore":{"port":8085},"auth":{"port":9099},"ui":{"enabled":false}}}
+{
+  "emulators": {
+    "firestore": {
+      "port": 8085,
+      "rules": "../firestore.rules"
+    },
+    "auth": {
+      "port": 9099
+    },
+    "ui": {
+      "enabled": false
+    }
+  }
+}
