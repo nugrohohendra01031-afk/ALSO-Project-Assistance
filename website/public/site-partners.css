@@ -1,7 +1,8 @@
 /* ALSO Engineers website: OUR SUPPORTING PARTNERS logo strip. Loaded only when a partner is active.
    Computer and tablet: one compact row at the top of the footer, heading on the left and logos beside it.
    Phone: inside the footer row, bottom right.
-   Logo sizes: every logo has the same visual area (set in site-partners.js); --partners-k scales them all. */
+   Logo sizes: every logo has the same visual area (set in site-partners.js), times its optional "scale" in
+   partners-data.js; --partners-k scales them all. */
 .partners{--partners-k:68px;display:flex;align-items:center;gap:28px;padding:0 0 16px;margin-bottom:22px;border-bottom:1px solid rgba(255,255,255,.1)}
 .partners-head{flex:none;display:flex;flex-direction:column;align-items:flex-start;gap:8px}
 .partners-title{margin:0;font-size:11px;line-height:1.4;font-weight:800;letter-spacing:2px;color:#fff;white-space:nowrap}
