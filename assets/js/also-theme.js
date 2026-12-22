@@ -1,8 +1,7 @@
 /* ALSO Project Assistant — theme preference and accessible switch. */
 (function(){
  'use strict';
- var KEY='also.theme';
- var root=document.documentElement;
+ var KEY='also.theme',root=document.documentElement;
  function readSaved(){try{var v=localStorage.getItem(KEY);return v==='light'||v==='dark'?v:null}catch(e){return null}}
  function systemTheme(){return window.matchMedia&&window.matchMedia('(prefers-color-scheme: light)').matches?'light':'dark'}
  function current(){return root.getAttribute('data-theme')||systemTheme()}
@@ -26,15 +25,21 @@
   updateButton(btn);return btn;
  }
  function mount(){
-  var btn=makeButton();
-  var topRight=document.querySelector('.topright');
-  if(topRight){topRight.insertBefore(btn,topRight.firstChild);return}
-  var top=document.querySelector('.top');
-  if(top){top.insertBefore(btn,top.firstChild);return}
-  var card=document.querySelector('#login .card');
-  if(card){var wrap=document.createElement('div');wrap.className='also-login-theme';wrap.appendChild(btn);card.insertBefore(wrap,card.firstChild);return}
-  document.body.appendChild(btn);
-  btn.style.position='fixed';btn.style.top='12px';btn.style.right='12px';btn.style.zIndex='1000';
+  var loginCard=document.querySelector('#login .card');
+  if(loginCard&&!loginCard.querySelector('[data-also-theme-toggle]')){
+   var loginWrap=document.createElement('div');loginWrap.className='also-login-theme';
+   loginWrap.appendChild(makeButton());loginCard.insertBefore(loginWrap,loginCard.firstChild);
+  }
+  var topRight=document.querySelector('.topright'),top=document.querySelector('.top');
+  var host=topRight||top;
+  if(host&&!host.querySelector('[data-also-theme-toggle]')){
+   var button=makeButton();
+   if(topRight)host.insertBefore(button,host.firstChild);else host.insertBefore(button,host.firstChild);
+  }
+  if(!loginCard&&!host){
+   var floating=makeButton();document.body.appendChild(floating);
+   floating.style.position='fixed';floating.style.top='12px';floating.style.right='12px';floating.style.zIndex='1000';
+  }
  }
  var saved=readSaved();apply(saved||systemTheme(),false);
  if(window.matchMedia){
