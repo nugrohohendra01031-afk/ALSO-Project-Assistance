@@ -2,6 +2,9 @@
 (function(){
  'use strict';
  var key='alsoengineers.site-theme',root=document.documentElement;
+ var SVG='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">';
+ var SUN=SVG+'<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>';
+ var MOON=SVG+'<path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/></svg>';
  function system(){return matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light'}
  function saved(){try{var v=localStorage.getItem(key);return v==='dark'||v==='light'?v:null}catch(e){return null}}
  function apply(theme,persist){
@@ -9,10 +12,9 @@
   var meta=document.querySelector('meta[name="theme-color"]');
   if(meta)meta.setAttribute('content',theme==='dark'?'#111d26':'#f5f7f8');
   document.querySelectorAll('[data-site-theme-toggle]').forEach(function(b){
-   b.innerHTML='<span class="site-theme-icon" aria-hidden="true">'+(theme==='dark'?'☀':'☾')+'</span><span class="site-theme-label">'+(theme==='dark'?'Light':'Dark')+'</span>';
-   b.title=theme==='dark'?'Light appearance':'Dark appearance';
+   b.innerHTML=(theme==='dark'?MOON:SUN)+'<span class="site-theme-label">'+(theme==='dark'?'Switch to light appearance':'Switch to dark appearance')+'</span>';
+   b.title=theme==='dark'?'Switch to light appearance':'Switch to dark appearance';
    b.setAttribute('aria-label',theme==='dark'?'Switch to light appearance':'Switch to dark appearance');
-   b.setAttribute('aria-pressed',String(theme==='dark'));
   });
   if(persist){try{localStorage.setItem(key,theme)}catch(e){}}
  }
