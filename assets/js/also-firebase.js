@@ -2,6 +2,7 @@
 import { initializeApp } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-app.js";
 import { initializeAuth, indexedDBLocalPersistence, browserLocalPersistence, browserSessionPersistence,
   browserPopupRedirectResolver, setPersistence, signOut, connectAuthEmulator } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-auth.js";
+import { MAINTENANCE, teamAccess, forgetTeamAccess } from "./also-maintenance.js";
 
 // Google and Microsoft sign-in return to "<authDomain>/__/auth/handler" in the SAME tab.
 // Google Cloud > Credentials > the web OAuth client must list
@@ -51,12 +52,15 @@ export async function requireUser(){
   await auth.authStateReady();
   const u=auth.currentUser;
   if(!isAcceptedUser(u)){location.replace("index.html");return null;}
+  // Maintenance pause: only team accounts get past this point; the sign-in page shows the notice.
+  if(MAINTENANCE.on&&!useEmulator&&!(await teamAccess(u))){location.replace("index.html");return null;}
   return u;
 }
 // Other modules add clean-up steps here (also-data.js deletes this device's copy of the database).
 export const signOutHooks=[];
 export async function signOutToLogin(){
   await signOut(auth);
+  forgetTeamAccess();
   for(const f of signOutHooks){try{await f()}catch(e){}}
   location.replace("index.html");
 }

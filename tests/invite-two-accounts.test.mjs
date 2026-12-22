@@ -1,6 +1,7 @@
 // Project invitation by email between two real accounts on the Auth + Firestore emulators, using the app's own code.
 import { initializeTestEnvironment } from '@firebase/rules-unit-testing';
 import { readFileSync, mkdirSync, writeFileSync } from 'fs';
+import { openRules } from './rules-for-tests.mjs';
 globalThis.document={visibilityState:'visible',addEventListener(){},getElementById:()=>({})};globalThis.addEventListener=()=>{};
 globalThis.location={origin:'https://also-project-assistance.web.app',pathname:'/project-management.html'};
 const dir=new URL('./.e2e-tmp/',import.meta.url); mkdirSync(dir,{recursive:true});
@@ -21,7 +22,7 @@ const [SA,SB,A,B]=await Promise.all(['istub-a','istub-b','idata-a','idata-b'].ma
 let pass=0,fail=0; const t=(n,c)=>{if(c){pass++;console.log('PASS',n)}else{fail++;console.log('FAIL',n)}};
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
 const until=async(f,ms=10000)=>{const s=Date.now();while(Date.now()-s<ms){if(f())return true;await sleep(100)}return false};
-const env=await initializeTestEnvironment({projectId:'demo-also',firestore:{host:'127.0.0.1',port:8085,rules:readFileSync(new URL('../firestore.rules',import.meta.url),'utf8')}});
+const env=await initializeTestEnvironment({projectId:'demo-also',firestore:{host:'127.0.0.1',port:8085,rules:openRules()}});
 // Mark both emails as confirmed in the Auth emulator, as Google sign-in or a confirmation link would.
 async function confirm(user){const r=await fetch(`http://127.0.0.1:9099/identitytoolkit.googleapis.com/v1/projects/demo-also/accounts:update`,{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer owner'},body:JSON.stringify({localId:user.uid,emailVerified:true})});if(!r.ok)throw new Error(await r.text());await user.reload();await user.getIdToken(true)}
 const ua=await SA.signUp('hendra@x.com','Hendra Nugroho'), ub=await SB.signUp('Second.Account@Gmail.com','Second Account');

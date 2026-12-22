@@ -5,6 +5,7 @@
 import { JSDOM, VirtualConsole } from 'jsdom';
 import { initializeTestEnvironment } from '@firebase/rules-unit-testing';
 import { readFileSync, mkdirSync, writeFileSync } from 'fs';
+import { openRules } from './rules-for-tests.mjs';
 import { doc, setDoc, Timestamp, collection, serverTimestamp } from 'firebase/firestore';
 const dir=new URL('./.e2e-tmp/',import.meta.url); mkdirSync(dir,{recursive:true});
 writeFileSync(new URL('wstub.mjs',dir),`import { initializeApp } from 'firebase/app';
@@ -23,7 +24,7 @@ const S=await import(new URL('wstub.mjs',dir)), D=await import(new URL('wdata.mj
 let pass=0,fail=0;const t=(n,c,extra='')=>{if(c){pass++;console.log('PASS',n,extra)}else{fail++;console.log('FAIL',n,extra)}};
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
 const until=async(f,ms=8000)=>{const s=Date.now();while(Date.now()-s<ms){try{if(f())return true}catch(e){}await sleep(100)}return false};
-const env=await initializeTestEnvironment({projectId:'demo-also',firestore:{host:'127.0.0.1',port:8085,rules:readFileSync(new URL('../firestore.rules',import.meta.url),'utf8')}});
+const env=await initializeTestEnvironment({projectId:'demo-also',firestore:{host:'127.0.0.1',port:8085,rules:openRules()}});
 const u=await S.signUp('hendra@x.com','Hendra'),H=u.uid,team=['uA','uB'],names={uA:'Andi',uB:'Budi'};
 const now=Date.now(),T0=now-5*60000,CH=['general','announcements','updates','questions','ideas'];
 const admin=fn=>env.withSecurityRulesDisabled(async ctx=>fn(ctx.firestore()));

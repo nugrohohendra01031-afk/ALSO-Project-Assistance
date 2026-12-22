@@ -400,8 +400,14 @@ import { onAuthStateChanged, signInWithEmailAndPassword, createUserWithEmailAndP
   sendPasswordResetEmail, updateProfile, signInWithRedirect, getRedirectResult, GoogleAuthProvider, OAuthProvider, signOut,
   EmailAuthProvider, linkWithCredential
 } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-auth.js";
-import { auth, rememberChoice, setRememberChoice, isAcceptedUser, displayName } from "./assets/js/also-firebase.js";
+import { auth, rememberChoice, setRememberChoice, isAcceptedUser, displayName, useEmulator } from "./assets/js/also-firebase.js";
+import { MAINTENANCE, teamAccess, forgetTeamAccess, showMaintenance } from "./assets/js/also-maintenance.js";
 window.alsoAuth=auth;
+
+// ---- maintenance pause (assets/js/also-maintenance.js): notice first, team sign-in underneath --
+const maintenanceOn=MAINTENANCE.on&&!useEmulator;
+function teamSignIn(){["#guest",".login-side .signup"].forEach(sel=>{const e=document.querySelector(sel);if(e)e.style.display="none"});}
+if(maintenanceOn){teamSignIn();showMaintenance({onTeamSignIn:()=>{}});}
 
 const $id=id=>document.getElementById(id);
 const L=(en,id)=>{try{return currentLanguage==="id"?id:en}catch(e){return en}};
@@ -506,7 +512,8 @@ $id("loginLanguage")?.addEventListener("change",()=>{if(setupUser){setupTexts();
 
 // ---- after sign-in: the notice once per account, then straight to the projects ------
 const ackKey=u=>"also.noticeAccepted."+u.uid;
-function goToWorkspace(u){
+async function goToWorkspace(u){
+  if(maintenanceOn&&!(await teamAccess(u))){forgetTeamAccess();await signOut(auth).catch(()=>{});showMaintenance({denied:true,onTeamSignIn:()=>{}});return;}
   if(needsPassword(u)){showSetup(u);return;}
   let seen=false;try{seen=localStorage.getItem(ackKey(u))==="1"}catch(e){}
   if(seen){location.href="project-management.html?"+new URLSearchParams({lang:lang()}).toString();return;}

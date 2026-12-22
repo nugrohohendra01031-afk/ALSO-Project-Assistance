@@ -1,8 +1,9 @@
 // Project chat: who can read, post and delete messages (firestore.rules, projects/{pid}/channels/{ch}/messages).
 import { initializeTestEnvironment, assertFails, assertSucceeds } from '@firebase/rules-unit-testing';
 import { readFileSync } from 'fs';
+import { openRules } from './rules-for-tests.mjs';
 import { doc, setDoc, getDoc, getDocs, updateDoc, deleteDoc, addDoc, collection, query, orderBy, limit, serverTimestamp, Timestamp, arrayRemove, deleteField } from 'firebase/firestore';
-const env = await initializeTestEnvironment({ projectId: 'demo-also-chat', firestore: { host: '127.0.0.1', port: 8085, rules: readFileSync(new URL('../firestore.rules', import.meta.url), 'utf8') } });
+const env = await initializeTestEnvironment({ projectId: 'demo-also-chat', firestore: { host: '127.0.0.1', port: 8085, rules: openRules() } });
 const tok = email => ({ email, email_verified: true });
 const db = uid => env.authenticatedContext(uid, tok(uid + '@x.com')).firestore();
 const O = db('owner'), AD = db('admin'), M = db('member'), V = db('viewer'), E = db('eve'), ANON = env.unauthenticatedContext().firestore();
