@@ -23,3 +23,13 @@ npx firebase emulators:exec --config tests/firebase.emulators.json --only firest
   messages, unopened channels count unread messages without reading the whole channel, "Show older" reads only the
   next 30 with no gaps, the page has only the Chat, Documents and Overview menus, and each step stays within its read budget (25 checks).
   `counting-firestore.mjs` counts reads the way Firestore bills them.
+
+## ALSO Project Assistant visual theme
+
+Run the static theme contract regression check with:
+
+```sh
+node tests/app-theme.test.mjs
+```
+
+- `app-theme.test.mjs`: confirms all three app entry pages load the shared theme CSS/controller, the canonical light and dark palette tokens are present, and the theme preference is persisted with an accessible switch.
