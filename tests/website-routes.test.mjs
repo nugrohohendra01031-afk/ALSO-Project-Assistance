@@ -29,6 +29,8 @@ for (const [path, title] of Object.entries(pages)) {
   const t = (body.match(/<title>([^<]*)<\/title>/) || [])[1] || "";
   ok(t.includes(title), `${path} title "${title}"`, `got "${t}"`);
   ok(body.includes('src="/assets/branding/ALSO_logo.svg"'), `${path} shows the official logo`);
+  ok(/<meta property="og:image" content="https:\/\/alsoengineers\.com\/assets\/social\/also-engineers-share\.jpg">/.test(body), `${path} has a link-preview image`);
+  ok(/<meta property="og:title" content="[^"]+">/.test(body) && /<meta property="og:description" content="[^"]+">/.test(body), `${path} has a link-preview title and description`);
   ok(!/application itself opens|must be updated|indicative of the product direction/i.test(body), `${path} has no internal drafting notes`);
   for (const m of body.matchAll(/(?:href|src)="(\/[^"#]*)"/g)) internal.add(m[1]);
 }
@@ -58,6 +60,9 @@ for (const p of ["/", "/contact"]) {
   ok(b.includes('href="mailto:info@alsoengineers.com'), `${p} links to info@alsoengineers.com`);
   ok(!/being finalised|will be connected/i.test(b), `${p} has no "contact coming soon" text`);
 }
+
+const share = await get("/assets/social/also-engineers-share.jpg");
+ok(share.status === 200 && (share.headers.get("content-type") || "").includes("image/jpeg"), "link-preview image served as JPEG");
 
 const nf = await get("/no-such-page");
 ok(nf.status === 404 && (await nf.text()).includes("Page not found"), "unknown address shows the 404 page");
