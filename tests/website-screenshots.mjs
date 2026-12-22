@@ -114,9 +114,11 @@ for (const [size, [w, h]] of Object.entries({ "tablet-upright": [800, 1280], pho
       await pg.waitForTimeout(800);
       const broken = await pg.evaluate(() => [...document.querySelectorAll(".partners img")].filter((i) => i.complete && !i.naturalWidth).length);
       if (broken) problems.push(`partners ${scheme}_${size}: ${broken} logo(s) failed to load`);
-      // Logos wider than 1.6:1 get the same visual area, so none looks bigger than another.
+      // Logos wider than 1.6:1 get the same visual area (divided by any manual scale squared), so none looks bigger than another.
       const areas = await pg.evaluate(() => [...document.querySelectorAll(".partners li:not([aria-hidden]) img")]
-        .filter((i) => i.naturalWidth / i.naturalHeight >= 1.6).map((i) => { const b = i.getBoundingClientRect(); return b.width * b.height; }));
+        .filter((i) => i.naturalWidth / i.naturalHeight >= 1.6).map((i) => { const b = i.getBoundingClientRect();
+          const p = (window.ALSO_PARTNERS || []).find((x) => x && x.name.trim() === i.alt); const s = Math.min(1.6, Math.max(0.6, Number(p && p.scale) || 1));
+          return (b.width * b.height) / (s * s); }));
       if (areas.length > 1 && Math.max(...areas) / Math.min(...areas) > 1.12) problems.push(`partners ${scheme}_${size}: logo sizes uneven (areas ${areas.map(Math.round).join(", ")})`);
       const box = await pg.locator("footer").boundingBox();
       await pg.screenshot({ path: `${outDir}/partners-REAL_${scheme}_${size}_footer.png`, clip: { x: 0, y: box.y, width: w, height: Math.min(box.height, h) } });
