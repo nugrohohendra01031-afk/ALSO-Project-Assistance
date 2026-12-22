@@ -8,7 +8,7 @@ computer and tablet (heading on the left, logos beside it); on phones (650 px an
 | What | File |
 |---|---|
 | Partner list (the only file to edit) | `website/public/partners-data.js` |
-| Logo files | `website/public/assets/partners/` (white versions for the navy footer, `background: "none"`) |
+| Logo files | `website/public/assets/partners/`: the original-colour logo and a `-footer.png` copy with a thin white boundary around letters and mark, for the navy footer |
 | Strip builder (reads the list once) | `website/public/site-partners.js` |
 | Look and animation | `website/public/site-partners.css` (loaded only when a partner is shown) |
 | Owner's master copy of partner material | `D:\Data Kerja\ALSO\SUPPORTING PARTNER` (owner's computer) |
@@ -24,6 +24,11 @@ computer and tablet (heading on the left, logos beside it); on phones (650 px an
 Only entries with `approved: true`, `active: true` and a logo are shown. When none is shown, the whole
 section is hidden. Do not add a company without its agreement, and do not invent names, logos or links.
 
+## Logo colours
+
+Partner logo colours are never changed (owner's rule: every colour has meaning). On the navy footer, a thin white
+boundary is added around the letters and the mark so dark parts stay readable; nothing inside the logo is recoloured.
+
 ## Behaviour
 
 - Right to left, seamless loop (the list is repeated so each half of the track is wider than any screen;
@@ -36,8 +41,8 @@ section is hidden. Do not add a company without its agreement, and do not invent
 
 | Order | Name | Logo | Shown height (band / phone) |
 |---|---|---|---|
-| 1 | Aksara Konsultan | `aksara-konsultan-mark-light.png` (1264 × 286) | 32 / 29 px |
-| 2 | Duo Warna Architect | `duo-warna-architect-light.png` (1200 × 529) | 36 / 32 px (scale 0.8) |
+| 1 | Aksara Konsultan | `aksara-konsultan-footer.png` (from `aksara-konsultan-mark.png`) | 32 / 29 px |
+| 2 | Duo Warna Architect | `duo-warna-architect-footer.png` (from `duo-warna-architect.png`) | 36 / 32 px (scale 0.8) |
 - Default: each logo sits on a soft light tile so dark logos stay readable on the navy footer.
   `background: "none"` drops the tile for logos made for dark backgrounds.
 - Pauses on mouse hover and while a logo link has keyboard focus. With "reduce motion" turned on in the
