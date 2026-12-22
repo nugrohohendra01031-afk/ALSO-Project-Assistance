@@ -1,5 +1,7 @@
 # ALSO Project Assistant
 
+> **P0 release priority:** All contributors must read [the professional domain and safe website release roadmap](PRIORITY_ROADMAP_PROFESSIONAL_DOMAIN_RELEASE.md) and follow the repository-wide rules in [AGENTS.md](AGENTS.md) before making changes. The canonical public domain target is https://alsoengineers.com. Production stability is non-negotiable.
+
 This repository contains the isolated web application for ALSO Project Assistant.
 
 ## Pages
