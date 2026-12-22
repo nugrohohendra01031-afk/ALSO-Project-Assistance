@@ -27,7 +27,7 @@
    var top=document.querySelector('header.top');
    if(top&&!top.querySelector('[data-also-theme-toggle]')){var logout=document.getElementById('logout');top.insertBefore(makeButton(''),logout||null)}
   }
-  if(document.getElementById('login')&&!document.querySelector('.also-login-theme'))document.body.appendChild(makeButton('also-login-theme'));
+  var loginVisual=document.querySelector('#login .visual');if(loginVisual&&!loginVisual.querySelector('[data-also-theme-toggle]'))loginVisual.appendChild(makeButton('also-login-theme'));
   paint(current());
  }
  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',mount,{once:true});else mount();
