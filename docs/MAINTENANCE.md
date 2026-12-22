@@ -18,8 +18,8 @@ One switch closes ALSO Project Assistant to the public without deleting anything
 `tests/maintenance-switch.test.mjs` fails if the two disagree.
 
 ## To reopen
-Set both lines to `false`, restore the two buttons on `website/public/project-assistant.html`
-(revert the maintenance change there), then merge to main. The Action publishes the page code and
+Set both lines to `false`, restore `website/public/project-assistant.html` (two buttons and the
+"AVAILABLE NOW" label; revert the maintenance change there), then merge to main. The Action publishes the page code and
 the rules together.
 
 ## Team accounts
