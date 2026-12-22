@@ -1,0 +1,58 @@
+/* ALSO Engineers public website — optional dark theme. Default light design is preserved. */
+:root[data-site-theme="dark"]{
+ color-scheme:dark;
+ --ink:#e7edf2;--muted:#a8b6c1;--blue:#65afd5;--blue2:#3f91bb;
+ --pale:#203543;--paper:#111d26;--white:#172630;--line:#30434f;
+}
+:root[data-site-theme="dark"] body{background:var(--paper);color:var(--ink)}
+:root[data-site-theme="dark"] header{background:rgba(17,29,38,.94);border-color:var(--line)}
+:root[data-site-theme="dark"] .links,:root[data-site-theme="dark"] .navlinks{color:#c2d0d9}
+:root[data-site-theme="dark"] .menu{background:#1b2d39;color:var(--ink);border-color:var(--line)}
+:root[data-site-theme="dark"] .hero,
+:root[data-site-theme="dark"] .page-hero{background:linear-gradient(115deg,#1b2c37,#203744);border-color:var(--line)}
+:root[data-site-theme="dark"] .hero-copy>p,
+:root[data-site-theme="dark"] .lead,
+:root[data-site-theme="dark"] .about-copy,
+:root[data-site-theme="dark"] .content p,
+:root[data-site-theme="dark"] .hero-note{color:#b2c0c9}
+:root[data-site-theme="dark"] .trust,
+:root[data-site-theme="dark"] .portfolio{background:#172630;border-color:var(--line)}
+:root[data-site-theme="dark"] .principles{background:var(--line);border-color:var(--line)}
+:root[data-site-theme="dark"] .principle{background:#172630}
+:root[data-site-theme="dark"] .services,
+:root[data-site-theme="dark"] .contact{background:#1b2d38}
+:root[data-site-theme="dark"] .service,
+:root[data-site-theme="dark"] .contact-panel,
+:root[data-site-theme="dark"] .portfolio-note,
+:root[data-site-theme="dark"] .card{background:#172630;border-color:var(--line);color:var(--ink)}
+:root[data-site-theme="dark"] .callout{background:#203542;border-color:var(--line)}
+:root[data-site-theme="dark"] .btn-outline{background:#172630;color:var(--ink);border-color:#607786}
+:root[data-site-theme="dark"] .drawing-label{background:#172630eF;border-color:var(--line);color:#c2d0d9}
+:root[data-site-theme="dark"] .visual:before{border-color:#607d8c;box-shadow:0 0 0 35px #ffffff08,0 0 0 72px #ffffff05}
+:root[data-site-theme="dark"] .visual svg path{stroke:#76b5d4}
+:root[data-site-theme="dark"] .visual svg circle{fill:#76b5d4}
+:root[data-site-theme="dark"] .contact p,:root[data-site-theme="dark"] .service p{color:#b2c0c9}
+:root[data-site-theme="dark"] footer{background:#0b151d}
+:root[data-site-theme="dark"] .mobilelinks{background:#172630;color:var(--ink)}
+/* Theme button: a plain icon beside the menu, like a standard header icon (no frame, no text). */
+.site-theme-toggle{display:inline-flex;align-items:center;justify-content:center;flex-shrink:0;width:40px;height:40px;padding:0;border:0;border-radius:50%;background:transparent;color:var(--ink);cursor:pointer;line-height:0}
+.site-theme-toggle svg{width:22px;height:22px;display:block}
+.site-theme-toggle:hover{background:var(--pale)}
+.site-theme-toggle:focus-visible{outline:3px solid #78b8d8;outline-offset:2px}
+.site-theme-label{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);clip-path:inset(50%);white-space:nowrap}
+
+/* Official logo stays unchanged: in dark mode it sits on a light plate so the navy mark stays readable. */
+:root[data-site-theme="dark"] .brand-logo{background:#f5f7f8;border-radius:4px;padding:5px 8px}
+/* Keep the menu on one row: "Project Assistant" never wraps. */
+.nav-cta{white-space:nowrap}
+@media(max-width:1000px){.navlinks,.links{gap:16px}.nav{gap:14px}.brand-logo{width:180px}}
+/* Menu button from 780 px, with the theme icon right beside it. */
+@media(max-width:780px){
+ .links,.navlinks{display:none}
+ .menu{display:block}
+ .mobilelinks{padding:0 17px 16px;display:flex;flex-wrap:wrap;gap:16px;font-size:13px}
+ .site-theme-toggle{margin-left:auto;margin-right:4px}
+}
+@media(max-width:650px){.brand-logo{width:clamp(145px,42vw,190px)}}
+/* Dark mode: dark text on the light-blue main buttons, so the label stays readable. */
+:root[data-site-theme="dark"] .btn-primary,:root[data-site-theme="dark"] .btn.primary{color:#0b151d}
