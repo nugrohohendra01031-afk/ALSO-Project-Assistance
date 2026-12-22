@@ -30,17 +30,13 @@
   if(topRight){
    var toggle=topRight.querySelector('[data-also-theme-toggle]');
    if(!toggle)toggle=makeButton('');
-   var signOut=Array.prototype.find.call(topRight.querySelectorAll('button'),function(button){
-    return /^(sign out|keluar)$/i.test((button.textContent||'').trim());
-   });
+   var signOut=topRight.querySelector('#signOutButton');
    if(signOut)topRight.insertBefore(toggle,signOut);
    else if(toggle.parentNode!==topRight||toggle!==topRight.lastElementChild)topRight.appendChild(toggle);
    if(!topRight.__alsoThemeOrderObserver){
     var observer=new MutationObserver(function(){
      var current=topRight.querySelector('[data-also-theme-toggle]');
-     var exit=Array.prototype.find.call(topRight.querySelectorAll('button'),function(button){
-      return /^(sign out|keluar)$/i.test((button.textContent||'').trim());
-     });
+     var exit=topRight.querySelector('#signOutButton');
      if(current&&exit&&current.nextElementSibling!==exit)topRight.insertBefore(current,exit);
     });
     observer.observe(topRight,{childList:true});
