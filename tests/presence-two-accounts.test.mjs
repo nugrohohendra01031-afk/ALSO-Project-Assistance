@@ -1,6 +1,7 @@
 // Online status with two real accounts on the Auth + Firestore emulators, using the app's own code (assets/js/also-data.js).
 import { initializeTestEnvironment } from '@firebase/rules-unit-testing';
 import { readFileSync, mkdirSync, writeFileSync } from 'fs';
+import { openRules } from './rules-for-tests.mjs';
 // A minimal stand-in for the browser page that startPresence() talks to.
 const handlers=[];
 globalThis.document={visibilityState:'visible',addEventListener:(ev,f)=>{if(ev==='visibilitychange')handlers.push(f)},getElementById:()=>({})};
@@ -23,7 +24,7 @@ const [SA,SB,A,B]=await Promise.all(['pstub-a','pstub-b','pdata-a','pdata-b'].ma
 let pass=0,fail=0; const t=(n,c)=>{if(c){pass++;console.log('PASS',n)}else{fail++;console.log('FAIL',n)}};
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
 const until=async(f,ms=10000)=>{const s=Date.now();while(Date.now()-s<ms){if(f())return true;await sleep(100)}return false};
-const env=await initializeTestEnvironment({projectId:'demo-also',firestore:{host:'127.0.0.1',port:8085,rules:readFileSync(new URL('../firestore.rules',import.meta.url),'utf8')}});
+const env=await initializeTestEnvironment({projectId:'demo-also',firestore:{host:'127.0.0.1',port:8085,rules:openRules()}});
 const ua=await SA.signUp('alice@x.com','Alice Wijaya'), ub=await SB.signUp('bob@x.com','Bob Santoso');
 let seen={};const w=B.presenceWatcher(d=>{seen={...d}});
 w.watch([ua.uid]);

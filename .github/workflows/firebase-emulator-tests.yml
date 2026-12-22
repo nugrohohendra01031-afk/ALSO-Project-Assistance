@@ -39,6 +39,9 @@ jobs:
       - name: Test Firestore security rules
         run: npx firebase emulators:exec --config tests/firebase.emulators.json --only firestore --project demo-also "node tests/firestore-rules.test.mjs"
 
+      - name: Test the maintenance switch (pause on and off)
+        run: npx firebase emulators:exec --config tests/firebase.emulators.json --only firestore --project demo-also-maint "node tests/maintenance-switch.test.mjs"
+
       - name: Test project chat security rules
         run: npx firebase emulators:exec --config tests/firebase.emulators.json --only firestore --project demo-also-chat "node tests/chat-rules.test.mjs"
 

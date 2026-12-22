@@ -1,7 +1,8 @@
 import { initializeTestEnvironment, assertFails, assertSucceeds } from '@firebase/rules-unit-testing';
 import { readFileSync } from 'fs';
+import { openRules } from './rules-for-tests.mjs';
 import { doc, setDoc, getDoc, updateDoc, deleteDoc, collection, query, where, getDocs, collectionGroup, writeBatch, arrayUnion, arrayRemove, deleteField, serverTimestamp } from 'firebase/firestore';
-const env = await initializeTestEnvironment({ projectId: 'demo-also', firestore: { host: '127.0.0.1', port: 8085, rules: readFileSync(new URL('../firestore.rules', import.meta.url), 'utf8') } });
+const env = await initializeTestEnvironment({ projectId: 'demo-also', firestore: { host: '127.0.0.1', port: 8085, rules: openRules() } });
 const tok = (email, v=true) => ({ email, email_verified: v });
 const A = env.authenticatedContext('alice', tok('alice@x.com')).firestore();
 const B = env.authenticatedContext('bob', tok('bob@x.com')).firestore();

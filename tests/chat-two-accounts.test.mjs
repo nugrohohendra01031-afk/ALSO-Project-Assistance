@@ -1,6 +1,7 @@
 // Project chat with three real accounts (Owner, Member, Viewer) on the Auth + Firestore emulators.
 import { initializeTestEnvironment } from '@firebase/rules-unit-testing';
 import { readFileSync } from 'fs';
+import { openRules } from './rules-for-tests.mjs';
 import { doc, setDoc } from 'firebase/firestore';
 import { mkdirSync, writeFileSync } from 'fs';
 // The page's data code (assets/js/also-data.js) loaded three times, once per signed-in person, against the emulators.
@@ -23,7 +24,7 @@ const [SA,SB,SC,A,B,C]=await Promise.all(['stub-a','stub-b','stub-c','data-a','d
 let pass=0,fail=0; const t=(n,c)=>{if(c){pass++;console.log('PASS',n)}else{fail++;console.log('FAIL',n)}};
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
 const until=async(f,ms=10000)=>{const s=Date.now();while(Date.now()-s<ms){if(f())return true;await sleep(100)}return false};
-const env=await initializeTestEnvironment({projectId:'demo-also',firestore:{host:'127.0.0.1',port:8085,rules:readFileSync(new URL('../firestore.rules',import.meta.url),'utf8')}});
+const env=await initializeTestEnvironment({projectId:'demo-also',firestore:{host:'127.0.0.1',port:8085,rules:openRules()}});
 const ua=await SA.signUp('alice@x.com','Alice Wijaya'), ub=await SB.signUp('bob@x.com','Bob Santoso'), uc=await SC.signUp('carol@x.com','Carol Viewer');
 const P='proj1';
 await env.withSecurityRulesDisabled(async ctx=>setDoc(doc(ctx.firestore(),'projects/'+P),{name:'Gedung',ownerUid:ua.uid,createdBy:ua.uid,
