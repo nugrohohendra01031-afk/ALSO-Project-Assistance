@@ -22,20 +22,19 @@ a.partners-logo:focus-visible{outline:3px solid #78b8d8;outline-offset:2px}
 .partners-viewport:focus-within .partners-track{animation-play-state:paused}
 :root[data-site-theme="dark"] .partners-logo{background:#E7EDF2}
 :root[data-site-theme="dark"] .partners-item.is-plain .partners-logo{background:transparent}
-/* Phone: brand, then links, then the copyright line (left) beside a compact partner strip (right). */
+/* Phone: brand, then links, then the partner strip across the full row, then the copyright line. */
 @media(max-width:650px){
- .footer-row.has-partners,.footerrow.has-partners{display:grid;grid-template-columns:auto 1fr;column-gap:16px;row-gap:16px;align-items:end;
-  grid-template-areas:"brand brand" "links links" "copy partners"}
+ .footer-row.has-partners,.footerrow.has-partners{display:grid;grid-template-columns:minmax(0,1fr);row-gap:16px;
+  grid-template-areas:"brand" "links" "partners" "copy"}
  .has-partners>:nth-child(1){grid-area:brand}
  .has-partners>:nth-child(2){grid-area:links}
  .has-partners>:nth-child(3){grid-area:copy}
- .has-partners>.partners{grid-area:partners;--partners-k:60px;display:block;justify-self:end;width:100%;max-width:230px;min-width:0;padding:0;margin:0;border:0}
- .has-partners .partners-head{flex-direction:row;align-items:center;gap:8px;margin-bottom:4px}
+ .has-partners>.partners{grid-area:partners;--partners-k:60px;display:block;width:100%;min-width:0;padding:0;margin:0;border:0}
+ .has-partners .partners-head{flex-direction:row;align-items:center;gap:10px;margin-bottom:6px}
+ .has-partners .partners-title{font-size:10px;letter-spacing:1.6px}
+ .has-partners .partners-head:after{width:22px}
  .has-partners .partners-viewport{width:100%}
- .has-partners .partners-title{font-size:9px;letter-spacing:1.3px}
- .has-partners .partners-head:after{width:18px}
- .has-partners .partners-viewport{-webkit-mask-image:linear-gradient(90deg,transparent,#000 12%,#000 88%,transparent);mask-image:linear-gradient(90deg,transparent,#000 12%,#000 88%,transparent)}
- .has-partners .partners-item{padding:0 12px}
+ .has-partners .partners-item{padding:0 16px}
 }
 /* Reduced motion (device set to show fewer animations, e.g. Windows "Animation effects" off): no movement;
    each partner once, left aligned with the heading, wrapping if needed. */
