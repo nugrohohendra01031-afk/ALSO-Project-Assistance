@@ -32,7 +32,7 @@ section is hidden. Do not add a company without its agreement, and do not invent
   `background: "none"` drops the tile for logos made for dark backgrounds.
 - Pauses on mouse hover and while a logo link has keyboard focus. With "reduce motion" turned on in the
   device settings, the strip does not move and shows each partner once, centred.
-- Logos load lazily; links open in a new tab; repeated copies are hidden from screen readers and the keyboard.
+- Logos load only when the footer comes near the screen; the strip appears once every logo's size is known, so the loop never changes width while moving. Links open in a new tab; repeated copies are hidden from screen readers and the keyboard.
 - Heading: OUR SUPPORTING PARTNERS; Indonesian version: MITRA PENDUKUNG KAMI (in `site-i18n.js`).
 - Champagne gold is used only for the short line beside the heading.
 

@@ -135,6 +135,7 @@ for (const [size, [w, h]] of Object.entries({ "tablet-upright": [800, 1280], pho
     }
     await page.goto(root + "/", { waitUntil: "networkidle" });
     await page.locator("footer").scrollIntoViewIfNeeded();
+    await page.waitForSelector(".partners-track li", { timeout: 10000 });
     await page.waitForTimeout(1200);
     const m = await page.evaluate(() => {
       const t = document.querySelector(".partners-track"), v = document.querySelector(".partners-viewport"), items = [...t.children], half = items.length / 2;
@@ -167,6 +168,8 @@ for (const [size, [w, h]] of Object.entries({ "tablet-upright": [800, 1280], pho
   await withSamples(ctx);
   const page = await ctx.newPage();
   await page.goto(root + "/about", { waitUntil: "networkidle" });
+  await page.locator("footer").scrollIntoViewIfNeeded();
+  await page.waitForSelector(".partners-track li", { timeout: 10000 });
   const rm = await page.evaluate(() => { const t = document.querySelector(".partners-track");
     return { anim: getComputedStyle(t).animationName, shown: [...t.children].filter((li) => getComputedStyle(li).display !== "none").length }; });
   if (rm.anim !== "none" || rm.shown !== 4) problems.push(`partners reduced motion: animation ${rm.anim}, ${rm.shown} logos shown`);
@@ -182,6 +185,8 @@ for (const [size, [w, h]] of Object.entries({ "tablet-upright": [800, 1280], pho
   await withSamples(ctx2);
   const p2 = await ctx2.newPage();
   await p2.goto(root + "/contact", { waitUntil: "networkidle" });
+  await p2.locator("footer").scrollIntoViewIfNeeded();
+  await p2.waitForSelector(".partners-track li", { timeout: 10000 });
   await p2.locator(".partners-logo[href]").first().focus();
   if ((await p2.evaluate(() => getComputedStyle(document.querySelector(".partners-track")).animationPlayState)) !== "paused") problems.push("partners: keyboard focus did not pause the strip");
   await ctx2.close();
