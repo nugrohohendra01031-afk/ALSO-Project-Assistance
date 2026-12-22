@@ -17,7 +17,10 @@
       "tests/**",
       "supabase/**",
       "README.md",
-      "functions/**"
+      "functions/**",
+      "website/**",
+      "AGENTS.md",
+      "PRIORITY_ROADMAP_PROFESSIONAL_DOMAIN_RELEASE.md"
     ],
     "headers": [
       {
@@ -46,36 +49,6 @@
             "value": "public, max-age=31536000, immutable"
           }
         ]
-      }
-    ],
-    "rewrites": [
-      {
-        "source": "/",
-        "destination": "/public-home.html"
-      },
-      {
-        "source": "/about",
-        "destination": "/about.html"
-      },
-      {
-        "source": "/services",
-        "destination": "/services.html"
-      },
-      {
-        "source": "/portfolio",
-        "destination": "/portfolio.html"
-      },
-      {
-        "source": "/contact",
-        "destination": "/contact.html"
-      },
-      {
-        "source": "/project-assistant",
-        "destination": "/project-assistant.html"
-      },
-      {
-        "source": "/login",
-        "destination": "/index.html"
       }
     ]
   }
