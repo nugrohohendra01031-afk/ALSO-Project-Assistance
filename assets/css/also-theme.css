@@ -202,3 +202,35 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,te
 }
 :root[data-also-theme="light"] .login-side,
 :root[data-also-theme="dark"] .login-side{position:relative}
+
+/* Portfolio light-theme completion: remove legacy dark surfaces from the project list. */
+:root[data-also-theme="light"] .portfolio-hero{
+ background:linear-gradient(120deg,#FFFFFF 0%,#EAF1F5 100%)!important;
+ border-color:var(--line);color:var(--t)
+}
+:root[data-also-theme="light"] .portfolio-hero h1{color:var(--t)}
+:root[data-also-theme="light"] .portfolio-hero p{color:var(--m)}
+:root[data-also-theme="light"] .portfolio-category{
+ background:#FFFFFF!important;border-color:var(--line);color:var(--t)
+}
+:root[data-also-theme="light"] .portfolio-category.drop-target{
+ background:#EAF1F5!important;border-color:var(--b)
+}
+:root[data-also-theme="light"] .portfolio-category-picker>summary{
+ background:#FFFFFF;border-color:#C9D5DC;color:var(--t)
+}
+:root[data-also-theme="light"] .portfolio-category-picker>summary:hover{
+ background:#EAF1F5;border-color:var(--b)
+}
+:root[data-also-theme="light"] .portfolio-category-menu{
+ background:#FFFFFF;border-color:var(--line);box-shadow:0 10px 28px #172B3A20
+}
+:root[data-also-theme="light"] .portfolio-category-option{color:var(--t)}
+:root[data-also-theme="light"] .portfolio-category-option:hover,
+:root[data-also-theme="light"] .portfolio-category-option[aria-current="true"]{
+ background:#EAF1F5;color:var(--b)
+}
+:root[data-also-theme="light"] .portfolio-category-option[aria-current="true"]:after{color:var(--b)}
+:root[data-also-theme="light"] .portfolio-empty{
+ background:#F7F8F7;border-color:#C9D5DC;color:var(--m)
+}
