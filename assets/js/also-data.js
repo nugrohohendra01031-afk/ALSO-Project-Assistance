@@ -423,6 +423,7 @@ export function registerDocument(pid,u,ownerName,r){
     createdAt:serverTimestamp(),updatedAt:serverTimestamp()};
   if(!rec.title)return Promise.reject(new Error("Enter a document title."));
   if(!/^[0-9a-f]{64}$/.test(rec.sha256))return Promise.reject(new Error("The file fingerprint is missing."));
+  if(r.supersedes&&/^[A-Za-z0-9_-]{1,140}$/.test(String(r.supersedes)))rec.supersedes=String(r.supersedes);
   return setDoc(doc(docsOf(pid),r.id),rec);
 }
 export const updateDocumentSharing=(pid,id,{visibleTo,fileLink})=>updateDoc(doc(docsOf(pid),id),{visibleTo:cleanVisibleTo(visibleTo),fileLink:cleanFileLink(fileLink),updatedAt:serverTimestamp()});
@@ -492,6 +493,14 @@ export async function notifyProjectPost(project,u,name,{channel,text,link=""}){
     await b.commit();
   }
   return {sent:others.length,mentioned};
+}
+// An access request for the project's Drive folder or a document's file, sent to the project owner's bell.
+// The app never grants Drive access; the owner does that in Drive.
+export function requestDriveAccess(project,u,name,{text,link=""}){
+  if(!project||!project.ownerUid||project.ownerUid===u.uid)return Promise.resolve(false);
+  const clean=String(link||"");
+  return setDoc(doc(collection(db,"inbox",project.ownerUid,"items")),{kind:"request",projectId:project.id,projectName:String(project.name||"").slice(0,120),channel:"documents",
+    fromUid:u.uid,fromName:String(name||"").slice(0,120),text:String(text||"").slice(0,300),link:/^https:\/\/\S+$/.test(clean)?clean.slice(0,1000):"",read:false,at:serverTimestamp()}).then(()=>true);
 }
 export function markInboxRead(u,ids){
   ids=[...new Set(ids||[])].filter(Boolean);if(!ids.length)return Promise.resolve();

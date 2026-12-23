@@ -26,6 +26,7 @@ function ago(ms, lang) {
 export function inboxTitle(item, lang = "en") {
   if (item.kind === "notice") return item.title || T(lang, "ALSO notice", "Pemberitahuan ALSO");
   if (item.kind === "mention") return T(lang, `${item.fromName || "Someone"} mentioned you in ${item.projectName || "a project"}`, `${item.fromName || "Seseorang"} menyebut Anda di ${item.projectName || "proyek"}`);
+  if (item.kind === "request") return T(lang, `${item.fromName || "A member"} asks for file access in ${item.projectName || "a project"}`, `${item.fromName || "Anggota"} meminta akses file di ${item.projectName || "proyek"}`);
   if (item.kind === "update") return T(lang, `Document update in ${item.projectName || "a project"}`, `Pembaruan dokumen di ${item.projectName || "proyek"}`);
   return T(lang, `New message in ${item.projectName || "a project"} · #${item.channel}`, `Pesan baru di ${item.projectName || "proyek"} · #${item.channel}`);
 }

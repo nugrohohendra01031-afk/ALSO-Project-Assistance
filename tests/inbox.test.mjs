@@ -72,6 +72,14 @@ t('an item cannot point to a non-https link',await denied(setDoc(doc(f('hendra')
 t('an item cannot arrive already marked read',await denied(setDoc(doc(f('hendra'),'inbox',uid('elfaza'),'items',P+'_general'),item({read:true}))));
 t('the inbox owner may only change the read mark',await denied(updateDoc(doc(f('elfaza'),'inbox',uid('elfaza'),'items',P+'_general'),{text:'changed'})));
 t('a sender cannot mark someone else\'s item read',await denied(updateDoc(doc(f('hendra'),'inbox',uid('elfaza'),'items',P+'_general'),{read:true})));
+// 6. Access requests for the owner's Drive folder or a file go only to the project owner
+r=await A.vina.D.requestDriveAccess(project,A.vina.u,'Vina',{text:'Vina (Viewer) asks for view access (Viewer) to the project folder. Grant it in Google Drive.',link:'https://also-project-assistance.web.app/project-workspace-prototype.html?project='+P});
+t('a viewer can ask the project owner for Drive access',r===true&&(await inboxOf('hendra')).some(x=>x.kind==='request'&&x.fromName==='Vina'&&/view access \(Viewer\)/.test(x.text)));
+t('an access request cannot be sent to anyone but the project owner',await denied(setDoc(doc(f('vina'),'inbox',uid('elfaza'),'items','req-1'),item({kind:'request',channel:'documents',fromUid:uid('vina')}))));
+t('an access request must be about documents',await denied(setDoc(doc(f('vina'),'inbox',uid('hendra'),'items','req-2'),item({kind:'request',channel:'general',fromUid:uid('vina')}))));
+t('someone outside the project cannot send an access request',await denied(setDoc(doc(f('olga'),'inbox',uid('hendra'),'items','req-3'),item({kind:'request',channel:'documents',fromUid:uid('olga')}))));
+t('the owner asking himself sends nothing',(await A.hendra.D.requestDriveAccess(project,A.hendra.u,'Hendra',{text:'x'}))===false);
+
 await A.elfaza.D.markInboxRead(A.elfaza.u,live.filter(x=>!x.read).map(x=>x.id));
 t('Mark all as read clears her bell',await until(()=>live.length>0&&live.every(x=>x.read===true)));
 stop();
