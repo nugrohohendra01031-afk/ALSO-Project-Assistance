@@ -16,6 +16,10 @@ const pages = {
   "/": "ALSO Engineers",
   "/about": "Engineering thinking, connected to construction.",
   "/services": "Engineering services for the project lifecycle.",
+  "/services/structural-engineering": "Structural Engineering | ALSO Engineers",
+  "/services/bim-digital-coordination": "BIM & Digital Coordination | ALSO Engineers",
+  "/services/estimation-project-planning": "Estimation & Project Planning | ALSO Engineers",
+  "/services/construction-support": "Construction Support | ALSO Engineers",
   "/portfolio": "Selected work.",
   "/contact": "Let's understand your project.",
   "/project-assistant": "A clearer workspace for project teams.",
@@ -37,11 +41,16 @@ for (const [path, title] of Object.entries(pages)) {
 
 
 const services = await (await get("/services")).text();
-ok((services.match(/<details class="service-details">/g) || []).length === 4, "all four service cards have expandable details");
-ok((services.match(/<summary>Learn more<\/summary>/g) || []).length === 4, "all service cards expose a learn-more action");
-ok(services.includes("<ul>") && services.includes("Drawing clarification"), "expanded service details include scoped service information");
+const serviceSlugs = ["structural-engineering","bim-digital-coordination","estimation-project-planning","construction-support"];
+ok(serviceSlugs.every(slug => services.includes(`href="/services/${slug}"`)), "service cards link to all four dedicated detail pages");
+ok(!services.includes("<details class=\"service-details\">"), "service cards no longer use inline expandable details");
+for (const slug of serviceSlugs) {
+  const body = await (await get(`/services/${slug}`)).text();
+  ok(body.includes("Typical scope") && body.includes("Potential deliverables") && body.includes("Working approach"), `${slug} includes the standard detail sections`);
+  ok(body.includes(`/contact?service=${slug}`), `${slug} links to a service-specific enquiry`);
+}
 const translations = await (await get("/site-i18n.js")).text();
-ok(translations.includes('"Learn more":"Pelajari selengkapnya"') && translations.includes('"This service may include:":"Layanan ini dapat mencakup:"'), "service expansion labels are translated into Indonesian");
+ok(translations.includes('"View service details":"Lihat detail layanan"'), "service navigation action has Indonesian translation");
 
 for (const link of internal) {
   const r = await get(link);
