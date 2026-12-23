@@ -449,11 +449,13 @@ export const updateDocumentDrive=(pid,id,{driveStatus,driveOwnerEmail=""})=>DRIV
 // every submission, no exceptions) → published (the Owner approves); archived (superseded). 'returned' waits for the owner's
 // answer and the rules refuse it for now. The rules check who may move it where.
 export const DOC_STATUS=["shared","reviewed","returned","published","archived"];
-export function setDocumentStatus(pid,u,id,status,note=""){
+// from: the document's current status. The Owner approving straight from "shared" is recorded as reviewSkipped
+// ("approved by Owner, Admin review skipped", with the Owner's name and the time), and the rules insist on it.
+export function setDocumentStatus(pid,u,id,status,note="",from=""){
   if(!DOC_STATUS.includes(status)||status==="shared")return Promise.reject(new Error("Unknown document status."));
   const f={status,updatedAt:serverTimestamp()};
   if(status==="reviewed"){f.reviewedBy=u.uid;f.reviewedAt=serverTimestamp()}
-  if(status==="published"){f.approvedBy=u.uid;f.approvedAt=serverTimestamp()}
+  if(status==="published"){f.approvedBy=u.uid;f.approvedAt=serverTimestamp();if(from==="shared")f.reviewSkipped=true}
   if(status==="returned"){f.returnedBy=u.uid;f.returnedAt=serverTimestamp();f.returnNote=String(note||"").slice(0,500)}
   if(status==="archived"){f.archivedBy=u.uid;f.archivedAt=serverTimestamp()}
   return updateDoc(doc(docsOf(pid),id),f);

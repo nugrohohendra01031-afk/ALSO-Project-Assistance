@@ -64,7 +64,7 @@
         'Setiap dokumen proyek mengikuti ISO 19650: <b>WIP</b> (pekerjaan penyusun) → <b>Shared</b> (diajukan Contributor untuk diperiksa) → <b>Reviewed</b> (diperiksa Admin) → <b>Published</b> (disetujui Owner; hanya persetujuan Owner yang membuat revisi resmi) → <b>Archived</b> (digantikan). Dokumen yang belum Published bukan untuk pelaksanaan.') + '</div></div>';
   };
   var STAGE = { shared: ['Shared · awaiting review', 'Shared · menunggu pemeriksaan', 'amber'], reviewed: ['Reviewed · awaiting Owner approval', 'Reviewed · menunggu persetujuan Owner', 'amber'], returned: ['Returned for changes', 'Dikembalikan untuk diperbaiki', 'red'], published: ['Published · approved by Owner', 'Published · disetujui Owner', 'blue'], archived: ['Archived', 'Archived', ''] };
-  window.ocdaStageBadge = function (d) { if (!d || d.localOnly || !d.status || !STAGE[d.status]) return ''; var x = STAGE[d.status]; return ' ' + badge(T(x[0], x[1]), x[2]) };
+  window.ocdaStageBadge = function (d) { if (!d || d.localOnly || !d.status || !STAGE[d.status]) return ''; var x = STAGE[d.status]; return ' ' + badge(T(x[0], x[1]), x[2]) + (d.status === 'published' && d.reviewSkipped ? ' ' + badge(T('Admin review skipped by Owner', 'Pemeriksaan Admin dilewati Owner'), 'amber') : '') };
 
   /* ---------- register form (Owner and Admin only) ---------- */
   window.ocdaDriveForm = function () {

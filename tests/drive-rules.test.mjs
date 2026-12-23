@@ -106,7 +106,6 @@ t('an Admin cannot approve (publish)',await denied(A.ari.D.setDocumentStatus(P,A
 await A.ari.D.setDocumentStatus(P,A.ari.u,'D-C','reviewed');
 let x=await st('D-C');
 t('an Admin reviews it (passes it to the Owner)',x.status==='reviewed'&&x.reviewedBy===uid('ari'));
-t('the Owner cannot approve a submission an Admin has not reviewed (every submission is reviewed)',await denied(A.hendra.D.setDocumentStatus(P,A.hendra.u,'D-2','published')));
 t('the Owner does not do the Admin review',await denied(A.hendra.D.setDocumentStatus(P,A.hendra.u,'D-2','reviewed')));
 t('an Admin cannot return a submission (review passes it on)',await denied(A.ari.D.setDocumentStatus(P,A.ari.u,'D-2','returned','x')));
 await A.hendra.D.setDocumentStatus(P,A.hendra.u,'D-C','published');
@@ -115,6 +114,12 @@ t('the Owner approves a reviewed document: Published',x.status==='published'&&x.
 await A.hendra.D.setDocumentStatus(P,A.hendra.u,'D-C','archived');
 t('a Published document is Archived when superseded',(await st('D-C')).status==='archived');
 t('nobody else\'s name can be written as approver',await denied(updateDoc(doc(env.authenticatedContext(uid('hendra')).firestore(),'projects',P,'documents','D-1'),{status:'published',approvedBy:uid('ari'),approvedAt:serverTimestamp(),updatedAt:serverTimestamp()})));
+
+t('approving without the Admin review must be recorded as such',await denied(A.hendra.D.setDocumentStatus(P,A.hendra.u,'D-2','published')));
+await A.hendra.D.setDocumentStatus(P,A.hendra.u,'D-2','published','','shared');
+x=await st('D-2');
+t('the Owner may approve without the Admin review; the document records "Admin review skipped" with who and when',x.status==='published'&&x.reviewSkipped===true&&x.approvedBy===uid('hendra')&&!!x.approvedAt);
+t('a normal approval (after review) is not marked as skipped',(await st('D-C')).reviewSkipped!==true);
 
 console.log(`${pass} PASS, ${fail} FAIL`);
 await env.cleanup();

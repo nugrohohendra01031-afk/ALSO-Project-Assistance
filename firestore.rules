@@ -314,7 +314,7 @@ service cloud.firestore {
         function canSee(d) { return dRole() in ['owner', 'admin'] || (dRole() in ['member', 'viewer'] && (dRole() in d.visibleTo || d.ownerUid == me())) || (dRole() == 'contributor' && ('member' in d.visibleTo || d.ownerUid == me())); }
         function validDoc(d) {
           return d.keys().hasOnly(['title','fileName','type','size','revision','sha256','fileLink','visibleTo','ownerUid','ownerName','createdAt','updatedAt','supersedes','driveFileId','driveParentId','driveStatus','driveCheckedAt','driveOwnerEmail',
-            'status','reviewedBy','reviewedAt','approvedBy','approvedAt','returnedBy','returnedAt','returnNote','archivedBy','archivedAt'])
+            'status','reviewedBy','reviewedAt','approvedBy','approvedAt','reviewSkipped','returnedBy','returnedAt','returnNote','archivedBy','archivedAt'])
             && d.keys().hasAll(['title','fileName','type','size','revision','sha256','fileLink','visibleTo','ownerUid','ownerName','createdAt','updatedAt'])
             && d.title is string && d.title.size() >= 1 && d.title.size() <= 200
             && d.fileName is string && d.fileName.size() <= 255
@@ -339,15 +339,18 @@ service cloud.firestore {
         }
         // Who may move a document along the life cycle (owner's rule: "Submit by the project contributors. Review by the
         // project administrators and approve it by the project owners."): every submission goes to an Admin's review, no
-        // exceptions, and the Admin passes it on (no return at that stage); only the Owner publishes a reviewed document;
+        // exceptions, and the Admin passes it on (no return at that stage); only the Owner publishes, and the Owner may approve
+        // at any stage without the Admin ("the project owner is also have authority to review the document and approve");
         // an Owner or Admin archives a published one. 'returned' (Owner sends back) waits for the owner's answer.
         function statusChange(before, after) {
           let from = before.get('status', 'shared');
           let keys = after.diff(before).affectedKeys();
-          return keys.hasOnly(['status', 'reviewedBy', 'reviewedAt', 'approvedBy', 'approvedAt', 'returnedBy', 'returnedAt', 'returnNote', 'archivedBy', 'archivedAt', 'updatedAt'])
+          return keys.hasOnly(['status', 'reviewedBy', 'reviewedAt', 'approvedBy', 'approvedAt', 'reviewSkipped', 'returnedBy', 'returnedAt', 'returnNote', 'archivedBy', 'archivedAt', 'updatedAt'])
             && after.updatedAt == request.time
             && ((after.status == 'reviewed' && from == 'shared' && dRole() == 'admin' && after.reviewedBy == me() && after.reviewedAt == request.time)
-              || (after.status == 'published' && from == 'reviewed' && dRole() == 'owner' && after.approvedBy == me() && after.approvedAt == request.time)
+              || (after.status == 'published' && from in ['shared', 'reviewed'] && dRole() == 'owner' && after.approvedBy == me() && after.approvedAt == request.time
+                  // Approving without the Admin review is recorded on the document ("per project owner risk and consequences").
+                  && after.get('reviewSkipped', false) == (from == 'shared'))
               || (after.status == 'archived' && from == 'published' && dRole() in ['owner', 'admin'] && after.archivedBy == me() && after.archivedAt == request.time));
         }
         allow read: if serviceOpen() && (signedIn() && canSee(resource.data));
@@ -355,7 +358,7 @@ service cloud.firestore {
           && validDoc(request.resource.data)
           && (!exists(/databases/$(database)/documents/projects/$(pid)/drive/config) || 'driveFileId' in request.resource.data)
           && request.resource.data.get('status', 'shared') == 'shared'
-          && !request.resource.data.keys().hasAny(['reviewedBy', 'approvedBy', 'returnedBy', 'archivedBy'])
+          && !request.resource.data.keys().hasAny(['reviewedBy', 'approvedBy', 'reviewSkipped', 'returnedBy', 'archivedBy'])
           && request.resource.data.ownerUid == me()
           && request.resource.data.createdAt == request.time && request.resource.data.updatedAt == request.time);
         allow update: if serviceOpen() && (signedIn() && dRole() != '' && validDoc(request.resource.data) && statusChange(resource.data, request.resource.data));
