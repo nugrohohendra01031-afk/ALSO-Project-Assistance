@@ -176,4 +176,18 @@ Members are Viewers in Drive, so they can pick files that are already in the fol
 | D1 | Members are Viewers in Drive, so they cannot put files into the folder. Today the register lets Members register documents. Should registering be Owner/Admin only, or should Members get Editor on request? | **Decided 2026-12-24 00:33 Jakarta, owner: "Owner and Admin only".** Registering and new revisions become Owner/Admin only (rules change in Phase 3); a Member who needs to add files uses Request access → edit (owner approves). |
 | D2 | Default subfolders when the folder is created (for example `01 Drawings`, `02 Calculations`, `03 Reports`, `04 Correspondence`)? | Root folder only in Phase 1; owner adds subfolders from the app in Phase 3. |
 | D3 | Viewer role in ALSO (below Member): same Drive Viewer access as Members? | Yes, Viewer. |
+| D5 | Privacy policy page on alsoengineers.com, needed before publishing the consent screen (§11) | Write it before the app reopens; website PR, owner approves wording |
 | D4 | Logo on Google's permission screen now (Google checks the brand, usually minutes, sometimes 2–3 business days) or later? | Later; app name only first, so nothing waits on Google. |
+
+## 11. Setup state (2026-12-24 00:50 Jakarta)
+
+- Drive API and Picker API enabled on project `also-project-assistance`.
+- OAuth consent: app name "ALSO Project Assistance", External, publishing status **Testing**. Test users: the owner's Gmail and the teammate's Gmail. Scope `drive.file` added.
+- OAuth client: "Web client (auto created by Google Service)", Client ID `553775068834-0jf4pv1mqee3th7ubpp6dtiom08fh22c.apps.googleusercontent.com` (public by design). JavaScript origins include the production `web.app` and `firebaseapp.com` hosts and localhost.
+- Picker API key: being created by the owner (Websites restriction, Picker API only).
+
+**Consequences of Testing status**
+
+- Only listed test users can give ALSO Drive access. Every new member who must connect Drive in the app has to be added as a test user first (Google allows up to 100). Members who only open the shared folder in Drive itself need nothing.
+- Publishing (leaving Testing) needs, on the Branding page, a home page link and a **privacy policy page**. Before publishing: add a privacy policy page on alsoengineers.com (what ALSO stores, the Drive access it asks for, how to revoke it) and link it from Branding. Do this before the app reopens to the public.
+- Check before reopening: whether Testing status also limits Google **sign-in** (it shares this consent screen) for accounts outside the test list.

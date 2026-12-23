@@ -46,7 +46,7 @@ Click **Save** at the bottom.
 **4b. Audience** (left menu)
 
 - User type should say **External**. Leave it.
-- If Publishing status says **Testing**, click **Publish app**, then **Confirm**. (If it says **In production**, leave it.) Google does no review for the Drive permission we use.
+- Publishing status stays **Testing** for the soft launch (publishing needs a privacy policy page first, ADR-0002 §11). Under **Test users**, add every account that will connect Drive in ALSO (done 2026-12-24: the owner and the teammate).
 
 **4c. Data Access** (left menu)
 
