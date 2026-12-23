@@ -18,6 +18,7 @@ Shared record for every contributor (Claude, ChatGPT/Codex, people). **Read this
 
 - **App (ALSO Project Assistant):** paused for the soft launch since 2026-12-22 21:47. Only team accounts get in; data kept. Switch: `assets/js/also-maintenance.js` and `firestore.rules` (see `docs/MAINTENANCE.md`). Reopen only when the owner says so.
 - **Website:** live at https://alsoengineers.com (Firebase Hosting site `alsoengineers`, source `website/`, workflow `website-hosting.yml`).
+- **Standards wording control:** public references to ISO 19650 must use the owner-approved qualified wording (“informed by the principles and guidance”); never claim or imply certification, accreditation, endorsement or formal conformity assessment. No “ISO compliant” claim. English and Indonesian wording must remain equivalent. Owner review is required before any standards-related claim is merged or published.
 - **Colour standard:** `docs/BRAND_IDENTITY_AND_UI_DESIGN_STANDARD.md`: 80% neutral, 15% ALSO blue `#176B9A`, up to 5% champagne gold `#C6A76A`. New colours go into the standard first.
 - **Merging:** a merge to `main` deploys live (app and website). Merge only after the owner's explicit yes.
 - **Hosting/backend:** Firebase only (Auth, Firestore, Hosting). Free Spark plan, so no Cloud Functions or Storage. No Supabase, Vercel or Netlify.
@@ -55,6 +56,19 @@ Shared record for every contributor (Claude, ChatGPT/Codex, people). **Read this
 - Decided: owner rules quoted in ADR-0002 §1 ("For regular member, they can only have acces to view", "our system must directing them to create a shared folder in their g drive", "Rule that prefent the user to selecting file outside the shared folder", "the project owner have full control and full responsibility for the document and folder health").
 - Decided (D1): "Owner and Admin only" register documents; Members ask for edit access.
 - Open: owner to do the setup and send the OAuth Client ID and Picker key; decisions D2–D4 in ADR-0002 §10; PR #59 merged; building waits for the setup and the owner's go.
+### 2026-12-24 05:15 — Claude — PR #61 (Indonesian ISO 19650 text keeps technical terms in English)
+- Changed (website, language): the Indonesian ISO 19650 strings in `site-i18n.js` keep technical terms in English: heading "Information management ISO 19650"; "document management", "BIM coordination", "information management" and "built asset" stay English inside the Indonesian sentences. English text unchanged.
+- Decided (owner, 2026-12-24): "for all of the technical thing like information management, it should not be translated ... It can losing its meaning."
+- Open: owner still to pick between "follow ISO 19650" and the current "informed by the principles and guidance of the ISO 19650 series" wording before merge.
+
+### 2026-12-24 01:43 — ChatGPT — PR #61 (corrected ISO 19650 website wording)
+- Changed (website): replaced the homepage and Services-page statements that said the document/BIM workflows “follow ISO 19650”. The revised wording says ALSO's approach is informed by the principles and guidance of the ISO 19650 series, with relevant practices applied according to each project's scope, requirements and agreed information management arrangements.
+- Changed (website): added a text-only external link to the official ISO Building Information Modelling (BIM) overview page at the end of the explanatory copy. The link is blue and underlined; no ISO logo or ISO publication content is reproduced.
+- Changed (language): added matching Indonesian translations for the Services heading, both descriptions and the link text. The language switch translates the link label without changing its destination.
+- Safeguard (owner requirement): do not state or imply ISO certification, accreditation, endorsement or formal conformity assessment. Do not use “ISO certified”, “ISO accredited”, “ISO endorsed” or “ISO compliant”. Use the approved qualified wording only; any future standards-related marketing claim requires the owner's review and approval. Keep English and Indonesian claims equivalent.
+- Live: nothing deployed. PR #61 remains open for owner review. No production URL, canonical domain, hosting configuration or production deployment was changed.
+- Verification: fetched the updated files from the PR branch; confirmed the former “follow ISO 19650” claims are absent, both pages contain the official ISO link, the link styling is present, and the Indonesian strings are present. A visual browser review has not yet been performed.
+- Open: owner to review the wording and the PR before any merge or live deployment.
 
 ### 2026-12-24 00:05 — Claude — PR (same register for every member; Download then Open; revisions; project folder link)
 - Cause found: the owner tapped a teammate's chat link and the register was empty. Her document was registered before PR #58 (or in a tab opened before it), so it stayed only on her device; the shared register had no entry, and the page showed only a short-lived toast.
