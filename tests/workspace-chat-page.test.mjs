@@ -102,5 +102,10 @@ w.go('members');
 t('Members opens from Chat, with a way back', activeTab()==='connect'&&!!w.document.querySelector('#view .ws-back button[data-page="connect"]'));
 w.go('connect');
 t('back to chat still works', await until(()=>msgs().includes('my own message')));
+// A document markup comment that @mentions a member is posted to #general by the review workspace.
+const reviewPost='@Andi you were mentioned in a document markup.\nDocument: S-101 (S-101.pdf)\nRevision: A · Page 1 · Pin 1 · Open\nRegistered by: Hendra\nComment by Hendra:\n"Check lap length @Andi"\nOpen the markup: https://also.test/project-workspace-prototype.html?project=P1&review=D-1&markup=MK-1';
+await w.alsoChat.postReviewMention(reviewPost);
+t('a markup @mention is posted to #general through the real chat rules', await until(()=>msgs()[msgs().length-1]===reviewPost));
+t('…with @Andi highlighted as a mention and the link clickable', await until(()=>{const b=[...w.document.querySelectorAll('#messages .bubble')].pop();return !!b&&!!b.querySelector('.mention')&&/@Andi/.test(b.querySelector('.mention').textContent)&&!!b.querySelector('a[href*="review=D-1"]')}));
 console.log(`\n${pass}/${pass+fail} passed`);
 await env.cleanup();process.exit(fail?1:0);

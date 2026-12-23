@@ -61,13 +61,14 @@ const people = [
   { uid: 'uB', name: 'Budi', email: 'b@x.test', role: 'member' }
 ];
 
-function loadPage({ width = 1280, lang = 'en' } = {}) {
+const chatPosts = [];
+function loadPage({ width = 1280, lang = 'en', query = '' } = {}) {
   const errors = [];
   const vc = new VirtualConsole();
   vc.on('jsdomError', e => { if (!/Not implemented|Could not load script/.test(e.message)) errors.push(e.message) });
   vc.on('error', (...a) => { const m = a.map(x => String(x && x.stack || x)).join(' '); if (!/Local document storage unavailable/.test(m)) errors.push(m) });
   const dom = new JSDOM(html, {
-    url: 'https://also.test/project-workspace-prototype.html?project=P1', runScripts: 'dangerously', pretendToBeVisual: true, virtualConsole: vc,
+    url: 'https://also.test/project-workspace-prototype.html?project=P1' + query, runScripts: 'dangerously', pretendToBeVisual: true, virtualConsole: vc,
     beforeParse(w) {
       w.indexedDB = idb; w.IDBKeyRange = IDBKeyRange;
       w.fetch = () => Promise.reject(new Error('offline test'));
@@ -93,6 +94,9 @@ function loadPage({ width = 1280, lang = 'en' } = {}) {
   w.alsoProjectMembers = people;
   w.alsoCurrentUser = { uid: 'uH', name: 'Hendra', email: 'h@x.test' };
   w.alsoCurrentProject = { id: 'P1', name: 'Rusun' };
+  // The project chat module (Firebase) does not run in jsdom; this stands in for window.alsoChat.postReviewMention,
+  // which tests/workspace-chat-page.test.mjs checks against the Firestore emulator.
+  w.alsoChat = { canPost: () => true, syncCounts: () => {}, postReviewMention: async text => { chatPosts.push(text) } };
   w.eval('current="documents";activeProject={id:"P1",name:"Rusun",description:"",memberUids:["uH","uA","uB"]};projects=[activeProject]');
   // The page loads PDF.js from the CDN with import(); here the same release comes from node_modules.
   w.reviewEnsurePdfJs = async () => pagePdfjs;
@@ -155,6 +159,16 @@ w.reviewInsertMention('uA');
 box.value += 'please confirm.'; w.reviewAddComment();
 ms = markups(w);
 t('reply saved on that markup with the mentioned member id', ms[0].comments.length === 1 && ms[0].comments[0].mentions.join() === 'uA' && /@Andi Saputra please confirm\./.test(ms[0].comments[0].text));
+t('the @mention is posted to the project chat', await until(() => chatPosts.length === 1), `(${chatPosts.length})`);
+{
+  const post = chatPosts[0] || '', link = (post.match(/https:\/\/\S+/) || [''])[0], u = link ? new URL(link) : null;
+  t('chat post tags the member and names the document, file and revision', post.startsWith('@Andi Saputra you were mentioned in a document markup.') && /Document: S-101 Structural plan \(S-101 Structural plan\.pdf\)/.test(post) && /Revision: A · Page 1 · Pin 1 · Open/.test(post), JSON.stringify(post.split('\n').slice(0, 3)));
+  t('chat post says who registered the document, who commented, and quotes the comment', /Registered by: Hendra · /.test(post) && /Comment by Hendra:/.test(post) && post.includes('"Check rebar lap at grid B-3 @Andi Saputra please confirm."'));
+  t('chat post links back to this markup', !!u && u.searchParams.get('project') === 'P1' && u.searchParams.get('review') === docId && u.searchParams.get('markup') === markups(w)[0].id, link);
+  t('the comment shows it was posted to chat', await until(() => markups(w)[0].comments[0].chatPosted === true && /Posted in #general/.test(w.document.getElementById('reviewThreadList').textContent)));
+}
+box.value = 'No mention in this one'; w.reviewAddComment();
+t('a reply without @mention is not posted to chat', (await sleep(100), chatPosts.length === 1) && markups(w)[0].comments.length === 2);
 t('mention shown highlighted in the thread', /review-mention-token">@Andi Saputra/.test(w.document.getElementById('reviewThreadList').innerHTML));
 w.reviewSetStatus('in_progress');
 t('status set to In progress', markups(w)[0].status === 'in_progress' && /In progress/.test(w.document.getElementById('reviewMarkupList').textContent));
@@ -236,7 +250,7 @@ w.eval('ocdaDocs').forEach(d => withBytes(d.blob, d.id === docId ? pdfBytes : pd
 w.openRegisteredDocument(docId);
 t('after reload, reopening restores all 9 markups', await until(() => markups(w).length === 9 && ready(w, docId)), `(${markups(w).length})`);
 const pin = markups(w)[0];
-t('…with the reply, mention and status intact', pin.comments.length === 1 && pin.comments[0].mentions[0] === 'uA' && pin.status === 'in_progress');
+t('…with the reply, mention and status intact', pin.comments.length === 2 && pin.comments[0].mentions[0] === 'uA' && pin.status === 'in_progress');
 t('Indonesian labels in the review workspace', /Simpan lokal/.test(w.document.querySelector('.review-shell').textContent) && /Awan revisi/.test(w.document.querySelector('.review-toolbar').textContent) && /Dalam proses/.test(w.document.getElementById('reviewMarkupList').textContent));
 t('tablet width: page fitted to the narrower canvas', frameSize(w).w < 820 && frameSize(w).w > 300, `(${frameSize(w).w.toFixed(0)} px)`);
 w.reviewSelectMarkup(pin.id);
@@ -244,6 +258,20 @@ const tp = svg2 => { const c = svg2.querySelector(`[data-markup-id="${pin.id}"] 
 t('tablet width: the pin is still at 25% across the page', close(tp(overlay(w)), 0.25, 0.002));
 w.eval('closeModal()');
 t('no page script errors after reload', errors.length === 0, errors.slice(0, 3).join(' | '));
+
+// ---- The link in the chat post opens the review at that markup --------------------------------
+{
+  const link = new URL((chatPosts[0].match(/https:\/\/\S+/) || [''])[0]);
+  ({ w, errors } = loadPage({ width: 1280, query: '&review=' + link.searchParams.get('review') + '&markup=' + link.searchParams.get('markup') }));
+  // The page reloads the register when it follows the link; hand the PDF bytes to each fresh copy (see withBytes).
+  const feed = setInterval(() => { try { w.eval('ocdaDocs').forEach(d => d.blob && !Object.getOwnPropertyDescriptor(d.blob, 'arrayBuffer') && withBytes(d.blob, d.id === docId ? pdfBytes : pdf2)) } catch (e) {} }, 5);
+  t('opening the chat link shows that markup with its discussion', await until(() => w.eval('reviewEditor.selectedMarkupId') === link.searchParams.get('markup') && ready(w, docId) && /Check rebar lap/.test(w.document.getElementById('reviewThreadList').textContent)));
+  clearInterval(feed);
+  t('the link parameters are cleared after opening', !/review=/.test(w.location.search));
+  w.eval('closeModal()');
+  ({ w, errors } = loadPage({ width: 1280, query: '&review=D-not-on-this-device&markup=MK-x' }));
+  t('a link to a markup kept on another device explains that', await until(() => /saved on the device of the person who made it/.test(w.document.getElementById('toast').textContent)));
+}
 
 // ---- Older build's data (markups inside the document record) moves to the review store ---------
 ({ w, errors } = loadPage({ width: 1280 }));
