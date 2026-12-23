@@ -21,7 +21,8 @@ Shared record for every contributor (Claude, ChatGPT/Codex, people). **Read this
 - **Colour standard:** `docs/BRAND_IDENTITY_AND_UI_DESIGN_STANDARD.md`: 80% neutral, 15% ALSO blue `#176B9A`, up to 5% champagne gold `#C6A76A`. New colours go into the standard first.
 - **Merging:** a merge to `main` deploys live (app and website). Merge only after the owner's explicit yes.
 - **Hosting/backend:** Firebase only (Auth, Firestore, Hosting). Free Spark plan, so no Cloud Functions or Storage. No Supabase, Vercel or Netlify.
-- **Preview links:** Firebase preview channels are full (about 50 on the app site, website previews included). Each expires 7 days after its last deploy, so space starts freeing up around 2026-12-27 evening. Until then PR preview jobs fail with "channel quota reached". This is not caused by the PR.
+- **Preview links:** the app's Hosting workflow (`firebase-hosting.yml`) no longer creates Firebase preview channels for pull requests once PR #54 is merged; PRs only run checks, and only a merge to `main` deploys to https://also-project-assistance.web.app. Do not add preview URLs or other hostnames (owner rule).
+- **Architecture:** `docs/architecture/ADR-0001-COMPUTATIONAL-TECHNOLOGY-STRATEGY.md` (TypeScript primary; Rust→WASM preferred for new performance-critical modules; C++ where a mature library justifies it; Python for scripts). Measure before moving any feature off JavaScript.
 
 ### Open PRs (as of 2026-12-23 08:25)
 
@@ -38,6 +39,14 @@ Shared record for every contributor (Claude, ChatGPT/Codex, people). **Read this
 ---
 
 ## Log
+
+### 2026-12-23 17:50 — Claude — PR #54 (continues OpenAI's Stage A work, handed over by the owner)
+- Changed (app): fixed the document review workspace so it really works. PDF pages never drew in a browser (the page passed a 4-number canvas transform; canvases need 6), so every PDF showed "PDF preview failed". Switched PDF.js 6.5.438 to its legacy build (the modern build needs the newest browsers) and passed it the font, character-map and image-decoder folders. Markups and discussions now live in their own IndexedDB store (`reviews`, keyed by documentId, DB version 3); the stored original file is no longer rewritten on every autosave, and markups saved by the earlier PR build are moved once. Closing (including ✕) or switching documents within the 450 ms autosave delay no longer drops the last edit, and ✕ no longer leaves other dialogs at review width. Select mode lets a finger scroll and pinch the page on a tablet; drawing tools take the pointer. Revision cloud is now scalloped, arrows have heads, text notes are visible. Registering a file saves it first (as before PR #54) and opens review only for PDFs and images. Review labels follow the Indonesian setting. Remove also deletes a document's review notes.
+- Changed (tests/CI): new `tests/document-review-workflow.test.mjs` (42 checks: real 3-page PDFs, every tool, threads, mentions, status, zoom/fit, page navigation, save/close/reopen after reload, tablet width, Indonesian, data move from the earlier build, remove) as its own Node 22 CI job; contract test updated. Removed the one-off PR #54 cleanup step from `firebase-hosting.yml` (its run on 2026-12-23 10:11 UTC removed the pr-54 preview channel and verified the Auth allowlist entry was gone).
+- Changed (docs): `docs/architecture/ADR-0001-COMPUTATIONAL-TECHNOLOGY-STRATEGY.md`.
+- Live: nothing until the owner says Merge. After merge, only team accounts can reach the app while the soft-launch pause stays on.
+- Decided: owner: Rust and C++ are part of ALSO's computational strategy, used only after a measured need. Owner (via main chat): "I'm hand over it the task to you".
+- Open: visual check in a real browser on desktop and tablet, both themes (no browser was available in the test environment). The older unused sample-drawing editors (`opendocument`, `openDocumentEditor`) are unreachable and left untouched. Next stages: scale calibration with length and area; shared review metadata in Firestore; markup @mentions posted into the existing project chat.
 
 ### 2026-12-23 — OpenAI — PR #54
 - Changed: established the document-collaboration product foundation and added Stage A to the workspace: PDF page rendering/navigation, page-anchored comment pins and markups, per-markup discussion threads, project-member selection for structured @mentions, thread status, and local IndexedDB persistence (app/docs/CI).
