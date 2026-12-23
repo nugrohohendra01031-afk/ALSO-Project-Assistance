@@ -71,11 +71,13 @@ function loadPage({ width = 1280, lang = 'en', query = '' } = {}) {
     url: 'https://also.test/project-workspace-prototype.html?project=P1' + query, runScripts: 'dangerously', pretendToBeVisual: true, virtualConsole: vc,
     beforeParse(w) {
       w.indexedDB = idb; w.IDBKeyRange = IDBKeyRange;
+      Object.defineProperty(w, 'innerWidth', { configurable: true, value: width });
       w.fetch = () => Promise.reject(new Error('offline test'));
       w.scrollTo = () => {};
       w.confirm = () => true;
       // Layout stand-ins: the scroll area is the viewport minus the side panels; the SVG overlay reports its styled size.
-      const scrollWidth = () => width >= 1050 ? width - 180 - 310 - 60 : width >= 760 ? width - 150 - 270 - 50 : width - 30;
+      // New layout: page list + toolbox on the left, comment panel on the right (beside the page only from 1100 px).
+      const scrollWidth = () => width >= 1100 ? width - 196 - 330 : width >= 760 ? width - 180 : width;
       Object.defineProperty(w.HTMLElement.prototype, 'clientWidth', { configurable: true, get() { return this.id === 'reviewPageScroll' ? scrollWidth() : 0 } });
       w.Element.prototype.getBoundingClientRect = function () {
         const wpx = parseFloat(this.style && this.style.width) || 0, hpx = parseFloat(this.style && this.style.height) || 0;
@@ -233,7 +235,7 @@ const doc2 = w.eval('reviewEditor.record.id');
 w.openRegisteredDocument(docId);
 await until(() => ready(w, docId) && markups(w).length === 8);
 w.reviewSetTool('pin'); pointer(w, 'pointerdown', 0.6, 0.6);
-t('project document list shows both PDFs', w.document.querySelectorAll('#reviewDocList .review-docitem').length === 2);
+t('document switcher lists both PDFs', w.document.querySelectorAll('#reviewDocSelect option').length === 2);
 w.openRegisteredDocument(doc2);
 await sleep(300);
 t('switching documents right after an edit keeps it', (await dbGet('reviews', docId)).markups.length === 9);
@@ -251,7 +253,7 @@ w.openRegisteredDocument(docId);
 t('after reload, reopening restores all 9 markups', await until(() => markups(w).length === 9 && ready(w, docId)), `(${markups(w).length})`);
 const pin = markups(w)[0];
 t('…with the reply, mention and status intact', pin.comments.length === 2 && pin.comments[0].mentions[0] === 'uA' && pin.status === 'in_progress');
-t('Indonesian labels in the review workspace', /Simpan lokal/.test(w.document.querySelector('.review-shell').textContent) && /Awan revisi/.test(w.document.querySelector('.review-toolbar').textContent) && /Dalam proses/.test(w.document.getElementById('reviewMarkupList').textContent));
+t('Indonesian labels in the review workspace', w.document.getElementById('reviewSaveBtn').getAttribute('aria-label') === 'Simpan di perangkat ini' && w.document.querySelector('[data-review-tool="cloud"]').getAttribute('aria-label') === 'Awan revisi dengan leader' && /Dalam proses/.test(w.document.getElementById('reviewMarkupList').textContent));
 t('tablet width: page fitted to the narrower canvas', frameSize(w).w < 820 && frameSize(w).w > 300, `(${frameSize(w).w.toFixed(0)} px)`);
 w.reviewSelectMarkup(pin.id);
 const tp = svg2 => { const c = svg2.querySelector(`[data-markup-id="${pin.id}"] circle`); return +c.getAttribute('cx') / frameSize(w).w };
@@ -271,6 +273,135 @@ t('no page script errors after reload', errors.length === 0, errors.slice(0, 3).
   w.eval('closeModal()');
   ({ w, errors } = loadPage({ width: 1280, query: '&review=D-not-on-this-device&markup=MK-x' }));
   t('a link to a markup kept on another device explains that', await until(() => /saved on the device of the person who made it/.test(w.document.getElementById('toast').textContent)));
+}
+
+// ---- Toolbox, undo/redo, eraser, calibration and measurement, cloud leader, page order, activity, attach ------------
+{
+  ({ w, errors } = loadPage({ width: 1280 }));
+  const pdf3 = await makePdf();
+  await register(w, pdf3, 'S-102 Beam details.pdf', 'S-102 Beam details');
+  await until(() => ready(w) && w.document.getElementById('reviewPageCount').textContent === '/ 3');
+  const id3 = w.eval('reviewEditor.record.id'), svg = overlay(w);
+  const box = w.document.getElementById('reviewToolbox');
+  const toolBtns = [...box.querySelectorAll('[data-review-tool]')];
+  t('toolbox: every tool is an icon button with a name and tooltip, no text', toolBtns.length === 12 && toolBtns.every(b => b.querySelector('svg.review-icon') && b.getAttribute('aria-label') && b.title === b.getAttribute('aria-label') && b.textContent.trim() === ''), toolBtns.map(b => b.dataset.reviewTool).join());
+  t('layout: page list, toolbox and comment panel are open beside the page on a desktop', w.document.getElementById('reviewShell').classList.contains('show-pages') && w.document.getElementById('reviewShell').classList.contains('show-right'));
+  t('page list shows 3 page thumbnails in order', await until(() => [...w.document.querySelectorAll('#reviewThumbs .review-thumb')].map(b => b.dataset.page).join() === '1,2,3'));
+
+  // Undo / redo / delete / eraser
+  w.reviewSetTool('pin'); pointer(w, 'pointerdown', 0.2, 0.2);
+  w.reviewSetTool('arrow'); drag(w, [0.3, 0.3], [0.5, 0.4]);
+  t('undo is available after drawing, redo is not', !w.document.getElementById('reviewUndoBtn').disabled && w.document.getElementById('reviewRedoBtn').disabled);
+  w.reviewUndo();
+  t('Undo removes the last markup (the arrow)', markups(w).map(m => m.kind).join() === 'pin');
+  w.reviewRedo();
+  t('Redo puts it back', markups(w).map(m => m.kind).join() === 'pin,arrow');
+  w.reviewSetTool('erase');
+  const arrowId = markups(w)[1].id;
+  svg.onpointerdown({ currentTarget: svg, target: svg.querySelector(`[data-markup-id="${arrowId}"] line`), clientX: 0, clientY: 0, button: 0, pointerId: 1 });
+  t('Eraser removes the markup it touches', markups(w).map(m => m.kind).join() === 'pin');
+  w.reviewUndo();
+  t('Undo brings the erased markup back', markups(w).some(m => m.id === arrowId));
+  w.reviewSelectMarkup(arrowId);
+  w.document.getElementById('reviewDeleteBtn').click();
+  t('Delete removes the selected markup', !markups(w).some(m => m.id === arrowId));
+  w.reviewSelectMarkup(markups(w)[0].id);
+  w.document.dispatchEvent(new w.KeyboardEvent('keydown', { key: 'Delete', bubbles: true }));
+  t('the Delete key removes the selected markup', markups(w).length === 0);
+  w.document.dispatchEvent(new w.KeyboardEvent('keydown', { key: 'z', ctrlKey: true, bubbles: true }));
+  t('Ctrl+Z undoes it', markups(w).length === 1);
+
+  // Scale calibration and measurement (page 1 is A4: 595.28 × 841.89 pt)
+  w.reviewSetTool('calibrate');
+  w.prompt = () => '6 m';
+  drag(w, [0.1, 0.5], [0.6, 0.5]);
+  const sc = w.eval('reviewEditor.scales["0"]');
+  t('Calibrate: a line over a known length sets the page scale', sc && sc.length === 6 && sc.unit === 'm' && /Scale: 6 m/.test(w.document.getElementById('reviewScaleInfo').textContent));
+  t('the scale line is drawn on the page', !!svg.querySelector('[data-scale-page="0"] .review-scale-line'));
+  t('after calibrating, the Length tool is ready', w.eval('reviewEditor.tool') === 'measure');
+  drag(w, [0.1, 0.7], [0.35, 0.7]);
+  const len = markups(w).at(-1);
+  t('Length: half the calibration line measures 3 m', len.kind === 'measure' && w.reviewMeasureText(len) === '3 m' && svg.querySelector(`[data-markup-id="${len.id}"] .review-measure-text`)?.textContent === '3 m');
+  w.reviewSetTool('polyline');
+  pointer(w, 'pointerdown', 0.1, 0.5); pointer(w, 'pointerdown', 0.6, 0.5); pointer(w, 'pointerdown', 0.6, 0.6);
+  t('Polyline: the finish button appears while drawing', !w.document.getElementById('reviewFinishPoly').hidden);
+  w.reviewFinishPoly();
+  const poly = markups(w).at(-1), expPoly = 6 + 0.1 * 841.89 * (6 / (0.5 * 595.28));
+  t('Polyline: total length in metres', poly.kind === 'polyline' && w.reviewMeasureText(poly) === String(Number(expPoly.toFixed(3))) + ' m', `${w.reviewMeasureText(poly)} vs ${expPoly.toFixed(3)}`);
+  w.reviewSetTool('area');
+  pointer(w, 'pointerdown', 0.1, 0.1); pointer(w, 'pointerdown', 0.3, 0.1); pointer(w, 'pointerdown', 0.3, 0.3); pointer(w, 'pointerdown', 0.1, 0.3);
+  pointer(w, 'pointerdown', 0.1004, 0.1003);
+  const area = markups(w).at(-1), f = 6 / (0.5 * 595.28), expArea = (0.2 * 595.28 * f) * (0.2 * 841.89 * f);
+  t('Area: tapping the first point closes the shape and shows m²', area.kind === 'area' && area.geometry.points.length === 4 && w.reviewMeasureText(area) === String(Number(expArea.toFixed(3))) + ' m²', `${w.reviewMeasureText(area)} vs ${expArea.toFixed(3)}`);
+  const lenBefore = w.reviewMeasureText(len); w.reviewZoom(1); await sleep(200);
+  t('measurements stay the same after zooming', w.reviewMeasureText(len) === lenBefore);
+  w.reviewZoom(0); await sleep(100);
+  w.reviewPageStep(1); await until(() => w.document.getElementById('reviewPageInput').value === '2');
+  t('the scale belongs to its page: page 2 has none', /No scale/.test(w.document.getElementById('reviewScaleInfo').textContent));
+  w.reviewGoPage(1); await until(() => w.document.getElementById('reviewPageInput').value === '1' && ready(w));
+
+  // Revision cloud with leader + callout, outline/filled style
+  w.reviewSetTool('cloud'); drag(w, [0.4, 0.4], [0.55, 0.5]);
+  const cloud = markups(w).at(-1);
+  const cg = () => svg.querySelector(`[data-markup-id="${cloud.id}"]`);
+  t('cloud has a leader with an arrowhead and a callout box', cloud.style === 'outline' && cg().querySelectorAll('.review-leader').length === 2 && !!cg().querySelector('.review-callout'));
+  const cbox = w.document.getElementById('reviewCommentInput');
+  cbox.value = 'Check stirrup spacing at support'; w.reviewAddComment();
+  t('the callout shows the cloud comment', cg().querySelector('.review-callout-text')?.textContent === 'Check stirrup spacing at support');
+  w.reviewSetCloudStyle('filled');
+  t('Cloud style Filled fills the selected cloud', markups(w).at(-1).style === 'filled' && /review-cloud-filled/.test(cg().querySelector('path').getAttribute('class')) && w.document.getElementById('reviewCloudFilled').getAttribute('aria-pressed') === 'true');
+  w.reviewSetStatus('resolved');
+
+  // Page order (original PDF untouched)
+  w.reviewMovePage(2, 0);
+  t('Pages can be reordered: page 3 moved to the top', await until(() => [...w.document.querySelectorAll('#reviewThumbs .review-thumb')].map(b => b.dataset.page).join() === '3,1,2') && w.eval('reviewEditor.pageOrder').join() === '2,0,1');
+  w.reviewGoPage(3); w.reviewPageStep(1);
+  t('Next follows the new order (page 3 → page 1)', await until(() => w.document.getElementById('reviewPageInput').value === '1'));
+  w.reviewUndo();
+  t('Undo restores the page order', w.eval('reviewEditor.pageOrder') === null || w.eval('reviewEditor.pageOrder').join() === '0,1,2');
+  w.reviewRedo();
+
+  // Attach to chat
+  const before = chatPosts.length;
+  await w.reviewAttachToChat();
+  const att = chatPosts[before] || '';
+  t('Attach to chat posts the document card with a link to the review', /^Document for review: S-102 Beam details \(S-102 Beam details\.pdf\)/.test(att) && /Revision: A · 3 pages/.test(att) && /Registered by: Hendra/.test(att) && new URL(att.match(/https:\/\/\S+/)[0]).searchParams.get('review') === id3);
+
+  // Activity record
+  const log = w.eval('reviewEditor.log'), types = new Set(log.map(v => v.type));
+  t('activity record keeps created, deleted, undo, redo, scale, replied, style, status, page and attach entries', ['created', 'deleted', 'undo', 'redo', 'scale', 'replied', 'style', 'status', 'page', 'attach'].every(x => types.has(x)), [...types].join());
+  t('every activity entry has the actor and an exact time to the second', log.every(v => v.byName === 'Hendra' && /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}/.test(v.at)));
+  w.reviewSetCommentTab('history');
+  const hist = w.document.getElementById('reviewHistoryList');
+  t('Activity tab lists entries newest first with time and actor', hist.querySelectorAll('.review-history-item').length === log.length && /Attached the document to #general/.test(hist.querySelector('.review-history-item').textContent) && !!hist.querySelector('time[datetime]'));
+  w.reviewSetCommentTab('markups');
+  t('Markups tab lists the page markups with measurements', /Length \d+ · 3 m/.test(w.document.getElementById('reviewMarkupList').textContent) && /Area/.test(w.document.getElementById('reviewMarkupList').textContent));
+
+  // Saved and reloaded
+  w.eval('closeModal()'); await sleep(300);
+  const rev3 = await dbGet('reviews', id3);
+  t('scales, page order and the activity record are saved with the review', rev3 && rev3.scales['0'].length === 6 && rev3.pageOrder.join() === '2,0,1' && rev3.log.length === log.length);
+  t('no page script errors in the toolbox session', errors.length === 0, errors.slice(0, 3).join(' | '));
+
+  // Tablet portrait and phone widths
+  for (const [width, label] of [[820, 'tablet portrait'], [1180, 'tablet landscape'], [390, 'phone']]) {
+    ({ w, errors } = loadPage({ width, lang: width === 820 ? 'id' : 'en' }));
+    Object.defineProperty(w, 'innerWidth', { configurable: true, value: width });
+    w.eval('ocdaRole="owner"'); w.eval('render()');
+    const feed = setInterval(() => { try { w.eval('ocdaDocs').forEach(d => d.blob && !Object.getOwnPropertyDescriptor(d.blob, 'arrayBuffer') && withBytes(d.blob, d.id === docId ? pdfBytes : d.id === id3 ? pdf3 : pdf2)) } catch (e) {} }, 5);
+    await until(() => w.eval('ocdaDocs.length') >= 3);
+    w.openRegisteredDocument(id3);
+    const ok = await until(() => ready(w, id3) && markups(w).length >= 5);
+    clearInterval(feed);
+    const sh = w.document.getElementById('reviewShell');
+    t(`${label}: review opens with markups and the toolbox`, ok && !!w.document.getElementById('reviewToolbox'));
+    t(`${label}: comment panel ${width >= 1100 ? 'beside the page' : 'folded away until needed'}`, sh.classList.contains('show-right') === (width >= 1100));
+    if (width === 820) t('tablet portrait: Indonesian tool names', w.document.querySelector('[data-review-tool="calibrate"]').getAttribute('aria-label') === 'Kalibrasi skala' && w.document.querySelector('[data-review-tool="area"]').getAttribute('aria-label') === 'Luas');
+    w.reviewSelectMarkup(markups(w)[0].id);
+    t(`${label}: selecting a markup opens the comment panel`, sh.classList.contains('show-right'));
+    w.eval('closeModal()');
+    t(`${label}: no page script errors`, errors.length === 0, errors.slice(0, 3).join(' | '));
+  }
 }
 
 // ---- Older build's data (markups inside the document record) moves to the review store ---------
