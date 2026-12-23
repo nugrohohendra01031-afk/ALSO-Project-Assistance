@@ -215,3 +215,13 @@ Before modifying any file or provider setting, every contributor MUST:
 - **CURRENT:** Website route regression coverage now checks all four expandable actions and the Indonesian translation strings.
 - **OPEN:** Wait for the latest pull-request workflow and Firebase preview; visually verify expand/collapse behavior on mobile and desktop in both themes before treating this change as complete.
 - **SAFETY:** Changes are isolated on `feat/also-light-theme-brand-system` / PR #40. No merge or production deployment was performed.
+
+
+## 2026-12-23 — Dedicated service detail pages
+
+- **APPROVED:** Replace inline expandable service-card content with navigation to dedicated service pages, following the existing Project Assistant information-page pattern.
+- **CURRENT:** Four dedicated pages have been added under `/services/`: structural engineering, BIM and digital coordination, estimation and project planning, and construction support.
+- **CURRENT:** The services overview cards link to their corresponding dedicated pages. Each detail page contains service overview, typical scope, potential deliverables, working approach, and a service-specific enquiry link.
+- **CURRENT:** Shared layout and existing design tokens are reused; page metadata and English/Indonesian language dictionary entries are included.
+- **OPEN:** Execute route tests and obtain the isolated Firebase preview with responsive screenshots. Show the preview to the owner for review. Do not merge or publish to the live website without explicit approval.
+- **SAFETY:** No production deployment, DNS, Firebase data/security, or application authentication changes were made.
