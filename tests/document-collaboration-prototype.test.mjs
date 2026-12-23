@@ -34,7 +34,7 @@ assert.match(page, /getDocument\(\{data:new Uint8Array\(await r\.blob\.arrayBuff
 assert.ok(page.includes("await p.render({canvasContext:c.getContext('2d',{alpha:false}),viewport:v,transform:[dpr,0,0,dpr]}).promise"), "PDF page is rendered to a canvas");
 assert.match(page, /localOnly:true/, "new records are marked as local-only");
 assert.match(page, /Original file is not modified/i, "source-file preservation is communicated");
-assert.match(architecture, /not yet shared with other project members/i, "architecture declares Stage A local-only");
+assert.match(architecture, /Do not describe Stage A as real-time or multi-user collaboration/i, "architecture declares Stage A local-only");
 assert.match(architecture, /structured mention recipient UIDs/i, "shared mentions must use structured identities");
 
 console.log("ALSO Document Collaboration Stage A contract passed.");
