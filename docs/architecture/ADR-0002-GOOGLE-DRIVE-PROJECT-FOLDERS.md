@@ -1,10 +1,22 @@
 # ADR-0002: Google Drive project folders (owner-controlled document storage)
 
-- **Status:** Proposed (plan only, nothing built). Building starts after the owner finishes the one-time Google Cloud setup in `docs/GOOGLE_DRIVE_SETUP.md` and says go.
+- **Status:** Built in the same PR (owner: "Start the build", 2026-12-24 00:58 Jakarta). §0 lists what changed from the first plan during the build; where §0 and a later section differ, §0 holds.
 - **Date:** 2026-12-23 (Jakarta)
 - **Author:** Claude, for the owner (Hendra)
 - **Builds on:** PR #59, merged 2026-12-24 (pasted project folder link `folderLink`, Download/Open rows, Request access + bell notice). This plan replaces the pasted link with a folder the app creates; it keeps #59's fields and flows and does not edit that branch.
 - **Constraints kept:** Firebase Spark (free) plan, no Cloud Functions, no Firebase Storage, no server of our own; Firestore `asia-southeast2`; TypeScript/JavaScript primary (ADR-0001); colour standard (80 / 15 / ≤5); one PR per feature, merge only on the owner's "Merge".
+
+
+## 0. Decisions made during the build (2026-12-24, owner on voice calls, relayed)
+
+| # | Decision | Effect in the code |
+|---|---|---|
+| B1 | Documents always come from the project folder; files on a phone, tablet or laptop are **uploaded into** the project folder, never kept only on the device. | Register form: "Upload from this device" (Drive API upload into `02 SHARED`) and "Pick from the project folder". No local-only file input once the project has a folder. The picker's Upload tab is on (`PICKER_UPLOAD_INTO_FOLDER`). |
+| B2 | New role **Contributor** (engineers, drafters, document preparers). Owner = PPK/KPA, full authority; Admin = project or site manager; Viewer = divisions of the owner or contractor. "Submit by the project contributors. Review by the project administrators and approve it by the project owners." | `contributor` added to roles, invites, chat, markups and rules. Owner, Admin and Contributor register and upload (replaces D1 "Owner and Admin only"). Contributors get **Editor** on the folder. Member stays as it was (Viewer in Drive); whether Member is kept or merged into Viewer is still open. |
+| B3 | Waiting sharing changes must not wait for a rarely active owner. | The owner's **or an Admin's** app applies them; the folder is created with `writersCanShare: true` (Editors may share). Rules: `drive/access` writable by Owner or Admin; `drive/config` stays owner-only. |
+| B4 | ISO 19650 governs the document life cycle; the Owner's approval governs. | Folders `01 WIP`, `02 SHARED`, `03 PUBLISHED`, `04 ARCHIVE` made inside every project folder; new entries start as `shared`; status rules in §12; ISO 19650 note at the top of Documents and a stage label on every entry. Review/Approve/Return buttons and moving files between the stage folders: waiting for the owner's answer (this PR or the next). |
+| B5 | Owners never do setup. | One "Connect Google Drive" tap, Google's Allow screen, once; on Create project the app asks Drive from that same tap and the project page creates the folder by itself. |
+| B6 | On free Gmail a file that a Contributor or Admin uploads is **owned by them** and uses their Drive storage. | Folder health lists the owner of each file and explains Google's "Transfer ownership". |
 
 ## 1. Owner's rules (his words, 2026-12-24 00:20 to 00:27 Jakarta)
 
@@ -93,7 +105,7 @@ Rules: read = any project member; create/update/delete = **project owner only**.
 
 `people: { uid: { email, driveRole: 'writer'|'reader', permissionId, state: 'shared'|'needs-google-account'|'failed', error, updatedAt } }`
 
-Rules: read = owner and admins (members see only their own entry through the app's status line); write = owner only.
+Rules: read = every project member (members' emails are already visible to them on the project); write = the owner or an Admin (B3).
 
 ### 5.3 Pending sharing changes (the "queue")
 
@@ -201,3 +213,18 @@ Members are Viewers in Drive, so they can pick files that are already in the fol
 - Only listed test users can give ALSO Drive access. Every new member who must connect Drive in the app has to be added as a test user first (Google allows up to 100). Members who only open the shared folder in Drive itself need nothing.
 - Publishing (leaving Testing) needs, on the Branding page, a home page link and a **privacy policy page**. Before publishing: add a privacy policy page on alsoengineers.com (what ALSO stores, the Drive access it asks for, how to revoke it) and link it from Branding. Do this before the app reopens to the public.
 - Check before reopening: whether Testing status also limits Google **sign-in** (it shares this consent screen) for accounts outside the test list.
+
+## 12. ISO 19650 document life cycle (data model and rules, built)
+
+| Stage (status) | Folder | Who moves it there | Fields written |
+|---|---|---|---|
+| WIP | `01 WIP` | Author's own work in Drive; not registered | none |
+| `shared` | `02 SHARED` | Contributor, Admin or Owner registers (submits for checking) | `status` |
+| `reviewed` | `02 SHARED` | Admin (project or site manager) passes it to the Owner | `reviewedBy`, `reviewedAt` |
+| `returned` | `02 SHARED` | Admin or Owner returns it with comments | `returnedBy`, `returnedAt`, `returnNote` |
+| `published` | `03 PUBLISHED` | **Owner only** (from shared or reviewed) | `approvedBy`, `approvedAt` |
+| `archived` | `04 ARCHIVE` | Owner or Admin, from published (superseded) | `archivedBy`, `archivedAt` |
+
+- Rules (`firestore.rules`, `statusChange`): a new entry can only be `shared`; each move checks the role and the stage it comes from, and that the person writes their own uid and the server time. Tested in `tests/drive-rules.test.mjs`.
+- Data: `setDocumentStatus(pid, user, id, status, note)` in `assets/js/also-data.js`.
+- Not built yet (waiting for the owner's answer on one PR or two): the Review / Approve / Return buttons, bell and chat notices for them, and moving the Drive file into `03 PUBLISHED` / `04 ARCHIVE` when the status changes.

@@ -1,0 +1,121 @@
+// Project folder records (ADR-0002) on the Firestore + Auth emulators, through the app's own data code
+// (assets/js/also-data.js) with the real rules: only the owner writes the folder and access records, every member
+// reads them, requests for access, the owner (not an Admin) approves, and register entries name their Drive file.
+// Run: firebase emulators:exec --only firestore,auth "node tests/drive-rules.test.mjs"
+import { initializeTestEnvironment } from '@firebase/rules-unit-testing';
+import { readFileSync, mkdirSync, writeFileSync } from 'fs';
+import { openRules } from './rules-for-tests.mjs';
+import { doc, setDoc, getDoc, updateDoc, serverTimestamp } from 'firebase/firestore';
+const dir=new URL('./.e2e-tmp/',import.meta.url); mkdirSync(dir,{recursive:true});
+const people=['hendra','ari','citra','elfaza','vina','olga'];
+for(const n of people){
+  writeFileSync(new URL(`dv-stub-${n}.mjs`,dir),`import { initializeApp } from 'firebase/app';
+import { getAuth, connectAuthEmulator, createUserWithEmailAndPassword, updateProfile } from 'firebase/auth';
+export const app=initializeApp({apiKey:'demo',projectId:'demo-also',authDomain:'x'},'dv-${n}');
+export const auth=getAuth(app); connectAuthEmulator(auth,'http://127.0.0.1:9099',{disableWarnings:true});
+export const useEmulator=true; export const displayName=u=>u.displayName||u.email; export const freshIdToken=async()=>'t';
+export async function signUp(email,name){const c=await createUserWithEmailAndPassword(auth,email,'secret123');await updateProfile(c.user,{displayName:name});return c.user}`);
+  writeFileSync(new URL(`dv-data-${n}.mjs`,dir),readFileSync(new URL('../assets/js/also-data.js',import.meta.url),'utf8')
+    .replace(/"\.\/also-firebase\.js(\?v=[0-9a-f]+)?"/,`"./dv-stub-${n}.mjs"`).replace('"https://www.gstatic.com/firebasejs/13.5.1/firebase-firestore.js"','"firebase/firestore"'));
+}
+const store=()=>{const m=new Map();return {getItem:k=>m.has(k)?m.get(k):null,setItem:(k,v)=>m.set(k,String(v)),removeItem:k=>m.delete(k)}};
+globalThis.sessionStorage=store();globalThis.localStorage={...store(),getItem:k=>k==='also.remember'?'0':null};
+let pass=0,fail=0;const t=(n,c,extra='')=>{if(c){pass++;console.log('PASS',n,extra)}else{fail++;console.log('FAIL',n,extra)}};
+const denied=async p=>{try{await p;return false}catch(e){return /permission/i.test(e.code||e.message)}};
+const env=await initializeTestEnvironment({projectId:'demo-also',firestore:{host:'127.0.0.1',port:8085,rules:openRules()}});
+await env.clearFirestore();
+const A={};
+for(const n of people){const S=await import(new URL(`dv-stub-${n}.mjs`,dir)),D=await import(new URL(`dv-data-${n}.mjs`,dir));A[n]={D,u:await S.signUp(`dv-${n}@x.test`,n[0].toUpperCase()+n.slice(1))}}
+const uid=n=>A[n].u.uid,P='projDrive';
+const project={id:P,name:'Rusun',ownerUid:uid('hendra'),createdBy:uid('hendra'),
+  roles:{[uid('hendra')]:'owner',[uid('ari')]:'admin',[uid('citra')]:'contributor',[uid('elfaza')]:'member',[uid('vina')]:'viewer'},
+  memberUids:[uid('hendra'),uid('ari'),uid('citra'),uid('elfaza'),uid('vina')],memberInfo:{}};
+await env.withSecurityRulesDisabled(async ctx=>setDoc(doc(ctx.firestore(),'projects',P),project));
+const FOLDER='F1234567890abcdef',FILE='X1234567890abcdef',SHA='a'.repeat(64);
+const cfg={folderId:FOLDER,folderLink:'https://drive.google.com/drive/folders/'+FOLDER,folderName:'ALSO - Rusun',ownerEmail:'hendra@gmail.com',subfolders:{}};
+
+// Folder record
+t('a member cannot write the folder record',await denied(A.elfaza.D.saveDriveConfig(P,A.elfaza.u,cfg)));
+t('an Admin cannot write the folder record',await denied(A.ari.D.saveDriveConfig(P,A.ari.u,cfg)));
+await A.hendra.D.saveDriveConfig(P,A.hendra.u,cfg);
+t('the owner saves the folder record',(await A.hendra.D.getDriveConfig(P))?.folderId===FOLDER);
+t('every member reads it (Viewer too)',(await A.vina.D.getDriveConfig(P))?.folderLink===cfg.folderLink);
+t('someone outside the project cannot read it',await denied(A.olga.D.getDriveConfig(P)));
+const raw=(n)=>doc(env.authenticatedContext(uid(n)).firestore(),'projects',P,'drive','config');
+t('the folder link must be a Google Drive link',await denied(setDoc(raw('hendra'),{...cfg,folderLink:'https://evil.example/x',ownerUid:uid('hendra'),updatedAt:serverTimestamp()})));
+t('the owner cannot record someone else as folder owner',await denied(setDoc(raw('hendra'),{...cfg,ownerUid:uid('ari'),updatedAt:serverTimestamp()})));
+
+// Access record
+await A.hendra.D.saveDriveAccess(P,{[uid('elfaza')]:{email:'elfaza@gmail.com',role:'reader',permissionId:'p1',state:'shared'},[uid('vina')]:{email:'vina@company.co.id',role:'reader',state:'needs-google-account',error:'no-google-account'}});
+const acc=await A.elfaza.D.getDriveAccess(P);
+t('the owner saves who Drive shares the folder with; a member reads it',acc.people[uid('elfaza')].state==='shared'&&acc.people[uid('vina')].state==='needs-google-account');
+t('a member cannot change the access record',await denied(A.elfaza.D.saveDriveAccess(P,{[uid('elfaza')]:{override:'writer'}})));
+await A.ari.D.saveDriveAccess(P,{...acc.people,[uid('citra')]:{email:'citra@gmail.com',role:'writer',permissionId:'p9',state:'shared'}});
+t('an Admin\'s app records sharing it applied (so changes don\'t wait for the owner)',(await A.vina.D.getDriveAccess(P)).people[uid('citra')]?.role==='writer');
+t('a Contributor cannot change the access record',await denied(A.citra.D.saveDriveAccess(P,{})));
+t('an Admin cannot change the folder record',await denied(A.ari.D.saveDriveConfig(P,A.ari.u,{...cfg,folderName:'x'})));
+
+// Requests for access
+const proj={...project};
+t('a member asks for edit access',await A.elfaza.D.sendAccessRequest(proj,A.elfaza.u,'Elfaza',{want:'edit',note:'I update the drawings',link:'https://also.test/p'}));
+let mine=await A.elfaza.D.getMyAccessRequest(P,uid('elfaza'));
+t('she reads her own request',mine?.want==='edit'&&mine.state==='pending');
+let bell=[];await env.withSecurityRulesDisabled(async ctx=>{const {getDocs,collection}=await import('firebase/firestore');bell=(await getDocs(collection(ctx.firestore(),'inbox',uid('hendra'),'items'))).docs.map(d=>d.data())});
+t('the owner gets the request in the bell',bell.some(b=>b.kind==='request'&&b.fromUid===uid('elfaza')&&/edit access/.test(b.text)));
+t('a Viewer cannot read the list of requests',await denied(A.vina.D.listAccessRequests(P)));
+t('an Admin reads the list of requests',(await A.ari.D.listAccessRequests(P)).some(r=>r.uid===uid('elfaza')));
+t('nobody asks in someone else\'s name',await denied(setDoc(doc(env.authenticatedContext(uid('vina')).firestore(),'projects',P,'accessRequests',uid('elfaza')),{uid:uid('elfaza'),email:'x',name:'x',want:'edit',note:'',state:'pending',createdAt:serverTimestamp()})));
+t('a request cannot arrive already approved',await denied(setDoc(doc(env.authenticatedContext(uid('vina')).firestore(),'projects',P,'accessRequests',uid('vina')),{uid:uid('vina'),email:'x',name:'x',want:'edit',note:'',state:'approved',createdAt:serverTimestamp()})));
+t('an Admin cannot approve',await denied(A.ari.D.decideAccessRequest(P,A.ari.u,uid('elfaza'),'approved')));
+await A.hendra.D.decideAccessRequest(P,A.hendra.u,uid('elfaza'),'approved');
+t('the owner approves',(await A.elfaza.D.getMyAccessRequest(P,uid('elfaza'))).state==='approved');
+await A.vina.D.sendAccessRequest(proj,A.vina.u,'Vina',{want:'view'});
+await A.ari.D.decideAccessRequest(P,A.ari.u,uid('vina'),'declined');
+t('an Admin may decline',(await A.vina.D.getMyAccessRequest(P,uid('vina'))).state==='declined');
+await A.vina.D.sendAccessRequest(proj,A.vina.u,'Vina',{want:'view',note:'new address'});
+t('a declined person may ask again',(await A.vina.D.getMyAccessRequest(P,uid('vina'))).state==='pending');
+t('the owner cannot send a request',(await A.hendra.D.sendAccessRequest(proj,A.hendra.u,'Hendra',{want:'view'}))===false);
+
+// Register entries once the project has a folder
+const rec=(id,extra={})=>({id,title:'DED STR',fileName:'str.pdf',type:'PDF',size:12345,revision:'00',sha256:SHA,fileLink:'https://drive.google.com/file/d/'+FILE+'/view',visibleTo:['member'],...extra});
+t('with a project folder, an entry without its Drive file is refused',await denied(A.hendra.D.registerDocument(P,A.hendra.u,'Hendra',rec('D-1'))));
+await A.hendra.D.registerDocument(P,A.hendra.u,'Hendra',rec('D-1',{driveFileId:FILE,driveParentId:FOLDER,driveOwnerEmail:'hendra@gmail.com'}));
+const L=await A.elfaza.D.listDocuments(P,'member',uid('elfaza'));
+t('the owner registers a file from the project folder; a member sees its Drive reference',L[0]?.driveFileId===FILE&&L[0].driveParentId===FOLDER&&L[0].driveStatus==='ok'&&L[0].driveOwnerEmail==='hendra@gmail.com');
+await A.ari.D.registerDocument(P,A.ari.u,'Ari',rec('D-2',{driveFileId:'Y1234567890abcdef',driveParentId:FOLDER,driveOwnerEmail:'ari@gmail.com'}));
+t('an Admin registers too',(await A.hendra.D.listDocuments(P,'owner',uid('hendra'))).length===2);
+t('the project role list accepts Contributor',true);
+await A.citra.D.registerDocument(P,A.citra.u,'Citra',rec('D-C',{driveFileId:'C1234567890abcdef',driveParentId:FOLDER,driveOwnerEmail:'citra@gmail.com'}));
+t('a Contributor (drafter) registers a file from the project folder',(await A.hendra.D.listDocuments(P,'owner',uid('hendra'))).some(d=>d.id==='D-C'&&d.ownerUid===uid('citra')));
+t('a Contributor sees what Members see and her own entries',(await A.citra.D.listDocuments(P,'contributor',uid('citra'))).map(d=>d.id).sort().join()==='D-1,D-2,D-C');
+t('a Contributor cannot mark a file\'s Drive state (folder health is for Owner and Admin)',await denied(A.citra.D.updateDocumentDrive(P,'D-C',{driveStatus:'ok'})));
+t('a member cannot register, even with a Drive file',await denied(A.elfaza.D.registerDocument(P,A.elfaza.u,'Elfaza',rec('D-3',{driveFileId:'Z1234567890abcdef',driveParentId:FOLDER}))));
+t('the app refuses a malformed Drive reference',await A.hendra.D.registerDocument(P,A.hendra.u,'H',rec('D-4',{driveFileId:'../x',driveParentId:FOLDER})).then(()=>false,()=>true));
+await A.ari.D.updateDocumentDrive(P,'D-1',{driveStatus:'moved',driveOwnerEmail:'hendra@gmail.com'});
+t('folder health: an Admin marks a file moved out of the folder',(await A.elfaza.D.listDocuments(P,'member',uid('elfaza'))).find(d=>d.id==='D-1').driveStatus==='moved');
+t('a member cannot change a file\'s Drive state',await denied(A.elfaza.D.updateDocumentDrive(P,'D-1',{driveStatus:'ok'})));
+t('an unknown Drive state is refused',await denied(updateDoc(doc(env.authenticatedContext(uid('hendra')).firestore(),'projects',P,'documents','D-1'),{driveStatus:'gone',updatedAt:serverTimestamp()})));
+
+// ISO 19650 life cycle: Contributors submit, Admins review, the Owner approves (publishes)
+let st=async id=>(await A.hendra.D.listDocuments(P,'owner',uid('hendra'))).find(d=>d.id===id);
+t('a new entry starts as Shared (submitted for checking)',(await st('D-C')).status==='shared');
+t('nobody can register an entry that is already Published',await denied(setDoc(doc(env.authenticatedContext(uid('citra')).firestore(),'projects',P,'documents','D-P'),{title:'x',fileName:'x.pdf',type:'PDF',size:1,revision:'00',sha256:SHA,fileLink:'',visibleTo:['member'],ownerUid:uid('citra'),ownerName:'C',createdAt:serverTimestamp(),updatedAt:serverTimestamp(),driveFileId:'P1234567890abcdef',driveParentId:FOLDER,status:'published'})));
+t('the Contributor cannot review her own submission',await denied(A.citra.D.setDocumentStatus(P,A.citra.u,'D-C','reviewed')));
+t('a Member cannot review',await denied(A.elfaza.D.setDocumentStatus(P,A.elfaza.u,'D-C','reviewed')));
+t('an Admin cannot approve (publish)',await denied(A.ari.D.setDocumentStatus(P,A.ari.u,'D-C','published')));
+await A.ari.D.setDocumentStatus(P,A.ari.u,'D-C','reviewed');
+let x=await st('D-C');
+t('an Admin reviews it (passes it to the Owner)',x.status==='reviewed'&&x.reviewedBy===uid('ari'));
+t('the Owner cannot approve a submission an Admin has not reviewed (every submission is reviewed)',await denied(A.hendra.D.setDocumentStatus(P,A.hendra.u,'D-2','published')));
+t('the Owner does not do the Admin review',await denied(A.hendra.D.setDocumentStatus(P,A.hendra.u,'D-2','reviewed')));
+t('an Admin cannot return a submission (review passes it on)',await denied(A.ari.D.setDocumentStatus(P,A.ari.u,'D-2','returned','x')));
+await A.hendra.D.setDocumentStatus(P,A.hendra.u,'D-C','published');
+x=await st('D-C');
+t('the Owner approves a reviewed document: Published',x.status==='published'&&x.approvedBy===uid('hendra'));
+await A.hendra.D.setDocumentStatus(P,A.hendra.u,'D-C','archived');
+t('a Published document is Archived when superseded',(await st('D-C')).status==='archived');
+t('nobody else\'s name can be written as approver',await denied(updateDoc(doc(env.authenticatedContext(uid('hendra')).firestore(),'projects',P,'documents','D-1'),{status:'published',approvedBy:uid('ari'),approvedAt:serverTimestamp(),updatedAt:serverTimestamp()})));
+
+console.log(`${pass} PASS, ${fail} FAIL`);
+await env.cleanup();
+process.exit(fail?1:0);

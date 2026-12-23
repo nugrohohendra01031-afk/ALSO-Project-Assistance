@@ -252,6 +252,7 @@ setTimeout(function(){var g=document.getElementById('projectGrid');if(g&&/Loadin
 import { requireUser, showSignedInUser, displayName } from "./assets/js/also-firebase.js";
 import * as D from "./assets/js/also-data.js";
 import * as I from "./assets/js/also-inbox.js";
+import * as G from "./assets/js/also-drive.js";
 import { sendEmailVerification } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-auth.js";
 
 const uiLanguage=new URLSearchParams(location.search).get("lang")||"en";document.documentElement.lang=uiLanguage;
@@ -478,7 +479,7 @@ window.openProject=(id,setup)=>{location.href="project-workspace-prototype.html?
 // Create project: like creating a group chat. Pick contacts (they go straight in) or invite by email.
 let pendingEmails=[];
 window.openCreateProject=()=>{
-  pendingEmails=[];const acc=accepted();
+  pendingEmails=[];const acc=accepted();G.preload();
   openModal(t("Create new project","Buat proyek baru"),`<div class="reportform">
    <div class="field full"><label>${t("PROJECT NAME","NAMA PROYEK")}</label><input id="newProjectName" maxlength="120" placeholder="${t("e.g. Office Building Project","contoh: Proyek Gedung Perkantoran")}"></div>
    <div class="field full"><label>${t("DESCRIPTION","DESKRIPSI")}</label><textarea id="newProjectDescription" maxlength="240" placeholder="${t("What is this project about?","Apa tujuan proyek ini?")}"></textarea></div>
@@ -486,6 +487,7 @@ window.openCreateProject=()=>{
    <div class="field full"><label>${t("ADD FROM YOUR CONTACTS","TAMBAH DARI KONTAK")}</label>${acc.length?`<div class="pick-list">${acc.map(c=>`<label class="person"><input type="checkbox" class="pickContact" value="${esc(c.other.uid)}"><span class="avatar">${esc(initials(c.other.name))}</span><span class="who"><b>${esc(c.other.name||c.other.email)}</b><small>${esc(c.other.email||"")}</small></span><select class="pickRole" data-uid="${esc(c.other.uid)}">${roleOptions("member")}</select></label>`).join("")}</div><span class="field-help">${t("Only the people you tick are added. They go straight into the project.","Hanya yang Anda centang yang ditambahkan.")}</span>`:`<span class="field-help">${t("You have no contacts yet. Add them on the Contacts page, or invite people by email below.","Belum ada kontak. Tambahkan di halaman Kontak, atau undang lewat email di bawah.")}</span>`}</div>
    <div class="field full"><label>${t("INVITE BY EMAIL","UNDANG LEWAT EMAIL")}</label><div class="inline-form"><input id="newInviteEmail" type="email" placeholder="name@example.com" onkeydown="if(event.key==='Enter'){event.preventDefault();addPendingEmail()}"><select id="newInviteRole">${roleOptions("member")}</select><button type="button" class="btn" onclick="addPendingEmail()">${t("Add","Tambah")}</button></div><div class="chips" id="pendingEmails"></div><span class="field-help">${t("They see the invitation when they sign in to ALSO with that email, and join when they accept.","Mereka melihat undangan saat masuk ke ALSO dengan email itu.")}</span></div>
    <div class="field full"><span class="field-help">${t("Roles: Admin adds, invites and removes people. Member works in the project. Viewer can only read. You are the Owner.","Peran: Admin menambah, mengundang dan mengeluarkan orang. Member bekerja di proyek. Viewer hanya membaca. Anda Owner.")}</span></div>
+   <div class="field full"><span class="field-help">${t("ALSO creates the project folder in your Google Drive and shares it with the team. Google asks you once to allow it.","ALSO membuat folder proyek di Google Drive Anda dan membagikannya ke tim. Google meminta izin Anda sekali.")}</span></div>
    <div class="field full"><button class="btn primary" id="createProjectBtn" onclick="createProject()">${t("Create project","Buat proyek")}</button></div></div>`);
 };
 window.addPendingEmail=async()=>{const el=$("#newInviteEmail"),email=D.normEmail(el.value),role=$("#newInviteRole").value;
@@ -502,6 +504,9 @@ function drawPending(){$("#pendingEmails").innerHTML=pendingEmails.map(x=>`<span
 window.createProject=async()=>{
   const name=$("#newProjectName").value.trim(),description=$("#newProjectDescription").value.trim(),choice=document.querySelector('input[name="newProjectTemplate"]:checked');
   if(!name){toast(t("Enter a project name.","Masukkan nama proyek."));return}
+  // Google Drive first, straight from this tap (the browser allows Google's window only from a tap). The project
+  // page then creates the "ALSO - <name>" folder by itself. If the window is closed, the project page offers it again.
+  if(G.configured()&&!G.connected()){try{await G.connect({hint:user.email||""})}catch(e){console.warn("ALSO Drive:",e?.code||e)}}
   const typed=D.normEmail($("#newInviteEmail").value);if(typed&&D.isEmail(typed)&&!pendingEmails.some(x=>x.email===typed))await addPendingEmail();
   const picked=$$(".pickContact:checked").map(b=>{const c=accepted().find(x=>x.other.uid===b.value);return {...c.other,role:document.querySelector(`.pickRole[data-uid="${b.value}"]`).value}});
   const btn=$("#createProjectBtn");btn.disabled=true;btn.textContent=t("Creating…","Membuat…");

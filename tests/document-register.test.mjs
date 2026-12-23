@@ -52,8 +52,10 @@ t('a link that is not https is cleaned away by the app',A.hendra.D.cleanFileLink
 t('the rules refuse a non-https link written directly',await denied(env.authenticatedContext(uid('hendra')).firestore()&&setDoc(doc(env.authenticatedContext(uid('hendra')).firestore(),'projects',P,'documents','D-X'),{title:'x',fileName:'x',type:'PDF',size:1,revision:'00',sha256:SHA,fileLink:'javascript:alert(1)',visibleTo:[],ownerUid:uid('hendra'),ownerName:'H',createdAt:serverTimestamp(),updatedAt:serverTimestamp()})));
 t('the rules refuse a missing file fingerprint',await denied(setDoc(doc(env.authenticatedContext(uid('hendra')).firestore(),'projects',P,'documents','D-Y'),{title:'x',fileName:'x',type:'PDF',size:1,revision:'00',sha256:'nothex',fileLink:'',visibleTo:[],ownerUid:uid('hendra'),ownerName:'H',createdAt:serverTimestamp(),updatedAt:serverTimestamp()})));
 
-// A member's own private entry
-await A.budi.D.registerDocument(P,A.budi.u,'Budi',rec('D-B',{visibleTo:[],sha256:SHA2,title:'Budi private'}));
+// Only Owner and Admin register documents (owner's decision, ADR-0002 D1)
+t('a member can no longer register a document (Owner and Admin only)',await denied(A.budi.D.registerDocument(P,A.budi.u,'Budi',rec('D-B2',{visibleTo:[],sha256:SHA2,title:'Budi private'}))));
+// A member's own private entry registered before that rule (written as it was then)
+await env.withSecurityRulesDisabled(async ctx=>setDoc(doc(ctx.firestore(),'projects',P,'documents','D-B'),{title:'Budi private',fileName:'str.pdf',type:'PDF',size:12345,revision:'00',sha256:SHA2,fileLink:'',visibleTo:[],ownerUid:uid('budi'),ownerName:'Budi',createdAt:serverTimestamp(),updatedAt:serverTimestamp()}));
 L=await A.budi.D.listDocuments(P,'member',uid('budi'));
 t('a member sees their own entry even when it is not shared with Members',L.some(d=>d.id==='D-B')&&L.some(d=>d.id==='D-1'));
 L=await A.elfaza.D.listDocuments(P,'member',uid('elfaza'));
@@ -90,17 +92,18 @@ t('activity from both people is merged, oldest first',R.log.length===2&&R.log[0]
 t('a viewer cannot change the shared scale',await denied(A.vina.D.saveReviewState(P,'D-1',A.vina.u,{scales:{},pageOrder:null,log:[]})));
 
 // 3b. New revision and the project folder link
-await A.elfaza.D.registerDocument(P,A.elfaza.u,'Elfaza Athika',rec('D-2',{revision:'01',sha256:'c'.repeat(64),fileLink:'https://drive.google.com/file/d/elfaza-rev01/view',supersedes:'D-1'}));
+t('a member cannot register a new revision (Owner and Admin only)',await denied(A.elfaza.D.registerDocument(P,A.elfaza.u,'Elfaza Athika',rec('D-2E',{revision:'01',sha256:'c'.repeat(64),supersedes:'D-1'}))));
+await A.hendra.D.registerDocument(P,A.hendra.u,'Hendra Nugroho',rec('D-2',{revision:'01',sha256:'c'.repeat(64),fileLink:'https://drive.google.com/file/d/hendra-rev01/view',supersedes:'D-1'}));
 L=await A.hendra.D.listDocuments(P,'owner',uid('hendra'));
-t('a member registers a new revision from her own Drive link, naming the revision it replaces',L.some(d=>d.id==='D-2'&&d.supersedes==='D-1'&&d.ownerUid===uid('elfaza')&&d.fileLink.includes('elfaza-rev01')));
+t('the owner registers a new revision, naming the revision it replaces',L.some(d=>d.id==='D-2'&&d.supersedes==='D-1'&&d.ownerUid===uid('hendra')&&d.fileLink.includes('hendra-rev01')));
 t('the older revision keeps its own link',L.find(d=>d.id==='D-1')?.fileLink==='https://drive.google.com/file/d/abc/view');
-t('the rules refuse a malformed revision reference',await denied(setDoc(doc(env.authenticatedContext(uid('elfaza')).firestore(),'projects',P,'documents','D-3'),{title:'x',fileName:'x.pdf',type:'PDF',size:1,revision:'02',sha256:SHA,fileLink:'',visibleTo:['member'],ownerUid:uid('elfaza'),ownerName:'E',createdAt:serverTimestamp(),updatedAt:serverTimestamp(),supersedes:'../D-1'})));
+t('the rules refuse a malformed revision reference',await denied(setDoc(doc(env.authenticatedContext(uid('hendra')).firestore(),'projects',P,'documents','D-3'),{title:'x',fileName:'x.pdf',type:'PDF',size:1,revision:'02',sha256:SHA,fileLink:'',visibleTo:['member'],ownerUid:uid('hendra'),ownerName:'H',createdAt:serverTimestamp(),updatedAt:serverTimestamp(),supersedes:'../D-1'})));
 await A.hendra.D.updateProjectFields(P,{folderLink:'https://drive.google.com/drive/folders/PROJ1'});
 let fl='';await env.withSecurityRulesDisabled(async ctx=>{fl=(await getDoc(doc(ctx.firestore(),'projects',P))).data().folderLink});
 t('the project owner saves the project folder link',fl==='https://drive.google.com/drive/folders/PROJ1');
 t('the folder link must be https',await denied(A.hendra.D.updateProjectFields(P,{folderLink:'javascript:alert(1)'})));
 t('a member cannot change the project folder link',await denied(A.elfaza.D.updateProjectFields(P,{folderLink:'https://evil.example/x'})));
-await A.elfaza.D.removeDocument(P,'D-2');
+await A.hendra.D.removeDocument(P,'D-2');
 
 // 4. Remove
 t("a member cannot remove the owner's entry",await denied(A.elfaza.D.removeDocument(P,'D-1')));

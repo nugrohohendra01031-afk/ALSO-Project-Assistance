@@ -1,0 +1,271 @@
+/* ALSO Project Assistant: the project folder in Documents (ADR-0002). Classic script for the workspace page; uses the
+   page's own helpers (render, openModal, closeModal, toast, badge, reviewT, ocdaDocs, ocdaHash, ocdaPutLocal, ocdaLoad …)
+   and window.alsoDrive (assets/js/also-drive-project.js, set up by the page's module script).
+   The owner's whole Drive experience: one "Connect Google Drive" tap and Google's Allow screen, once. Everything after
+   that (folder, sharing by role, picking only from the folder, uploads into the folder, folder health) runs by itself. */
+(function () {
+  var T = function (en, id) { return reviewT(en, id) };
+  var esc = function (v) { return ocdaEsc(v) };
+  var D = function () { return window.alsoDrive };
+  var role = function () { return window.alsoDocs ? window.alsoDocs.role() : '' };
+  var isOwner = function () { return role() === 'owner' };
+  var isMgr = function () { var r = role(); return r === 'owner' || r === 'admin' };
+  var errText = function (e) { return (window.alsoDriveText && window.alsoDriveText(e)) || (e && e.message) || String(e) };
+  var busy = false;
+  function rerender() { if (typeof render === 'function' && current === 'documents' && !document.querySelector('#modal.show')) render() }
+  function run(label, job) {
+    if (busy) return Promise.resolve(); busy = true; if (label) toast(label);
+    return Promise.resolve().then(job).catch(function (e) { if (e && e.code) console.warn('ALSO Drive:', e.code); else console.error('ALSO Drive:', e); toast(errText(e)) }).then(function (x) { busy = false; return x });
+  }
+  function folderName() { var f = D() && D().folder(); return (f && f.folderName) || ('ALSO - ' + ((window.alsoCurrentProject && window.alsoCurrentProject.name) || 'Project')) }
+  function sharedSummary(r) {
+    if (!r) return '';
+    var parts = [];
+    if (r.done) parts.push(r.done === 1 ? T('1 person now has access', '1 orang kini memiliki akses') : T(r.done + ' people now have access', r.done + ' orang kini memiliki akses'));
+    if (r.failed) parts.push(r.failed === 1 ? T('1 person could not be added (see Folder health)', '1 orang tidak dapat ditambahkan (lihat Kesehatan folder)') : T(r.failed + ' people could not be added (see Folder health)', r.failed + ' orang tidak dapat ditambahkan (lihat Kesehatan folder)'));
+    return parts.join('. ');
+  }
+
+  window.ocdaDriveOn = function () { return !!(D() && D().configured()) };
+  window.ocdaDriveHasFolder = function () { return !!(D() && D().hasFolder()) };
+
+  /* ---------- the folder bar at the top of Documents ---------- */
+  window.ocdaDriveBar = function () {
+    var d = D(); if (!d) return '';
+    if (!d.state.loaded) return '<div class="ocda-folder tiny muted" style="margin:0 0 12px">' + T('Checking the project folder…', 'Memeriksa folder proyek…') + '</div>';
+    var f = d.folder(), html = '<div class="ocda-folder ocda-drive" style="border:1px solid var(--line);border-radius:9px;padding:11px 13px;margin:0 0 12px;display:flex;gap:10px;align-items:center;flex-wrap:wrap"><span class="tiny muted">' + T('PROJECT FOLDER', 'FOLDER PROYEK') + '</span>';
+    if (!f) {
+      if (isOwner()) html += '<span class="tiny" style="flex:1 1 260px;line-height:1.5">' + T('ALSO creates <b>' + esc(folderName()) + '</b> in your Google Drive and shares it with your team: Admins can edit, Members and Viewers can view.', 'ALSO membuat <b>' + esc(folderName()) + '</b> di Google Drive Anda dan membagikannya ke tim: Admin dapat mengedit, Member dan Viewer dapat melihat.') + '</span><button class="btn primary" data-drive-setup onclick="ocdaDriveSetup()">' + (d.connected() ? T('Create project folder', 'Buat folder proyek') : T('Connect Google Drive', 'Hubungkan Google Drive')) + '</button>';
+      else html += '<span class="tiny muted">' + T('The project owner has not created the project folder yet.', 'Pemilik proyek belum membuat folder proyek.') + '</span>';
+      return html + '</div>';
+    }
+    html += '<b class="tiny">' + esc(f.folderName || folderName()) + '</b><a class="btn" href="' + esc(f.folderLink) + '" target="_blank" rel="noopener noreferrer">' + T('Open in Google Drive', 'Buka di Google Drive') + ' ↗</a>';
+    if (isMgr()) html += '<button class="btn" data-drive-health onclick="ocdaDriveHealth()">' + T('Folder health', 'Kesehatan folder') + '</button>';
+    if (isMgr()) {
+      var n = d.pending().length, reqs = d.requests().filter(function (r) { return r.state === 'pending' }).length;
+      if (n) html += '<span class="tiny" style="color:var(--amber)">' + (n === 1 ? T('1 sharing change is waiting', '1 perubahan berbagi menunggu') : T(n + ' sharing changes are waiting', n + ' perubahan berbagi menunggu')) + '</span><button class="btn primary" data-drive-apply onclick="ocdaDriveApply()">' + T('Apply now', 'Terapkan sekarang') + '</button>';
+      if (reqs) html += '<button class="btn" style="border-color:var(--amber)" onclick="ocdaDriveHealth()">' + (reqs === 1 ? T('1 access request', '1 permintaan akses') : T(reqs + ' access requests', reqs + ' permintaan akses')) + '</button>';
+    }
+    if (!isOwner()) {
+      var me = d.myAccess(), rq = d.myRequest(), line;
+      if (me && me.state === 'shared') line = me.role === 'writer' ? T('You can edit this folder in Google Drive.', 'Anda dapat mengedit folder ini di Google Drive.') : T('You can view this folder in Google Drive.', 'Anda dapat melihat folder ini di Google Drive.');
+      else if (me && me.state === 'needs-google-account') line = T('Google Drive could not share with your ALSO email because it has no Google account. Ask for access with the Google address you use.', 'Google Drive tidak dapat berbagi ke email ALSO Anda karena tidak memiliki akun Google. Minta akses dengan alamat Google yang Anda gunakan.');
+      else line = T('Waiting for the project owner to open ALSO; your access is added then.', 'Menunggu pemilik proyek membuka ALSO; akses Anda ditambahkan saat itu.');
+      html += '<span class="tiny muted" style="flex:1 1 220px">' + line + (rq && rq.state === 'pending' ? ' ' + T('Your access request is waiting for the owner.', 'Permintaan akses Anda menunggu pemilik.') : '') + '</span>';
+      if (!(rq && rq.state === 'pending')) html += '<button class="btn" data-request-access onclick="ocdaDriveRequest()">' + T('Request access', 'Minta akses') + '</button>';
+    }
+    return html + '</div>';
+  };
+
+  /* ---------- ISO 19650 document life cycle (ADR-0002 §12) ---------- */
+  window.ocdaIsoNote = function () {
+    return '<div class="ocda-iso" style="border-left:2px solid var(--b);padding:8px 12px;margin:0 0 12px;line-height:1.55"><b class="tiny">' + T('ISO 19650 DOCUMENT LIFE CYCLE', 'SIKLUS HIDUP DOKUMEN ISO 19650') + '</b><div class="tiny" style="margin-top:3px">' +
+      T('Every project document follows ISO 19650: <b>WIP</b> (the author\'s own work) → <b>Shared</b> (submitted by a Contributor for checking) → <b>Reviewed</b> (checked by an Admin) → <b>Published</b> (approved by the Owner; only the Owner\'s approval makes a revision official) → <b>Archived</b> (superseded). Documents that are not Published are not for construction.',
+        'Setiap dokumen proyek mengikuti ISO 19650: <b>WIP</b> (pekerjaan penyusun) → <b>Shared</b> (diajukan Contributor untuk diperiksa) → <b>Reviewed</b> (diperiksa Admin) → <b>Published</b> (disetujui Owner; hanya persetujuan Owner yang membuat revisi resmi) → <b>Archived</b> (digantikan). Dokumen yang belum Published bukan untuk pelaksanaan.') + '</div></div>';
+  };
+  var STAGE = { shared: ['Shared · awaiting review', 'Shared · menunggu pemeriksaan', 'amber'], reviewed: ['Reviewed · awaiting Owner approval', 'Reviewed · menunggu persetujuan Owner', 'amber'], returned: ['Returned for changes', 'Dikembalikan untuk diperbaiki', 'red'], published: ['Published · approved by Owner', 'Published · disetujui Owner', 'blue'], archived: ['Archived', 'Archived', ''] };
+  window.ocdaStageBadge = function (d) { if (!d || d.localOnly || !d.status || !STAGE[d.status]) return ''; var x = STAGE[d.status]; return ' ' + badge(T(x[0], x[1]), x[2]) };
+
+  /* ---------- register form (Owner and Admin only) ---------- */
+  window.ocdaDriveForm = function () {
+    var d = D(); if (!d) return '';
+    if (!ocdaCanAdd()) return '<p class="tiny muted">' + T('Contributors submit documents, Admins review them and the Owner approves them. Ask the project owner if you need to add one.', 'Contributor mengajukan dokumen, Admin memeriksanya, dan Owner menyetujuinya. Minta pemilik proyek jika Anda perlu menambahkannya.') + '</p>';
+    if (!d.hasFolder()) return '<p class="tiny muted">' + (isOwner() ? T('Create the project folder first (above). Documents are kept in it.', 'Buat folder proyek terlebih dahulu (di atas). Dokumen disimpan di sana.') : T('The project owner creates the project folder first. Documents are kept in it.', 'Pemilik proyek membuat folder proyek terlebih dahulu. Dokumen disimpan di sana.')) + '</p>';
+    return '<div class="reportform ocda-drive-form"><div class="field full"><label>' + T('DOCUMENT TITLE', 'JUDUL DOKUMEN') + '</label><input id="ocdaTitle" placeholder="' + T('e.g. DED Structure (leave empty to use the file name)', 'contoh: DED Struktur (kosongkan untuk memakai nama file)') + '"></div>' +
+      '<div class="field"><label>' + T('REVISION', 'REVISI') + '</label><input id="ocdaRevision" value="00" maxlength="12"></div>' +
+      '<div class="field"><label>' + T('VISIBLE TO', 'DAPAT DILIHAT OLEH') + '</label><select id="ocdaVisible">' + ocdaVisOptions(['member']) + '</select></div>' +
+      '<div class="field full"><label>' + T('ADD THE FILE', 'TAMBAHKAN FILE') + '</label><div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">' +
+      '<label class="btn primary" style="cursor:pointer">' + T('Upload from this device', 'Unggah dari perangkat ini') + '<input id="ocdaDriveFile" type="file" accept=".pdf,image/*,.dwg,.dxf,.xlsx,.xls,.docx,.doc" style="display:none" onchange="ocdaDriveRegister(\'upload\')"></label>' +
+      '<button class="btn" data-drive-pick onclick="ocdaDriveRegister(\'pick\')">' + T('Pick from the project folder', 'Pilih dari folder proyek') + '</button></div>' +
+      '<p class="tiny muted" style="margin:6px 0 0;line-height:1.5">' + T('Uploads go straight into ' + esc(folderName()) + ' in Google Drive. Only files in that folder can be registered.', 'Unggahan langsung masuk ke ' + esc(folderName()) + ' di Google Drive. Hanya file di folder itu yang dapat didaftarkan.') + '</p></div></div>';
+  };
+
+  function readForm(over) {
+    if (over) return { title: over.title, revision: (document.getElementById('ocdaRevNo') || {}).value || '01', visibleTo: over.visibleTo, supersedes: over.id };
+    var title = ((document.getElementById('ocdaTitle') || {}).value || '').trim(), rev = ((document.getElementById('ocdaRevision') || {}).value || '').trim() || '00';
+    var vis = document.getElementById('ocdaVisible') ? ocdaReadVis('ocdaVisible') : ['member'];
+    return { title: title, revision: rev, visibleTo: vis, supersedes: '' };
+  }
+  function parentOf(file) { var f = D().folder() || {}, ok = [f.folderId].concat(Object.keys(f.subfolders || {})); return (file.parents || []).find(function (p) { return ok.indexOf(p) >= 0 }) || f.folderId }
+
+  // mode: 'upload' (a file from this device goes into the folder first) or 'pick' (a file already in the folder).
+  window.ocdaDriveRegister = function (mode, over) {
+    var d = D(); if (!d) return;
+    var form = readForm(over), input = document.getElementById(over ? 'ocdaRevDriveFile' : 'ocdaDriveFile'), local = mode === 'upload' && input && input.files ? input.files[0] : null;
+    if (mode === 'upload' && !local) return;
+    return run(mode === 'upload' ? T('Uploading to the project folder…', 'Mengunggah ke folder proyek…') : '', function () {
+      return (mode === 'upload' ? d.uploadForRegister(local) : d.pickForRegister()).then(function (got) {
+        if (input) input.value = '';
+        if (!got) return;
+        var file = got.file, blob = new Blob([got.bytes], { type: file.mimeType || (local && local.type) || '' });
+        try { Object.defineProperty(blob, 'name', { value: file.name }) } catch (_) {}
+        return ocdaHash(blob).then(function (sha) {
+          if (over && over.sha256 === sha) throw new Error(T('This is the same file as the current revision. Pick the updated file.', 'Ini file yang sama dengan revisi saat ini. Pilih file yang diperbarui.'));
+          var me = window.alsoCurrentUser || {}, p = window.alsoCurrentProject || {};
+          var rec = { id: 'D-' + Date.now() + '-' + Math.random().toString(36).slice(2, 7), projectId: p.id || '', projectName: p.name || '', title: form.title || String(file.name || 'Document').replace(/\.[A-Za-z0-9]{1,5}$/, ''),
+            fileName: file.name, type: ocdaType(file.name || ''), size: Number(file.size) || blob.size || 0, revision: form.revision, owner: me.name || '', ownerName: me.name || '', ownerUid: me.uid || '',
+            createdAt: new Date().toISOString(), blob: blob, sha256: sha, fileLink: file.webViewLink || '', visibleTo: form.visibleTo, driveFileId: file.id, driveParentId: parentOf(file),
+            driveOwnerEmail: (file.owners && file.owners[0] && file.owners[0].emailAddress) || '', driveStatus: 'ok' };
+          if (form.supersedes) rec.supersedes = form.supersedes;
+          return window.alsoDocs.register({ id: rec.id, title: rec.title, fileName: rec.fileName, type: rec.type, size: rec.size, revision: rec.revision, sha256: sha, fileLink: rec.fileLink, visibleTo: rec.visibleTo,
+            supersedes: rec.supersedes || '', driveFileId: rec.driveFileId, driveParentId: rec.driveParentId, driveOwnerEmail: rec.driveOwnerEmail })
+            .then(function () { rec.shared = true; rec.localOnly = false; if (typeof ocdaNotifyRegistered === 'function') ocdaNotifyRegistered(rec); return ocdaPutLocal(rec) })
+            .then(function () { if (over) closeModal(); return ocdaLoad() })
+            .then(function () {
+              var r = ocdaDocs.find(function (x) { return x.id === rec.id }) || rec; r.blob = blob; r.localCopy = true;
+              if (typeof render === 'function') render();
+              toast(T('Registered: ', 'Terdaftar: ') + rec.title + ' · Rev. ' + rec.revision + T('. It is in the project folder in Google Drive.', '. File ada di folder proyek di Google Drive.'));
+              if (reviewCanPreview(r)) openDocumentReview(r, false);
+            });
+        });
+      });
+    });
+  };
+
+  window.ocdaDriveRevision = function (id) {
+    var doc = ocdaDocs.find(function (x) { return x.id === id }); if (!doc) return;
+    var next = String(doc.revision || '00').replace(/\d+$/, function (n) { return String(Number(n) + 1).padStart(n.length, '0') }); if (next === String(doc.revision || '00')) next = next + '-1';
+    window.ocdaDriveOver = { id: doc.id, title: doc.title, sha256: doc.sha256 || '', visibleTo: Array.isArray(doc.visibleTo) && doc.visibleTo.length ? doc.visibleTo : ['member'] };
+    openModal(T('New revision', 'Revisi baru'), '<div class="reportform"><div class="field full"><b>' + esc(doc.title) + '</b> <span class="tiny muted">' + T('current', 'saat ini') + ': Rev. ' + esc(doc.revision || '00') + '</span></div>' +
+      '<div class="field"><label>' + T('NEW REVISION', 'REVISI BARU') + '</label><input id="ocdaRevNo" maxlength="12" value="' + esc(next) + '"></div>' +
+      '<div class="field full" style="display:flex;gap:8px;flex-direction:row;flex-wrap:wrap"><label class="btn primary" style="cursor:pointer">' + T('Upload from this device', 'Unggah dari perangkat ini') + '<input id="ocdaRevDriveFile" type="file" style="display:none" onchange="ocdaDriveRegister(\'upload\',window.ocdaDriveOver)"></label>' +
+      '<button class="btn" onclick="ocdaDriveRegister(\'pick\',window.ocdaDriveOver)">' + T('Pick from the project folder', 'Pilih dari folder proyek') + '</button></div>' +
+      '<div class="field full"><p class="tiny muted" style="margin:0">' + T('The new revision becomes the active entry; the older one keeps its file and markups.', 'Revisi baru menjadi entri aktif; revisi lama tetap dengan file dan markupnya.') + '</p></div></div>');
+  };
+
+  /* ---------- a member's own copy of a registered file ---------- */
+  window.ocdaDriveCopy = function (id, then) {
+    var doc = ocdaDocs.find(function (x) { return x.id === id }); if (!doc || !D()) return;
+    return run(T('Opening Google Drive…', 'Membuka Google Drive…'), function () {
+      return D().getCopy(doc).then(function (got) {
+        if (!got) return;
+        var blob = new Blob([got.bytes], { type: got.file.mimeType || '' });
+        return ocdaHash(blob).then(function (sha) {
+          if (doc.sha256 && sha !== doc.sha256) { toast(T('The file in Drive has changed since it was registered. Ask the owner to register it as a new revision.', 'File di Drive berubah sejak didaftarkan. Minta pemilik mendaftarkannya sebagai revisi baru.')); return }
+          var rec = { id: doc.id, projectId: doc.projectId || '', title: doc.title, fileName: doc.fileName, type: doc.type, size: doc.size, revision: doc.revision, owner: doc.ownerName || '', ownerName: doc.ownerName || '', ownerUid: doc.ownerUid || '',
+            createdAt: doc.createdAt || new Date().toISOString(), sha256: sha, shared: true, visibleTo: doc.visibleTo || [], fileLink: doc.fileLink || '', driveFileId: doc.driveFileId, blob: blob };
+          return ocdaPutLocal(rec).then(function () { doc.blob = blob; doc.localCopy = true; rerender(); toast(T('Got your copy. Opening the document.', 'Salinan didapat. Membuka dokumen.')); if (then) return then(doc) });
+        });
+      });
+    });
+  };
+
+  /* ---------- owner: one tap ---------- */
+  window.ocdaDriveSetup = function () {
+    return run(T('Connecting Google Drive…', 'Menghubungkan Google Drive…'), function () {
+      return D().setupFolder().then(function (r) { closeModal(); rerender(); toast(T('Project folder ready in your Google Drive. ', 'Folder proyek siap di Google Drive Anda. ') + sharedSummary(r)) });
+    }).then(rerender);
+  };
+  window.ocdaDriveApply = function () {
+    return run('', function () { return D().applyPending({ interactive: true }).then(function (r) { rerender(); toast(sharedSummary(r) || T('Sharing is up to date.', 'Pengaturan berbagi sudah terbaru.')); if (document.querySelector('.ocda-health')) ocdaDriveHealth() }) });
+  };
+  window.ocdaDriveSetupModal = function () {
+    openModal(T('Project folder', 'Folder proyek'), '<div class="ocda-drive-setup"><p style="line-height:1.6;margin:0 0 12px">' + T('ALSO keeps this project\'s documents in one folder in your Google Drive, <b>' + esc(folderName()) + '</b>, and shares it with your team for you: Admins can edit, Members and Viewers can view.', 'ALSO menyimpan dokumen proyek ini dalam satu folder di Google Drive Anda, <b>' + esc(folderName()) + '</b>, dan membagikannya ke tim untuk Anda: Admin dapat mengedit, Member dan Viewer dapat melihat.') + '</p>' +
+      '<p class="tiny muted" style="line-height:1.6;margin:0 0 14px">' + T('Google asks you once to allow ALSO. ALSO only sees the files it creates and the files you pick, nothing else in your Drive.', 'Google meminta izin Anda sekali. ALSO hanya melihat file yang dibuatnya dan file yang Anda pilih, tidak ada yang lain di Drive Anda.') + '</p>' +
+      '<div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn primary" data-drive-setup onclick="ocdaDriveSetup()">' + T('Connect Google Drive', 'Hubungkan Google Drive') + '</button><button class="btn" onclick="ocdaDriveSkip()">' + T('Later', 'Nanti') + '</button></div></div>');
+  };
+  window.ocdaDriveSkip = function () { try { sessionStorage.setItem('also.folderSkip.' + ((window.alsoCurrentProject && window.alsoCurrentProject.id) || ''), '1') } catch (_) {} closeModal(); toast(T('You can create the project folder later from Documents.', 'Folder proyek dapat dibuat nanti dari Dokumen.')) };
+
+  // After the project's Drive records load: a project that was just created gets its folder by itself when Drive was
+  // connected while creating it; otherwise the owner sees the one-tap card. Waiting sharing changes are applied when
+  // this tab is already connected to Drive (no Google window opens by itself).
+  window.ocdaDriveAfterLoad = function () {
+    var d = D(); if (!d || !d.configured()) return;
+    var q = new URLSearchParams(location.search), pid = (window.alsoCurrentProject && window.alsoCurrentProject.id) || '';
+    if (isOwner() && !d.hasFolder()) {
+      var fresh = q.get('setup') === 'folder';
+      if (fresh) { var u = new URL(location.href); u.searchParams.delete('setup'); try { history.replaceState(null, '', u.toString()) } catch (_) {} }
+      if (fresh && d.connected()) { run(T('Creating the project folder in your Google Drive…', 'Membuat folder proyek di Google Drive Anda…'), function () { return d.setupFolder().then(function (r) { rerender(); toast(T('Project folder ready in your Google Drive. ', 'Folder proyek siap di Google Drive Anda. ') + sharedSummary(r)) }) }); return }
+      var k = 'also.folderSkip.' + pid; try { if (!fresh && sessionStorage.getItem(k)) { rerender(); return } sessionStorage.setItem(k, '1') } catch (_) {}
+      if (!document.querySelector('#modal.show')) ocdaDriveSetupModal();
+      return;
+    }
+    if (isMgr() && d.connected() && d.pending().length) { d.applyPending().then(function (r) { if (r && r.done) toast(sharedSummary(r)); rerender() }).catch(function (e) { console.warn('ALSO Drive sharing:', e && e.code || e); rerender() }); return }
+    rerender();
+  };
+
+  /* ---------- request access ---------- */
+  window.ocdaDriveRequest = function () {
+    var r = role(), can = r === 'admin' ? 'edit' : 'view';
+    openModal(T('Request access to the project folder', 'Minta akses ke folder proyek'), '<div class="reportform"><div class="field full"><p class="tiny" style="line-height:1.6;margin:0">' + T('The project owner decides. You get a Google Drive email when access is given.', 'Pemilik proyek yang memutuskan. Anda menerima email Google Drive saat akses diberikan.') + '</p></div>' +
+      '<div class="field full"><label>' + T('ACCESS', 'AKSES') + '</label><select id="ocdaReqWant"><option value="view"' + (can === 'view' ? ' selected' : '') + '>' + T('View the files', 'Melihat file') + '</option><option value="edit"' + (can === 'edit' ? ' selected' : '') + '>' + T('Edit (add and update files)', 'Mengedit (menambah dan memperbarui file)') + '</option></select></div>' +
+      '<div class="field full"><label>' + T('NOTE FOR THE OWNER (OPTIONAL)', 'CATATAN UNTUK PEMILIK (OPSIONAL)') + '</label><input id="ocdaReqNote" maxlength="300" placeholder="' + T('e.g. Please share with my Google address name@gmail.com', 'contoh: Mohon bagikan ke alamat Google saya nama@gmail.com') + '"></div>' +
+      '<div class="field full"><button class="btn primary" id="ocdaReqSend">' + T('Send request', 'Kirim permintaan') + '</button></div></div>');
+    document.getElementById('ocdaReqSend').addEventListener('click', function () {
+      var want = document.getElementById('ocdaReqWant').value, note = document.getElementById('ocdaReqNote').value.trim();
+      run('', function () { return D().requestAccess(want, note).then(function () { closeModal(); rerender(); toast(T('Request sent. The project owner is told in their bell.', 'Permintaan terkirim. Pemilik proyek diberi tahu di loncengnya.')) }) });
+    });
+  };
+  window.ocdaDriveDecide = function (uid, approve) {
+    return run('', function () { return D().decide(uid, approve).then(function (r) { toast(approve ? (sharedSummary(r) || T('Approved.', 'Disetujui.')) : T('Declined.', 'Ditolak.')); ocdaDriveHealth() }) });
+  };
+  window.ocdaDriveDropEdit = function (uid) { return run('', function () { return D().removeEditOverride(uid).then(function () { toast(T('Edit access taken back.', 'Akses edit dicabut.')); ocdaDriveHealth() }) }) };
+
+  /* ---------- folder health (Owner; Admins read) ---------- */
+  var health = { folder: '', permissions: [], files: null };
+  var STATUS = function (s) { return ({ ok: [T('OK', 'OK'), 'blue'], trashed: [T('In the Drive trash', 'Di tempat sampah Drive'), 'red'], deleted: [T('Deleted in Drive', 'Terhapus di Drive'), 'red'], moved: [T('Moved out of the folder', 'Dipindah keluar folder'), 'amber'], unknown: [T('Not checked yet', 'Belum diperiksa'), ''] })[s] || [T('Not checked yet', 'Belum diperiksa'), ''] };
+  window.ocdaDriveStatusBadge = function (d) { if (!d || !d.driveFileId || !d.driveStatus || d.driveStatus === 'ok' || d.driveStatus === 'unknown') return ''; var s = STATUS(d.driveStatus); return ' ' + badge(s[0], s[1]) };
+  function healthHTML() {
+    var d = D(), f = d.folder() || {}, people = (window.alsoProjectMembers || []), acc = (d.state.access && d.state.access.people) || {}, pend = d.pending(), owner = isOwner(), me = (window.alsoCurrentUser || {}).email || '';
+    var roleName = { owner: 'Owner', admin: 'Admin', member: 'Member', viewer: 'Viewer' };
+    var drv = { owner: T('Owner', 'Pemilik'), writer: T('Editor', 'Editor'), reader: T('Viewer', 'Viewer') };
+    var html = '<div class="ocda-health">';
+    var fs = health.folder;
+    html += '<div style="margin:0 0 12px"><b>' + esc(f.folderName || '') + '</b> <span class="tiny muted">' + T('in the Google Drive of ', 'di Google Drive milik ') + esc(f.ownerEmail || '') + '</span> ' +
+      (fs === 'ok' ? badge(T('Folder OK', 'Folder OK'), 'blue') : fs === 'trashed' ? badge(T('Folder is in the Drive trash', 'Folder di tempat sampah Drive'), 'red') : fs === 'missing' ? badge(T('Folder deleted', 'Folder terhapus'), 'red') : badge(T('Not checked', 'Belum diperiksa'), '')) + '</div>';
+    if (fs === 'trashed') html += '<p class="tiny" style="color:var(--red)">' + T('Restore it from the Google Drive trash: open Google Drive, Trash, right-click the folder, Restore.', 'Pulihkan dari tempat sampah Google Drive: buka Google Drive, Sampah, klik kanan folder, Pulihkan.') + ' <a href="https://drive.google.com/drive/trash" target="_blank" rel="noopener noreferrer">' + T('Open the Drive trash', 'Buka sampah Drive') + ' ↗</a></p>';
+    if (fs === 'missing' && owner) html += '<p class="tiny" style="color:var(--red)">' + T('The folder is gone from Google Drive. ALSO can make a new one and share it again with everyone.', 'Folder hilang dari Google Drive. ALSO dapat membuat yang baru dan membagikannya lagi ke semua orang.') + ' <button class="btn primary" onclick="ocdaDriveRecreate()">' + T('Make a new project folder', 'Buat folder proyek baru') + '</button></p>';
+    if (fs === 'unchecked' || !fs) html += '<p class="tiny muted">' + T('Connect Google Drive in this browser to check the folder.', 'Hubungkan Google Drive di browser ini untuk memeriksa folder.') + ' <button class="btn" onclick="ocdaDriveHealthConnect()">' + T('Connect Google Drive', 'Hubungkan Google Drive') + '</button></p>';
+    if (isMgr() && pend.length) html += '<p class="tiny" style="color:var(--amber)">' + (pend.length === 1 ? T('1 sharing change is waiting.', '1 perubahan berbagi menunggu.') : T(pend.length + ' sharing changes are waiting.', pend.length + ' perubahan berbagi menunggu.')) + ' <button class="btn primary" onclick="ocdaDriveApply()">' + T('Apply now', 'Terapkan sekarang') + '</button></p>';
+    // People
+    html += '<h3 style="font-size:13px;margin:14px 0 6px">' + T('People', 'Orang') + '</h3><div style="overflow-x:auto"><table><thead><tr><th>' + T('PERSON', 'ORANG') + '</th><th>' + T('ALSO ROLE', 'PERAN ALSO') + '</th><th>' + T('GOOGLE DRIVE', 'GOOGLE DRIVE') + '</th><th></th></tr></thead><tbody>';
+    var inProject = {};
+    people.forEach(function (m) {
+      var a = acc[m.uid] || {}, em = String(m.email || '').toLowerCase(); inProject[em] = 1;
+      var drive = m.role === 'owner' ? badge(drv.owner, 'blue') : a.state === 'shared' ? badge(drv[a.role] || a.role, 'blue') + (a.override ? ' <span class="tiny muted">' + T('(edit approved)', '(edit disetujui)') + '</span>' : '') : a.state === 'needs-google-account' ? badge(T('No Google account for this email', 'Email ini tidak memiliki akun Google'), 'red') : a.state === 'failed' ? badge(T('Could not share; tries again', 'Gagal berbagi; dicoba lagi'), 'amber') : badge(T('Waiting', 'Menunggu'), 'amber');
+      html += '<tr><td><b>' + esc(m.name || m.email) + '</b><div class="tiny muted">' + esc(m.email || '') + '</div></td><td>' + esc(roleName[m.role] || m.role) + '</td><td>' + drive + '</td><td>' + (owner && a.override ? '<button class="btn" onclick="ocdaDriveDropEdit(\'' + esc(m.uid) + '\')">' + T('Take back edit', 'Cabut edit') + '</button>' : '') + '</td></tr>';
+    });
+    html += '</tbody></table></div>';
+    var extra = (health.permissions || []).filter(function (p) { return p.type === 'user' && p.role !== 'owner' && p.emailAddress && !inProject[String(p.emailAddress).toLowerCase()] });
+    if (extra.length) html += '<p class="tiny" style="color:var(--amber);margin:8px 0 0">' + T('Also has access in Google Drive but is not in this project: ', 'Juga memiliki akses di Google Drive tetapi tidak di proyek ini: ') + extra.map(function (p) { return esc(p.emailAddress) + ' (' + (drv[p.role] || p.role) + ')' }).join(', ') + '. ' + T('Remove them in Google Drive if they should not have it.', 'Hapus di Google Drive jika seharusnya tidak memiliki akses.') + '</p>';
+    // Requests
+    var reqs = d.requests();
+    if (reqs.length) {
+      html += '<h3 style="font-size:13px;margin:16px 0 6px">' + T('Access requests', 'Permintaan akses') + '</h3>';
+      reqs.forEach(function (r) {
+        html += '<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:6px 0;border-top:1px solid var(--line)"><span style="flex:1 1 240px"><b>' + esc(r.name || r.email) + '</b> <span class="tiny muted">' + esc(r.email || '') + '</span><div class="tiny">' + (r.want === 'edit' ? T('Asks to edit', 'Meminta mengedit') : T('Asks to view', 'Meminta melihat')) + (r.note ? ': ' + esc(r.note) : '') + '</div></span>' +
+          (r.state === 'pending' ? (owner ? '<button class="btn primary" onclick="ocdaDriveDecide(\'' + esc(r.uid) + '\',true)">' + T('Approve', 'Setujui') + '</button>' : '') + '<button class="btn" onclick="ocdaDriveDecide(\'' + esc(r.uid) + '\',false)">' + T('Decline', 'Tolak') + '</button>' : badge(r.state === 'approved' ? T('Approved', 'Disetujui') : T('Declined', 'Ditolak'), r.state === 'approved' ? 'blue' : '')) + '</div>';
+      });
+    }
+    // Files
+    var docs = (ocdaDocs || []).filter(function (x) { return x.driveFileId && !x.localOnly });
+    html += '<h3 style="font-size:13px;margin:16px 0 6px">' + T('Registered files', 'File terdaftar') + '</h3>';
+    if (!docs.length) html += '<p class="tiny muted">' + T('No files registered from the project folder yet.', 'Belum ada file terdaftar dari folder proyek.') + '</p>';
+    else {
+      html += '<div style="overflow-x:auto"><table><thead><tr><th>' + T('FILE', 'FILE') + '</th><th>REV.</th><th>' + T('IN DRIVE', 'DI DRIVE') + '</th><th>' + T('OWNED BY', 'DIMILIKI OLEH') + '</th></tr></thead><tbody>' + docs.map(function (x) {
+        var s = STATUS(x.driveStatus || 'unknown'), notMine = x.driveOwnerEmail && f.ownerEmail && x.driveOwnerEmail !== f.ownerEmail;
+        return '<tr><td><b>' + esc(x.title) + '</b><div class="tiny muted">' + esc(x.fileName || '') + '</div></td><td>' + esc(x.revision || '00') + '</td><td>' + badge(s[0], s[1]) + '</td><td>' + esc(x.driveOwnerEmail || '—') + (notMine ? '<div class="tiny" style="color:var(--amber)">' + T('Uses this person\'s Drive storage. They can transfer ownership to you in Google Drive (Share, then Transfer ownership).', 'Memakai penyimpanan Drive orang ini. Mereka dapat mentransfer kepemilikan ke Anda di Google Drive (Bagikan, lalu Transfer kepemilikan).') + '</div>' : '') + '</td></tr>' }).join('') + '</tbody></table></div>' +
+        '<p class="tiny muted" style="margin:8px 0 0">' + T('ALSO can only check files you registered or picked. Check all files selects everything in the folder once, so ALSO can check them all.', 'ALSO hanya dapat memeriksa file yang Anda daftarkan atau pilih. Periksa semua file memilih semua isi folder sekali, agar ALSO dapat memeriksa semuanya.') + '</p>' +
+        '<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px"><button class="btn" onclick="ocdaDriveCheck(false)">' + T('Check files again', 'Periksa file lagi') + '</button><button class="btn" data-drive-checkall onclick="ocdaDriveCheck(true)">' + T('Check all files', 'Periksa semua file') + '</button></div>';
+    }
+    return html + '</div>';
+  }
+  window.ocdaDriveHealth = function () {
+    var d = D(); if (!d) return;
+    openModal(T('Folder health', 'Kesehatan folder'), '<p class="tiny muted">' + T('Checking the project folder…', 'Memeriksa folder proyek…') + '</p>');
+    var docs = (ocdaDocs || []).filter(function (x) { return x.driveFileId && !x.localOnly });
+    return d.load().then(function () { return d.folderHealth() }).then(function (h) { health.folder = h.folder; health.permissions = h.permissions; return d.checkFiles(docs) })
+      .then(function (res) { (res || []).forEach(function (r) { var x = ocdaDocs.find(function (y) { return y.id === r.id }); if (x && r.status !== 'unknown') { x.driveStatus = r.status; x.driveOwnerEmail = r.ownerEmail } }) })
+      .catch(function (e) { console.error('ALSO folder health:', e); toast(errText(e)) })
+      .then(function () { if (document.getElementById('modal').classList.contains('show')) openModal(T('Folder health', 'Kesehatan folder'), healthHTML()) });
+  };
+  window.ocdaDriveHealthConnect = function () { return run('', function () { return D().connect().then(function () { return ocdaDriveHealth() }) }) };
+  window.ocdaDriveCheck = function (all) {
+    var docs = (ocdaDocs || []).filter(function (x) { return x.driveFileId && !x.localOnly });
+    return run('', function () { return (all ? D().checkAll(docs) : (D().connected() ? D().checkFiles(docs) : D().connect().then(function () { return D().checkFiles(docs) }))).then(function () { return ocdaLoad() }).then(function () { ocdaDriveHealth() }) });
+  };
+  window.ocdaDriveRecreate = function () {
+    if (!window.confirm(T('Make a new project folder in your Google Drive and share it with everyone again? Registered files keep their old links until they are added again.', 'Buat folder proyek baru di Google Drive Anda dan bagikan lagi ke semua orang? File terdaftar tetap dengan tautan lama sampai ditambahkan lagi.'))) return;
+    return run('', function () { return D().recreateFolder().then(function (r) { toast(T('New project folder ready. ', 'Folder proyek baru siap. ') + sharedSummary(r)); ocdaDriveHealth() }) });
+  };
+})();
