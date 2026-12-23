@@ -4,7 +4,7 @@
   color-scheme:light;
   --bg:#F7F8F7;--s:#FFFFFF;--s2:#EAF1F5;--line:#DCE3E7;
   --t:#172B3A;--m:#61717D;--b:#176B9A;--c:#176B9A;
-  --green:#21845D;--amber:#A66D22;--red:#B94B50;
+  --green:#21845D;--amber:#A66D22;--red:#B94B50;--also-gold:#C6A76A;
 }
 :root[data-also-theme="light"] body{background:var(--bg)!important;color:var(--t)!important}
 :root[data-also-theme="light"] .side,
@@ -108,3 +108,138 @@
 .also-theme-toggle .also-theme-label{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
 .also-login-theme{position:absolute;top:16px;right:18px;z-index:10;box-shadow:0 3px 14px #172b3a12}
 @media(max-width:680px){.also-login-theme{top:10px;right:10px}.also-theme-toggle{width:34px;height:34px}}
+
+/* Canonical ALSO dark theme — paired with the light theme above.
+   Neutral surfaces remain dominant; blue is reserved for brand/interaction emphasis.
+   Champagne gold is defined as a restrained decorative token and is not used for primary controls. */
+:root[data-also-theme="dark"]{
+  color-scheme:dark;
+  --bg:#111820;--s:#1A242D;--s2:#202E38;--line:#30434F;
+  --t:#E7EDF2;--m:#A8B6C1;--b:#176B9A;--c:#78AFCB;
+  --green:#53C99A;--amber:#D7AD68;--red:#E58A8A;--also-gold:#C6A76A;
+}
+:root[data-also-theme="dark"] body{background:var(--bg)!important;color:var(--t)!important}
+:root[data-also-theme="dark"] #login{background:var(--bg)!important}
+:root[data-also-theme="dark"] .side,
+:root[data-also-theme="dark"] .portfolio-side,
+:root[data-also-theme="dark"] .top,
+:root[data-also-theme="dark"] .portfolio-top{
+  background:var(--s)!important;border-color:var(--line)!important;color:var(--t)!important
+}
+:root[data-also-theme="dark"] .search{
+  background:var(--s2)!important;border-color:var(--line)!important;color:var(--t)!important
+}
+:root[data-also-theme="dark"] .brand,
+:root[data-also-theme="dark"] .sidebrand{border-color:var(--line)!important}
+:root[data-also-theme="dark"] .brand-divider{background:var(--b)!important}
+:root[data-also-theme="dark"] .nav button{color:var(--m)!important}
+:root[data-also-theme="dark"] .nav button:hover,
+:root[data-also-theme="dark"] .nav button.active{
+  background:var(--s2)!important;border-color:var(--line)!important;color:var(--c)!important
+}
+:root[data-also-theme="dark"] .ico{color:var(--c)!important}
+:root[data-also-theme="dark"] .navlabel,
+:root[data-also-theme="dark"] .sidefoot,
+:root[data-also-theme="dark"] .crumb,
+:root[data-also-theme="dark"] .muted,
+:root[data-also-theme="dark"] .tiny,
+:root[data-also-theme="dark"] .statlabel,
+:root[data-also-theme="dark"] .statfoot,
+:root[data-also-theme="dark"] .field label{color:var(--m)!important}
+:root[data-also-theme="dark"] .project-switch,
+:root[data-also-theme="dark"] .card,
+:root[data-also-theme="dark"] .task,
+:root[data-also-theme="dark"] .doc,
+:root[data-also-theme="dark"] .chatlayout,
+:root[data-also-theme="dark"] .channels,
+:root[data-also-theme="dark"] .callout,
+:root[data-also-theme="dark"] .modalbox,
+:root[data-also-theme="dark"] .suggestbox,
+:root[data-also-theme="dark"] .notif-panel,
+:root[data-also-theme="dark"] .notif-row,
+:root[data-also-theme="dark"] .kancol,
+:root[data-also-theme="dark"] .attach{
+  background:var(--s)!important;border-color:var(--line)!important;color:var(--t)!important
+}
+:root[data-also-theme="dark"] .btn,
+:root[data-also-theme="dark"] button.icon{
+  background:var(--s)!important;border-color:var(--line)!important;color:var(--t)!important
+}
+:root[data-also-theme="dark"] .btn.primary,
+:root[data-also-theme="dark"] button.primary{
+  background:var(--b)!important;border-color:var(--b)!important;color:#fff!important
+}
+:root[data-also-theme="dark"] .btn:hover,
+:root[data-also-theme="dark"] button.icon:hover{border-color:var(--c)!important}
+:root[data-also-theme="dark"] .tabs{border-color:var(--line)!important}
+:root[data-also-theme="dark"] .tabs button{color:var(--m)!important}
+:root[data-also-theme="dark"] .tabs button.active{color:var(--c)!important;border-color:var(--c)!important}
+:root[data-also-theme="dark"] .row,
+:root[data-also-theme="dark"] .feeditem,
+:root[data-also-theme="dark"] td,
+:root[data-also-theme="dark"] th{border-color:var(--line)!important}
+:root[data-also-theme="dark"] .bar{background:var(--line)!important}
+:root[data-also-theme="dark"] .bar i{background:var(--b)!important}
+:root[data-also-theme="dark"] .bubble{color:var(--t)!important}
+:root[data-also-theme="dark"] .channels button{color:var(--m)!important}
+:root[data-also-theme="dark"] .channels button.active{background:var(--s2)!important;color:var(--c)!important}
+:root[data-also-theme="dark"] .field input,
+:root[data-also-theme="dark"] .field textarea,
+:root[data-also-theme="dark"] .field select,
+:root[data-also-theme="dark"] .composer textarea,
+:root[data-also-theme="dark"] input,
+:root[data-also-theme="dark"] textarea,
+:root[data-also-theme="dark"] select{
+  background:var(--s2)!important;color:var(--t)!important;border-color:var(--line)!important
+}
+:root[data-also-theme="dark"] select option{background:var(--s)!important;color:var(--t)!important}
+:root[data-also-theme="dark"] .modal{background:#0009!important}
+:root[data-also-theme="dark"] .modalbox .sectiontop{background:var(--s)!important;border-color:var(--line)!important}
+:root[data-also-theme="dark"] .toast{
+  background:var(--s)!important;color:var(--t)!important;border-color:var(--line)!important;
+  box-shadow:0 12px 32px #0005
+}
+:root[data-also-theme="dark"] .notif-empty,
+:root[data-also-theme="dark"] .notif-text small{color:var(--m)!important}
+:root[data-also-theme="dark"] .notif-text b{color:var(--t)!important}
+:root[data-also-theme="dark"] .avatar{background:var(--s2)!important;color:var(--c)!important}
+:root[data-also-theme="dark"] .suggestbox button{color:var(--t)!important}
+:root[data-also-theme="dark"] .suggestbox button:hover{background:var(--s2)!important}
+:root[data-also-theme="dark"] .schedule-table tr{background:var(--s)!important}
+:root[data-also-theme="dark"] .doc-editor .field input,
+:root[data-also-theme="dark"] .doc-editor .field textarea{background:var(--s2)!important;color:var(--t)!important}
+:root[data-also-theme="dark"] .doc-editor .field label{color:var(--m)!important}
+/* Sign-in and account setup surfaces */
+:root[data-also-theme="dark"] #login .visual{
+  background:linear-gradient(145deg,var(--s2),var(--bg) 72%)!important;
+  border-color:var(--line)!important;color:var(--t)!important
+}
+:root[data-also-theme="dark"] #login .visual p{color:var(--m)!important}
+:root[data-also-theme="dark"] #login .hud,
+:root[data-also-theme="dark"] #login .chip{
+  background:var(--s)!important;border-color:var(--line)!important;color:var(--c)!important
+}
+:root[data-also-theme="dark"] #login .tag{color:var(--c)!important}
+:root[data-also-theme="dark"] #login .brand .bar{background:var(--b)!important}
+:root[data-also-theme="dark"] #login .foot{color:var(--m)!important}
+:root[data-also-theme="dark"] #login .login-side{
+  background:var(--s)!important;border:1px solid var(--line)!important;border-radius:18px
+}
+:root[data-also-theme="dark"] #login .field{
+  background:var(--s2)!important;border-color:var(--line)!important;color:var(--t)!important
+}
+:root[data-also-theme="dark"] #login .ghost{
+  background:var(--s2)!important;border-color:var(--line)!important;color:var(--m)!important
+}
+:root[data-also-theme="dark"] #login .primary{
+  background:var(--b)!important;border-color:var(--b)!important;color:#fff!important
+}
+:root[data-also-theme="dark"] #login .options a,
+:root[data-also-theme="dark"] #login .signup a{color:var(--c)!important}
+:root[data-also-theme="dark"] #login .or{color:var(--m)!important}
+:root[data-also-theme="dark"] #login .or:before,
+:root[data-also-theme="dark"] #login .or:after{background:var(--line)!important}
+:root[data-also-theme="dark"] .also-theme-toggle{
+  background:var(--s)!important;border-color:var(--line)!important;color:var(--t)!important
+}
+:root[data-also-theme="dark"] .also-theme-toggle:focus-visible{outline-color:var(--c)!important}
