@@ -81,3 +81,6 @@ jobs:
 
       - name: Test the document review workflow with real PDFs
         run: node tests/document-review-workflow.test.mjs
+
+      - name: Test the maintenance notice for refused accounts
+        run: node tests/maintenance-notice.test.mjs

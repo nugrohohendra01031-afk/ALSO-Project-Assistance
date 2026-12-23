@@ -513,7 +513,10 @@ $id("loginLanguage")?.addEventListener("change",()=>{if(setupUser){setupTexts();
 // ---- after sign-in: the notice once per account, then straight to the projects ------
 const ackKey=u=>"also.noticeAccepted."+u.uid;
 async function goToWorkspace(u){
-  if(maintenanceOn&&!(await teamAccess(u))){forgetTeamAccess();await signOut(auth).catch(()=>{});showMaintenance({denied:true,onTeamSignIn:()=>{}});return;}
+  if(maintenanceOn&&!(await teamAccess(u))){
+    const email=u.email||"",emailConfirmed=u.emailVerified!==false; // shown only to this person, so a wrong address is easy to spot
+    forgetTeamAccess();await signOut(auth).catch(()=>{});
+    showMaintenance({denied:true,email,emailConfirmed,onTeamSignIn:()=>{},onOtherAccount:()=>{const b=$id("googleSignIn");if(b)social(b,google);}});return;}
   if(needsPassword(u)){showSetup(u);return;}
   let seen=false;try{seen=localStorage.getItem(ackKey(u))==="1"}catch(e){}
   if(seen){location.href="project-management.html?"+new URLSearchParams({lang:lang()}).toString();return;}
