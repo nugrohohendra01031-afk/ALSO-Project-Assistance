@@ -1,0 +1,53 @@
+name: Inspect Firebase Hosting Channels
+
+on:
+  push:
+    branches:
+      - docs/document-collaboration-product-foundation
+
+permissions:
+  contents: read
+
+jobs:
+  inspect:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+
+      - name: Check Firebase service account secret
+        env:
+          FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+        run: |
+          if [ -z "$FIREBASE_SERVICE_ACCOUNT" ]; then
+            echo "::error::FIREBASE_SERVICE_ACCOUNT secret is missing."
+            exit 1
+          fi
+          printf '%s' "$FIREBASE_SERVICE_ACCOUNT" > "$RUNNER_TEMP/firebase-sa.json"
+          echo "GOOGLE_APPLICATION_CREDENTIALS=$RUNNER_TEMP/firebase-sa.json" >> "$GITHUB_ENV"
+
+      - name: List current Hosting channels (read-only)
+        run: |
+          npx --yes firebase-tools@13 hosting:channel:list \
+            --site also-project-assistance \
+            --project also-project-assistance \
+            --json > "$RUNNER_TEMP/firebase-hosting-channels.json"
+          cat "$RUNNER_TEMP/firebase-hosting-channels.json"
+
+      - name: Preserve channel inventory
+        uses: actions/upload-artifact@v4
+        with:
+          name: firebase-hosting-channel-inventory
+          path: ${{ runner.temp }}/firebase-hosting-channels.json
+          if-no-files-found: error
+          retention-days: 2
+
+      - name: Remove temporary service account file
+        if: always()
+        run: rm -f "$RUNNER_TEMP/firebase-sa.json"
