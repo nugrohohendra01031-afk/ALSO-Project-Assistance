@@ -36,6 +36,12 @@ function docsDb(me) {
     role: () => me.role, uid: () => me.uid, name: () => me.name, canWrite: () => me.role !== 'viewer',
     list: async () => [...register.values()].filter(see).map(d => ({ ...clone(d), shared: true })),
     register: async r => { if (!canAdd) throw deny(); if (store.config && !r.driveFileId) throw deny(); register.set(r.id, { ...clone(r), status: 'shared', projectId: 'P1', ownerUid: me.uid, ownerName: me.name, createdAt: new Date().toISOString() }) },
+    setStatus: async (id, st, o = {}) => { const d = register.get(id), from = d.status || 'shared';
+      const ok = (st === 'reviewed' && from === 'shared' && me.role === 'admin') || (st === 'published' && ['shared', 'reviewed'].includes(from) && me.role === 'owner' && o.publishedFileId && (from === 'shared') === (o.from === 'shared')) || (st === 'archived' && from === 'published' && mgr);
+      if (!ok) throw deny(); d.status = st;
+      if (st === 'reviewed') { d.reviewedBy = me.uid; d.reviewedAt = new Date().toISOString() }
+      if (st === 'published') { d.approvedBy = me.uid; d.approvedAt = new Date().toISOString(); d.publishedFileId = o.publishedFileId; d.publishedLink = o.publishedLink; if (o.from === 'shared') d.reviewSkipped = true }
+      if (st === 'archived') { d.archivedBy = me.uid; d.archivedAt = new Date().toISOString() } },
     share: async () => {}, remove: async id => register.delete(id), load: async () => ({ list: [], scales: {}, pageOrder: null, log: [] }),
     saveMarkup: async () => {}, deleteMarkup: async () => {}, saveState: async () => {},
     folderLink: () => store.folderLink || '', ownerName: () => 'Hendra Nugroho', requestAccess: async () => true, setFolderLink: async l => { store.folderLink = l }
@@ -78,23 +84,23 @@ t('Documents shows the ISO 19650 life-cycle note', /ISO 19650 DOCUMENT LIFE CYCL
 t('the owner gets the one-tap card (Connect Google Drive), no console steps', /Connect Google Drive/.test(text(w, '#modal.show')) && !/console|API key|Client ID|OAuth/i.test(text(w, '#modal')));
 t('there is no local file input for registering', !$(w, '#ocdaFile') && !$(w, '#ocdaLink'));
 $(w, '#modal.show [data-drive-setup]').click();
-t('one tap: the folder is created in the owner\'s Drive, with the ISO 19650 folders inside', await until(() => store.config && /Project folder ready/.test(toast(w))) && world.files.get(store.config.folderId).name === 'ALSO - Rusun Kuala Tungkal' && ['01 WIP', '02 SHARED', '03 PUBLISHED', '04 ARCHIVE'].every(n => [...world.files.values()].some(f => f.name === n && f.parents[0] === store.config.folderId)));
-const folderId = store.config.folderId, sharedId = store.config.stages.shared;
+t('one tap: the folder is created in the owner\'s Drive, with 03 PUBLISHED and 04 ARCHIVE inside', await until(() => store.config && /Project folder ready/.test(toast(w))) && world.files.get(store.config.folderId).name === 'ALSO - Rusun Kuala Tungkal' && ['03 PUBLISHED', '04 ARCHIVE'].every(n => [...world.files.values()].some(f => f.name === n && f.parents[0] === store.config.folderId)));
+const folderId = store.config.folderId, publishedId = store.config.stages.published;
 const perm = em => (world.perms.get(folderId) || []).find(p => p.emailAddress === em);
-t('the team is shared automatically: Admin and Contributor edit, Member views', perm('ari@gmail.com')?.role === 'writer' && perm('citra@gmail.com')?.role === 'writer' && perm('elfaza@gmail.com')?.role === 'reader');
+t('the team is shared automatically: Admin edits, Contributor and Member view', perm('ari@gmail.com')?.role === 'writer' && perm('citra@gmail.com')?.role === 'reader' && perm('elfaza@gmail.com')?.role === 'reader');
 w.eval('render()'); await sleep(30);
 t('the folder bar shows the folder, Open in Google Drive and Folder health', /ALSO - Rusun Kuala Tungkal/.test(text(w, '.ocda-drive')) && /Open in Google Drive/.test(text(w, '.ocda-drive')) && !!$(w, '[data-drive-health]'));
-t('the register form offers Upload from this device and Pick from the project folder only', !!$(w, '#ocdaDriveFile') && !!$(w, '[data-drive-pick]') && !$(w, '#ocdaFile') && !$(w, '#ocdaLink'));
+t('the register form offers Upload from this device and Pick from your submissions folder only', !!$(w, '#ocdaDriveFile') && !!$(w, '[data-drive-pick]') && !$(w, '#ocdaFile') && !$(w, '#ocdaLink'));
 
-// ---- 2. Upload a drawing from the device: it goes into 02 SHARED and is registered ----
+// ---- 2. Upload a drawing from the device: it goes into the submitter's own 02 SHARED and is submitted ----
 const dwg = new Uint8Array([68, 87, 71, 1, 2, 3, 4]);
 $(w, '#ocdaTitle').value = 'Column detail';
 Object.defineProperty($(w, '#ocdaDriveFile'), 'files', { configurable: true, value: [fileOf(w, dwg, 'K2 column detail.dwg')] });
 w.ocdaDriveRegister('upload');
-t('the upload lands in the project folder\'s 02 SHARED folder in Google Drive', await until(() => [...world.files.values()].some(f => f.name === 'K2 column detail.dwg' && f.parents[0] === sharedId)));
-t('it is registered with its Drive file, fingerprint and link', await until(() => [...register.values()].some(d => d.title === 'Column detail' && d.driveFileId && d.driveParentId === sharedId && d.sha256 === sha(dwg) && /^https:\/\/drive\.google\.com\/file\//.test(d.fileLink))));
+t('the upload lands in 02 SHARED of the submitter\'s own submissions folder in Google Drive', await until(() => store.submit && store.submit.uH && [...world.files.values()].some(f => f.name === 'K2 column detail.dwg' && f.parents[0] === store.submit.uH.sharedId)));
+t('it is submitted with its Drive file, fingerprint and link', await until(() => [...register.values()].some(d => d.title === 'Column detail' && d.driveFileId && d.driveParentId === store.submit.uH.sharedId && d.sha256 === sha(dwg) && /^https:\/\/drive\.google\.com\/file\//.test(d.fileLink))));
 w.eval('render()'); await sleep(30);
-t('the register row shows its life-cycle stage', /Shared · awaiting review/.test(text(w, 'table')));
+t('the register row shows its life-cycle stage and who submitted it', /Shared · awaiting review/.test(text(w, 'table')) && /Submitted by Hendra Nugroho/.test(text(w, '.ocda-history')));
 // Pick a file outside the folder: refused
 const outside = world.addFile({ name: 'Private.pdf', parents: ['root_hendra@gmail.com'], ownerEmail: 'hendra@gmail.com' });
 P.drive.next.pick = [outside];
@@ -111,9 +117,8 @@ t('a Member sees that she can view the folder', /You can view this folder in Goo
 t('a Member gets no upload or pick (Contributors submit, Admins review, the Owner approves)', !$(w, '#ocdaDriveFile') && !$(w, '[data-drive-pick]') && /Contributors submit documents, Admins review them and the Owner approves them/.test(text(w, '.card')));
 await until(() => $(w, '[data-drive-copy]'));
 const entry = [...register.values()][0];
-P.drive.next.pick = [entry.driveFileId];
 w.ocdaDriveCopy(entry.id);
-t('Open gets her own copy from Google Drive (same fingerprint) for markup', await until(() => /Got your copy/.test(toast(w))) && w.eval(`ocdaDocs.find(d=>d.id==="${entry.id}").localCopy`) === true);
+t('a Member cannot open a document before the Owner approves it', await until(() => /waiting for the Owner's approval/.test(toast(w))));
 $(w, '[data-request-access]').click();
 await until(() => $(w, '#ocdaReqSend'));
 $(w, '#ocdaReqWant').value = 'edit'; $(w, '#ocdaReqNote').value = 'I update the drawings';
@@ -138,6 +143,47 @@ t('folder health lists the folder, people with their Drive access, the request a
 w.ocdaDriveDecide('uE', true);
 t('Approve gives Elfaza Editor in Google Drive', await until(() => perm('elfaza@gmail.com')?.role === 'writer') && store.requests.uE.state === 'approved');
 t('no page errors (folder health)', P.errors.length === 0, P.errors.join(' | ').slice(0, 300));
+w.close();
+
+// ---- 4b. A Contributor submits; an Admin reviews; the Owner approves ----
+P = loadPage(people[2]);
+await P.start(); w = P.w;
+const k2 = new Uint8Array([75, 50, 1, 2]);
+$(w, '#ocdaTitle').value = 'Beam schedule';
+Object.defineProperty($(w, '#ocdaDriveFile'), 'files', { configurable: true, value: [fileOf(w, k2, 'Beam schedule.dwg')] });
+w.ocdaDriveRegister('upload');
+t('the Contributor\'s submission stays in her own Drive', await until(() => [...register.values()].some(d => d.title === 'Beam schedule')) && world.files.get([...register.values()].find(d => d.title === 'Beam schedule').driveFileId).owners[0].emailAddress === 'citra@gmail.com');
+t('the Contributor has no Review or Approve button', !$(w, '[data-doc-review]') && !$(w, '[data-doc-approve]'));
+w.close();
+const beam = [...register.values()].find(d => d.title === 'Beam schedule');
+P = loadPage(people[1]); await P.start(); w = P.w;
+await until(() => $(w, '[data-doc-review]'));
+t('the Admin sees "Reviewed: pass to Owner", and no Approve or Return', !!$(w, '[data-doc-review]') && !$(w, '[data-doc-approve]') && !/Return/.test(text(w, 'table')));
+w.ocdaDriveReview(beam.id);
+t('the Admin passes it to the Owner', await until(() => register.get(beam.id).status === 'reviewed' && register.get(beam.id).reviewedBy === 'uA'));
+w.close();
+P = loadPage(people[0], { connected: true }); await P.start(); w = P.w;
+await until(() => $(w, '[data-doc-approve]'));
+t('the Owner sees Approve and the trail so far', !!$(w, '[data-doc-approve]') && /Reviewed by Ari Admin/.test(text(w, 'table')));
+w.ocdaDriveApprove(beam.id);
+const off = () => register.get(beam.id).publishedFileId && world.files.get(register.get(beam.id).publishedFileId);
+t('Approve copies it into 03 PUBLISHED in the Owner\'s Drive; the Owner owns the official copy', await until(() => off() && /Approved/.test(toast(w))) && off().parents[0] === publishedId && off().owners[0].emailAddress === 'hendra@gmail.com');
+w.eval('render()'); await sleep(30);
+t('the row shows Published and the full trail: submitted, reviewed, approved', /Published · approved by Owner/.test(text(w, 'table')) && /Submitted by Citra Drafter[\s\S]*Reviewed by Ari Admin[\s\S]*Approved by Hendra Nugroho/.test(text(w, 'table')));
+// The Owner's own upload (still Shared) can be approved without the Admin, recorded as such
+const own = [...register.values()].find(d => d.title === 'Column detail');
+w.confirm = () => true;
+w.ocdaDriveApprove(own.id);
+t('the Owner may approve without the Admin review; it is recorded', await until(() => register.get(own.id).status === 'published' && register.get(own.id).reviewSkipped === true));
+w.eval('render()'); await sleep(30);
+t('the register shows "Admin review skipped by Owner"', /Admin review skipped by Owner/.test(text(w, 'table')));
+w.close();
+// The Member can now open the published document from the Owner's folder
+P = loadPage(people[3]); await P.start(); w = P.w;
+P.drive.next.pick = [register.get(beam.id).publishedFileId];
+w.eval('ocdaDocs').length;
+w.ocdaDriveCopy(beam.id);
+t('a Member opens the published document from the Owner\'s folder', await until(() => /Got your copy/.test(toast(w))));
 w.close();
 
 // ---- 5. Waiting sharing changes: an Admin's app applies them ----

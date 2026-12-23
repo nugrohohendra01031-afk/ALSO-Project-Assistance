@@ -25,7 +25,7 @@ const session = (me, opts) => { const drive = world.account(me.email, opts); con
   return { drive, data, pd: createProjectDrive({ drive, data, getProject: () => project, getUser: () => me, getRole: () => project.roles[me.uid] || '' }) } };
 
 // ---- pure rules ----
-t('Owner owns, Admin and Contributor edit, Member and Viewer view', wantedDriveRole('owner') === 'owner' && wantedDriveRole('admin') === 'writer' && wantedDriveRole('contributor') === 'writer' && wantedDriveRole('member') === 'reader' && wantedDriveRole('viewer') === 'reader');
+t('Owner owns, Admin edits, Contributor, Member and Viewer view the Owner\'s folder', wantedDriveRole('owner') === 'owner' && wantedDriveRole('admin') === 'writer' && wantedDriveRole('contributor') === 'reader' && wantedDriveRole('member') === 'reader' && wantedDriveRole('viewer') === 'reader');
 t('an approved edit request lifts a Member to Editor', wantedDriveRole('member', 'writer') === 'writer' && wantedDriveRole('viewer', 'writer') === 'writer');
 t('folder name is "ALSO - <project>"', folderNameFor('Rusun Kuala Tungkal') === 'ALSO - Rusun Kuala Tungkal' && folderNameFor('') === 'ALSO - Project');
 t('before any sharing every non-owner is a waiting change', pendingChanges(project, null).filter(c => c.type === 'add').map(c => c.uid).sort().join() === 'uA,uE,uV');
@@ -35,10 +35,10 @@ const h = session(H);
 await h.pd.load();
 t('no folder before setup', !h.pd.hasFolder());
 const setup = await h.pd.setupFolder();
-const folderId = store.config && store.config.folderId, folder = world.files.get(folderId), sharedId = store.config && store.config.stages && store.config.stages.shared;
+const folderId = store.config && store.config.folderId, folder = world.files.get(folderId), publishedId = store.config && store.config.stages && store.config.stages.published;
 t('one tap connects Google Drive (Allow screen) and creates the folder', world.calls.some(c => c[0] === 'connect' && c[1] === H.email) && folder && folder.name === 'ALSO - Rusun Kuala Tungkal');
 t('the folder is in the owner\'s own Drive; Editors (Admins) may share it', folder.owners[0].emailAddress === H.email && folder.writersCanShare === true);
-t('the ISO 19650 folders are made inside: 01 WIP, 02 SHARED, 03 PUBLISHED, 04 ARCHIVE', ['wip','shared','published','archive'].every(k => world.files.get(store.config.stages[k])?.parents[0] === folderId) && world.files.get(sharedId).name === '02 SHARED');
+t('the Owner\'s folder holds the approved documents: 03 PUBLISHED and 04 ARCHIVE inside', ['published','archive'].every(k => world.files.get(store.config.stages[k])?.parents[0] === folderId) && world.files.get(publishedId).name === '03 PUBLISHED');
 t('the project keeps the folder record (owner, link)', store.config.ownerUid === H.uid && store.config.ownerEmail === H.email && /^https:\/\/drive\.google\.com\/drive\/folders\//.test(store.config.folderLink) && store.folderLink === store.config.folderLink);
 const perm = em => (world.perms.get(folderId) || []).find(p => p.emailAddress === em);
 t('Admin gets Editor, Member and Viewer get Viewer, automatically', perm(A.email)?.role === 'writer' && perm(E.email)?.role === 'reader');
@@ -69,9 +69,9 @@ t('a Member cannot apply sharing changes', await rejects(session(E).pd.applyPend
 const C = { uid: 'uC', name: 'Citra Drafter', email: 'citra@gmail.com' };
 project = { ...project, roles: { ...project.roles, uC: 'contributor' }, memberInfo: { ...project.memberInfo, uC: { name: C.name, email: C.email } } };
 const aq = session(A); await aq.pd.load();
-t('a new Contributor joining is a waiting change the Admin sees', aq.pd.pending().some(c => c.type === 'add' && c.uid === 'uC' && c.role === 'writer'));
+t('a new Contributor joining is a waiting change the Admin sees', aq.pd.pending().some(c => c.type === 'add' && c.uid === 'uC' && c.role === 'reader'));
 r = await aq.pd.applyPending({ interactive: true });
-t('the Admin\'s app shares the folder: the Contributor gets Editor', perm(C.email)?.role === 'writer' && store.access.people.uC.state === 'shared' && r.done === 1);
+t('the Admin\'s app shares the folder: the Contributor can view it', perm(C.email)?.role === 'reader' && store.access.people.uC.state === 'shared' && r.done === 1);
 
 // ---- requests for access ----
 const e = session(E);
@@ -88,7 +88,7 @@ await h.pd.removeEditOverride('uE');
 t('the owner can take the edit access back', perm(E.email)?.role === 'reader' && !store.access.people.uE.override);
 t('the owner never sends a request', (await h.pd.requestAccess('view')) === false);
 
-// ---- picking: only from the project folder ----
+// ---- picking: from the Owner's folder or the person's own submissions folder ----
 const inFolder = world.addFile({ name: 'DED STR Rev00.pdf', parents: [folderId], ownerEmail: H.email, bytes: new Uint8Array([7, 7, 7]) });
 const outside = world.addFile({ name: 'Personal.pdf', parents: ['root_' + H.email], ownerEmail: H.email });
 const trashed = world.addFile({ name: 'Old.pdf', parents: [folderId], trashed: true, ownerEmail: H.email });
@@ -96,53 +96,73 @@ const gdoc = world.addFile({ name: 'Notes', parents: [folderId], mimeType: 'appl
 h.drive.next.pick = [inFolder];
 let got = await h.pd.pickForRegister();
 const lastPick = world.calls.filter(c => c[0] === 'pick').slice(-1)[0][1];
-t('the picker opens at the project folder', lastPick.folderId === folderId && lastPick.upload === true);
-t('a file in the project folder is accepted, with its bytes', got && got.file.id === inFolder && new Uint8Array(got.bytes)[0] === 7);
+t('the picker opens at the person\'s own submissions folder (02 SHARED)', lastPick.folderId === store.submit.uH.sharedId && world.files.get(store.submit.uH.sharedId).name === '02 SHARED');
+t('a file in the Owner\'s project folder is accepted, with its bytes', got && got.file.id === inFolder && new Uint8Array(got.bytes)[0] === 7);
 h.drive.next.pick = [outside];
 const outErr = await h.pd.pickForRegister().catch(x => x);
-t('a file outside the project folder is refused, with a plain reason', outErr.code === 'outside-folder' && /outside the project folder/.test(projectDriveErrorText(outErr)));
+t('a file outside the project folders is refused, with a plain reason', outErr.code === 'outside-folder' && /outside the project folder/.test(projectDriveErrorText(outErr)));
 h.drive.next.pick = [trashed];
 t('a file in the Drive trash is refused', await rejects(h.pd.pickForRegister(), 'trashed'));
 h.drive.next.pick = [gdoc];
 t('a Google Docs file is refused (save a PDF copy)', await rejects(h.pd.pickForRegister(), 'google-native'));
 h.drive.next.pick = [];
 t('closing the picker registers nothing', (await h.pd.pickForRegister()) === null);
-t('a Member cannot register (Owner, Admin and Contributor only)', await rejects(e.pd.pickForRegister(), 'not-contributor'));
-t('a Member cannot upload into the folder', await rejects(e.pd.uploadForRegister({ name: 'x.pdf' }), 'not-contributor'));
+t('a Member cannot submit (Owner, Admin and Contributor only)', await rejects(e.pd.pickForRegister(), 'not-contributor'));
+t('a Member cannot upload', await rejects(e.pd.uploadForRegister({ name: 'x.pdf' }), 'not-contributor'));
+
+// ---- a Contributor submits from her laptop: the file stays in HER Drive ----
 const c = session(C); await c.pd.load();
 const drawing = { name: 'Column detail.dwg', type: 'application/acad', size: 3, arrayBuffer: async () => new Uint8Array([4, 4, 4]).buffer };
 const cg = await c.pd.uploadForRegister(drawing);
-t('a Contributor (drafter) uploads a drawing into the project folder', cg && world.files.get(cg.file.id).parents[0] === sharedId && world.files.get(cg.file.id).owners[0].emailAddress === C.email);
+const sub = store.submit.uC, subRoot = sub && world.files.get(sub.folderId), cfile = cg && world.files.get(cg.file.id);
+t('her first submission makes "ALSO - <project> - SUBMISSIONS" in her own Drive with 01 WIP and 02 SHARED', subRoot && /^ALSO - Rusun Kuala Tungkal - SUBMISSIONS/.test(subRoot.name) && subRoot.owners[0].emailAddress === C.email && world.files.get(sub.wipId).name === '01 WIP' && world.files.get(sub.sharedId).name === '02 SHARED');
+t('the drawing goes into her 02 SHARED, owned by her', cfile && cfile.parents[0] === sub.sharedId && cfile.owners[0].emailAddress === C.email);
+const subPerm = em => (world.perms.get(sub.sharedId) || []).find(p => p.emailAddress === em);
+t('her 02 SHARED is view-only for the Owner and the Admins (not for Members)', subPerm(H.email)?.role === 'reader' && subPerm(A.email)?.role === 'reader' && !subPerm(V.email) && sub.sharedWith.includes(H.email));
+t('the bytes kept for review are the device file', new Uint8Array(cg.bytes)[0] === 4);
+const cg2 = await c.pd.uploadForRegister({ ...drawing, name: 'Beam detail.dwg' });
+t('her next submission uses the same folder (no second folder)', [...world.files.values()].filter(f => /SUBMISSIONS/.test(f.name || '') && f.owners[0].emailAddress === C.email).length === 1 && world.files.get(cg2.file.id).parents[0] === sub.sharedId);
+// A new Admin joins later: her next submission shares 02 SHARED with him too
+const A2 = { uid: 'uA2', name: 'Dedi Site Manager', email: 'dedi@gmail.com' };
+project = { ...project, roles: { ...project.roles, uA2: 'admin' }, memberInfo: { ...project.memberInfo, uA2: { name: A2.name, email: A2.email } } };
+await c.pd.uploadForRegister({ ...drawing, name: 'Slab detail.dwg' });
+t('a new Admin gets view access to her submissions with her next submission', subPerm(A2.email)?.role === 'reader');
 
-// ---- uploading from a phone, tablet or laptop into the project folder ----
+// ---- an Admin submits too: into the Admin's own Drive ----
+await a.pd.load();
 const local = { name: 'Site photo.jpg', type: 'image/jpeg', size: 4, arrayBuffer: async () => new Uint8Array([9, 8, 7, 6]).buffer };
 got = await a.pd.uploadForRegister(local);
-const up = world.files.get(got.file.id);
-t('an Admin uploads a device file straight into the project folder (02 SHARED, submitted for checking)', up && up.parents[0] === sharedId && up.name === 'Site photo.jpg' && world.calls.some(c => c[0] === 'upload' && c[2] === sharedId));
-t('the uploaded file is owned by the Admin who uploaded it (free Gmail)', up.owners[0].emailAddress === A.email);
-t('the bytes kept for review are the device file', new Uint8Array(got.bytes)[0] === 9);
+t('an Admin\'s upload goes into the Admin\'s own submissions folder', got && world.files.get(got.file.id).parents[0] === store.submit.uA.sharedId && world.files.get(got.file.id).owners[0].emailAddress === A.email);
 
-// If Google does not yet let the Admin's ALSO write into the owner's folder, she confirms the folder once in the picker.
-const a2 = session(A); await a2.pd.load();
-world.files.get(sharedId).byApp = false;
-got = await a2.pd.uploadForRegister({ ...local, name: 'Beam detail.pdf', type: 'application/pdf' });
-const grant = world.calls.filter(c => c[0] === 'pick').slice(-1)[0][1];
-t('upload refused by Google at first: the Admin confirms the project folder once, then it uploads', grant.selectFolder === true && JSON.stringify(grant.fileIds) === JSON.stringify([sharedId]) && got && world.files.get(got.file.id).parents[0] === sharedId);
-const a3 = session(A); await a3.pd.load(); a3.drive.next.refuseFolder = true;
-t('if she closes that picker, nothing is uploaded', (await a3.pd.uploadForRegister({ ...local, name: 'Never.pdf' })) === null && ![...world.files.values()].some(f => f.name === 'Never.pdf'));
-world.files.get(sharedId).byApp = true;
+// ---- the Owner approves: the official copy is made in the Owner's 03 PUBLISHED ----
+const entry = { id: 'D-1', title: 'Column detail', fileName: 'Column detail.dwg', driveFileId: cg.file.id, driveParentId: sub.sharedId, ownerUid: C.uid, status: 'reviewed' };
+t('an Admin cannot approve', await rejects(a.pd.approve(entry)));
+t('a Contributor cannot approve', await rejects(c.pd.approve(entry)));
+const ap = await h.pd.approve(entry);
+const official = ap && world.files.get(ap.copy.id);
+t('Approve copies the submission into 03 PUBLISHED of the Owner\'s folder', official && official.parents[0] === publishedId && official.name === 'Column detail.dwg');
+t('the Owner owns the official copy (the Owner\'s storage, not the submitter\'s)', official.owners[0].emailAddress === H.email && world.files.get(cg.file.id).owners[0].emailAddress === C.email);
+t('the copy is the same file, and the approval reports where it came from', official.bytes[0] === 4 && ap.from === 'reviewed');
+const published = { ...entry, status: 'published', publishedFileId: ap.copy.id };
 
-// ---- a member gets her own copy of a registered file ----
-const entry = { id: 'D-1', title: 'DED STR', driveFileId: inFolder, ownerUid: H.uid };
+// ---- a Member opens documents ----
 e.drive.expire();
-e.drive.next.pick = [inFolder];
-got = await e.pd.getCopy(entry);
-const memberPick = world.calls.filter(c => c[0] === 'pick').slice(-1)[0][1];
-t('getting a copy connects Drive for the member and shows just that file', world.calls.some(c => c[0] === 'connect' && c[1] === E.email) && JSON.stringify(memberPick.fileIds) === JSON.stringify([inFolder]));
-t('the member downloads the same bytes', got && new Uint8Array(got.bytes)[0] === 7);
+t('a Member cannot open a submission that is not published yet', await rejects(e.pd.getCopy(entry), 'not-published'));
+e.drive.next.pick = [ap.copy.id];
+got = await e.pd.getCopy(published);
+const memberPick = world.calls.filter(x => x[0] === 'pick').slice(-1)[0][1];
+t('a published document opens from the Owner\'s folder (Drive connects for her, just that file)', world.calls.some(x => x[0] === 'connect' && x[1] === E.email) && JSON.stringify(memberPick.fileIds) === JSON.stringify([ap.copy.id]) && got && new Uint8Array(got.bytes)[0] === 4);
+a.drive.next.pick = [cg.file.id];
+t('an Admin can open the submission to review it', !!(await a.pd.getCopy(entry)));
+
+// ---- a newer revision is approved: the older published copy moves to 04 ARCHIVE ----
+await h.pd.archiveCopy(published);
+t('the superseded published copy moves to 04 ARCHIVE', world.files.get(ap.copy.id).parents[0] === store.config.stages.archive);
+world.files.get(ap.copy.id).parents = [publishedId];
 
 // ---- folder health ----
-const entries = [entry, { id: 'D-2', driveFileId: outside, ownerUid: H.uid, driveStatus: 'ok' }, { id: 'D-3', driveFileId: trashed, ownerUid: H.uid }, { id: 'D-4', driveFileId: world.addFile({ name: 'Admin.pdf', parents: [folderId] }), ownerUid: A.uid }];
+const ownerEntry = { id: 'D-1', driveFileId: inFolder, ownerUid: H.uid };
+const entries = [ownerEntry, { id: 'D-2', driveFileId: outside, ownerUid: H.uid, driveStatus: 'ok' }, { id: 'D-3', driveFileId: trashed, ownerUid: H.uid }, { id: 'D-4', driveFileId: world.addFile({ name: 'Admin.pdf', parents: [folderId] }), ownerUid: A.uid }];
 world.seen = null;
 let health = await h.pd.checkFiles(entries);
 const st = id => health.find(x => x.id === id)?.status;

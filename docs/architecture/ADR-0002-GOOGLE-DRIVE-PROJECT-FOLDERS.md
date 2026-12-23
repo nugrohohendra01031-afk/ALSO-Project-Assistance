@@ -11,12 +11,13 @@
 
 | # | Decision | Effect in the code |
 |---|---|---|
-| B1 | Documents always come from the project folder; files on a phone, tablet or laptop are **uploaded into** the project folder, never kept only on the device. | Register form: "Upload from this device" (Drive API upload into `02 SHARED`) and "Pick from the project folder". No local-only file input once the project has a folder. The picker's Upload tab is on (`PICKER_UPLOAD_INTO_FOLDER`). |
-| B2 | New role **Contributor** (engineers, drafters, document preparers). Owner = PPK/KPA, full authority; Admin = project or site manager; Viewer = divisions of the owner or contractor. "Submit by the project contributors. Review by the project administrators and approve it by the project owners." | `contributor` added to roles, invites, chat, markups and rules. Owner, Admin and Contributor register and upload (replaces D1 "Owner and Admin only"). Contributors get **Editor** on the folder. Member stays as it was (Viewer in Drive); whether Member is kept or merged into Viewer is still open. |
+| B1 | Files on a phone, tablet or laptop are **uploaded into Google Drive**, never kept only on the device. | Register form: "Upload from this device" and "Pick from your submissions folder". No local-only file input once the project has a folder. The picker's Upload tab is on (`PICKER_UPLOAD_INTO_FOLDER`). |
+| B2 | New role **Contributor** (engineers, drafters, document preparers). Owner = PPK/KPA, full authority; Admin = project or site manager; Viewer = divisions of the owner or contractor. "Submit by the project contributors. Review by the project administrators and approve it by the project owners." | `contributor` added to roles, invites, chat, markups and rules. Owner, Admin and Contributor submit (replaces D1 "Owner and Admin only"). Contributors **view** the Owner's folder (B7). Member stays as it was (Viewer in Drive); whether Member is kept or merged into Viewer is still open. |
 | B3 | Waiting sharing changes must not wait for a rarely active owner. | The owner's **or an Admin's** app applies them; the folder is created with `writersCanShare: true` (Editors may share). Rules: `drive/access` writable by Owner or Admin; `drive/config` stays owner-only. |
-| B4 | ISO 19650 governs the document life cycle; the Owner's approval governs. | Folders `01 WIP`, `02 SHARED`, `03 PUBLISHED`, `04 ARCHIVE` made inside every project folder; new entries start as `shared`; status rules in §12; ISO 19650 note at the top of Documents and a stage label on every entry. Review/Approve/Return buttons and moving files between the stage folders: waiting for the owner's answer (this PR or the next). |
+| B4 | ISO 19650 governs the document life cycle; the Owner's approval governs. Every submission goes to an Admin's review (no reject at that stage); the Owner may approve at any stage "per project owner risk and consequences", recorded as "Admin review skipped". | New entries start as `shared`; status rules in §12; ISO 19650 note at the top of Documents, a stage label and the trail (submitted → reviewed → approved) on every entry; "Reviewed: pass to Owner" for Admins, "Approve" for the Owner. Owner Return: not built (waiting for the owner's answer). |
 | B5 | Owners never do setup. | One "Connect Google Drive" tap, Google's Allow screen, once; on Create project the app asks Drive from that same tap and the project page creates the folder by itself. |
-| B6 | On free Gmail a file that a Contributor or Admin uploads is **owned by them** and uses their Drive storage. | Folder health lists the owner of each file and explains Google's "Transfer ownership". |
+| B6 | On free Gmail a file someone uploads is owned by them and uses their storage. | Solved by B7: the official copy is made by the Owner's approval and owned by the Owner. Folder health still flags a published copy not owned by the Owner. |
+| B7 | "The only thing to be approved is when the document need to be stored to the project owner Google Drive." Owner on the plan: "it can be traced from the bottom to the top." | A submission stays in the submitter's own Drive: "ALSO - <project> - SUBMISSIONS" with `01 WIP` and `02 SHARED`, made on the first submission; `02 SHARED` is shared view-only with the Owner and the Admins (a new Admin is added on the next submission). The Owner's Approve **copies** the file into `03 PUBLISHED` of the Owner's folder (Owner owns it); a superseded published copy moves to `04 ARCHIVE`. The Owner's folder holds only `03 PUBLISHED` and `04 ARCHIVE`. Members and Viewers open a document only once it is published. Record: `projects/{pid}/submitFolders/{uid}`. |
 
 ## 1. Owner's rules (his words, 2026-12-24 00:20 to 00:27 Jakarta)
 
@@ -218,13 +219,14 @@ Members are Viewers in Drive, so they can pick files that are already in the fol
 
 | Stage (status) | Folder | Who moves it there | Fields written |
 |---|---|---|---|
-| WIP | `01 WIP` | Author's own work in Drive; not registered | none |
-| `shared` | `02 SHARED` | Contributor, Admin or Owner registers (submits for checking) | `status` |
-| `reviewed` | `02 SHARED` | Admin (project or site manager) passes it to the Owner | `reviewedBy`, `reviewedAt` |
-| `returned` | `02 SHARED` | Admin or Owner returns it with comments | `returnedBy`, `returnedAt`, `returnNote` |
-| `published` | `03 PUBLISHED` | **Owner only** (from shared or reviewed) | `approvedBy`, `approvedAt` |
-| `archived` | `04 ARCHIVE` | Owner or Admin, from published (superseded) | `archivedBy`, `archivedAt` |
+| WIP | submitter's `01 WIP` | Author's own work in their Drive; not registered | none |
+| `shared` | submitter's `02 SHARED` | Contributor, Admin or Owner submits | `status` |
+| `reviewed` | submitter's `02 SHARED` | **Admin only** (project or site manager), from shared; passes it to the Owner, no reject | `reviewedBy`, `reviewedAt` |
+| `published` | Owner's `03 PUBLISHED` (copy) | **Owner only**, from shared (recorded `reviewSkipped`) or reviewed | `approvedBy`, `approvedAt`, `reviewSkipped`, `publishedFileId`, `publishedLink` |
+| `archived` | Owner's `04 ARCHIVE` | Owner or Admin, from published (superseded) | `archivedBy`, `archivedAt` |
+| `returned` | — | Refused by the rules until the owner decides whether the Owner can send a document back | (`returnedBy`, `returnedAt`, `returnNote`) |
 
 - Rules (`firestore.rules`, `statusChange`): a new entry can only be `shared`; each move checks the role and the stage it comes from, and that the person writes their own uid and the server time. Tested in `tests/drive-rules.test.mjs`.
 - Data: `setDocumentStatus(pid, user, id, status, note)` in `assets/js/also-data.js`.
-- Not built yet (waiting for the owner's answer on one PR or two): the Review / Approve / Return buttons, bell and chat notices for them, and moving the Drive file into `03 PUBLISHED` / `04 ARCHIVE` when the status changes.
+- Built: Admin "Reviewed: pass to Owner", Owner "Approve" (with a warning when no Admin has reviewed it), copy into `03 PUBLISHED`, archiving the superseded published revision, bell notices to the people who can see the document, the trail on each row.
+- Not built: Owner Return (waiting for the owner's answer); a chat post for review and approval (bell only for now).

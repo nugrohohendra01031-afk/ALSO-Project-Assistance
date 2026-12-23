@@ -417,7 +417,8 @@ export async function listDocuments(pid,role,uid){
   const qs=canManage(role)?[docsOf(pid)]:[query(docsOf(pid),where("visibleTo","array-contains",role==="contributor"?"member":role)),...(role==="member"||role==="contributor"?[query(docsOf(pid),where("ownerUid","==",uid||""))]:[])];
   const snaps=await Promise.all(qs.map(q=>getDocs(q))),seen=new Map();
   snaps.forEach(s=>s.docs.forEach(d=>seen.set(d.id,d)));
-  return [...seen.values()].map(d=>{const x=d.data({serverTimestamps:"estimate"});return {...x,id:d.id,projectId:pid,createdAt:iso(x.createdAt),updatedAt:iso(x.updatedAt),shared:true}})
+  return [...seen.values()].map(d=>{const x=d.data({serverTimestamps:"estimate"});return {...x,id:d.id,projectId:pid,createdAt:iso(x.createdAt),updatedAt:iso(x.updatedAt),
+    reviewedAt:iso(x.reviewedAt),approvedAt:iso(x.approvedAt),archivedAt:iso(x.archivedAt),returnedAt:iso(x.returnedAt),driveCheckedAt:iso(x.driveCheckedAt),shared:true}})
     .sort((a,b)=>String(b.createdAt||"").localeCompare(String(a.createdAt||"")));
 }
 const DRIVE_ID=/^[A-Za-z0-9_-]{10,200}$/;
@@ -449,13 +450,17 @@ export const updateDocumentDrive=(pid,id,{driveStatus,driveOwnerEmail=""})=>DRIV
 // every submission, no exceptions) → published (the Owner approves); archived (superseded). 'returned' waits for the owner's
 // answer and the rules refuse it for now. The rules check who may move it where.
 export const DOC_STATUS=["shared","reviewed","returned","published","archived"];
-// from: the document's current status. The Owner approving straight from "shared" is recorded as reviewSkipped
+// o.from: the document's current status. The Owner approving straight from "shared" is recorded as reviewSkipped
 // ("approved by Owner, Admin review skipped", with the Owner's name and the time), and the rules insist on it.
-export function setDocumentStatus(pid,u,id,status,note="",from=""){
+// Publishing names the official copy in the Owner's project folder (o.publishedFileId, o.publishedLink).
+export function setDocumentStatus(pid,u,id,status,o={}){
+  const note=o.note||"",from=o.from||"";
   if(!DOC_STATUS.includes(status)||status==="shared")return Promise.reject(new Error("Unknown document status."));
   const f={status,updatedAt:serverTimestamp()};
   if(status==="reviewed"){f.reviewedBy=u.uid;f.reviewedAt=serverTimestamp()}
-  if(status==="published"){f.approvedBy=u.uid;f.approvedAt=serverTimestamp();if(from==="shared")f.reviewSkipped=true}
+  if(status==="published"){f.approvedBy=u.uid;f.approvedAt=serverTimestamp();if(from==="shared")f.reviewSkipped=true;
+    if(!DRIVE_ID.test(String(o.publishedFileId||"")))return Promise.reject(new Error("The published copy in Google Drive is missing."));
+    f.publishedFileId=String(o.publishedFileId);f.publishedLink=/^https:\/\/drive\.google\.com\/\S{1,900}$/.test(String(o.publishedLink||""))?String(o.publishedLink):"https://drive.google.com/file/d/"+f.publishedFileId+"/view"}
   if(status==="returned"){f.returnedBy=u.uid;f.returnedAt=serverTimestamp();f.returnNote=String(note||"").slice(0,500)}
   if(status==="archived"){f.archivedBy=u.uid;f.archivedAt=serverTimestamp()}
   return updateDoc(doc(docsOf(pid),id),f);
@@ -598,3 +603,14 @@ export async function sendAccessRequest(project,u,name,{want="view",note="",link
 export const decideAccessRequest=(pid,u,uid,state)=>["approved","declined"].includes(state)
   ?updateDoc(doc(accessReqOf(pid),uid),{state,decidedBy:u.uid,decidedAt:serverTimestamp()})
   :Promise.reject(new Error("Unknown decision."));
+
+// This person's submissions folder in their own Drive (ADR-0002): only they write it; project members read it.
+const submitOf=(pid,uid)=>doc(db,"projects",pid,"submitFolders",uid);
+export const getSubmitFolder=(pid,uid)=>getDoc(submitOf(pid,uid)).then(s=>s.exists()?s.data():null);
+export function saveSubmitFolder(pid,u,r){
+  const rec={folderId:String(r.folderId||""),wipId:String(r.wipId||""),sharedId:String(r.sharedId||""),folderLink:String(r.folderLink||""),
+    ownerEmail:normEmail(r.ownerEmail).slice(0,200),sharedWith:[...new Set((r.sharedWith||[]).map(normEmail))].filter(Boolean).slice(0,100),updatedAt:serverTimestamp()};
+  if(![rec.folderId,rec.wipId,rec.sharedId].every(x=>DRIVE_ID.test(x)))return Promise.reject(new Error("The submissions folder is not valid."));
+  if(!/^https:\/\/drive\.google\.com\/\S{1,900}$/.test(rec.folderLink))rec.folderLink="https://drive.google.com/drive/folders/"+rec.folderId;
+  return setDoc(submitOf(pid,u.uid),rec);
+}

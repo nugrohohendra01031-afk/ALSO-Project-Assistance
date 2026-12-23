@@ -148,6 +148,11 @@ export async function upload(file, folderId, name = "") {
   if (!res.ok) { let j = null; try { j = await res.json() } catch (e) {} throw mapError(res.status, j) }
   return res.json();
 }
+// Copies a file into a folder in the connected person's own Drive: the Owner's approval makes the official copy,
+// owned by the Owner, in 03 PUBLISHED.
+export const copyFile = (id, parentId, name = "") => call("/files/" + encodeURIComponent(id) + "/copy", {
+  method: "POST", query: { fields: FILE_FIELDS }, body: { parents: [parentId], ...(name ? { name: String(name).slice(0, 250) } : {}) }
+});
 // Moves a file from one folder to another (the ISO 19650 stage folders).
 export const moveFile = (id, toFolder, fromFolder) => call("/files/" + encodeURIComponent(id), { method: "PATCH", query: { addParents: toFolder, ...(fromFolder ? { removeParents: fromFolder } : {}), fields: "id,parents" }, body: {} });
 export const download = id => call("/files/" + encodeURIComponent(id), { query: { alt: "media" }, raw: true });

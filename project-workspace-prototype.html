@@ -678,7 +678,7 @@ function documents(){
  else html+='<div style="overflow-x:auto"><table><thead><tr><th>'+T('FILE','FILE')+'</th><th>REV.</th><th>'+T('REGISTERED BY','DIDAFTARKAN OLEH')+'</th><th>'+T('VISIBLE TO','DAPAT DILIHAT')+'</th><th>'+T('ON THIS DEVICE','DI PERANGKAT INI')+'</th><th>'+T('ACTION','AKSI')+'</th></tr></thead><tbody>'+list.map(function(d){
   var reg=d.createdAt?new Date(d.createdAt).toLocaleDateString(window.workspaceLanguage==='id'?'id-ID':'en-GB',{day:'numeric',month:'short',year:'numeric'}):'',edit=shared&&(d.localOnly?true:(ocdaMine(d)||mgr)),q='\''+d.id+'\'';
   var nw=newer[d.id];
-  return '<tr'+(nw?' class="ocda-superseded" style="opacity:.72"':'')+'><td><b>'+ocdaEsc(d.title)+'</b>'+(nw?' '+badge(T('Superseded by Rev. ','Digantikan Rev. ')+ocdaEsc(nw.revision||''),'amber'):'')+(window.ocdaStageBadge?ocdaStageBadge(d):'')+(window.ocdaDriveStatusBadge?ocdaDriveStatusBadge(d):'')+'<div class="tiny muted">'+ocdaEsc(d.fileName)+' · '+ocdaEsc(d.type||'')+' · '+ocdaSize(d.size||0)+'</div></td><td>'+ocdaEsc(d.revision||'00')+'</td><td>'+ocdaEsc(d.ownerName||d.owner||'—')+'<div class="tiny muted">'+ocdaEsc(reg)+'</div></td><td>'+badge(ocdaVisLabel(d),d.localOnly?'amber':'blue')+'</td><td>'+(d.blob?T('Yes','Ya'):d.driveFileId&&window.ocdaDriveOn&&ocdaDriveOn()?T('Not yet: Open gets it from Google Drive','Belum: Buka mengambilnya dari Google Drive'):(d.fileLink?T('Not yet: download, then Open','Belum: unduh, lalu Buka'):T('Not yet: no file link, ask ','Belum: tanpa tautan, minta ')+ocdaEsc(d.ownerName||T('the uploader','pengunggah'))))+'</td><td style="white-space:nowrap">'+
+  return '<tr'+(nw?' class="ocda-superseded" style="opacity:.72"':'')+'><td><b>'+ocdaEsc(d.title)+'</b>'+(nw?' '+badge(T('Superseded by Rev. ','Digantikan Rev. ')+ocdaEsc(nw.revision||''),'amber'):'')+(window.ocdaStageBadge?ocdaStageBadge(d):'')+(window.ocdaDriveStatusBadge?ocdaDriveStatusBadge(d):'')+'<div class="tiny muted">'+ocdaEsc(d.fileName)+' · '+ocdaEsc(d.type||'')+' · '+ocdaSize(d.size||0)+'</div>'+(window.ocdaHistory?ocdaHistory(d):'')+'</td><td>'+ocdaEsc(d.revision||'00')+'</td><td>'+ocdaEsc(d.ownerName||d.owner||'—')+'<div class="tiny muted">'+ocdaEsc(reg)+'</div></td><td>'+badge(ocdaVisLabel(d),d.localOnly?'amber':'blue')+'</td><td>'+(d.blob?T('Yes','Ya'):d.driveFileId&&window.ocdaDriveOn&&ocdaDriveOn()?T('Not yet: Open gets it from Google Drive','Belum: Buka mengambilnya dari Google Drive'):(d.fileLink?T('Not yet: download, then Open','Belum: unduh, lalu Buka'):T('Not yet: no file link, ask ','Belum: tanpa tautan, minta ')+ocdaEsc(d.ownerName||T('the uploader','pengunggah'))))+'</td><td style="white-space:nowrap">'+(window.ocdaStageActions?ocdaStageActions(d):'')+
    (d.blob?'<button class="btn primary" onclick="openRegisteredDocument('+q+')">'+T('Open','Buka')+'</button> <button class="btn" onclick="ocdaDownload('+q+')">'+T('Download','Unduh')+'</button> '
     :(d.driveFileId&&window.ocdaDriveOn&&ocdaDriveOn()?'<button class="btn primary" data-drive-copy onclick="ocdaDriveCopy('+q+',function(x){return openDocumentReview(x,false)})">'+T('Open','Buka')+'</button> '+(d.fileLink?'<a class="btn" href="'+ocdaEsc(d.fileLink)+'" target="_blank" rel="noopener noreferrer">'+T('Open in Drive','Buka di Drive')+' ↗</a> ':'')
     :d.fileLink?'<a class="btn primary" data-doc-download href="'+ocdaEsc(d.fileLink)+'" target="_blank" rel="noopener noreferrer">'+T('Download','Unduh')+' ↗</a> <button class="btn" onclick="openRegisteredDocument('+q+')">'+T('Open','Buka')+'</button> '+(!mgr&&!ocdaMine(d)&&window.alsoDocs&&window.alsoDocs.requestAccess?'<button class="btn" data-request-access onclick="ocdaRequestAccess('+q+')">'+T('Request access','Minta akses')+'</button> ':'')
@@ -1139,6 +1139,7 @@ if(user){
     role:()=>myRole(),uid:()=>user.uid,name:()=>myName(),canWrite:()=>D.canPostInChat(myRole()),
     list:()=>D.listDocuments(projectId,myRole(),user.uid),
     register:r=>D.registerDocument(projectId,user,myName(),r),
+    setStatus:(id,st,o)=>D.setDocumentStatus(projectId,user,id,st,o||{}),
     share:(id,o)=>D.updateDocumentSharing(projectId,id,o),
     remove:id=>D.removeDocument(projectId,id),
     load:id=>D.loadDocumentReview(projectId,id),
@@ -1159,7 +1160,8 @@ if(user){
       sendRequest:(want,note)=>D.sendAccessRequest(project,user,myName(),{want,note,link:projectLink()}),
       decideRequest:(pid,uid,state)=>D.decideAccessRequest(pid,user,uid,state),
       setFolderLink:l=>D.updateProjectFields(projectId,{folderLink:l}).then(()=>{project={...project,folderLink:l}}),
-      markDocument:(id,f)=>D.updateDocumentDrive(projectId,id,f)},
+      markDocument:(id,f)=>D.updateDocumentDrive(projectId,id,f),
+      getSubmitFolder:(pid,uid)=>D.getSubmitFolder(pid,uid),saveSubmitFolder:(pid,r)=>D.saveSubmitFolder(pid,user,r)},
     getProject:()=>project,getUser:()=>({uid:user.uid,email:user.email||"",name:myName()}),getRole:()=>myRole(),lang:()=>isID()?"id":"en"});
   window.alsoDriveText=e=>projectDriveErrorText(e,isID()?"id":"en")||G.driveErrorText(e,isID()?"id":"en");
   window.alsoChat={

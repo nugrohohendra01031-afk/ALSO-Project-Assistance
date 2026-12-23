@@ -102,24 +102,33 @@ t('a new entry starts as Shared (submitted for checking)',(await st('D-C')).stat
 t('nobody can register an entry that is already Published',await denied(setDoc(doc(env.authenticatedContext(uid('citra')).firestore(),'projects',P,'documents','D-P'),{title:'x',fileName:'x.pdf',type:'PDF',size:1,revision:'00',sha256:SHA,fileLink:'',visibleTo:['member'],ownerUid:uid('citra'),ownerName:'C',createdAt:serverTimestamp(),updatedAt:serverTimestamp(),driveFileId:'P1234567890abcdef',driveParentId:FOLDER,status:'published'})));
 t('the Contributor cannot review her own submission',await denied(A.citra.D.setDocumentStatus(P,A.citra.u,'D-C','reviewed')));
 t('a Member cannot review',await denied(A.elfaza.D.setDocumentStatus(P,A.elfaza.u,'D-C','reviewed')));
-t('an Admin cannot approve (publish)',await denied(A.ari.D.setDocumentStatus(P,A.ari.u,'D-C','published')));
+t('an Admin cannot approve (publish)',await denied(A.ari.D.setDocumentStatus(P,A.ari.u,'D-C','published',{publishedFileId:'O1234567890abcdef',publishedLink:'https://drive.google.com/file/d/O1234567890abcdef/view'})));
 await A.ari.D.setDocumentStatus(P,A.ari.u,'D-C','reviewed');
 let x=await st('D-C');
 t('an Admin reviews it (passes it to the Owner)',x.status==='reviewed'&&x.reviewedBy===uid('ari'));
 t('the Owner does not do the Admin review',await denied(A.hendra.D.setDocumentStatus(P,A.hendra.u,'D-2','reviewed')));
-t('an Admin cannot return a submission (review passes it on)',await denied(A.ari.D.setDocumentStatus(P,A.ari.u,'D-2','returned','x')));
-await A.hendra.D.setDocumentStatus(P,A.hendra.u,'D-C','published');
+t('an Admin cannot return a submission (review passes it on)',await denied(A.ari.D.setDocumentStatus(P,A.ari.u,'D-2','returned',{note:'x'})));
+t('an approval must name the official copy in the Owner\'s folder',await A.hendra.D.setDocumentStatus(P,A.hendra.u,'D-C','published',{}).then(()=>false,()=>true)&&await denied(updateDoc(doc(env.authenticatedContext(uid('hendra')).firestore(),'projects',P,'documents','D-C'),{status:'published',approvedBy:uid('hendra'),approvedAt:serverTimestamp(),updatedAt:serverTimestamp()})));
+await A.hendra.D.setDocumentStatus(P,A.hendra.u,'D-C','published',{publishedFileId:'O1234567890abcdef',publishedLink:'https://drive.google.com/file/d/O1234567890abcdef/view'});
 x=await st('D-C');
-t('the Owner approves a reviewed document: Published',x.status==='published'&&x.approvedBy===uid('hendra'));
+t('the Owner approves a reviewed document: Published, naming the official copy',x.status==='published'&&x.approvedBy===uid('hendra')&&x.publishedFileId==='O1234567890abcdef'&&/O1234567890abcdef/.test(x.publishedLink));
 await A.hendra.D.setDocumentStatus(P,A.hendra.u,'D-C','archived');
 t('a Published document is Archived when superseded',(await st('D-C')).status==='archived');
 t('nobody else\'s name can be written as approver',await denied(updateDoc(doc(env.authenticatedContext(uid('hendra')).firestore(),'projects',P,'documents','D-1'),{status:'published',approvedBy:uid('ari'),approvedAt:serverTimestamp(),updatedAt:serverTimestamp()})));
 
-t('approving without the Admin review must be recorded as such',await denied(A.hendra.D.setDocumentStatus(P,A.hendra.u,'D-2','published')));
-await A.hendra.D.setDocumentStatus(P,A.hendra.u,'D-2','published','','shared');
+t('approving without the Admin review must be recorded as such',await denied(A.hendra.D.setDocumentStatus(P,A.hendra.u,'D-2','published',{publishedFileId:'O1234567890abcdef',publishedLink:'https://drive.google.com/file/d/O1234567890abcdef/view'})));
+await A.hendra.D.setDocumentStatus(P,A.hendra.u,'D-2','published',{from:'shared',publishedFileId:'Q1234567890abcdef',publishedLink:'https://drive.google.com/file/d/Q1234567890abcdef/view'});
 x=await st('D-2');
 t('the Owner may approve without the Admin review; the document records "Admin review skipped" with who and when',x.status==='published'&&x.reviewSkipped===true&&x.approvedBy===uid('hendra')&&!!x.approvedAt);
 t('a normal approval (after review) is not marked as skipped',(await st('D-C')).reviewSkipped!==true);
+
+// Submissions folders in each submitter's own Drive
+const sub={folderId:'S1234567890abcdef',wipId:'W1234567890abcdef',sharedId:'H1234567890abcdef',folderLink:'https://drive.google.com/drive/folders/S1234567890abcdef',ownerEmail:'citra@gmail.com',sharedWith:['hendra@gmail.com','ari@gmail.com']};
+await A.citra.D.saveSubmitFolder(P,A.citra.u,sub);
+t('a Contributor records her submissions folder; the Owner reads it',(await A.hendra.D.getSubmitFolder(P,uid('citra')))?.sharedId==='H1234567890abcdef');
+t('nobody records a submissions folder for someone else',await denied(setDoc(doc(env.authenticatedContext(uid('ari')).firestore(),'projects',P,'submitFolders',uid('citra')),{...sub,updatedAt:serverTimestamp()})));
+t('a Member has no submissions folder (Members do not submit)',await denied(A.elfaza.D.saveSubmitFolder(P,A.elfaza.u,{...sub,ownerEmail:'elfaza@gmail.com'})));
+t('someone outside the project cannot read it',await denied(A.olga.D.getSubmitFolder(P,uid('citra'))));
 
 console.log(`${pass} PASS, ${fail} FAIL`);
 await env.cleanup();

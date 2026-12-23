@@ -40,6 +40,11 @@ export function createDriveWorld({ noGoogle = [] } = {}) {
         },
         async updatePermission(id, pid, role) { need(); see(id); calls.push(['updatePermission', id, pid, role]); const p = (perms.get(id) || []).find(x => x.id === pid); if (!p) throw new FakeDriveError('not-found'); p.role = role; return { id: pid, role } },
         async removePermission(id, pid) { need(); see(id); calls.push(['removePermission', id, pid]); const list = perms.get(id) || []; const i = list.findIndex(x => x.id === pid); if (i < 0) throw new FakeDriveError('not-found'); list.splice(i, 1); return null },
+        async copyFile(id, parentId, name) {
+          need(); const f = see(id); see(parentId); calls.push(['copyFile', id, parentId]);
+          const nidc = world.addFile({ name: name || f.name, parents: [parentId], mimeType: f.mimeType, bytes: f.bytes, ownerEmail: email, byApp: world.appCreatesVisible }); seen.add(nidc);
+          return api.getFile(nidc);
+        },
         async moveFile(id, to, from) { need(); const f = see(id); see(to); calls.push(['moveFile', id, to, from]); f.parents = f.parents.filter(p => p !== from).concat([to]); return { id, parents: f.parents } },
         async download(id) { need(); const f = see(id); return f.bytes.buffer ? f.bytes.buffer.slice(0) : f.bytes },
         async upload(file, folderId, name) {
@@ -79,6 +84,8 @@ export function createDriveData(store, me, getProject) {
     sendRequest: async (want, note) => { if (!['admin', 'member', 'viewer'].includes(role())) throw deny(); store.requests[me.uid] = { uid: me.uid, email: me.email, name: me.name, want, note, state: 'pending' }; store.bell.push({ to: getProject().ownerUid, from: me.uid, want }) },
     decideRequest: async (pid, uid, state) => { const r = role(); if (!(r === 'owner' || (r === 'admin' && state === 'declined'))) throw deny(); store.requests[uid].state = state },
     setFolderLink: async l => { if (!['owner', 'admin'].includes(role())) throw deny(); store.folderLink = l },
+    getSubmitFolder: async (pid, uid) => { if (!role()) throw deny(); return clone((store.submit || {})[uid]) || null },
+    saveSubmitFolder: async (pid, rec) => { if (!['owner', 'admin', 'contributor'].includes(role())) throw deny(); store.submit = store.submit || {}; store.submit[me.uid] = clone(rec) },
     markDocument: async (id, f) => { if (!['owner', 'admin'].includes(role())) throw deny(); store.docs[id] = { ...(store.docs[id] || {}), ...f } }
   };
 }
