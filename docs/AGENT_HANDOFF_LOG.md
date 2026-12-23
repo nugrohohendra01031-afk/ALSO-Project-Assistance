@@ -39,6 +39,13 @@ Shared record for every contributor (Claude, ChatGPT/Codex, people). **Read this
 
 ## Log
 
+### 2026-12-23 — OpenAI — PR pending
+- Changed: added the product foundation for ALSO Document Collaboration: PDF-centred review, markup-anchored threads, structured @mentions, notification deep links, revision boundaries and staged delivery (docs).
+- Live: nothing; documentation only. No application runtime, authentication, project chat, Firestore rules, hosting or maintenance settings changed.
+- Decided: owner narrowed current development scope to Bluebeam-inspired document review with integrated chat; ignore scheduling and other project-management expansion for now. ALSO is a companion, focused on simplification, reliability, ease of use and time saving.
+- Constraint: current document editor and register are browser-local; Firebase Spark and the maintenance pause prevent claiming shared document collaboration. PR #30 contains Cloud Functions/R2 code requiring Blaze and is not approved as a shortcut.
+- Open: owner review of product foundation, then Stage A local prototype; separately decide shared storage/backend before Stage B/C.
+
 ### 2026-12-23 14:10 — OpenAI — PR #53
 - Changed: mapped the project portfolio hero, category panels, active view control and category dropdown to the canonical light-theme tokens. Their page-level CSS had hard-coded dark surfaces, which bypassed the shared theme switch (app).
 - Live: not yet; isolated branch and PR only. Production remains unchanged pending owner approval.
