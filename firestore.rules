@@ -248,6 +248,27 @@ service cloud.firestore {
           && request.resource.data.archived is bool && request.resource.data.updatedBy == me() && request.resource.data.updatedAt == request.time);
         allow delete: if false;
       }
+      // ---------- R2-backed document registry ----------
+      // Project members can read safe document metadata. All writes and storage
+      // object locators remain server-only through Firebase Functions.
+      match /documents/{documentId} {
+        allow read: if signedIn() && roleOf(projectData(pid), me()) != '';
+        allow create, update, delete: if false;
+
+        match /revisions/{revisionId} {
+          allow read: if signedIn() && roleOf(projectData(pid), me()) != '';
+          allow create, update, delete: if false;
+        }
+      }
+
+      // Private storage locators and upload sessions are never client-readable.
+      match /documentStorage/{revisionId} {
+        allow read, write: if false;
+      }
+      match /uploadSessions/{sessionId} {
+        allow read, write: if false;
+      }
+
       match /invites/{email} {
         allow create, update: if serviceOpen() && (signedIn() && isManager(pid)
           && email == email.lower()
