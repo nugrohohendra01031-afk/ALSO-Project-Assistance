@@ -18,6 +18,7 @@ Shared record for every contributor (Claude, ChatGPT/Codex, people). **Read this
 
 - **App (ALSO Project Assistant):** paused for the soft launch since 2026-12-22 21:47. Only team accounts get in; data kept. Switch: `assets/js/also-maintenance.js` and `firestore.rules` (see `docs/MAINTENANCE.md`). Reopen only when the owner says so.
 - **Website:** live at https://alsoengineers.com (Firebase Hosting site `alsoengineers`, source `website/`, workflow `website-hosting.yml`).
+- **Standards wording control:** public references to ISO 19650 must use the owner-approved qualified wording (“informed by the principles and guidance”); never claim or imply certification, accreditation, endorsement or formal conformity assessment. No “ISO compliant” claim. English and Indonesian wording must remain equivalent. Owner review is required before any standards-related claim is merged or published.
 - **Colour standard:** `docs/BRAND_IDENTITY_AND_UI_DESIGN_STANDARD.md`: 80% neutral, 15% ALSO blue `#176B9A`, up to 5% champagne gold `#C6A76A`. New colours go into the standard first.
 - **Merging:** a merge to `main` deploys live (app and website). Merge only after the owner's explicit yes.
 - **Hosting/backend:** Firebase only (Auth, Firestore, Hosting). Free Spark plan, so no Cloud Functions or Storage. No Supabase, Vercel or Netlify.
@@ -40,11 +41,14 @@ Shared record for every contributor (Claude, ChatGPT/Codex, people). **Read this
 
 ## Log
 
-### 2026-12-24 01:30 — Claude — PR (ISO 19650 statement on the website)
-- Changed (website): Services page gets a short "ISO 19650 information management" block under the four service cards: ALSO's document management and BIM workflows follow ISO 19650, and its rules and guidance are applied to how project information is organised, reviewed and shared. Home page BIM card gets one line: "Document and BIM workflows follow ISO 19650." Indonesian versions added to `site-i18n.js` (technical terms stay English). Only gold use: a 2px champagne-gold left rule on the services block (`.iso-statement` in `public-site.css`); the home line uses the existing neutral line colour.
-- Live: after merge, both lines on https://alsoengineers.com (home and /services), English and Indonesian, light and dark.
-- Decided (owner, voice call): "we already obey the ISO 19650 and, for the building information modeling service, we also obey the ISO standard"; later: "I don't care with the certification. I just want to obey the rule ... We can do the certification later." So the new text says "follow ISO 19650" and says nothing about certification; never write certified, compliant or accredited. Owner, on the old /services footnote: "you don't need to write something like that ... We are obeying the standard." So its sentence "No certification or professional registration is implied by this page." is removed (EN and ID); the site now says nothing about certification.
-- Open: not looked at in a real browser from this session (no browser available); the PR's website workflow screenshots are the check.
+### 2026-12-24 01:43 — ChatGPT — PR #61 (corrected ISO 19650 website wording)
+- Changed (website): replaced the homepage and Services-page statements that said the document/BIM workflows “follow ISO 19650”. The revised wording says ALSO's approach is informed by the principles and guidance of the ISO 19650 series, with relevant practices applied according to each project's scope, requirements and agreed information management arrangements.
+- Changed (website): added a text-only external link to the official ISO Building Information Modelling (BIM) overview page at the end of the explanatory copy. The link is blue and underlined; no ISO logo or ISO publication content is reproduced.
+- Changed (language): added matching Indonesian translations for the Services heading, both descriptions and the link text. The language switch translates the link label without changing its destination.
+- Safeguard (owner requirement): do not state or imply ISO certification, accreditation, endorsement or formal conformity assessment. Do not use “ISO certified”, “ISO accredited”, “ISO endorsed” or “ISO compliant”. Use the approved qualified wording only; any future standards-related marketing claim requires the owner's review and approval. Keep English and Indonesian claims equivalent.
+- Live: nothing deployed. PR #61 remains open for owner review. No production URL, canonical domain, hosting configuration or production deployment was changed.
+- Verification: fetched the updated files from the PR branch; confirmed the former “follow ISO 19650” claims are absent, both pages contain the official ISO link, the link styling is present, and the Indonesian strings are present. A visual browser review has not yet been performed.
+- Open: owner to review the wording and the PR before any merge or live deployment.
 
 ### 2026-12-24 00:05 — Claude — PR (same register for every member; Download then Open; revisions; project folder link)
 - Cause found: the owner tapped a teammate's chat link and the register was empty. Her document was registered before PR #58 (or in a tab opened before it), so it stayed only on her device; the shared register had no entry, and the page showed only a short-lived toast.
