@@ -18,7 +18,7 @@ for (const text of [
   "openRegisteredDocument",
   "reviewMarkups",
   "pageIndex:reviewEditor.page-1",
-  "geometry:geometry",
+  "geometry:g",
   "reviewMentionSuggest",
   "reviewInsertMention",
   "mentions:mentions",
