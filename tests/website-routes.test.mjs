@@ -21,6 +21,23 @@ const pages = {
   "/project-assistant": "A clearer workspace for project teams.",
 };
 
+const serviceRoutes = [
+  ["/services/structural-engineering", "Structural Engineering | ALSO Engineers"],
+  ["/services/bim-digital-coordination", "BIM & Digital Coordination | ALSO Engineers"],
+  ["/services/estimation-project-planning", "Estimation & Project Planning | ALSO Engineers"],
+  ["/services/construction-support", "Construction Support | ALSO Engineers"],
+];
+for (const [path, title] of serviceRoutes) {
+  const r = await get(path);
+  const body = await r.text();
+  ok(r.status === 200, `${path} returns 200`, `got ${r.status}`);
+  ok(body.includes(`<title>${title}</title>`), `${path} has its dedicated title`);
+  ok(body.includes('class="service-detail-layout"'), `${path} renders its service detail layout`);
+  ok(body.includes('href="/contact?service='), `${path} has a service-specific enquiry link`);
+}
+const serviceIndex = await (await get("/services")).text();
+for (const [path] of serviceRoutes) ok(serviceIndex.includes(`href="${path}"`), `services page links to ${path}`);
+
 const internal = new Set();
 for (const [path, title] of Object.entries(pages)) {
   const r = await get(path);
