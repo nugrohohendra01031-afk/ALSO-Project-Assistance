@@ -38,6 +38,52 @@ jobs:
           export GOOGLE_APPLICATION_CREDENTIALS="$RUNNER_TEMP/sa.json"
           echo "Deploying as service account: $(jq -r .client_email "$RUNNER_TEMP/sa.json")"
           npx --yes firebase-tools@13 deploy --only firestore --project also-project-assistance --non-interactive $DRY_RUN
+      - name: Reclaim preview channels for closed pull requests
+        if: github.event_name == 'pull_request'
+        env:
+          FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          trap 'rm -f "$RUNNER_TEMP/sa-preview.json" "$RUNNER_TEMP/hosting-channels.json" "$RUNNER_TEMP/pull-requests.json"' EXIT
+          printf '%s' "$FIREBASE_SERVICE_ACCOUNT" > "$RUNNER_TEMP/sa-preview.json"
+          export GOOGLE_APPLICATION_CREDENTIALS="$RUNNER_TEMP/sa-preview.json"
+
+          npx --yes firebase-tools@13 hosting:channel:list \
+            --site also-project-assistance \
+            --project also-project-assistance \
+            --json > "$RUNNER_TEMP/hosting-channels.json"
+
+          curl -fsSL \
+            -H "Accept: application/vnd.github+json" \
+            -H "Authorization: Bearer $GITHUB_TOKEN" \
+            "$GITHUB_API_URL/repos/$GITHUB_REPOSITORY/pulls?state=all&per_page=100" \
+            > "$RUNNER_TEMP/pull-requests.json"
+
+          node - "$RUNNER_TEMP/hosting-channels.json" "$RUNNER_TEMP/pull-requests.json" > "$RUNNER_TEMP/closed-pr-channels.txt" <<'NODE'
+          const fs = require('node:fs');
+          const inventory = JSON.parse(fs.readFileSync(process.argv[2], 'utf8'));
+          const prs = JSON.parse(fs.readFileSync(process.argv[3], 'utf8'));
+          const open = new Set(prs.filter(pr => pr.state === 'open').map(pr => Number(pr.number)));
+          const channels = inventory.result?.channels || [];
+          for (const channel of channels) {
+            const id = channel.name.split('/channels/').pop();
+            if (id === 'live') continue;
+            const match = id.match(/(?:^|-)pr-?(\d+)(?:-|$)/i);
+            if (!match) continue;
+            if (!open.has(Number(match[1]))) console.log(id);
+          }
+          NODE
+
+          echo "Closed-PR preview channels selected for cleanup:"
+          cat "$RUNNER_TEMP/closed-pr-channels.txt"
+          while IFS= read -r channel_id; do
+            [ -z "$channel_id" ] && continue
+            npx --yes firebase-tools@13 hosting:channel:delete "$channel_id" \
+              --site also-project-assistance \
+              --project also-project-assistance \
+              --force --non-interactive
+          done < "$RUNNER_TEMP/closed-pr-channels.txt"
+
       # Give every code file a new address on each publish (assets/js/x.js?v=<commit>), so browsers
       # can never pair a new page with an old saved copy of a code file. Only this run's copy changes.
       - name: Stamp code files with this build's version
@@ -56,5 +102,5 @@ jobs:
           repoToken: ${{ secrets.GITHUB_TOKEN }}
           firebaseServiceAccount: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
           projectId: also-project-assistance
-          channelId: ${{ github.event_name != 'pull_request' && 'live' || '' }}
+          channelId: ${{ github.event_name == 'pull_request' && format('pr-{0}', github.event.pull_request.number) || 'live' }}
           expires: 7d
