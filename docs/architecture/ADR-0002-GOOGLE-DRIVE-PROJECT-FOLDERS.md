@@ -17,6 +17,15 @@
 | R5 | "the project owner have full control and full responsibility for the document and folder health" |
 | R6 | Treat this as a new project: "Lets work on it like we re starting new project" |
 
+## 1a. Hard product requirement: no setup for owners
+
+Owner (voice call, 2026-12-24 00:52 Jakarta): if every user who creates a project has to do "this kind of confusing stuff", the app "will gonna be die immediately".
+
+- The Google Cloud setup in `docs/GOOGLE_DRIVE_SETUP.md` is done **once, by ALSO**, for the whole app. No owner or member ever sees Google Cloud Console, an API key, a client ID or a test-user list.
+- An owner's whole Drive experience: one **Connect Google Drive** button, then Google's own **Allow** screen, once. Folder creation, sharing by role, the folder-limited picker and folder health run automatically after that.
+- Every error is shown in plain words with one action (for example "Reconnect Google Drive", "Restore the folder from your Drive trash"), never a Google error code or console instruction.
+- Real owners must never meet Google's test-user limit (100 accounts, Testing status). The consent screen is **published** before the app reopens (Phase P below).
+
 ## 2. Scope
 
 **In scope**
@@ -166,6 +175,7 @@ Members are Viewers in Drive, so they can pick files that are already in the fol
 | 2 | Role sharing with desired/actual compare, pending changes + Apply now, bell notices, Request access (view/edit), `drive/access` + `accessRequests` rules | Phase 1 |
 | 3 | Picker restricted to folder + parent check, register/new revision/Get my copy via Drive, attach from register to chat, app-created subfolders | Phase 2 |
 | 4 | Folder health view, Check all files, ownership warnings | Phase 3 |
+| P | **Publish before reopening:** privacy policy page and home page on alsoengineers.com (website PR, owner approves wording), links added on Google's Branding page, then **Publish app** (leave Testing). With only `drive.file` and sign-in scopes, Google asks for no app review; adding a logo triggers a short brand check. | Before the maintenance pause ends |
 
 **Tests (every phase):** Google calls are behind `also-drive.js`, replaced in tests by a fake Drive (in-memory folders, files, permissions, parents) so the browser tests run without a Google account; Firestore rules tests on the emulator for each new path (owner-only writes, member reads, request create-only-for-self, register field patterns). A real check on the live app with the owner's and the teammate's accounts after each merge (the pause stays on).
 
