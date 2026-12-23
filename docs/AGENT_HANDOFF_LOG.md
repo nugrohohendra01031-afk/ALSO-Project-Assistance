@@ -40,11 +40,11 @@ Shared record for every contributor (Claude, ChatGPT/Codex, people). **Read this
 
 ## Log
 
-### 2026-12-23 20:15 — Claude — PR (maintenance notice names the refused address)
+### 2026-12-23 20:15 — Claude — PR #57 (maintenance notice names the refused address; team address corrected)
 - Changed (app): when an account is refused during the pause, the red notice now shows the address that was refused (only to that person, after sign-out; shown as text, never as page code) and says if Google/Firebase reports it unconfirmed. A "Use a different Google account" button opens Google's account picker. English and Indonesian.
 - Why: the owner's teammate still saw the refusal after PR #56. The rules are live and pass for the listed address on the emulator (exact case-insensitive match; Gmail dots count), so the account she signs in with most likely carries a different address. This shows which one.
 - Tests: new `tests/maintenance-notice.test.mjs` (13 checks) in the document-review-workflow CI job; maintenance-switch 16/16; contract and palette tests.
-- Rules: unchanged. No address added; the team list changes only after the owner confirms the exact address.
+- Rules: PR #56 added a mistyped address (two letters swapped). This PR replaces that hash with the hash of the address the owner typed at 20:10 Jakarta, so the team list is the owner's main Gmail plus that teammate only.
 - Live: after the owner's Merge.
 
 ### 2026-12-23 19:35 — Claude — PR (maintenance team: second account)
