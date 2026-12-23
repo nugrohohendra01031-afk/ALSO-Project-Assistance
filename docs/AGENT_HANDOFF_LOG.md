@@ -41,6 +41,11 @@ Shared record for every contributor (Claude, ChatGPT/Codex, people). **Read this
 
 ## Log
 
+### 2026-12-24 05:15 — Claude — PR #61 (Indonesian ISO 19650 text keeps technical terms in English)
+- Changed (website, language): the Indonesian ISO 19650 strings in `site-i18n.js` keep technical terms in English: heading "Information management ISO 19650"; "document management", "BIM coordination", "information management" and "built asset" stay English inside the Indonesian sentences. English text unchanged.
+- Decided (owner, 2026-12-24): "for all of the technical thing like information management, it should not be translated ... It can losing its meaning."
+- Open: owner still to pick between "follow ISO 19650" and the current "informed by the principles and guidance of the ISO 19650 series" wording before merge.
+
 ### 2026-12-24 01:43 — ChatGPT — PR #61 (corrected ISO 19650 website wording)
 - Changed (website): replaced the homepage and Services-page statements that said the document/BIM workflows “follow ISO 19650”. The revised wording says ALSO's approach is informed by the principles and guidance of the ISO 19650 series, with relevant practices applied according to each project's scope, requirements and agreed information management arrangements.
 - Changed (website): added a text-only external link to the official ISO Building Information Modelling (BIM) overview page at the end of the explanatory copy. The link is blue and underlined; no ISO logo or ISO publication content is reproduced.
