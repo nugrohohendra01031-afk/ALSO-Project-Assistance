@@ -18,7 +18,7 @@ for (const text of [
   "createObjectStore('reviews',{keyPath:'documentId'})",
   "reviewFlush(ed)",
   "openRegisteredDocument",
-  ">Open</button>",
+  "T('Open','Buka')+'</button>",
   "reviewMarkups",
   "pageIndex:reviewEditor.page-1",
   "geometry:g",
