@@ -1,5 +1,20 @@
 # Repository-wide contributor instructions
 
+## Before you start (every task, every agent)
+
+Claude, ChatGPT/Codex and any other contributor work on this repo in turns. Before you change anything:
+
+1. Read this file, `docs/AGENT_HANDOFF_LOG.md` (current state and latest entries) and `docs/BRAND_IDENTITY_AND_UI_DESIGN_STANDARD.md`.
+2. Run `git log --oneline -20 origin/main` and look at the open pull requests, so you know what the other agent did since your last session.
+3. Work on a branch and open a PR. Do not push straight to `main`: a merge to `main` deploys live, and it waits for the owner's explicit yes.
+4. In the same PR as your change, add an entry at the top of the Log in `docs/AGENT_HANDOFF_LOG.md` and update its "Current state" section if anything there changed.
+
+## Commit messages
+
+- **Subject:** short, imperative, starting with the area: `app:`, `website:`, `rules:`, `docs:` or `ci:`. Example: `website: remove full stop after the contact email`.
+- **Body:** what changed, why, how it was checked, and what is live after merge.
+- No vague subjects such as "update", "fix", "changes" or "wip".
+
 ## P0 priority: preserve production and deliver the professional ALSO Engineers domain
 
 Before starting any task, read:
