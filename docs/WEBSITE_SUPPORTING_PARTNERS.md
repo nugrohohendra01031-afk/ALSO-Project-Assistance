@@ -49,7 +49,7 @@ boundary is added around the letters and the mark so dark parts stay readable; n
   device settings (Windows: Animation effects off; Android: Remove animations), the strip does not move and shows
   each partner once, left aligned under the heading.
 - Logos load only when the footer comes near the screen; the strip appears once every logo's size is known, so the loop never changes width while moving. Links open in a new tab; repeated copies are hidden from screen readers and the keyboard.
-- Heading: OUR SUPPORTING PARTNERS; Indonesian version: MITRA PENDUKUNG KAMI (in `site-i18n.js`).
+- Heading: OUR SUPPORTING PARTNERS in both English and Indonesian (owner's choice, 2026-12-23); it is deliberately not in the `site-i18n.js` dictionary.
 - Champagne gold is used only for the short line beside the heading.
 
 ## Checks

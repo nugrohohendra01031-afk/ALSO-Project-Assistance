@@ -207,7 +207,7 @@ for (const [size, [w, h]] of Object.entries({ "tablet-upright": [800, 1280], pho
   const id = await page.textContent("#partners-title");
   await page.click('[data-site-lang="en"]');
   const en = await page.textContent("#partners-title");
-  if (id !== "MITRA PENDUKUNG KAMI" || en !== "OUR SUPPORTING PARTNERS") problems.push(`partners heading language switch: "${id}" / "${en}"`);
+  if (id !== "OUR SUPPORTING PARTNERS" || en !== "OUR SUPPORTING PARTNERS") problems.push(`partners heading language switch: "${id}" / "${en}"`);
   await ctx.close();
   const ctx2 = await browser.newContext({ viewport: { width: 1280, height: 800 } });
   await withSamples(ctx2);
