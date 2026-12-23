@@ -1025,7 +1025,39 @@ function reviewCommentKey(e){if(e.key==='Escape')document.getElementById('review
 function reviewAddComment(){var m=reviewCurrentMarkup(),e=document.getElementById('reviewCommentInput');if(!m||!e)return;var text=e.value.trim();if(!text){toast('Write a comment first.');return}var p=reviewPerson(),mentions=reviewEditor.mentionTokens.filter(x=>text.includes(x.token)).map(x=>x.uid).filter((u,i,a)=>a.indexOf(u)===i);m.comments.push({id:'CM-'+Date.now().toString(36),text:text,authorUid:p.uid,authorName:p.name,createdAt:new Date().toISOString(),mentions:mentions});e.value='';reviewEditor.mentionTokens=[];document.getElementById('reviewMentionSuggestions').classList.remove('show');reviewRenderThread();reviewQueueSave()}
 function reviewSetStatus(v){var m=reviewCurrentMarkup();if(!m||!['open','in_progress','resolved'].includes(v))return;m.status=v;m.statusUpdatedAt=new Date().toISOString();m.statusUpdatedBy=reviewPerson().uid;reviewRenderThread();reviewQueueSave()}
 function reviewQueueSave(){if(reviewEditor.isNew){reviewSaveState('Unsaved draft · local only');return}reviewSaveState('Saving locally…');clearTimeout(reviewEditor.saveTimer);reviewEditor.saveTimer=setTimeout(()=>reviewPersist(false),450)}
-function reviewPersist(show){if(!reviewEditor.record)return Promise.resolve(false);var r=reviewEditor.record;r.updatedAt=new Date().toISOString();reviewEditor.saveChain=reviewEditor.saveChain.then(()=>ocdaStore('documents','readwrite',st=>st.put(r))).then(()=>{var i=ocdaDocs.findIndex(x=>x.id===r.id);if(i<0)ocdaDocs.push(r);else ocdaDocs[i]=r;var dl=document.getElementById('reviewDocList');if(dl)dl.innerHTML=reviewProjectDocs().map(function(d){return '<button class=\"review-docitem '+(d.id===r.id?'active':'')+'\" onclick=\"openRegisteredDocument(\\''+reviewEsc(d.id)+'\\')\"><strong>'+reviewEsc(d.title)+'</strong><small>Rev. '+reviewEsc(d.revision||'00')+'</small></button>'}).join('');reviewEditor.isNew=false;reviewSaveState('Saved on this device · not shared');if(show)toast('Document and review notes saved on this device.');return true}).catch(e=>{reviewSaveState('Local save failed');if(show)toast('Could not save locally: '+e.message);return false});return reviewEditor.saveChain}
+function reviewRefreshDocList(){
+ var list=document.getElementById('reviewDocList');if(!list)return;
+ list.innerHTML='';
+ reviewProjectDocs().forEach(function(d){
+  var button=document.createElement('button');button.type='button';
+  button.className='review-docitem '+(reviewEditor.record&&d.id===reviewEditor.record.id?'active':'');
+  var title=document.createElement('strong');title.textContent=d.title||d.fileName;
+  var meta=document.createElement('small');meta.textContent='Rev. '+(d.revision||'00');
+  button.appendChild(title);button.appendChild(meta);
+  button.addEventListener('click',function(){openRegisteredDocument(d.id)});
+  list.appendChild(button);
+ });
+}
+function reviewPersist(show){
+ if(!reviewEditor.record)return Promise.resolve(false);
+ var r=reviewEditor.record;r.updatedAt=new Date().toISOString();
+ reviewEditor.saveChain=reviewEditor.saveChain.then(function(){
+  return ocdaStore('documents','readwrite',function(st){return st.put(r)});
+ }).then(function(){
+  var i=ocdaDocs.findIndex(function(x){return x.id===r.id});
+  if(i<0)ocdaDocs.push(r);else ocdaDocs[i]=r;
+  reviewRefreshDocList();
+  reviewEditor.isNew=false;
+  reviewSaveState('Saved on this device · not shared');
+  if(show)toast('Document and review notes saved on this device.');
+  return true;
+ }).catch(function(e){
+  reviewSaveState('Local save failed');
+  if(show)toast('Could not save locally: '+e.message);
+  return false;
+ });
+ return reviewEditor.saveChain;
+}
 function reviewSave(){clearTimeout(reviewEditor.saveTimer);return reviewPersist(true)}
 function reviewClose(){if(reviewEditor.isNew&&!confirm('Close without saving this local draft?'))return;clearTimeout(reviewEditor.saveTimer);if(reviewEditor.imageUrl)URL.revokeObjectURL(reviewEditor.imageUrl);reviewEditor.record=null;reviewEditor.pdf=null;closeModal();if(current==='documents')render()}
 window.addEventListener('resize',function(){if(!reviewEditor.record)return;clearTimeout(reviewEditor.resizeTimer);reviewEditor.resizeTimer=setTimeout(reviewRedrawPage,180)});
