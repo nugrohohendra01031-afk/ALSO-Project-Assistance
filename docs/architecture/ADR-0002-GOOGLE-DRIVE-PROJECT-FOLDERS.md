@@ -3,7 +3,7 @@
 - **Status:** Proposed (plan only, nothing built). Building starts after the owner finishes the one-time Google Cloud setup in `docs/GOOGLE_DRIVE_SETUP.md` and says go.
 - **Date:** 2026-12-23 (Jakarta)
 - **Author:** Claude, for the owner (Hendra)
-- **Builds on:** PR #59 (pasted project folder link `folderLink`, Download/Open rows, Request access + bell notice). This plan replaces the pasted link with a folder the app creates; it keeps #59's fields and flows and does not edit that branch.
+- **Builds on:** PR #59, merged 2026-12-24 (pasted project folder link `folderLink`, Download/Open rows, Request access + bell notice). This plan replaces the pasted link with a folder the app creates; it keeps #59's fields and flows and does not edit that branch.
 - **Constraints kept:** Firebase Spark (free) plan, no Cloud Functions, no Firebase Storage, no server of our own; Firestore `asia-southeast2`; TypeScript/JavaScript primary (ADR-0001); colour standard (80 / 15 / ≤5); one PR per feature, merge only on the owner's "Merge".
 
 ## 1. Owner's rules (his words, 2026-12-24 00:20 to 00:27 Jakarta)
@@ -102,7 +102,7 @@ When the owner opens any ALSO page, the app shows "3 sharing changes waiting" in
 
 Rules: create only for yourself (`uid == me()`, `state == 'pending'`, you are a project member); update = owner (admins may decline, only the owner approves an `edit` request, R5); read = yourself, owner, admins. Creating one also writes an inbox item for the owner (existing `inbox/{uid}/items` path, kind `access-request`). Approving `edit` for a Member changes nothing in ALSO roles; it records an override `driveRoleOverride: 'writer'` on that person in `drive/access` (owner's decision, revocable).
 
-If #59 already lands a request collection, this plan reuses its path and fields and only adds `want` and `state`.
+PR #59 (merged) sends Request access as a bell item to the owner only (`inbox/{ownerUid}/items`, rules line "An access request (Drive folder or file) goes only to the project owner"). Phase 2 keeps that bell item and adds this request document, so the owner can approve or decline inside ALSO and the app applies the Drive change.
 
 ### 5.5 Register entries `projects/{pid}/documents/{docId}` (extend, keep #58/#59 fields)
 
@@ -162,7 +162,7 @@ Members are Viewers in Drive, so they can pick files that are already in the fol
 |---|---|---|
 | 0 | This plan + setup guide (docs only) | Owner reads it |
 | Setup | Owner does `docs/GOOGLE_DRIVE_SETUP.md` (about 10–15 min) and sends back the OAuth client ID and the Picker API key | Owner, Google Cloud Console |
-| 1 | `also-drive.js`, Connect Drive, create project folder (new + existing projects), `drive/config` rules, owner-only sharing setting | Setup done, PR #59 merged |
+| 1 | `also-drive.js`, Connect Drive, create project folder (new + existing projects), `drive/config` rules, owner-only sharing setting | Setup done (PR #59 is merged) |
 | 2 | Role sharing with desired/actual compare, pending changes + Apply now, bell notices, Request access (view/edit), `drive/access` + `accessRequests` rules | Phase 1 |
 | 3 | Picker restricted to folder + parent check, register/new revision/Get my copy via Drive, attach from register to chat, app-created subfolders | Phase 2 |
 | 4 | Folder health view, Check all files, ownership warnings | Phase 3 |

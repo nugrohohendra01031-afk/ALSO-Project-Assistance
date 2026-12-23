@@ -159,6 +159,8 @@ service cloud.firestore {
           && d.ownerUid == resource.data.ownerUid
           && d.createdBy == resource.data.createdBy
           && rolesValid(d)
+          // Project folder link (the owner's shared Drive folder for the document register): https or empty.
+          && (!('folderLink' in d) || (d.folderLink is string && d.folderLink.size() <= 1000 && (d.folderLink == '' || d.folderLink.matches('^https://[^ ]+$'))))
           && (addedUids().size() == 0
               || (addedUids() == [d.lastAddedUid].toSet() && areContacts(me(), d.lastAddedUid)));
       }
@@ -260,7 +262,7 @@ service cloud.firestore {
         function dRole() { return roleOf(projectData(pid), me()); }
         function canSee(d) { return dRole() in ['owner', 'admin'] || (dRole() in ['member', 'viewer'] && (dRole() in d.visibleTo || d.ownerUid == me())); }
         function validDoc(d) {
-          return d.keys().hasOnly(['title','fileName','type','size','revision','sha256','fileLink','visibleTo','ownerUid','ownerName','createdAt','updatedAt'])
+          return d.keys().hasOnly(['title','fileName','type','size','revision','sha256','fileLink','visibleTo','ownerUid','ownerName','createdAt','updatedAt','supersedes'])
             && d.keys().hasAll(['title','fileName','type','size','revision','sha256','fileLink','visibleTo','ownerUid','ownerName','createdAt','updatedAt'])
             && d.title is string && d.title.size() >= 1 && d.title.size() <= 200
             && d.fileName is string && d.fileName.size() <= 255
@@ -270,7 +272,9 @@ service cloud.firestore {
             && d.sha256 is string && d.sha256.matches('^[0-9a-f]{64}$')
             && d.fileLink is string && d.fileLink.size() <= 1000 && (d.fileLink == '' || d.fileLink.matches('^https://[^ ]+$'))
             && d.visibleTo is list && d.visibleTo.hasOnly(['member', 'viewer'])
-            && d.ownerName is string && d.ownerName.size() <= 120;
+            && d.ownerName is string && d.ownerName.size() <= 120
+            // A new revision names the entry it replaces; the older entry keeps its own link and markups.
+            && (!('supersedes' in d) || (d.supersedes is string && d.supersedes.matches('^[A-Za-z0-9_-]{1,140}$')));
         }
         allow read: if serviceOpen() && (signedIn() && canSee(resource.data));
         allow create: if serviceOpen() && (signedIn() && dRole() in ['owner', 'admin', 'member']
@@ -373,7 +377,7 @@ service cloud.firestore {
       function validItem(d) {
         return d.keys().hasOnly(['kind','projectId','projectName','channel','fromUid','fromName','text','link','read','at'])
           && d.keys().hasAll(['kind','projectId','projectName','channel','fromUid','fromName','text','link','read','at'])
-          && d.kind in ['chat', 'mention', 'update']
+          && d.kind in ['chat', 'mention', 'update', 'request']
           && d.projectId is string && d.projectId.size() >= 1 && d.projectId.size() <= 128
           && d.projectName is string && d.projectName.size() <= 120
           && d.channel is string && d.channel.size() >= 1 && d.channel.size() <= 40
@@ -385,11 +389,13 @@ service cloud.firestore {
       }
       function senderMayPost(d) {
         let p = get(/databases/$(database)/documents/projects/$(d.projectId)).data;
-        return roleOf(p, me()) in ['owner', 'admin', 'member'] && uid in p.memberUids;
+        return (d.kind != 'request' && roleOf(p, me()) in ['owner', 'admin', 'member'] && uid in p.memberUids)
+          // An access request (Drive folder or file) goes only to the project owner, from any project member, viewers included.
+          || (d.kind == 'request' && d.channel == 'documents' && roleOf(p, me()) in ['admin', 'member', 'viewer'] && uid == p.ownerUid);
       }
-      // chat: one item per channel; update: one item per document; mention: one item each.
+      // chat: one item per channel; update: one item per document; mention and request: one item each.
       function rightId(d) {
-        return d.kind == 'mention'
+        return d.kind in ['mention', 'request']
           || (d.kind == 'chat' && itemId == d.projectId + '_' + d.channel)
           || (d.kind == 'update' && d.channel == 'documents' && itemId.matches('^' + d.projectId + '_doc_[A-Za-z0-9_-]{1,120}$'));
       }
