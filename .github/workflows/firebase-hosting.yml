@@ -51,10 +51,15 @@ jobs:
           printf '{"build":"%s"}\n' "${V}" > version.json
           if grep -n '__ALSO_BUILD__' *.html; then echo "::error::A page was left without its version"; exit 1; fi
           echo "Code files stamped with v=${V}"
-      - uses: FirebaseExtended/action-hosting-deploy@v0
+      - name: Deploy Firebase Hosting to the existing live address
+        if: github.event_name != 'pull_request'
+        uses: FirebaseExtended/action-hosting-deploy@v0
         with:
           repoToken: ${{ secrets.GITHUB_TOKEN }}
           firebaseServiceAccount: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
           projectId: also-project-assistance
-          channelId: ${{ github.event_name != 'pull_request' && 'live' || '' }}
-          expires: 7d
+          channelId: live
+
+      - name: Confirm no separate Hosting preview is created for pull requests
+        if: github.event_name == 'pull_request'
+        run: echo "Pull request checks only. Hosting remains on the existing production address; no preview URL is created."

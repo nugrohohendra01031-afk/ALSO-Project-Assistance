@@ -30,6 +30,9 @@ jobs:
       - name: Test the shared ALSO light/dark palette contract
         run: node tests/app-theme-palette.test.mjs
 
+      - name: Test ALSO Document Collaboration Stage A
+        run: node tests/document-collaboration-prototype.test.mjs
+
       - name: Set up Java for Firebase emulators
         uses: actions/setup-java@v4
         with:
@@ -59,3 +62,22 @@ jobs:
 
       - name: Test project workspace chat and read budgets
         run: npx firebase emulators:exec --config tests/firebase.emulators.json --only firestore,auth --project demo-also "node tests/workspace-chat-page.test.mjs"
+
+  document-review-workflow:
+    # The real review workspace with real multi-page PDFs (PDF.js 6.5.438 needs Node 22+).
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Install test dependencies
+        run: npm install --no-save --no-package-lock jsdom@26 fake-indexeddb@6 pdf-lib@1.17.1 pdfjs-dist@6.5.438 @napi-rs/canvas@1
+
+      - name: Test the document review workflow with real PDFs
+        run: node tests/document-review-workflow.test.mjs
