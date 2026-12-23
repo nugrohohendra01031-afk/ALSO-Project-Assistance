@@ -9,7 +9,7 @@
 :root[data-site-theme="dark"] .links,:root[data-site-theme="dark"] .navlinks{color:#A8B6C1}
 :root[data-site-theme="dark"] .menu{background:#1A242D;color:var(--ink);border-color:var(--line)}
 :root[data-site-theme="dark"] .hero,
-:root[data-site-theme="dark"] .page-hero{background:linear-gradient(115deg,#202E38,#202E38);border-color:var(--line)}
+:root[data-site-theme="dark"] .page-hero{background:linear-gradient(115deg,#1A242D,#202E38);border-color:var(--line)}
 :root[data-site-theme="dark"] .hero-copy>p,
 :root[data-site-theme="dark"] .lead,
 :root[data-site-theme="dark"] .about-copy,
@@ -45,7 +45,7 @@
 :root[data-site-theme="dark"] .brand-logo{content:url("/assets/branding/ALSO_logo_dark.svg");background:transparent;padding:0}
 /* Fix CTA hover contrast: .links a:hover is more specific than .nav-cta:hover.
    Keep the label white when the CTA background becomes ALSO blue. */
-.links a.nav-cta:hover{background:var(--blue);color:#fff}
+.links a.nav-cta:hover{background:var(--blue2);color:#fff}
 
 /* Keep the menu on one row: "Project Assistant" never wraps. */
 .nav-cta{white-space:nowrap}
