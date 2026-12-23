@@ -35,3 +35,8 @@
 @media(prefers-reduced-motion:reduce){.pa-slide{animation:none}}
 /* ISO 19650 statement (services page): thin champagne-gold rule as the only gold detail. */
 .iso-statement{margin-top:14px;border-left:2px solid #C6A76A}.iso-statement p{margin-bottom:0}
+
+/* ISO reference link: clear, accessible external link styling. */
+.iso-link{color:var(--blue);text-decoration:underline;text-underline-offset:3px;font-weight:650}
+.iso-link:hover{color:var(--blue-dark)}
+.iso-learn-more{margin-top:14px}
