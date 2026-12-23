@@ -23,7 +23,7 @@ Shared record for every contributor (Claude, ChatGPT/Codex, people). **Read this
 - **Hosting/backend:** Firebase only (Auth, Firestore, Hosting). Free Spark plan, so no Cloud Functions or Storage. No Supabase, Vercel or Netlify.
 - **Preview links:** Firebase preview channels are full (about 50 on the app site, website previews included). Each expires 7 days after its last deploy, so space starts freeing up around 2026-12-27 evening. Until then PR preview jobs fail with "channel quota reached". This is not caused by the PR.
 
-### Open PRs (as of 2026-12-23 08:20)
+### Open PRs (as of 2026-12-23 08:25)
 
 | PR | By | What it does | State |
 |---|---|---|---|
@@ -39,11 +39,16 @@ Shared record for every contributor (Claude, ChatGPT/Codex, people). **Read this
 
 ## Log
 
-### 2026-12-23 08:20 — Claude — this PR
+### 2026-12-23 08:25 — Claude — PR #50
 - Changed: added this hand-off log, a "Before you start" section and a commit message rule in `AGENTS.md`, and `CLAUDE.md` pointing to them (docs). `CLAUDE.md` added to the Hosting ignore list in `firebase.json` so it is not published on the app site.
 - Live: nothing, docs only.
 - Decided: owner: both agents "must write a clear commit that must always being read every both of you want to start something".
-- Open: `docs/INVITATION_EMAIL_SETUP.md` still describes a Supabase Edge Function and is out of date. The website dark theme (`website/public/site-theme.css`) uses slightly different values from the colour standard (background `#111d26`, surface `#172630`, blue `#65afd5`); waiting on the owner whether to align it.
+- Open: `docs/INVITATION_EMAIL_SETUP.md` still describes a Supabase Edge Function and is out of date.
+
+### 2026-12-23 08:14–08:17 — OpenAI — PRs #47, #48, #49
+- Changed: website button hover contrast in both themes and website dark theme aligned to the colour standard (`website/public/site-theme.css`, website); app dark theme set to the standard palette (`assets/css/also-app-theme.css`, app) with a palette test.
+- Live: yes. Each PR was merged within a minute of being opened.
+- Open: none recorded.
 
 ### 2026-12-23 08:08 — Claude — PR #46
 - Changed: removed the full stop after info@alsoengineers.com on the website home page (website).
