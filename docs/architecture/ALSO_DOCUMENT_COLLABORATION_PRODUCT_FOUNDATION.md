@@ -169,3 +169,13 @@ Start with Stage A in the existing document review prototype:
 - preserve the current project chat and all existing project workflows.
 
 Do not begin unrelated project scheduling or management enhancements in this workstream.
+
+## 11. Stage B — shared register and markups (2026-12-23)
+
+Goal (owner): a member who is @mentioned in a markup clicks the chat message and lands on that document, at the marked page and markup, on their own device.
+
+- **Stored online (Firestore, Spark plan):** `projects/{pid}/documents/{docId}` holds only the register entry: title, file name, type, size, revision, SHA-256 fingerprint of the file, optional https file link, `visibleTo` (`member`, `viewer`), owner uid and name. About 0.5 KB. `.../markups/{markupId}` holds one markup with its comments and status events; `.../state/review` holds page scales, page order and the last 400 activity entries.
+- **Not stored online:** the file. Each member opens their own copy once (from the entry's link, WhatsApp, email); the app accepts it only if its SHA-256 matches the entry, then keeps it in that browser (IndexedDB).
+- **Who sees what (rules):** Owner and Admin see every entry; Members and Viewers see an entry when `visibleTo` names their role; a Member also sees their own entries. Owner, Admin and Member write markups on entries they can see; Viewers read only. The registrant, Owner or Admin change sharing or remove the entry (with its markups).
+- **Traffic:** the register is read once per visit (no live listener); markups are read once when a document opens; saving writes only the markups that changed. Two people commenting on one markup at once are merged by comment id in a transaction.
+- **Not yet:** live updates while two people have the same document open (reopen to see new comments); exporting a reordered PDF; fetching the file automatically from Google Drive (needs Google sign-in setup, owner's decision).

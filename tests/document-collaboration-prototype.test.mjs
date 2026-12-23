@@ -1,5 +1,5 @@
 // Regression contract for ALSO Document Collaboration Stage A.
-// Confirms a page-rendered local prototype; it intentionally does not claim shared collaboration.
+// Confirms the page-rendered review workspace. Stage B shares the register entry and markups (not the file).
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 
@@ -14,7 +14,7 @@ const source = page.slice(start, end);
 assert.doesNotThrow(() => new Function(source), "Stage A client code parses");
 
 for (const text of [
-  "if(preview)openDocumentReview(rec,false)",
+  "if(preview)openDocumentReview(r,false)",
   "createObjectStore('reviews',{keyPath:'documentId'})",
   "reviewFlush(ed)",
   "openRegisteredDocument",
@@ -28,7 +28,14 @@ for (const text of [
   "reviewSetStatus",
   "Saved on this device",
   "not yet shared with other project members",
-  "window.alsoProjectMembers=members()"
+  "window.alsoProjectMembers=members()",
+  // Stage B: shared register and markups (metadata only; the file is matched by its SHA-256 fingerprint)
+  "window.alsoDocs={",
+  "D.listDocuments(projectId,myRole(),user.uid)",
+  "function ocdaAttachCopy(",
+  "if(d.sha256&&sha!==d.sha256)",
+  "function reviewSyncRemote(",
+  "if(!r.blob){ocdaAttachCopy(r.id,open);return}"
 ]) assert.ok(page.includes(text), "workspace must include: " + text);
 
 assert.match(page, /pdfjs-dist@6\.5\.438\/legacy\/build\/pdf\.min\.mjs/, "PDF.js uses a pinned release (legacy build, works on older tablet browsers)");

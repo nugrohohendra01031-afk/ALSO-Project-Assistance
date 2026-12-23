@@ -6,11 +6,14 @@
 //   projects/{id}                         project; roles {uid: owner|admin|member|viewer}
 //   projects/{id}/invites/{email}         email invitation for someone who is not a contact yet
 //   projects/{id}/channels/{ch}/messages/{msgId}   project chat message {text, uid, name, createdAt}
+//   projects/{id}/documents/{docId}       shared document register entry (metadata only, ~1 KB; the file stays on devices)
+//   projects/{id}/documents/{docId}/markups/{markupId}   one shared markup with its comments
+//   projects/{id}/documents/{docId}/state/review         page scales, page order, recent activity
 import * as F from "./also-firebase.js";
 import { initializeFirestore, persistentLocalCache, persistentMultipleTabManager, terminate, clearIndexedDbPersistence,
   connectFirestoreEmulator, doc, collection, collectionGroup, query, where, getDoc, getDocs, setDoc, updateDoc, deleteDoc,
   onSnapshot, writeBatch, arrayUnion, arrayRemove, deleteField, serverTimestamp, addDoc, orderBy, limit,
-  Timestamp } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-firestore.js";
+  Timestamp, runTransaction } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-firestore.js";
 const { app, displayName, useEmulator, freshIdToken }=F;
 
 // Free-plan friendly: with "Remember me" on, each device keeps a copy of what it has already read.
@@ -390,3 +393,69 @@ export async function archiveProjectChannel(pid,u,id){
   await updateDoc(doc(db,"projects",pid,"channels",id),{archived:true,updatedBy:u.uid,updatedAt:serverTimestamp()});
 }
 
+
+// ---------- shared document register (metadata only; the original file never leaves a device) ----------
+// Owner and Admin see every entry. An entry is also visible to Members and/or Viewers when its
+// visibleTo list says so. The register is read once per visit (no live listener), markups once per open.
+export const DOC_ROLES=["member","viewer"];
+export const DOC_LOG_KEEP=400;
+const docsOf=pid=>collection(db,"projects",pid,"documents");
+const markupsOf=(pid,id)=>collection(db,"projects",pid,"documents",id,"markups");
+const reviewStateOf=(pid,id)=>doc(db,"projects",pid,"documents",id,"state","review");
+const iso=v=>v&&typeof v.toMillis==="function"?new Date(v.toMillis()).toISOString():(typeof v==="string"?v:null);
+const plain=v=>JSON.parse(JSON.stringify(v??null));
+export const cleanFileLink=v=>{v=String(v||"").trim();return /^https:\/\/[^\s]{4,990}$/.test(v)?v:""};
+export const cleanVisibleTo=v=>DOC_ROLES.filter(r=>Array.isArray(v)&&v.includes(r));
+export const canSeeDocument=(role,d)=>canManage(role)||((role==="member"||role==="viewer")&&Array.isArray(d?.visibleTo)&&d.visibleTo.includes(role));
+export async function listDocuments(pid,role,uid){
+  if(!pid||!ROLES.includes(role))return [];
+  const qs=canManage(role)?[docsOf(pid)]:[query(docsOf(pid),where("visibleTo","array-contains",role)),...(role==="member"?[query(docsOf(pid),where("ownerUid","==",uid||""))]:[])];
+  const snaps=await Promise.all(qs.map(q=>getDocs(q))),seen=new Map();
+  snaps.forEach(s=>s.docs.forEach(d=>seen.set(d.id,d)));
+  return [...seen.values()].map(d=>{const x=d.data({serverTimestamps:"estimate"});return {...x,id:d.id,projectId:pid,createdAt:iso(x.createdAt),updatedAt:iso(x.updatedAt),shared:true}})
+    .sort((a,b)=>String(b.createdAt||"").localeCompare(String(a.createdAt||"")));
+}
+export function registerDocument(pid,u,ownerName,r){
+  const rec={title:String(r.title||"").trim().slice(0,200),fileName:String(r.fileName||"").slice(0,255),type:String(r.type||"").slice(0,8),
+    size:Math.max(0,Math.floor(Number(r.size)||0)),revision:String(r.revision||"00").slice(0,12),sha256:String(r.sha256||"").toLowerCase(),
+    fileLink:cleanFileLink(r.fileLink),visibleTo:cleanVisibleTo(r.visibleTo),ownerUid:u.uid,ownerName:String(ownerName||"").slice(0,120),
+    createdAt:serverTimestamp(),updatedAt:serverTimestamp()};
+  if(!rec.title)return Promise.reject(new Error("Enter a document title."));
+  if(!/^[0-9a-f]{64}$/.test(rec.sha256))return Promise.reject(new Error("The file fingerprint is missing."));
+  return setDoc(doc(docsOf(pid),r.id),rec);
+}
+export const updateDocumentSharing=(pid,id,{visibleTo,fileLink})=>updateDoc(doc(docsOf(pid),id),{visibleTo:cleanVisibleTo(visibleTo),fileLink:cleanFileLink(fileLink),updatedAt:serverTimestamp()});
+export async function removeDocument(pid,id){
+  const s=await getDocs(markupsOf(pid,id)),b=writeBatch(db);
+  s.docs.forEach(d=>b.delete(d.ref));b.delete(reviewStateOf(pid,id));b.delete(doc(docsOf(pid),id));
+  await b.commit();
+}
+export async function loadDocumentReview(pid,id){
+  const [m,st]=await Promise.all([getDocs(markupsOf(pid,id)),getDoc(reviewStateOf(pid,id))]);
+  const x=st.exists()?st.data():{};
+  return {list:m.docs.map(d=>{const v=d.data();delete v.updatedAt;delete v.updatedBy;return v}),
+    scales:x.scales&&typeof x.scales==="object"?x.scales:{},pageOrder:Array.isArray(x.pageOrder)?x.pageOrder:null,log:Array.isArray(x.log)?x.log:[]};
+}
+// Two people may comment on the same markup at the same time: comments and status events are merged by id.
+const unionBy=(a,b,key)=>{const seen=new Set(),out=[];for(const x of [...(a||[]),...(b||[])]){const k=key(x);if(seen.has(k))continue;seen.add(k);out.push(x)}return out};
+const eventKey=e=>[e.type,e.at,e.by,e.to].join("|");
+export function saveMarkup(pid,id,u,m){
+  const ref=doc(markupsOf(pid,id),m.id),local=plain(m);
+  return runTransaction(db,async tx=>{
+    const cur=await tx.get(ref),remote=cur.exists()?cur.data():null;
+    const out={...local,comments:unionBy(local.comments,remote?.comments,c=>c.id).sort((a,b)=>String(a.createdAt).localeCompare(String(b.createdAt))).slice(-300),
+      events:unionBy(local.events,remote?.events,eventKey).slice(-300),updatedBy:u.uid,updatedAt:serverTimestamp()};
+    if(remote&&remote.authorUid)out.authorUid=remote.authorUid;
+    tx.set(ref,out);
+  });
+}
+export const deleteMarkup=(pid,id,markupId)=>deleteDoc(doc(markupsOf(pid,id),markupId));
+const logKey=e=>[e.at,e.byUid,e.type,e.markupId||""].join("|");
+export function saveReviewState(pid,id,u,{scales,pageOrder,log}){
+  const ref=reviewStateOf(pid,id);
+  return runTransaction(db,async tx=>{
+    const cur=await tx.get(ref),remote=cur.exists()?cur.data():{};
+    const merged=unionBy(remote.log,plain(log),logKey).sort((a,b)=>String(a.at).localeCompare(String(b.at))).slice(-DOC_LOG_KEEP);
+    tx.set(ref,{scales:plain(scales||{}),pageOrder:Array.isArray(pageOrder)?pageOrder:null,log:merged,updatedBy:u.uid,updatedAt:serverTimestamp()});
+  });
+}

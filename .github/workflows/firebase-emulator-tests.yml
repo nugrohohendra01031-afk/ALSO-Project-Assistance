@@ -63,6 +63,9 @@ jobs:
       - name: Test project workspace chat and read budgets
         run: npx firebase emulators:exec --config tests/firebase.emulators.json --only firestore,auth --project demo-also "node tests/workspace-chat-page.test.mjs"
 
+      - name: Test the shared document register (roles, shared markups, merge of simultaneous replies)
+        run: npx firebase emulators:exec --config tests/firebase.emulators.json --only firestore,auth --project demo-also "node tests/document-register.test.mjs"
+
   document-review-workflow:
     # The real review workspace with real multi-page PDFs (PDF.js 6.5.438 needs Node 22+).
     runs-on: ubuntu-latest
@@ -84,3 +87,6 @@ jobs:
 
       - name: Test the maintenance notice for refused accounts
         run: node tests/maintenance-notice.test.mjs
+
+      - name: Test the shared register across devices (chat link opens the marked page)
+        run: node tests/document-shared-workflow.test.mjs

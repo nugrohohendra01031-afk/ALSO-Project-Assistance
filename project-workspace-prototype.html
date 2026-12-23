@@ -381,7 +381,9 @@ function schedule(){var rows=scheduleActivities;return '<div class="card"><div c
 function plan(){return schedule()+tasks()}
 function tasks(){var cols=[['TO DO',[['Confirm project requirements','Planning · Project Designer','Tomorrow','High'],['Prepare resource estimate','Operations · Rizky','22 Dec','Normal']]],['IN PROGRESS',[['Complete concept review','Design · Project Analyst','Today','High'],['Prepare delivery plan','Project Team · Team Member','23 Dec','Normal']]],['REVIEW / DONE',[['Complete initial research','Research · Project Team','Completed','Done'],['Review project proposal','Design · Project Designer','In review','Review']]]];if(window.createdTasks&&window.createdTasks.length)cols[0][1]=window.createdTasks.concat(cols[0][1]);return '<div class="sectiontop"><div class="tiny muted">WORK ITEMS · FILTER BY CATEGORY, OWNER OR STATUS</div><button class="btn primary" onclick="openTask()">＋ New task</button></div><div class="tasklist">'+cols.map(function(col){return '<div class="kancol"><div class="kanhead">'+col[0]+' <span class="muted">'+col[1].length+'</span></div>'+col[1].map(function(t){return '<div class="task"><strong>'+t[0]+'</strong><p>'+t[1]+'</p><div class="taskmeta"><span>'+t[2]+'</span>'+badge(t[3],t[3]==='High'?'amber':'blue')+'</div></div>'}).join('')+'</div>'}).join('')+'</div>'}
 function daily(){var date=new Date().toISOString().slice(0,10);return '<div class="grid cols"><div class="card"><div class="sectiontop"><h2>Daily project report</h2>'+badge('Ready to submit','blue')+'</div><div class="reportform"><div class="field"><label>REPORT DATE</label><input id="dailyReportDate" type="date" value="'+date+'"></div><div class="field"><label>REPORTING PERIOD</label><select id="dailyReportPeriod"><option>Daily</option><option>End of day</option><option>Custom</option></select></div><div class="field"><label>PEOPLE / PARTICIPANTS</label><input id="dailyParticipants" placeholder="Names or number of participants"></div><div class="field"><label>RESOURCES USED</label><input id="dailyResources" placeholder="Tools, budget or other resources"></div><div class="field full"><label>ACTIVITIES COMPLETED</label><textarea id="dailyActivities" placeholder="Describe activities completed"></textarea></div><div class="field full"><label>PROGRESS / KEY OBSERVATIONS</label><textarea id="dailyProgress" placeholder="Record progress and observations"></textarea></div><div class="field full"><label>ISSUES / RISKS / FOLLOW-UP ACTIONS</label><textarea id="dailyIssues" placeholder="Record issues and follow-up actions"></textarea></div><div class="field full"><p class="tiny muted">File attachments are not uploaded in this release.</p></div><div class="field full"><button class="btn primary" id="saveDailyReportBtn" onclick="submitDailyReport()">Save daily report</button></div></div></div><div class="card"><h2>Report workflow</h2><p class="muted tiny">The report is saved in Reports and automatically published to #updates with a link to the original record.</p><h3 style="margin-top:18px">Recent daily reports</h3>'+((projectReportPosts.filter(function(x){return x.type==='Daily'}).map(function(x){return '<div class="row"><div><strong>'+escReport(x.title)+'</strong><small>'+x.period+' · '+x.author+'</small></div><button class="btn" onclick="alsoReports.open(\''+x.id+'\')">View</button></div>'}).join(''))||(window.alsoReportsLoaded?'<p class="muted tiny">No daily reports submitted yet.</p>':'<p class="muted tiny">Loading reports…</p>'))+'</div></div>'}
-var ocdaDocs=[];
+var ocdaDocs=[];        // the register as shown: shared entries (with this device's copy of the file, if any) + entries only on this device
+var ocdaLocalDocs=[];   // records kept in this browser (IndexedDB), each may hold the original file
+var ocdaShared={loaded:false,error:''};
 var ocdaRequests=[];
 var ocdaRole='owner';
 var ocdaOwnerOnline=true;
@@ -397,9 +399,34 @@ function ocdaDB(){
  return ocdaDbPromise;
 }
 function ocdaStore(name,mode,work){return ocdaDB().then(function(db){return new Promise(function(resolve,reject){var tx=db.transaction(name,mode),st=tx.objectStore(name),result=work(st);tx.oncomplete=function(){resolve(result&&result.result!==undefined?result.result:result)};tx.onerror=function(){reject(tx.error)};tx.onabort=function(){reject(tx.error)}})})}
+/* Shared register (Stage B): the project database keeps only the register entry (title, revision, file
+   fingerprint, optional link, who may see it) and the markups. The file itself never leaves a device: each member
+   opens their own copy once, and the app checks its SHA-256 fingerprint against the entry. Read once per visit. */
 function ocdaLoad(){
- return Promise.all([ocdaStore('documents','readonly',function(st){return st.getAll()}),ocdaStore('requests','readonly',function(st){return st.getAll()})]).then(function(a){ocdaDocs=a[0]||[];ocdaRequests=a[1]||[]}).catch(function(e){toast('Local document storage unavailable: '+e.message) });
+ var held={};ocdaLocalDocs.concat(ocdaDocs).forEach(function(d){if(d&&d.blob&&!held[d.id])held[d.id]=d.blob}); // keep files already open in memory
+ return Promise.all([ocdaStore('documents','readonly',function(st){return st.getAll()}),ocdaStore('requests','readonly',function(st){return st.getAll()})]).then(function(a){ocdaLocalDocs=(a[0]||[]).map(function(d){if(held[d.id])d.blob=held[d.id];return d});ocdaRequests=a[1]||[]}).catch(function(e){toast('Local document storage unavailable: '+e.message)})
+ .then(function(){if(!window.alsoDocs)return null;return window.alsoDocs.list().then(function(list){ocdaShared={loaded:true,error:''};return list}).catch(function(e){console.error('ALSO register:',e);ocdaShared={loaded:true,error:(e&&e.message)||String(e)};return null})})
+ .then(function(shared){ocdaDocs=ocdaMerge(ocdaLocalDocs,shared)});
 }
+function ocdaMerge(local,shared){
+ var byId={},bySha={},out=[];
+ local.forEach(function(d){byId[d.id]=d;if(d.sha256&&d.blob&&!bySha[d.sha256])bySha[d.sha256]=d});
+ if(shared){
+  var ids={};shared.forEach(function(x){ids[x.id]=1;var l=(byId[x.id]&&byId[x.id].blob)?byId[x.id]:bySha[x.sha256];out.push(Object.assign({},x,{owner:x.ownerName,blob:l?l.blob:null,localCopy:!!l,localOnly:false}))});
+  local.forEach(function(d){if(!ids[d.id]&&!d.shared)out.push(Object.assign({},d,{localOnly:true,localCopy:!!d.blob}))});
+ }else local.forEach(function(d){out.push(Object.assign({},d,{localOnly:!d.shared,localCopy:!!d.blob}))});
+ return out;
+}
+function ocdaBytes(b){if(b&&typeof b.arrayBuffer==='function')return b.arrayBuffer();return new Promise(function(res,rej){var r=new FileReader();r.onload=function(){res(r.result)};r.onerror=function(){rej(r.error)};r.readAsArrayBuffer(b)})}
+function ocdaHash(b){if(!(window.crypto&&window.crypto.subtle))return Promise.reject(new Error(reviewT('This browser cannot check file fingerprints.','Browser ini tidak dapat memeriksa sidik file.')));return ocdaBytes(b).then(function(buf){return window.crypto.subtle.digest('SHA-256',buf)}).then(function(h){return Array.from(new Uint8Array(h)).map(function(x){return x.toString(16).padStart(2,'0')}).join('')})}
+function ocdaMyRole(){return window.alsoDocs?window.alsoDocs.role():'owner'}
+function ocdaIsManager(){var r=ocdaMyRole();return r==='owner'||r==='admin'}
+function ocdaCanAdd(){var r=ocdaMyRole();return r==='owner'||r==='admin'||r==='member'}
+function ocdaMine(d){return !d.ownerUid||!window.alsoDocs||d.ownerUid===window.alsoDocs.uid()}
+function ocdaVisLabel(d){if(d.localOnly)return reviewT('Only on this device','Hanya di perangkat ini');var v=d.visibleTo||[];return 'Owner, Admin'+(v.includes('member')?', Member':'')+(v.includes('viewer')?', Viewer':'')}
+function ocdaVisOptions(sel){var v=JSON.stringify(sel||['member']);return [['[]',reviewT('Owner and Admin only','Hanya Owner dan Admin')],['["member"]',reviewT('Owner, Admin and Members','Owner, Admin dan Member')],['["member","viewer"]',reviewT('Everyone in the project (incl. Viewers)','Semua anggota proyek (termasuk Viewer)')]].map(function(o){return '<option value=\''+o[0]+'\''+(o[0]===v?' selected':'')+'>'+o[1]+'</option>'}).join('')}
+function ocdaReadVis(id){try{var v=JSON.parse(document.getElementById(id).value);return Array.isArray(v)?v:[]}catch(_){return ['member']}}
+function ocdaPutLocal(rec){return ocdaStore('documents','readwrite',function(st){return st.put(rec)}).then(function(){var i=ocdaLocalDocs.findIndex(function(x){return x.id===rec.id});if(i<0)ocdaLocalDocs.push(rec);else ocdaLocalDocs[i]=rec})}
 function ocdaEsc(v){return String(v==null?'':v).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/\"/g,'&quot;').replace(/'/g,'&#39;')}
 function ocdaSize(n){if(n<1024)return n+' B';if(n<1048576)return (n/1024).toFixed(1)+' KB';return (n/1048576).toFixed(2)+' MB'}
 function ocdaType(name){var ext=(name.split('.').pop()||'FILE').toUpperCase();return ext.slice(0,5)}
@@ -408,8 +435,54 @@ function ocdaUpload(){
  var f=document.getElementById('ocdaFile').files[0],title=document.getElementById('ocdaTitle').value.trim(),rev=document.getElementById('ocdaRevision').value.trim()||'00';
  if(!f){toast('Select a file first.');return}
  if(!title){toast('Enter a document title.');return}
- var p=window.alsoCurrentProject||{},rec={id:'D-'+Date.now()+'-'+Math.random().toString(36).slice(2,7),projectId:p.id||new URLSearchParams(location.search).get('project')||'',projectName:p.name||'',title:title,fileName:f.name,type:ocdaType(f.name),size:f.size,revision:rev,owner:(window.alsoCurrentUser&&window.alsoCurrentUser.name)||'Current user',createdAt:new Date().toISOString(),blob:f,localOnly:true};
- ocdaStore('documents','readwrite',function(st){return st.put(rec)}).then(function(){ocdaDocs.push(rec);render();var preview=reviewCanPreview(rec);toast(preview?'Registered on this device. Opening the review workspace.':'Registered locally. Original file was not uploaded to a server.');if(preview)openDocumentReview(rec,false)}).catch(function(e){toast('Could not save locally: '+e.message)});
+ var visEl=document.getElementById('ocdaVisible'),linkEl=document.getElementById('ocdaLink'),vis=visEl?ocdaReadVis('ocdaVisible'):['member'],link=linkEl?linkEl.value.trim():'';
+ if(link&&!/^https:\/\/\S{4,}$/.test(link)){toast(reviewT('The file link must start with https://','Tautan file harus diawali https://'));return}
+ var me=window.alsoCurrentUser||{},p=window.alsoCurrentProject||{},rec={id:'D-'+Date.now()+'-'+Math.random().toString(36).slice(2,7),projectId:p.id||new URLSearchParams(location.search).get('project')||'',projectName:p.name||'',title:title,fileName:f.name,type:ocdaType(f.name),size:f.size,revision:rev,owner:me.name||'Current user',ownerName:me.name||'',ownerUid:me.uid||'',createdAt:new Date().toISOString(),blob:f,localOnly:true};
+ var shared=false;
+ ocdaHash(f).then(function(sha){rec.sha256=sha},function(e){console.error('ALSO fingerprint:',e)})
+ .then(function(){return ocdaPutLocal(rec)})
+ .then(function(){
+  if(!window.alsoDocs||!rec.sha256)return;
+  return window.alsoDocs.register({id:rec.id,title:rec.title,fileName:rec.fileName,type:rec.type,size:rec.size,revision:rec.revision,sha256:rec.sha256,fileLink:link,visibleTo:vis})
+   .then(function(){shared=true;rec.shared=true;rec.localOnly=false;rec.visibleTo=vis;rec.fileLink=link;return ocdaPutLocal(rec)})
+   .catch(function(e){console.error('ALSO register share:',e);toast(reviewT('Saved on this device only. Sharing with the project failed: ','Hanya tersimpan di perangkat ini. Gagal membagikan ke proyek: ')+(e&&e.message||e))});
+ })
+ .then(function(){return ocdaLoad()})
+ .then(function(){var r=ocdaDocs.find(function(d){return d.id===rec.id})||rec,preview=reviewCanPreview(r);r.blob=f;r.localCopy=true;render();toast(shared?reviewT('Registered and shared with the project. The file itself stays on your device.','Terdaftar dan dibagikan ke proyek. File tetap di perangkat Anda.'):(preview?'Registered on this device. Opening the review workspace.':'Registered locally. Original file was not uploaded to a server.'));if(preview)openDocumentReview(r,false)})
+ .catch(function(e){toast('Could not save locally: '+e.message)});
+}
+/* A member who has the register entry but not the file opens their own copy once (from the entry's link, WhatsApp,
+   email…). The copy is accepted only if its fingerprint matches the entry, so everyone marks up the same revision. */
+function ocdaAttachCopy(id,then){
+ var d=ocdaDocs.find(function(x){return x.id===id});if(!d)return;
+ var info='<b>'+ocdaEsc(d.title)+'</b><div class="tiny muted">'+ocdaEsc(d.fileName)+' · Rev. '+ocdaEsc(d.revision||'00')+' · '+ocdaSize(d.size||0)+(d.ownerName?' · '+reviewT('registered by ','didaftarkan oleh ')+ocdaEsc(d.ownerName):'')+'</div>';
+ var link=d.fileLink?'<p><a class="btn" href="'+ocdaEsc(d.fileLink)+'" target="_blank" rel="noopener noreferrer">'+reviewT('Get the file from its link','Ambil file dari tautannya')+' ↗</a></p>':'<p class="tiny muted">'+reviewT('No file link was added. Ask the person who registered it to send you the file.','Belum ada tautan file. Minta pendaftar dokumen mengirimkan file-nya.')+'</p>';
+ openModal(reviewT('Open your copy of this document','Buka salinan dokumen Anda'),'<div class="ocda-attach">'+info+'<p class="tiny" style="margin-top:12px">'+reviewT('The file is not stored on the server. Choose your copy of this exact file once; this device keeps it for next time.','File tidak disimpan di server. Pilih salinan file yang sama sekali saja; perangkat ini menyimpannya untuk berikutnya.')+'</p>'+link+'<input id="ocdaAttachFile" type="file" accept=".pdf,image/*,'+ocdaEsc('.'+String(d.type||'').toLowerCase())+'"><p id="ocdaAttachMsg" class="tiny" role="status" style="margin-top:8px"></p></div>');
+ var inp=document.getElementById('ocdaAttachFile'),msg=document.getElementById('ocdaAttachMsg');
+ inp.addEventListener('change',function(){var f=inp.files&&inp.files[0];if(!f)return;msg.textContent=reviewT('Checking the file…','Memeriksa file…');
+  ocdaHash(f).then(function(sha){
+   if(d.sha256&&sha!==d.sha256){msg.textContent=reviewT('This is not the same file (its fingerprint is different). Check the revision and try again.','Ini bukan file yang sama (sidiknya berbeda). Periksa revisinya lalu coba lagi.');return}
+   var rec={id:d.id,projectId:d.projectId||'',title:d.title,fileName:d.fileName,type:d.type,size:d.size,revision:d.revision,owner:d.ownerName||d.owner||'',ownerName:d.ownerName||'',ownerUid:d.ownerUid||'',createdAt:d.createdAt||new Date().toISOString(),sha256:sha,shared:!d.localOnly,visibleTo:d.visibleTo||[],fileLink:d.fileLink||'',blob:f};
+   return ocdaPutLocal(rec).then(function(){d.blob=f;d.localCopy=true;closeModal();toast(reviewT('File matched. Opening the document.','File cocok. Membuka dokumen.'));if(current==='documents')render();if(then)return then(d)});
+  }).catch(function(e){msg.textContent=(e&&e.message)||String(e)})});
+}
+/* Who can see an entry, and its optional file link. For an entry still only on this device, this shares it. */
+function ocdaSharing(id){
+ var d=ocdaDocs.find(function(x){return x.id===id});if(!d||!window.alsoDocs)return;
+ openModal(d.localOnly?reviewT('Share with the project','Bagikan ke proyek'):reviewT('Who can see this document','Siapa yang dapat melihat dokumen ini'),'<div class="reportform"><div class="field full"><b>'+ocdaEsc(d.title)+'</b> <span class="tiny muted">Rev. '+ocdaEsc(d.revision||'00')+'</span></div><div class="field full"><label>'+reviewT('VISIBLE TO','DAPAT DILIHAT OLEH')+'</label><select id="ocdaShareVis">'+ocdaVisOptions(d.localOnly?['member']:d.visibleTo)+'</select></div><div class="field full"><label>'+reviewT('FILE LINK (OPTIONAL, E.G. GOOGLE DRIVE)','TAUTAN FILE (OPSIONAL, MIS. GOOGLE DRIVE)')+'</label><input id="ocdaShareLink" placeholder="https://" value="'+ocdaEsc(d.fileLink||'')+'"></div><div class="field full"><p class="tiny muted">'+reviewT('Only the register entry and the markups are shared. The file stays on your device; members open their own copy.','Hanya entri register dan markup yang dibagikan. File tetap di perangkat Anda; anggota membuka salinan mereka sendiri.')+'</p><button class="btn primary" id="ocdaShareSave">'+reviewT('Save','Simpan')+'</button></div></div>');
+ document.getElementById('ocdaShareSave').addEventListener('click',function(){var vis=ocdaReadVis('ocdaShareVis'),link=document.getElementById('ocdaShareLink').value.trim();if(link&&!/^https:\/\/\S{4,}$/.test(link)){toast(reviewT('The file link must start with https://','Tautan file harus diawali https://'));return}
+  var job=d.localOnly?ocdaShareLocal(d,vis,link):window.alsoDocs.share(d.id,{visibleTo:vis,fileLink:link});
+  job.then(function(){closeModal();return ocdaLoad()}).then(function(){render();toast(reviewT('Sharing saved.','Pengaturan berbagi disimpan.'))}).catch(function(e){console.error('ALSO sharing:',e);toast(reviewT('Could not save sharing: ','Gagal menyimpan pengaturan berbagi: ')+(e&&e.message||e))})});
+}
+function ocdaShareLocal(d,vis,link){
+ var A=window.alsoDocs,local=ocdaLocalDocs.find(function(x){return x.id===d.id})||d,members=reviewMembers().map(function(m){return m.uid});
+ if(!local.blob)return Promise.reject(new Error(reviewT('The file is not on this device.','File tidak ada di perangkat ini.')));
+ return ocdaHash(local.blob).then(function(sha){local.sha256=sha;return A.register({id:local.id,title:local.title,fileName:local.fileName,type:local.type||ocdaType(local.fileName),size:local.size||0,revision:local.revision||'00',sha256:sha,fileLink:link,visibleTo:vis})})
+ .then(function(){local.shared=true;local.localOnly=false;local.visibleTo=vis;local.fileLink=link;local.ownerUid=A.uid();local.ownerName=A.name();return ocdaPutLocal(local)})
+ .then(function(){return ocdaStore('reviews','readonly',function(st){return st.get(local.id)})})
+ .then(function(rv){if(!rv)return;var list=reviewNormalise(Array.isArray(rv.markups)?rv.markups:[]);
+  return list.reduce(function(p,m){if(members.indexOf(m.authorUid)<0)m.authorUid=A.uid();return p.then(function(){return A.saveMarkup(local.id,m)})},Promise.resolve())
+   .then(function(){return A.saveState(local.id,{scales:rv.scales||{},pageOrder:Array.isArray(rv.pageOrder)?rv.pageOrder:null,log:(rv.log||[]).slice(-400)})})});
 }
 function ocdaRequest(id){
  var d=ocdaDocs.find(function(x){return x.id===id});if(!d)return;
@@ -425,14 +498,15 @@ function ocdaDecision(id,decision){
 }
 function ocdaDownload(id){
  var d=ocdaDocs.find(function(x){return x.id===id});if(!d||!d.blob){toast('Original file is not available in this browser session.');return}
- var allowed=ocdaRole==='owner'||ocdaRequests.some(function(x){return x.documentId===id&&x.status==='approved'});
- if(!allowed){toast('Access has not been approved by the owner.');return}
  var u=URL.createObjectURL(d.blob),a=document.createElement('a');a.href=u;a.download=d.fileName;a.click();setTimeout(function(){URL.revokeObjectURL(u)},1500);
 }
 function ocdaRemove(id){
- var d=ocdaDocs.find(function(x){return x.id===id});if(!d||ocdaRole!=='owner'){toast('Only the owner can remove a local registration.');return}
+ var d=ocdaDocs.find(function(x){return x.id===id});if(!d)return;
+ if(!d.localOnly&&window.alsoDocs){if(!(ocdaMine(d)||ocdaIsManager())){toast(reviewT('Only the person who registered it, or an Owner or Admin, can remove it.','Hanya pendaftar, Owner atau Admin yang dapat menghapusnya.'));return}
+  if(!confirm(reviewT('Remove this document and its markups from the project register for everyone? Files on members\' devices are not touched.','Hapus dokumen ini beserta markupnya dari register proyek untuk semua orang? File di perangkat anggota tidak disentuh.')))return;
+  window.alsoDocs.remove(id).then(function(){return Promise.all([ocdaStore('documents','readwrite',function(st){return st.delete(id)}),ocdaStore('reviews','readwrite',function(st){return st.delete(id)})])}).then(function(){return ocdaLoad()}).then(function(){render();toast(reviewT('Removed from the project register.','Dihapus dari register proyek.'))}).catch(function(e){toast(reviewT('Could not remove: ','Gagal menghapus: ')+(e&&e.message||e))});return}
  if(!confirm('Remove this document and its local original from this browser?'))return;
- Promise.all([ocdaStore('documents','readwrite',function(st){return st.delete(id)}),ocdaStore('reviews','readwrite',function(st){return st.delete(id)}),ocdaStore('requests','readwrite',function(st){ocdaRequests.filter(function(x){return x.documentId===id}).forEach(function(x){st.delete(x.id)})})]).then(function(){ocdaDocs=ocdaDocs.filter(function(x){return x.id!==id});ocdaRequests=ocdaRequests.filter(function(x){return x.documentId!==id});render();toast('Local document removed.')});
+ Promise.all([ocdaStore('documents','readwrite',function(st){return st.delete(id)}),ocdaStore('reviews','readwrite',function(st){return st.delete(id)}),ocdaStore('requests','readwrite',function(st){ocdaRequests.filter(function(x){return x.documentId===id}).forEach(function(x){st.delete(x.id)})})]).then(function(){ocdaDocs=ocdaDocs.filter(function(x){return x.id!==id});ocdaLocalDocs=ocdaLocalDocs.filter(function(x){return x.id!==id});ocdaRequests=ocdaRequests.filter(function(x){return x.documentId!==id});render();toast('Local document removed.')});
 }
 function ocdaToggleRole(v){ocdaRole=v;render()}
 function ocdaTogglePresence(){ocdaOwnerOnline=!ocdaOwnerOnline;render()}
@@ -502,21 +576,22 @@ function docSubmit(){
 
 function documents(){
  if(!window.ocdaReady){window.ocdaReady=true;ocdaLoad().then(function(){if(current==='documents')render()})}
- var owner=ocdaRole==='owner';
- var pending=ocdaRequests.filter(function(x){return x.status==='pending'});
- var html='<div class="card" style="margin-bottom:14px"><div class="sectiontop"><div><h2>Formal document workflows</h2><div class="tiny muted">Requests, submissions, responses and supporting records are managed as ordinary project documents.</div></div><span class="tiny muted">Document register</span></div><p class="tiny muted">Each record retains its document number, revision, owner, assigned reviewer, due date, response and history. No separate request module is required.</p></div><div class="sectiontop"><div><div class="tiny muted">OWNER-CONTROLLED DOCUMENT SHARING · LOCAL-FIRST DEMO</div><div class="tiny muted" style="margin-top:5px">Original files remain in this browser. No server upload, preview or thumbnail is created.</div></div><div style="display:flex;gap:7px;flex-wrap:wrap"><button class="btn '+(owner?'primary':'')+'" onclick="ocdaToggleRole(\'owner\')">Owner view</button><button class="btn '+(!owner?'primary':'')+'" onclick="ocdaToggleRole(\'member\')">Member view</button></div></div>';
- html+='<div class="card" style="margin-bottom:14px"><div class="sectiontop"><div><b>Document owner</b><div class="tiny muted">Presence controls whether requests can be approved.</div></div><div><span style="color:'+(ocdaOwnerOnline?'var(--green)':'var(--amber)')+'">● '+(ocdaOwnerOnline?'Online':'Offline')+'</span> <button class="btn" onclick="ocdaTogglePresence()">'+(ocdaOwnerOnline?'Set offline':'Set online')+'</button></div></div>';
- if(owner)html+='<div class="reportform"><div class="field full"><label>DOCUMENT TITLE</label><input id="ocdaTitle" placeholder="e.g. Project Plan"></div><div class="field"><label>REVISION</label><input id="ocdaRevision" value="00" maxlength="12"></div><div class="field"><label>SELECT ORIGINAL FILE</label><input id="ocdaFile" type="file"></div><div class="field full"><button class="btn primary" onclick="ocdaUpload()">Open document workspace →</button><span class="tiny muted">Review and mark up the selected file before submitting it to the project register. Files remain on this device in this prototype.</span></div></div>';
- else html+='<p class="tiny muted">Member view: you can see document metadata and request access. The original remains unavailable until the owner approves.</p>';
- html+='</div><div class="card" style="margin-bottom:14px"><div class="sectiontop"><div><h2>Project document register</h2><div class="tiny muted">Submitted records · revision history and local originals</div></div><span class="badge blue">'+ocdaDocs.length+' local records</span></div>';
- if(!ocdaDocs.length)html+='<p class="muted">No local documents registered yet. Switch to Owner view and select a file to begin.</p>';
- else html+='<div style="overflow-x:auto"><table><thead><tr><th>FILE</th><th>REV.</th><th>SIZE</th><th>ACCESS</th><th>ACTION</th></tr></thead><tbody>'+ocdaDocs.map(function(d){var approved=ocdaRequests.some(function(x){return x.documentId===d.id&&x.status==='approved'});var pendingFor=ocdaRequests.some(function(x){return x.documentId===d.id&&x.status==='pending'});return '<tr><td><b>'+ocdaEsc(d.title)+'</b><div class="tiny muted">'+ocdaEsc(d.fileName)+' · '+ocdaEsc(d.type)+'</div></td><td>'+ocdaEsc(d.revision)+'</td><td>'+ocdaSize(d.size)+'</td><td>'+badge(pendingFor?'Request pending':approved?'Access approved':'Owner controlled',pendingFor?'amber':approved?'':'blue')+'</td><td style="white-space:nowrap"><button class="btn primary" onclick="openRegisteredDocument(\''+d.id+'\')">Open</button> '+(owner?'<button class="btn" onclick="ocdaDownload(\''+d.id+'\')">Download original</button> <button class="btn" onclick="ocdaRemove(\''+d.id+'\')">Remove</button>':approved?'<button class="btn primary" onclick="ocdaDownload(\''+d.id+'\')">Download approved file</button>':'<button class="btn" onclick="ocdaRequest(\''+d.id+'\')">Request access</button>')+'</td></tr>'}).join('')+'</tbody></table></div>';
- html+='</div>';
- if(owner)html+='<div class="card"><div class="sectiontop"><div><h2>Access requests</h2><div class="tiny muted">Review each request individually. Approval is local to this prototype.</div></div><span class="badge '+(pending.length?'amber':'')+'">'+pending.length+' pending</span></div>';
- if(!pending.length)html+='<p class="muted">No pending requests.</p>';
- else html+='<div style="overflow-x:auto"><table><thead><tr><th>REQUESTER</th><th>DOCUMENT</th><th>REQUESTED</th><th>DECISION</th></tr></thead><tbody>'+pending.map(function(x){return '<tr><td>'+ocdaEsc(x.requester)+'</td><td>'+ocdaEsc(x.documentTitle)+'</td><td>'+new Date(x.createdAt).toLocaleString()+'</td><td><button class="btn primary" onclick="ocdaDecision(\''+x.id+'\',\'approved\')">Approve</button> <button class="btn" onclick="ocdaDecision(\''+x.id+'\',\'rejected\')">Reject</button></td></tr>'}).join('')+'</tbody></table></div>';
- html+='</div>';
- html+='<div class="tiny muted" style="margin-top:12px;line-height:1.6">Prototype boundary: this is a single-browser demonstration, not yet multi-user sharing or peer-to-peer transfer. Real cross-device requests, identity verification, owner presence, secure signalling and WebRTC transfer require the backend milestone. Browser storage is device-local and is not a backup.</div>';
+ var T=reviewT,shared=!!window.alsoDocs,canAdd=ocdaCanAdd(),mgr=ocdaIsManager(),list=reviewProjectDocs();
+ var html='<div class="card" style="margin-bottom:14px"><div class="sectiontop"><div><h2>'+T('Project document register','Register dokumen proyek')+'</h2><div class="tiny muted">'+(shared?T('Shared with project members by role. Only the register entry and markups are stored online; each member opens their own copy of the file once, and the app checks it is the same file.','Dibagikan ke anggota proyek sesuai peran. Hanya entri register dan markup yang disimpan online; tiap anggota membuka salinan file mereka sekali, dan aplikasi memeriksa bahwa file-nya sama.'):T('Original files remain in this browser. No server upload is made.','File asli tetap di browser ini. Tidak ada unggahan ke server.'))+'</div></div><span class="badge blue">'+list.length+' '+T('documents','dokumen')+'</span></div>';
+ if(ocdaShared.error)html+='<p class="tiny" style="color:var(--amber)">'+T('The shared register could not be loaded: ','Register bersama tidak dapat dimuat: ')+ocdaEsc(ocdaShared.error)+'</p>';
+ if(canAdd)html+='<div class="reportform"><div class="field full"><label>'+T('DOCUMENT TITLE','JUDUL DOKUMEN')+'</label><input id="ocdaTitle" placeholder="e.g. DED Structure"></div><div class="field"><label>'+T('REVISION','REVISI')+'</label><input id="ocdaRevision" value="00" maxlength="12"></div><div class="field"><label>'+T('SELECT ORIGINAL FILE','PILIH FILE ASLI')+'</label><input id="ocdaFile" type="file"></div>'+(shared?'<div class="field"><label>'+T('VISIBLE TO','DAPAT DILIHAT OLEH')+'</label><select id="ocdaVisible">'+ocdaVisOptions(['member'])+'</select></div><div class="field"><label>'+T('FILE LINK (OPTIONAL, E.G. GOOGLE DRIVE)','TAUTAN FILE (OPSIONAL, MIS. GOOGLE DRIVE)')+'</label><input id="ocdaLink" placeholder="https://"></div>':'')+'<div class="field full"><button class="btn primary" onclick="ocdaUpload()">'+T('Register and open →','Daftarkan dan buka →')+'</button></div></div>';
+ else html+='<p class="tiny muted">'+T('Viewers can open documents shared with them and read the markups.','Viewer dapat membuka dokumen yang dibagikan dan membaca markup.')+'</p>';
+ html+='</div><div class="card" style="margin-bottom:14px">';
+ if(!list.length)html+='<p class="muted">'+(shared&&!ocdaShared.loaded?T('Loading the register…','Memuat register…'):T('No documents registered yet.','Belum ada dokumen terdaftar.'))+'</p>';
+ else html+='<div style="overflow-x:auto"><table><thead><tr><th>'+T('FILE','FILE')+'</th><th>REV.</th><th>'+T('REGISTERED BY','DIDAFTARKAN OLEH')+'</th><th>'+T('VISIBLE TO','DAPAT DILIHAT')+'</th><th>'+T('ON THIS DEVICE','DI PERANGKAT INI')+'</th><th>'+T('ACTION','AKSI')+'</th></tr></thead><tbody>'+list.map(function(d){
+  var reg=d.createdAt?new Date(d.createdAt).toLocaleDateString(window.workspaceLanguage==='id'?'id-ID':'en-GB',{day:'numeric',month:'short',year:'numeric'}):'',edit=shared&&(d.localOnly?true:(ocdaMine(d)||mgr)),q='\''+d.id+'\'';
+  return '<tr><td><b>'+ocdaEsc(d.title)+'</b><div class="tiny muted">'+ocdaEsc(d.fileName)+' · '+ocdaEsc(d.type||'')+' · '+ocdaSize(d.size||0)+'</div></td><td>'+ocdaEsc(d.revision||'00')+'</td><td>'+ocdaEsc(d.ownerName||d.owner||'—')+'<div class="tiny muted">'+ocdaEsc(reg)+'</div></td><td>'+badge(ocdaVisLabel(d),d.localOnly?'amber':'blue')+'</td><td>'+(d.blob?T('Yes','Ya'):T('Not yet','Belum'))+'</td><td style="white-space:nowrap">'+
+   (d.blob?'<button class="btn primary" onclick="openRegisteredDocument('+q+')">Open</button> ':'<button class="btn primary" onclick="openRegisteredDocument('+q+')">'+T('Open your copy','Buka salinan Anda')+'</button> ')+
+   (d.fileLink?'<a class="btn" href="'+ocdaEsc(d.fileLink)+'" target="_blank" rel="noopener noreferrer">'+T('File link','Tautan file')+' ↗</a> ':'')+
+   (d.blob?'<button class="btn" onclick="ocdaDownload('+q+')">'+T('Download','Unduh')+'</button> ':'')+
+   (edit?'<button class="btn" onclick="ocdaSharing('+q+')">'+(d.localOnly?T('Share with project','Bagikan ke proyek'):T('Sharing','Berbagi'))+'</button> ':'')+
+   ((d.localOnly||!shared||ocdaMine(d)||mgr)?'<button class="btn" onclick="ocdaRemove('+q+')">'+T('Remove','Hapus')+'</button>':'')+'</td></tr>'}).join('')+'</tbody></table></div>';
+ html+='</div><div class="tiny muted" style="margin-top:12px;line-height:1.6">'+T('Files are never uploaded. Browser storage is device-local and is not a backup; keep the originals in your usual project folder.','File tidak pernah diunggah. Penyimpanan browser hanya di perangkat ini dan bukan cadangan; simpan file asli di folder proyek Anda.')+'</div>';
  return html;
 }
 function documentRequest(){return documents()}
@@ -937,6 +1012,18 @@ if(user){
     const sw=document.querySelector(".app .wrap"),top=el.getBoundingClientRect().top+window.scrollY+(sw?sw.scrollTop:0),bottom=24;
     el.style.setProperty("--chat-h",Math.max(420,Math.floor(window.innerHeight-top-bottom))+"px")}
   window.addEventListener("resize",()=>{if(onChat()){sizeChat();paintMessages()}});
+  // Shared document register (see ocdaLoad in the page script). Metadata and markups only; files stay on devices.
+  window.alsoDocs={
+    role:()=>myRole(),uid:()=>user.uid,name:()=>myName(),canWrite:()=>D.canPostInChat(myRole()),
+    list:()=>D.listDocuments(projectId,myRole(),user.uid),
+    register:r=>D.registerDocument(projectId,user,myName(),r),
+    share:(id,o)=>D.updateDocumentSharing(projectId,id,o),
+    remove:id=>D.removeDocument(projectId,id),
+    load:id=>D.loadDocumentReview(projectId,id),
+    saveMarkup:(id,m)=>D.saveMarkup(projectId,id,user,m),
+    deleteMarkup:(id,mid)=>D.deleteMarkup(projectId,id,mid),
+    saveState:(id,st)=>D.saveReviewState(projectId,id,user,st)
+  };
   window.alsoChat={
     canPost:()=>D.canPostInChat(myRole()),
     syncCounts(pa){const s=totals();pa.unreadMessages=s.msgs;pa.unreadMentions=s.ment},
@@ -983,6 +1070,8 @@ if(user){
     window.alsoProjectMembers=members().map(m=>({uid:m.uid,name:m.name||m.email||"Project member",email:m.email||"",role:m.role}));
     window.alsoCurrentUser={uid:user.uid,name:myName(),email:user.email||""};
     window.alsoCurrentProject={id:project.id,name:project.name||""};
+    // The register depends on the role: read it again when the role first becomes known or changes.
+    if(myRole()&&window.alsoDocsRole!==myRole()){window.alsoDocsRole=myRole();if(window.ocdaReady&&typeof ocdaLoad==="function")ocdaLoad().then(()=>{if(current==="documents"&&!document.querySelector("#modal.show"))render()})}
     window.mentions=members().map(m=>`${m.name||m.email} · ${roleLabel(m.role)}`);
     const n=(project.memberUids||[]).length,el=$("#memberCountNav");if(el)el.textContent=n;
     const wu=$("#workspaceUser");if(wu)wu.dataset.custom="1";if(wu)wu.textContent=`${(project.memberInfo?.[user.uid]?.name)||user.displayName||user.email} · ${roleLabel(myRole())}`;
@@ -1067,14 +1156,15 @@ function reviewIcon(k){return '<svg class="review-icon" viewBox="0 0 24 24" aria
 function reviewIconBtn(icon,label,attrs){return '<button type="button" class="btn review-ibtn" title="'+reviewEsc(label)+'" aria-label="'+reviewEsc(label)+'" '+(attrs||'')+'>'+reviewIcon(icon)+'</button>'}
 
 function reviewKindLabel(k){return reviewT(({pin:'Pin',pen:'Pen',cloud:'Cloud',arrow:'Arrow',highlight:'Highlight',text:'Text',measure:'Length',polyline:'Polyline',area:'Area'})[k]||k,({pin:'Pin',pen:'Pena',cloud:'Awan',arrow:'Panah',highlight:'Sorot',text:'Teks',measure:'Panjang',polyline:'Polyline',area:'Luas'})[k]||k)}
-function reviewLoadMarkups(r){var legacy=Array.isArray(r.reviewMarkups)?r.reviewMarkups:null;return ocdaStore('reviews','readonly',function(st){return st.get(r.id)}).then(function(rec){return {list:rec&&Array.isArray(rec.markups)?rec.markups:(legacy||[]),scales:rec&&rec.scales&&typeof rec.scales==='object'?rec.scales:{},log:rec&&Array.isArray(rec.log)?rec.log:[],pageOrder:rec&&Array.isArray(rec.pageOrder)?rec.pageOrder:null,migrate:!!legacy}})}
+function reviewLoadMarkups(r){if(r.shared&&!r.localOnly&&window.alsoDocs)return window.alsoDocs.load(r.id).then(function(x){return {list:x.list,scales:x.scales||{},log:x.log||[],pageOrder:x.pageOrder,migrate:false,remote:true}}).catch(function(e){console.error('ALSO shared markups:',e);toast(reviewT('Shared markups could not be loaded, showing the copy on this device: ','Markup bersama tidak dapat dimuat, menampilkan salinan di perangkat ini: ')+(e&&e.message||e));return reviewLoadLocalMarkups(r)});return reviewLoadLocalMarkups(r)}
+function reviewLoadLocalMarkups(r){var legacy=Array.isArray(r.reviewMarkups)?r.reviewMarkups:null;return ocdaStore('reviews','readonly',function(st){return st.get(r.id)}).then(function(rec){return {list:rec&&Array.isArray(rec.markups)?rec.markups:(legacy||[]),scales:rec&&rec.scales&&typeof rec.scales==='object'?rec.scales:{},log:rec&&Array.isArray(rec.log)?rec.log:[],pageOrder:rec&&Array.isArray(rec.pageOrder)?rec.pageOrder:null,migrate:!!legacy}})}
 function reviewOpenHtml(){
  var r=reviewEditor.record,T=function(en,id){return reviewT(en,id)};
  var tools=[['select','select',T('Select and pan','Pilih dan geser')],['pin','pin',T('Comment pin','Pin komentar')],['pen','pen',T('Pen','Pena')],['cloud','cloud',T('Revision cloud with leader','Awan revisi dengan leader')],['arrow','arrow',T('Arrow','Panah')],['highlight','highlight',T('Highlight','Sorot')],['text','text',T('Text note','Catatan teks')],['calibrate','calibrate',T('Calibrate scale','Kalibrasi skala')],['measure','measure',T('Length','Panjang')],['polyline','polyline',T('Polyline length','Panjang polyline')],['area','area',T('Area','Luas')],['erase','erase',T('Eraser','Penghapus')]];
  var tb=function(x){return reviewIconBtn(x[1],x[2],'data-review-tool="'+x[0]+'" aria-pressed="false" onclick="reviewSetTool(\''+x[0]+'\')"')};
  return '<div id="reviewShell" class="review-shell">'+
  '<div class="review-head"><div class="review-title"><h2 title="'+reviewEsc(r.fileName)+'">'+reviewEsc(r.title)+'</h2><span class="review-head-meta">'+reviewEsc(r.fileName)+' · Rev. '+reviewEsc(r.revision||'00')+'</span></div>'+
- '<div class="review-head-actions"><span class="review-local-label" title="'+reviewEsc(T('Original file is not modified. Markups and comments are stored separately. Local prototype only — not yet shared with other project members.','File asli tidak diubah. Markup dan komentar disimpan terpisah. Hanya prototipe lokal — belum dibagikan ke anggota proyek lain.'))+'">'+T('LOCAL','LOKAL')+'</span><span id="reviewSaveState" class="review-save-state">'+(reviewEditor.isNew?T('Unsaved draft','Draf belum disimpan'):T('Saved on this device','Tersimpan di perangkat ini'))+'</span>'+
+ '<div class="review-head-actions"><span class="review-local-label" title="'+reviewEsc(reviewIsShared(r)?T('Original file is not modified. The register entry and markups are shared with project members by role; the file stays on each device.','File asli tidak diubah. Entri register dan markup dibagikan ke anggota proyek sesuai peran; file tetap di tiap perangkat.'):T('Original file is not modified. Markups and comments are stored separately. Local prototype only — not yet shared with other project members.','File asli tidak diubah. Markup dan komentar disimpan terpisah. Hanya prototipe lokal — belum dibagikan ke anggota proyek lain.'))+'">'+(reviewIsShared(r)?T('SHARED','BERSAMA'):T('LOCAL','LOKAL'))+'</span><span id="reviewSaveState" class="review-save-state">'+(reviewEditor.isNew?T('Unsaved draft','Draf belum disimpan'):T('Saved on this device','Tersimpan di perangkat ini'))+'</span>'+
  reviewIconBtn('pages',T('Show or hide the page list','Tampilkan atau sembunyikan daftar halaman'),'id="reviewToggleLeft" aria-pressed="true" onclick="reviewTogglePanel(\'left\')"')+
  reviewIconBtn('comments',T('Show or hide comments','Tampilkan atau sembunyikan komentar'),'id="reviewToggleRight" aria-pressed="false" onclick="reviewTogglePanel(\'right\')"')+
  reviewIconBtn('full',T('Full screen','Layar penuh'),'id="reviewFullscreenBtn" onclick="reviewToggleFullscreen()"')+
@@ -1098,7 +1188,7 @@ function reviewOpenHtml(){
  '<div id="reviewThreadPane" class="review-tabpane"><div id="reviewThreadHead" class="review-right-head"></div><div id="reviewThreadList" class="review-thread-list"></div><div class="review-composer"><div id="reviewMentionSuggestions" class="review-mention-suggestions"></div><textarea id="reviewCommentInput" placeholder="'+T('Write a comment. Type @ to mention a project member.','Tulis komentar. Ketik @ untuk menyebut anggota proyek.')+'" oninput="reviewMentionSuggest(this)" onkeydown="reviewCommentKey(event)"></textarea><div class="review-composer-actions"><small>'+T('@mentions are posted to the project chat (#general).','@sebutan dikirim ke obrolan proyek (#general).')+'</small><button type="button" class="btn primary" onclick="reviewAddComment()">'+T('Add reply','Tambah balasan')+'</button></div></div></div>'+
  '<div id="reviewMarkupsPane" class="review-tabpane" hidden><div class="review-pane-sub">'+T('Markups on this page','Markup di halaman ini')+'</div><div id="reviewMarkupList" class="review-markup-list"></div></div>'+
  '<div id="reviewHistoryPane" class="review-tabpane" hidden><div id="reviewHistoryList" class="review-thread-list"></div></div>'+
- '<div class="review-pane-note">'+T('Original file is not modified. Markups and comments are stored separately.','File asli tidak diubah. Markup dan komentar disimpan terpisah.')+' '+T('Local prototype only — not yet shared with other project members.','Hanya prototipe lokal — belum dibagikan ke anggota proyek lain.')+'</div></aside>'+
+ '<div class="review-pane-note">'+T('Original file is not modified. Markups and comments are stored separately.','File asli tidak diubah. Markup dan komentar disimpan terpisah.')+' '+(reviewIsShared(r)?T('Shared with project members who can see this document. Reopen it to see their latest comments.','Dibagikan ke anggota proyek yang dapat melihat dokumen ini. Buka ulang untuk melihat komentar terbaru mereka.'):T('Local prototype only — not yet shared with other project members.','Hanya prototipe lokal — belum dibagikan ke anggota proyek lain.'))+'</div></aside>'+
  '</div></div>';
 }
 function reviewLoadPrefs(){try{return JSON.parse(localStorage.getItem('also.review.layout')||'{}')||{}}catch(_){return {}}}
@@ -1116,6 +1206,7 @@ async function openDocumentReview(record,isNew){
  try{loaded=isNew?{list:Array.isArray(record.reviewMarkups)?record.reviewMarkups:[],scales:{},log:[],pageOrder:null,migrate:false}:await reviewLoadMarkups(record)}catch(e){console.error('ALSO review load:',e);toast(reviewT('Saved markups could not be read: ','Markup tersimpan tidak dapat dibaca: ')+e.message)}
  if(reviewEditor!==ed)return;
  ed.markups=reviewNormalise(loaded.list);ed.scales=loaded.scales||{};ed.log=loaded.log||[];ed.pageOrder=loaded.pageOrder;ed.needsDocWrite=!!loaded.migrate;
+ ed.remote=!!loaded.remote;ed.synced={};ed.markups.forEach(function(m){ed.synced[m.id]=JSON.stringify(m)});ed.syncedState=JSON.stringify({s:ed.scales,o:ed.pageOrder});ed.syncedLog=ed.log.length;if(ed.remote)reviewSaveState(reviewShareLabel(ed));
  reviewRenderMarkupList();reviewRenderThread();reviewRenderHistory();
  await reviewLoadDocument(ed);if(reviewEditor!==ed)return;reviewRenderMarkupList();reviewRenderThread();reviewUpdateTools();
 }
@@ -1163,6 +1254,7 @@ function reviewPointerDown(e){var ed=reviewEditor;if(!ed.record||(e.button!==und
  if(t==='text'){ed.drawing=false;var tx=prompt(reviewT('Markup note','Catatan markup'));if(tx&&tx.trim())reviewNewMarkup('text',{x:p.x,y:p.y,text:tx.trim().slice(0,300)})}}
 function reviewPointerMove(e){var ed=reviewEditor;if(ed.poly){ed.hover=reviewPoint(e);reviewDrawPreview();return}if(!ed.drawing)return;var p=reviewPoint(e);if(ed.tool==='pen')ed.points.push(p);else ed.end=p;reviewDrawPreview()}
 
+function reviewIsShared(r){return !!(r&&r.shared&&!r.localOnly&&window.alsoDocs)}
 function reviewT(en,id){return window.workspaceLanguage==='id'?id:en}
 function reviewEsc(v){return String(v==null?'':v).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;')}
 function reviewId(){return 'MK-'+Date.now().toString(36)+'-'+Math.random().toString(36).slice(2,8)}
@@ -1175,7 +1267,7 @@ function reviewStatusLabel(v){return reviewT(({open:'Open',in_progress:'In progr
 function reviewNormalise(list){list=Array.isArray(list)?list:[];list.forEach(function(m){if(!m.id)m.id=reviewId();if(!Array.isArray(m.comments))m.comments=[];if(!Array.isArray(m.events))m.events=[];if(!m.status)m.status='open';if(!Number.isInteger(m.pageIndex))m.pageIndex=0;if(!m.geometry)m.geometry={}});return list}
 function reviewProjectDocs(){var pid=(window.alsoCurrentProject&&window.alsoCurrentProject.id)||new URLSearchParams(location.search).get('project')||'';return ocdaDocs.filter(function(d){return !d.projectId||!pid||d.projectId===pid})}
 function reviewCanPreview(r){var k=String((r&&(r.type||ocdaType(r.fileName||'')))||'').toLowerCase();return ['pdf','png','jpg','jpeg','webp','gif'].includes(k)||String(r&&r.fileName||'').toLowerCase().endsWith('.pdf')}
-function openRegisteredDocument(id){var r=ocdaDocs.find(function(d){return d.id===id});if(!r||!r.blob){toast(reviewT('Original file is not stored in this browser.','File asli tidak tersimpan di browser ini.'));return}var ok=ocdaRequests.some(function(x){return x.documentId===id&&x.status==='approved'});if(ocdaRole!=='owner'&&!ok){toast(reviewT('Document access has not been approved.','Akses dokumen belum disetujui.'));return}return openDocumentReview(r,false)}
+function openRegisteredDocument(id){var r=ocdaDocs.find(function(d){return d.id===id});if(!r)return;if(!r.blob){ocdaAttachCopy(id,function(d){return openDocumentReview(d,false)});return}return openDocumentReview(r,false)}
 /* Markups saved by an earlier build inside the document record are read once and moved to 'reviews' on the next save. */
 /* Legacy build: same PDF.js release, with polyfills, so tablets that are not on the newest browser version can still render. */
 async function reviewEnsurePdfJs(){if(window.ALSO_PDFJS)return window.ALSO_PDFJS;if(!window.ALSO_PDFJS_PROMISE)window.ALSO_PDFJS_PROMISE=import('https://cdn.jsdelivr.net/npm/pdfjs-dist@6.5.438/legacy/build/pdf.min.mjs').then(function(lib){lib.GlobalWorkerOptions.workerSrc='https://cdn.jsdelivr.net/npm/pdfjs-dist@6.5.438/legacy/build/pdf.worker.min.mjs';window.ALSO_PDFJS=lib;return lib}).catch(function(e){window.ALSO_PDFJS_PROMISE=null;throw e});return window.ALSO_PDFJS_PROMISE}
@@ -1239,7 +1331,9 @@ function reviewMentionSuggest(el){var box=document.getElementById('reviewMention
 function reviewInsertMention(uid){var m=reviewMembers().find(x=>x.uid===uid),e=document.getElementById('reviewCommentInput');if(!m||!e)return;var pos=e.selectionStart,before=e.value.slice(0,pos),q=before.match(/@([^\n@]{0,40})$/);if(!q)return;var start=pos-q[0].length,token='@'+m.name+' ',next=e.value.slice(0,start)+token+e.value.slice(pos);e.value=next;e.focus();e.setSelectionRange(start+token.length,start+token.length);reviewEditor.mentionTokens=reviewEditor.mentionTokens.filter(x=>next.includes(x.token));reviewEditor.mentionTokens.push({uid:m.uid,name:m.name,token:'@'+m.name});document.getElementById('reviewMentionSuggestions').classList.remove('show')}
 function reviewCommentKey(e){if(e.key==='Escape')document.getElementById('reviewMentionSuggestions').classList.remove('show')}
 
-function reviewAddComment(){var m=reviewCurrentMarkup(),e=document.getElementById('reviewCommentInput');if(!m||!e)return;var text=e.value.trim();if(!text){toast(reviewT('Write a comment first.','Tulis komentar terlebih dahulu.'));return}var p=reviewPerson(),mentions=reviewEditor.mentionTokens.filter(x=>text.includes(x.token)).map(x=>x.uid).filter((u,i,a)=>a.indexOf(u)===i),c={id:'CM-'+Date.now().toString(36)+'-'+Math.random().toString(36).slice(2,6),text:text,authorUid:p.uid,authorName:p.name,createdAt:new Date().toISOString(),mentions:mentions};reviewRecord();m.comments.push(c);reviewLog('replied',m,text.length>200?text.slice(0,199)+'…':text);if(mentions.length)reviewLog('mentioned',m,mentions.map(function(uid){var x=reviewMembers().find(z=>z.uid===uid);return x?'@'+x.name:''}).filter(Boolean).join(', '));e.value='';reviewEditor.mentionTokens=[];document.getElementById('reviewMentionSuggestions').classList.remove('show');reviewRenderThread();reviewRenderMarkupList();reviewRenderHistory();reviewDrawMarkups();reviewUpdateTools();reviewQueueSave();if(mentions.length)reviewPostMentionToChat(reviewEditor,m,c)}
+function reviewAddComment(){var m=reviewCurrentMarkup(),e=document.getElementById('reviewCommentInput');if(!m||!e)return;var text=e.value.trim();if(!text){toast(reviewT('Write a comment first.','Tulis komentar terlebih dahulu.'));return}var p=reviewPerson(),mentions=reviewEditor.mentionTokens.filter(x=>text.includes(x.token)).map(x=>x.uid).filter((u,i,a)=>a.indexOf(u)===i),c={id:'CM-'+Date.now().toString(36)+'-'+Math.random().toString(36).slice(2,6),text:text,authorUid:p.uid,authorName:p.name,createdAt:new Date().toISOString(),mentions:mentions};reviewRecord();m.comments.push(c);reviewLog('replied',m,text.length>200?text.slice(0,199)+'…':text);if(mentions.length)reviewLog('mentioned',m,mentions.map(function(uid){var x=reviewMembers().find(z=>z.uid===uid);return x?'@'+x.name:''}).filter(Boolean).join(', '));e.value='';reviewEditor.mentionTokens=[];document.getElementById('reviewMentionSuggestions').classList.remove('show');reviewRenderThread();reviewRenderMarkupList();reviewRenderHistory();reviewDrawMarkups();reviewUpdateTools();reviewQueueSave();if(mentions.length){reviewWarnHiddenMentions(reviewEditor.record,mentions);reviewPostMentionToChat(reviewEditor,m,c)}}
+/* A mention reaches the chat either way; this says when the person can't open the document yet. */
+function reviewWarnHiddenMentions(r,uids){var names=uids.map(function(uid){var x=reviewMembers().find(function(z){return z.uid===uid});if(!x)return '';if(!reviewIsShared(r))return x.name;var role=x.role||'';return (role==='owner'||role==='admin'||(r.visibleTo||[]).indexOf(role)>=0||uid===r.ownerUid)?'':x.name}).filter(Boolean);if(!names.length)return;toast(reviewIsShared(r)?reviewT(names.join(', ')+' can\'t open this document with their role yet. Change who can see it in the register.',names.join(', ')+' belum dapat membuka dokumen ini dengan perannya. Ubah siapa yang dapat melihatnya di register.'):reviewT('This document is only on your device, so '+names.join(', ')+' can\'t open it yet. Share it from the register.','Dokumen ini hanya di perangkat Anda, jadi '+names.join(', ')+' belum dapat membukanya. Bagikan dari register.'))}
 /* Markup @mentions reach people through the project chat (#general), which already notifies and counts mentions. */
 function reviewMarkupLabel(ed,m){var same=ed.markups.filter(x=>x.pageIndex===m.pageIndex),i=same.indexOf(m);return reviewKindLabel(m.kind)+' '+(i+1)}
 function reviewMarkupLink(ed,m){var pid=(window.alsoCurrentProject&&window.alsoCurrentProject.id)||ed.record.projectId||new URLSearchParams(location.search).get('project')||'',u=new URL(location.origin+location.pathname);u.searchParams.set('project',pid);u.searchParams.set('review',ed.record.id);u.searchParams.set('markup',m.id);return u.toString()}
@@ -1248,7 +1342,7 @@ function reviewMentionMessage(ed,m,c){
  return [names.join(' ')+' '+reviewT('you were mentioned in a document markup.','Anda disebut dalam markup dokumen.'),
   reviewT('Document: ','Dokumen: ')+r.title+' ('+r.fileName+')',
   reviewT('Revision: ','Revisi: ')+(r.revision||'00')+' · '+reviewT('Page ','Halaman ')+(m.pageIndex+1)+' · '+reviewMarkupLabel(ed,m)+' · '+reviewStatusLabel(m.status),
-  reviewT('Registered by: ','Didaftarkan oleh: ')+(r.owner||'—')+(reg?' · '+reg:''),
+  reviewT('Registered by: ','Didaftarkan oleh: ')+(r.ownerName||(r.owner&&r.owner!=='Current device owner'?r.owner:'')||'—')+(reg?' · '+reg:''),
   reviewT('Comment by ','Komentar dari ')+(c.authorName||'—')+':',
   '"'+quote+'"',
   reviewT('Open the markup: ','Buka markup: ')+reviewMarkupLink(ed,m)].join('\n')}
@@ -1257,7 +1351,9 @@ function reviewPostMentionToChat(ed,m,c){
  return chat.postReviewMention(reviewMentionMessage(ed,m,c)).then(function(){c.chatPosted=true;c.chatPostedAt=new Date().toISOString();if(reviewEditor===ed){reviewLog('chat',m,'');reviewRenderThread();reviewRenderHistory()}reviewQueueSaveFor(ed);toast(reviewT('Mention posted in #general.','Sebutan dikirim ke #general.'));return true}).catch(function(e){console.error('ALSO review mention:',e);toast(reviewT('Comment saved, but posting to chat failed: ','Komentar tersimpan, tetapi gagal dikirim ke obrolan: ')+(e&&e.message||e));return false})}
 function reviewQueueSaveFor(ed){if(ed===reviewEditor){reviewQueueSave();return}ed.dirty=true;reviewPersist(false,ed)}
 /* Link from a chat mention: ?project=…&review=<documentId>&markup=<markupId> opens the review at that markup (on the device that holds it). */
-function reviewOpenFromUrl(){var q=new URLSearchParams(location.search),doc=q.get('review'),mk=q.get('markup');if(!doc)return;var tries=0;(function wait(){if(!activeProject){if(++tries<150)setTimeout(wait,100);return}var u=new URL(location.href);u.searchParams.delete('review');u.searchParams.delete('markup');try{history.replaceState(null,'',u.toString())}catch(_){}ocdaLoad().then(function(){window.ocdaReady=true;if(typeof go==='function')go('documents');var r=ocdaDocs.find(function(d){return d.id===doc});if(!r){toast(reviewT('This markup is saved on the device of the person who made it. Shared markups come in the next update.','Markup ini tersimpan di perangkat pembuatnya. Markup bersama hadir di pembaruan berikutnya.'));return}return openDocumentReview(r,false).then(function(){if(mk&&reviewEditor.record&&reviewEditor.record.id===doc){if(reviewEditor.markups.some(x=>x.id===mk))reviewSelectMarkup(mk);else toast(reviewT('That markup is no longer in this document.','Markup itu sudah tidak ada di dokumen ini.'))}})})})()}
+function reviewOpenFromUrl(){var q=new URLSearchParams(location.search),doc=q.get('review'),mk=q.get('markup');if(!doc)return;var tries=0;(function wait(){if(!activeProject||((!window.alsoDocs||!window.alsoDocs.role())&&tries<50)){if(++tries<150)setTimeout(wait,100);return}var u=new URL(location.href);u.searchParams.delete('review');u.searchParams.delete('markup');try{history.replaceState(null,'',u.toString())}catch(_){}ocdaLoad().then(function(){window.ocdaReady=true;if(typeof go==='function')go('documents');var r=ocdaDocs.find(function(d){return d.id===doc});if(!r){toast(window.alsoDocs?reviewT('This document is not shared with your role, or it was removed. Ask the person who registered it.','Dokumen ini tidak dibagikan untuk peran Anda, atau sudah dihapus. Tanyakan kepada pendaftarnya.'):reviewT('This markup is saved on the device of the person who made it.','Markup ini tersimpan di perangkat pembuatnya.'));return}
+ var open=function(d){return openDocumentReview(d,false).then(function(){if(mk&&reviewEditor.record&&reviewEditor.record.id===doc){if(reviewEditor.markups.some(x=>x.id===mk))reviewSelectMarkup(mk);else toast(reviewT('That markup is no longer in this document.','Markup itu sudah tidak ada di dokumen ini.'))}})};
+ if(!r.blob){ocdaAttachCopy(r.id,open);return}return open(r)})})()}
 window.addEventListener('load',reviewOpenFromUrl);
 function reviewSetStatus(v){var m=reviewCurrentMarkup();if(!m||!['open','in_progress','resolved'].includes(v)||m.status===v)return;reviewRecord();var from=m.status,p=reviewPerson(),at=new Date().toISOString();m.events=Array.isArray(m.events)?m.events:[];m.events.push({type:'status',from:from,to:v,by:p.uid,byName:p.name||'',at:at});m.status=v;m.statusUpdatedAt=at;m.statusUpdatedBy=p.uid;reviewLog('status',m,reviewStatusLabel(from)+' → '+reviewStatusLabel(v));reviewAfterChange()}
 function reviewQueueSave(){var ed=reviewEditor;ed.dirty=true;if(ed.isNew){reviewSaveState(reviewT('Unsaved draft · local only','Draf belum disimpan · hanya lokal'));return}reviewSaveState(reviewT('Saving locally…','Menyimpan secara lokal…'));clearTimeout(ed.saveTimer);ed.saveTimer=setTimeout(function(){ed.saveTimer=null;reviewPersist(false,ed)},450)}
@@ -1269,12 +1365,13 @@ function reviewPersist(show,ed){
  ed.saveChain=ed.saveChain.then(function(){
   var now=new Date().toISOString(),writeDoc=ed.isNew||ed.needsDocWrite,review={documentId:r.id,projectId:r.projectId||'',markups:ed.markups,scales:ed.scales,pageOrder:ed.pageOrder,log:ed.log,updatedAt:now,localOnly:true};
   if(writeDoc){delete r.reviewMarkups;r.updatedAt=now}
-  return ocdaDB().then(function(db){return new Promise(function(resolve,reject){var tx=db.transaction(writeDoc?['documents','reviews']:['reviews'],'readwrite');if(writeDoc)tx.objectStore('documents').put(r);tx.objectStore('reviews').put(review);tx.oncomplete=function(){resolve(true)};tx.onerror=function(){reject(tx.error)};tx.onabort=function(){reject(tx.error)}})});
+  return ocdaDB().then(function(db){return new Promise(function(resolve,reject){var tx=db.transaction(writeDoc?['documents','reviews']:['reviews'],'readwrite');if(writeDoc)tx.objectStore('documents').put(r);tx.objectStore('reviews').put(review);tx.oncomplete=function(){resolve(true)};tx.onerror=function(){reject(tx.error)};tx.onabort=function(){reject(tx.error)}})})
+   .then(function(){return reviewSyncRemote(ed)});
  }).then(function(){
   ed.isNew=false;ed.needsDocWrite=false;ed.dirty=false;
   var i=ocdaDocs.findIndex(function(x){return x.id===r.id});
   if(i<0)ocdaDocs.push(r);else ocdaDocs[i]=r;
-  if(reviewEditor===ed){reviewRefreshDocList();reviewSaveState(reviewT('Saved on this device · not shared','Tersimpan di perangkat ini · tidak dibagikan'))}
+  if(reviewEditor===ed){reviewRefreshDocList();reviewSaveState(reviewShareLabel(ed))}
   if(show)toast(reviewT('Review notes saved on this device.','Catatan pemeriksaan tersimpan di perangkat ini.'));
   return true;
  }).catch(function(e){
@@ -1285,6 +1382,22 @@ function reviewPersist(show,ed){
  });
  return ed.saveChain;
 }
+/* Shared documents: after the local save, only what changed is written to the project database — each changed
+   markup (comments from others are merged, never overwritten), removed markups, and scales/page order/activity. */
+function reviewSyncRemote(ed){
+ var A=window.alsoDocs,r=ed.record;ed.syncResult='local';
+ if(!A||!r||!r.shared||r.localOnly)return Promise.resolve();
+ if(!ed.remote){ed.syncResult='offline';return Promise.resolve()}
+ if(!A.canWrite()){ed.syncResult='viewer';return Promise.resolve()}
+ var jobs=[],seen={};
+ ed.markups.forEach(function(m){var j=JSON.stringify(m);seen[m.id]=1;if(ed.synced[m.id]!==j)jobs.push(function(){return A.saveMarkup(r.id,m).then(function(){ed.synced[m.id]=j})})});
+ Object.keys(ed.synced).forEach(function(id){if(!seen[id])jobs.push(function(){return A.deleteMarkup(r.id,id).then(function(){delete ed.synced[id]},function(e){delete ed.synced[id];if(e&&/permission/i.test(e.code||e.message||''))toast(reviewT('You can delete only your own markups. It stays for the others.','Anda hanya dapat menghapus markup Anda sendiri. Markup itu tetap untuk anggota lain.'));else throw e})})});
+ var st=JSON.stringify({s:ed.scales,o:ed.pageOrder});
+ if(st!==ed.syncedState||ed.log.length!==ed.syncedLog)jobs.push(function(){var len=ed.log.length;return A.saveState(r.id,{scales:ed.scales,pageOrder:ed.pageOrder,log:ed.log.slice(-400)}).then(function(){ed.syncedState=st;ed.syncedLog=len})});
+ return jobs.reduce(function(p,f){return p.then(f)},Promise.resolve()).then(function(){ed.syncResult='shared'},function(e){console.error('ALSO shared save:',e);ed.syncResult='failed';if(!ed.syncWarned){ed.syncWarned=true;toast(reviewT('Saved on this device, but sharing with the project failed. It retries on the next change: ','Tersimpan di perangkat ini, tetapi gagal dibagikan ke proyek. Dicoba lagi pada perubahan berikutnya: ')+(e&&e.message||e))}});
+}
+function reviewShareLabel(ed){var r=ed.record||{};if(!r.shared||r.localOnly||!window.alsoDocs)return reviewT('Saved on this device · not shared','Tersimpan di perangkat ini · tidak dibagikan');
+ return ({viewer:reviewT('Viewer · your notes stay on this device','Viewer · catatan Anda hanya di perangkat ini'),offline:reviewT('Saved on this device · could not reach the project','Tersimpan di perangkat ini · tidak terhubung ke proyek'),failed:reviewT('Saved on this device · sharing will retry','Tersimpan di perangkat ini · berbagi akan dicoba lagi')})[ed.syncResult]||reviewT('Shared with the project','Dibagikan ke proyek')}
 /* Saves any change still waiting in the 450 ms autosave timer, so closing or switching documents never drops the last edit. */
 function reviewFlush(ed){ed=ed||reviewEditor;clearTimeout(ed.saveTimer);ed.saveTimer=null;if(ed.record&&ed.dirty&&!ed.isNew)return reviewPersist(false,ed);return ed.saveChain}
 function reviewSave(){clearTimeout(reviewEditor.saveTimer);reviewEditor.saveTimer=null;return reviewPersist(true)}
@@ -1297,7 +1410,7 @@ window.addEventListener('resize',function(){if(!reviewEditor.record)return;clear
 window.addEventListener('pagehide',function(){if(reviewEditor.record)reviewFlush(reviewEditor)});
 /* Attach to chat: posts the document's register details and a link to its review into #general. */
 function reviewAttachToChat(){var ed=reviewEditor,r=ed.record;if(!r)return Promise.resolve(false);var chat=window.alsoChat;if(!chat||typeof chat.postReviewMention!=='function'){toast(reviewT('Project chat is not connected.','Obrolan proyek belum terhubung.'));return Promise.resolve(false)}var open=ed.markups.filter(m=>m.status!=='resolved').length,reg=r.createdAt?new Date(r.createdAt).toLocaleDateString(window.workspaceLanguage==='id'?'id-ID':'en-GB',{day:'numeric',month:'short',year:'numeric'}):'',pid=(window.alsoCurrentProject&&window.alsoCurrentProject.id)||r.projectId||'',u=new URL(location.origin+location.pathname);u.searchParams.set('project',pid);u.searchParams.set('review',r.id);
- var text=[reviewT('Document for review: ','Dokumen untuk diperiksa: ')+r.title+' ('+r.fileName+')',reviewT('Revision: ','Revisi: ')+(r.revision||'00')+(ed.pdf?' · '+ed.pdf.numPages+reviewT(' pages',' halaman'):''),reviewT('Registered by: ','Didaftarkan oleh: ')+(r.owner||'—')+(reg?' · '+reg:''),reviewT('Markups: ','Markup: ')+ed.markups.length+' · '+reviewT('open: ','terbuka: ')+open,reviewT('Open the review: ','Buka pemeriksaan: ')+u.toString()].join('\n');
+ var text=[reviewT('Document for review: ','Dokumen untuk diperiksa: ')+r.title+' ('+r.fileName+')',reviewT('Revision: ','Revisi: ')+(r.revision||'00')+(ed.pdf?' · '+ed.pdf.numPages+reviewT(' pages',' halaman'):''),reviewT('Registered by: ','Didaftarkan oleh: ')+(r.ownerName||(r.owner&&r.owner!=='Current device owner'?r.owner:'')||'—')+(reg?' · '+reg:''),reviewT('Markups: ','Markup: ')+ed.markups.length+' · '+reviewT('open: ','terbuka: ')+open,reviewT('Open the review: ','Buka pemeriksaan: ')+u.toString()].join('\n');
  return chat.postReviewMention(text).then(function(){if(reviewEditor===ed){reviewLog('attach',null,'');reviewRenderHistory();reviewQueueSave()}toast(reviewT('Document attached to #general.','Dokumen dilampirkan ke #general.'));return true}).catch(function(e){toast(reviewT('Could not post to chat: ','Tidak dapat mengirim ke obrolan: ')+(e&&e.message||e));return false})}
 /* Keyboard: Delete removes the selected markup, Ctrl/⌘+Z undo, Ctrl+Y or Ctrl/⌘+Shift+Z redo, Enter finishes a polyline/area, Esc cancels it. */
 document.addEventListener('keydown',function(e){var ed=reviewEditor;if(!ed.record)return;var tg=e.target,tag=tg&&tg.tagName;if(tag==='TEXTAREA'||tag==='INPUT'||tag==='SELECT'||(tg&&tg.isContentEditable))return;var k=e.key,mod=e.ctrlKey||e.metaKey;if(mod&&(k==='z'||k==='Z')&&!e.shiftKey){e.preventDefault();reviewUndo()}else if(mod&&(k==='y'||k==='Y'||((k==='z'||k==='Z')&&e.shiftKey))){e.preventDefault();reviewRedo()}else if((k==='Delete'||k==='Backspace')&&ed.selectedMarkupId){e.preventDefault();reviewDeleteSelected()}else if(k==='Enter'&&ed.poly){e.preventDefault();reviewFinishPoly()}else if(k==='Escape'&&ed.poly){ed.poly=null;ed.polyKind=null;ed.hover=null;reviewDrawMarkups();reviewUpdateTools()}});
