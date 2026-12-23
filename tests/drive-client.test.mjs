@@ -1,0 +1,97 @@
+// assets/js/also-drive.js against a stand-in for Google (sign-in window, Drive REST, Picker).
+// Checks the requests ALSO sends (scope drive.file only, folder settings, sharing, uploads), how Google's errors
+// become plain words, where the picker opens, and the message when the Picker key is not pasted yet.
+// Run: node tests/drive-client.test.mjs
+import * as G from '../assets/js/also-drive.js';
+import { PICKER_API_KEY, GOOGLE_CLIENT_ID } from '../assets/js/also-drive-config.js';
+
+let pass = 0, fail = 0;
+const t = (n, c, extra = '') => { if (c) { pass++; console.log('PASS', n, extra) } else { fail++; console.log('FAIL', n, extra) } };
+const store = () => { const m = new Map(); return { getItem: k => m.has(k) ? m.get(k) : null, setItem: (k, v) => m.set(k, String(v)), removeItem: k => m.delete(k) } };
+const reqs = [];
+let replies = [];
+const reply = (status, body, headers = {}) => ({ ok: status >= 200 && status < 300, status, json: async () => body, arrayBuffer: async () => new Uint8Array([5, 6]).buffer, headers: { get: k => headers[k] || null } });
+const fetchFake = async (url, init = {}) => { reqs.push({ url, ...init }); const r = replies.shift(); return typeof r === 'function' ? r(url, init) : r };
+let tokenOpts = null, consent = { access_token: 'tok1', expires_in: 3599, scope: G.SCOPE };
+const google = { accounts: { oauth2: {
+  initTokenClient: o => { tokenOpts = o; return { requestAccessToken: () => setTimeout(() => consent.error ? o.callback(consent) : o.callback(consent), 0) } },
+  hasGrantedAllScopes: (r, s) => (r.scope || '').split(' ').includes(s), revoke: () => {} } } };
+let now = 1_000_000;
+G.__setEnvironment({ fetch: fetchFake, google: () => google, storage: (() => { const s = store(); return () => s })(), loadScript: async () => {}, now: () => now });
+
+t('the committed client id is the ALSO web client', GOOGLE_CLIENT_ID.startsWith('553775068834-') && GOOGLE_CLIENT_ID.endsWith('.apps.googleusercontent.com'));
+t('Drive is configured once the client id is set', G.configured());
+t('not connected before Allow', !G.connected());
+replies = [reply(200, { user: { emailAddress: 'hendra@gmail.com', displayName: 'Hendra' } })];
+const who = await G.connect({ hint: 'hendra@gmail.com' });
+t('Connect asks Google only for drive.file', tokenOpts.scope === 'https://www.googleapis.com/auth/drive.file' && tokenOpts.client_id === GOOGLE_CLIENT_ID);
+t('Connect tells Google which account to suggest', tokenOpts.login_hint === 'hendra@gmail.com');
+t('after Allow ALSO knows which Google account is connected', who.email === 'hendra@gmail.com' && G.connected() && G.connectedEmail() === 'hendra@gmail.com');
+t('requests carry the token', reqs[0].headers.Authorization === 'Bearer tok1' && reqs[0].url.includes('/drive/v3/about'));
+
+replies = [reply(200, { id: 'F12345678901', name: 'ALSO - Rusun', webViewLink: 'https://drive.google.com/drive/folders/F12345678901' })];
+const f = await G.createFolder('ALSO - Rusun');
+const body = JSON.parse(reqs.slice(-1)[0].body);
+t('the folder is created as a folder, and Editors (Admins) may share it', body.mimeType === 'application/vnd.google-apps.folder' && body.writersCanShare === true && body.name === 'ALSO - Rusun' && f.id === 'F12345678901');
+
+replies = [reply(200, { id: 'perm1', role: 'reader' })];
+await G.addPermission('F12345678901', 'elfaza@gmail.com', 'reader', 'Hendra shared the folder');
+let last = reqs.slice(-1)[0];
+t('sharing adds a user permission and Google emails the person', last.method === 'POST' && /\/files\/F12345678901\/permissions\?/.test(last.url) && /sendNotificationEmail=true/.test(last.url) && JSON.parse(last.body).emailAddress === 'elfaza@gmail.com' && JSON.parse(last.body).role === 'reader');
+replies = [reply(204, null)];
+await G.removePermission('F12345678901', 'perm1');
+t('removing access deletes the permission', reqs.slice(-1)[0].method === 'DELETE');
+
+// Google's errors in plain words
+replies = [reply(400, { error: { message: "You are trying to invite x. Since there is no Google account associated with this email address, ...", errors: [{ reason: 'invalidSharingRequest' }] } })];
+let err = await G.addPermission('F12345678901', 'vina@company.co.id', 'reader').catch(e => e);
+t('an address without a Google account is recognised', err.code === 'no-google-account' && /no Google account/.test(G.driveErrorText(err)));
+replies = [reply(403, { error: { message: 'quota', errors: [{ reason: 'storageQuotaExceeded' }] } })];
+err = await G.getFile('x1234567890').catch(e => e);
+t('a full Drive is recognised', err.code === 'quota' && /full/.test(G.driveErrorText(err)) && /penuh/.test(G.driveErrorText(err, 'id')));
+replies = [reply(404, { error: { message: 'File not found' } })];
+err = await G.getFile('x1234567890').catch(e => e);
+t('a missing file is recognised', err.code === 'not-found');
+t('no error text shows a Google code or a console step', ['auth', 'quota', 'no-access', 'not-found', 'rate', 'picker-not-configured'].every(c => !/console|API|OAuth|40\d/.test(G.driveErrorText({ code: c }))));
+replies = [reply(401, { error: { message: 'Invalid Credentials' } })];
+err = await G.getFile('x1234567890').catch(e => e);
+t('an ended connection asks to reconnect, and the token is dropped', err.code === 'auth' && !G.connected() && /Reconnect/.test(G.driveErrorText(err)));
+
+// Upload into the project folder
+replies = [reply(200, { user: { emailAddress: 'ari@gmail.com' } })];
+await G.connect();
+const small = new Blob([new Uint8Array(100)], { type: 'application/pdf' }); small.name = 'Beam.pdf';
+replies = [reply(200, { id: 'U12345678901', parents: ['F12345678901'] })];
+const up = await G.upload(small, 'F12345678901', 'Beam.pdf');
+last = reqs.slice(-1)[0];
+t('a small file uploads in one request into the project folder', /upload\/drive\/v3\/files\?uploadType=multipart/.test(last.url) && /multipart\/related/.test(last.headers['Content-Type']) && up.id === 'U12345678901');
+const text = await last.body.text();
+t('the upload names the project folder as its parent', text.includes('"parents":["F12345678901"]') && text.includes('"name":"Beam.pdf"'));
+const big = new Blob([new Uint8Array(6 * 1024 * 1024)], { type: 'application/pdf' }); big.name = 'DED.pdf';
+replies = [reply(200, {}, { Location: 'https://www.googleapis.com/upload/drive/v3/files?upload_id=abc' }), reply(200, { id: 'U22345678901', parents: ['F12345678901'] })];
+const up2 = await G.upload(big, 'F12345678901', 'DED.pdf');
+t('a big file uses Google\'s resumable upload', /uploadType=resumable/.test(reqs.slice(-2)[0].url) && reqs.slice(-1)[0].method === 'PUT' && reqs.slice(-1)[0].url.includes('upload_id=abc') && up2.id === 'U22345678901');
+
+// Picker
+t('the Picker key is empty in this commit (pasted later by the owner)', PICKER_API_KEY === '' && !G.pickerConfigured());
+err = await G.pick({ folderId: 'F12345678901' }).catch(e => e);
+t('with no Picker key, picking shows a plain "not switched on yet" message', err.code === 'picker-not-configured' && /isn't switched on/.test(G.driveErrorText(err)));
+const built = { views: [], features: [] };
+class DocsView { constructor() { this.o = {} } setIncludeFolders(v) { this.o.folders = v; return this } setSelectFolderEnabled(v) { this.o.selFolder = v; return this } setMode() { return this } setParent(p) { this.o.parent = p; return this } setFileIds(i) { this.o.ids = i; return this } }
+class DocsUploadView { constructor() { this.o = { upload: true } } setParent(p) { this.o.parent = p; return this } }
+class PickerBuilder { addView(v) { built.views.push(v.o); return this } setOAuthToken(x) { built.token = x; return this } setDeveloperKey(k) { built.key = k; return this } setAppId(a) { built.app = a; return this } setLocale() { return this } setCallback(cb) { built.cb = cb; return this } setOrigin() { return this } setTitle() { return this } enableFeature(f) { built.features.push(f); return this } build() { return { setVisible: () => setTimeout(() => built.cb({ action: 'picked', docs: [{ id: 'X12345678901', name: 'A.pdf', mimeType: 'application/pdf', parentId: 'F12345678901' }] }), 0) } } }
+google.picker = { DocsView, DocsUploadView, PickerBuilder, ViewId: { DOCS: 'docs' }, DocsViewMode: { LIST: 'list' }, Feature: { NAV_HIDDEN: 'nav', MULTISELECT_ENABLED: 'multi' }, Response: { ACTION: 'action', DOCUMENTS: 'docs' }, Action: { PICKED: 'picked', CANCEL: 'cancel' }, Document: { ID: 'id', NAME: 'name', MIME_TYPE: 'mimeType', PARENT_ID: 'parentId' } };
+G.__setEnvironment({ config: { clientId: GOOGLE_CLIENT_ID, appId: '553775068834', pickerKey: 'test-key', uploadTab: false } });
+const picked = await G.pick({ folderId: 'F12345678901' });
+t('the picker opens at the project folder with the navigation pane hidden', built.views[0].parent === 'F12345678901' && built.features.includes('nav') && built.key === 'test-key' && built.app === '553775068834');
+t('the picker returns the chosen file with its folder', picked[0].id === 'X12345678901' && picked[0].parentId === 'F12345678901');
+built.views = []; built.features = [];
+G.__setEnvironment({ config: { clientId: GOOGLE_CLIENT_ID, appId: '553775068834', pickerKey: 'test-key', uploadTab: true } });
+await G.pick({ folderId: 'F12345678901', upload: true });
+t('with the Upload tab on, it saves into the project folder', built.views.some(v => v.upload && v.parent === 'F12345678901') && !built.features.includes('nav'));
+built.views = []; built.features = [];
+await G.pick({ fileIds: ['X12345678901'] });
+t('getting a copy shows just that file', built.views[0].ids === 'X12345678901' && !built.views[0].parent && !built.views.some(v => v.upload));
+
+console.log(`${pass} PASS, ${fail} FAIL`);
+process.exit(fail ? 1 : 0);

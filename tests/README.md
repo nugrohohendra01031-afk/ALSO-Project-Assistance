@@ -23,3 +23,10 @@ npx firebase emulators:exec --config tests/firebase.emulators.json --only firest
   messages, unopened channels count unread messages without reading the whole channel, "Show older" reads only the
   next 30 with no gaps, the page has only the Chat, Documents and Overview menus, and each step stays within its read budget (25 checks).
   `counting-firestore.mjs` counts reads the way Firestore bills them.
+
+## Google Drive project folders (ADR-0002)
+
+- `drive-client.test.mjs`: `assets/js/also-drive.js` against a stand-in for Google (scope drive.file only, folder settings, sharing, uploads, plain error texts, picker at the project folder, empty Picker key message). No emulator.
+- `drive-project.test.mjs`: `assets/js/also-drive-project.js` with the in-memory Drive in `fake-drive.mjs`: one-tap folder with ISO 19650 folders, sharing by role, waiting changes applied by the owner or an Admin, no Google account, requests, folder-only picking, uploads, copies, folder health. No emulator.
+- `drive-documents-page.test.mjs`: the real workspace page (jsdom) with the fake Drive: owner's one tap, upload into 02 SHARED, refusal outside the folder, Member and Contributor views, Request access, Folder health with Approve, Admin applies waiting sharing, new project gets its folder by itself.
+- `drive-rules.test.mjs` (emulator): folder and access records, access requests, register entries naming their Drive file, roles, and the ISO 19650 status rules (only the Owner publishes).

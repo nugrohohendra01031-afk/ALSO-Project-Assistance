@@ -419,7 +419,7 @@ function ocdaLoad(){
    Only the entry and its markups go online; the file stays here. Each document is tried once per page visit. */
 var ocdaAutoTried={};
 function ocdaAutoShare(){
- var A=window.alsoDocs;if(!A||!A.role()||!A.canWrite())return null;
+ var A=window.alsoDocs;if(!A||!A.role()||!ocdaCanAdd())return null;
  var pid=(window.alsoCurrentProject&&window.alsoCurrentProject.id)||new URLSearchParams(location.search).get('project')||'',me=A.uid();
  var todo=ocdaDocs.filter(function(d){return d.localOnly&&d.blob&&pid&&d.projectId===pid&&(!d.ownerUid||d.ownerUid===me)&&!ocdaAutoTried[d.id]});
  if(!todo.length)return null;
@@ -441,7 +441,8 @@ function ocdaBytes(b){if(b&&typeof b.arrayBuffer==='function')return b.arrayBuff
 function ocdaHash(b){if(!(window.crypto&&window.crypto.subtle))return Promise.reject(new Error(reviewT('This browser cannot check file fingerprints.','Browser ini tidak dapat memeriksa sidik file.')));return ocdaBytes(b).then(function(buf){return window.crypto.subtle.digest('SHA-256',buf)}).then(function(h){return Array.from(new Uint8Array(h)).map(function(x){return x.toString(16).padStart(2,'0')}).join('')})}
 function ocdaMyRole(){return window.alsoDocs?window.alsoDocs.role():'owner'}
 function ocdaIsManager(){var r=ocdaMyRole();return r==='owner'||r==='admin'}
-function ocdaCanAdd(){var r=ocdaMyRole();return r==='owner'||r==='admin'||r==='member'}
+/* Owner, Admin and Contributor add documents (owner's decision, ADR-0002); Members and Viewers open and mark up. */
+function ocdaCanAdd(){var r=ocdaMyRole();return r==='owner'||r==='admin'||r==='contributor'}
 function ocdaMine(d){return !d.ownerUid||!window.alsoDocs||d.ownerUid===window.alsoDocs.uid()}
 function ocdaVisLabel(d){if(d.localOnly)return reviewT('Only on this device','Hanya di perangkat ini');var v=d.visibleTo||[];return 'Owner, Admin'+(v.includes('member')?', Member':'')+(v.includes('viewer')?', Viewer':'')}
 function ocdaVisOptions(sel){var v=JSON.stringify(sel||['member']);return [['[]',reviewT('Owner and Admin only','Hanya Owner dan Admin')],['["member"]',reviewT('Owner, Admin and Members','Owner, Admin dan Member')],['["member","viewer"]',reviewT('Everyone in the project (incl. Viewers)','Semua anggota proyek (termasuk Viewer)')]].map(function(o){return '<option value=\''+o[0]+'\''+(o[0]===v?' selected':'')+'>'+o[1]+'</option>'}).join('')}
@@ -477,11 +478,12 @@ function ocdaUpload(over){
    who asked, for what, and which level fits the role: Admins edit, Members and Viewers view. The app never grants Drive access. */
 var ocdaAccessAsked={};
 function ocdaRequestAccess(id){
+ if(window.ocdaDriveOn&&ocdaDriveOn()&&ocdaDriveHasFolder())return ocdaDriveRequest();
  var A=window.alsoDocs;if(!A||!A.requestAccess)return;
  var d=id?ocdaDocs.find(function(x){return x.id===id}):null,link=d?d.fileLink:A.folderLink();if(!link)return;
  try{window.open(link,'_blank','noopener')}catch(_){}
  var key=id||'folder';if(ocdaAccessAsked[key]){toast(reviewT('The project owner has already been asked.','Pemilik proyek sudah diminta.'));return}
- var role=A.role(),edit=role==='admin',roleName={admin:'Admin',member:'Member',viewer:'Viewer'}[role]||role,
+ var role=A.role(),edit=role==='admin',roleName={admin:'Admin',contributor:'Contributor',member:'Member',viewer:'Viewer'}[role]||role,
   what=d?d.title+' · Rev. '+(d.revision||'00'):reviewT('the project folder','folder proyek'),
   text=(A.name()||'')+' ('+roleName+') '+(edit?reviewT('asks for edit access (Editor) to ','meminta akses edit (Editor) ke '):reviewT('asks for view access (Viewer) to ','meminta akses lihat (Viewer) ke '))+what+'. '+reviewT('Grant it in Google Drive.','Berikan di Google Drive.'),
   back=d?ocdaDocLink(d):(location.origin+location.pathname+'?project='+encodeURIComponent((window.alsoCurrentProject&&window.alsoCurrentProject.id)||''));
@@ -517,6 +519,7 @@ function ocdaFolderLink(){
 }
 /* Shown to the owner right after creating a project, and once per visit for a project that has no folder yet. */
 function ocdaMaybeFolderSetup(){
+ if(window.ocdaDriveOn&&ocdaDriveOn())return; // the Drive project folder takes over (assets/js/also-drive-ui.js, ocdaDriveAfterLoad)
  var A=window.alsoDocs,pid=(window.alsoCurrentProject&&window.alsoCurrentProject.id)||'';if(!A||!A.setFolderLink||A.role()!=='owner'||A.folderLink()||!pid)return;
  var q=new URLSearchParams(location.search),k='also.folderSkip.'+pid;try{if(!q.get('setup')&&sessionStorage.getItem(k))return;sessionStorage.setItem(k,'1')}catch(_){}
  if(document.querySelector('#modal.show'))return;
@@ -526,6 +529,7 @@ function ocdaMaybeFolderSetup(){
 /* Anyone who may add documents can upload an updated file as a new revision, with the link to it in their own Drive.
    The new revision becomes the active entry; the older one stays listed with its own link and markups. */
 function ocdaNewRevision(id){
+ if(window.ocdaDriveOn&&ocdaDriveOn()&&ocdaDriveHasFolder())return ocdaDriveRevision(id);
  var d=ocdaDocs.find(function(x){return x.id===id});if(!d)return;
  var next=String(d.revision||'00').replace(/\d+$/,function(n){return String(Number(n)+1).padStart(n.length,'0')});if(next===String(d.revision||'00'))next=next+'-1';
  openModal(reviewT('New revision','Revisi baru'),'<div class="reportform"><div class="field full"><b>'+ocdaEsc(d.title)+'</b> <span class="tiny muted">'+reviewT('current','saat ini')+': Rev. '+ocdaEsc(d.revision||'00')+'</span></div><div class="field"><label>'+reviewT('NEW REVISION','REVISI BARU')+'</label><input id="ocdaRevNo" maxlength="12" value="'+ocdaEsc(next)+'"></div><div class="field"><label>'+reviewT('UPDATED FILE','FILE YANG DIPERBARUI')+'</label><input id="ocdaRevFile" type="file"></div><div class="field full"><label>'+reviewT('GOOGLE DRIVE FILE LINK FOR MEMBERS TO DOWNLOAD','TAUTAN FILE GOOGLE DRIVE UNTUK DIUNDUH ANGGOTA')+'</label><input id="ocdaRevLink" placeholder="https://drive.google.com/file/d/…">'+ocdaFolderHint()+'</div><div class="field full"><p class="tiny muted">'+reviewT('The new revision becomes the active entry and members download it from your link. The current revision stays in the register with its own link and markups.','Revisi baru menjadi entri aktif dan anggota mengunduhnya dari tautan Anda. Revisi saat ini tetap di register dengan tautan dan markup-nya sendiri.')+'</p><button class="btn primary" id="ocdaRevSave">'+reviewT('Register new revision','Daftarkan revisi baru')+'</button></div></div>');
@@ -535,6 +539,7 @@ function ocdaNewRevision(id){
    email…). The copy is accepted only if its fingerprint matches the entry, so everyone marks up the same revision. */
 function ocdaAttachCopy(id,then){
  var d=ocdaDocs.find(function(x){return x.id===id});if(!d)return;
+ if(d.driveFileId&&window.ocdaDriveOn&&ocdaDriveOn())return ocdaDriveCopy(id,then);
  var info='<b>'+ocdaEsc(d.title)+'</b><div class="tiny muted">'+ocdaEsc(d.fileName)+' · Rev. '+ocdaEsc(d.revision||'00')+' · '+ocdaSize(d.size||0)+(d.ownerName?' · '+reviewT('registered by ','didaftarkan oleh ')+ocdaEsc(d.ownerName):'')+'</div>';
  var link=d.fileLink?'<p><a class="btn" href="'+ocdaEsc(d.fileLink)+'" target="_blank" rel="noopener noreferrer">'+reviewT('Get the file from its link','Ambil file dari tautannya')+' ↗</a></p><p class="tiny muted">'+reviewT('If the link does not open or asks for access, ask the project owner for access to the project folder.','Jika tautan tidak terbuka atau meminta akses, minta akses folder proyek kepada pemilik proyek.')+'</p>':'<p class="tiny muted">'+reviewT('No file link was added. Ask the person who registered it to send you the file.','Belum ada tautan file. Minta pendaftar dokumen mengirimkan file-nya.')+'</p>';
  openModal(reviewT('Open your copy of this document','Buka salinan dokumen Anda'),'<div class="ocda-attach">'+info+'<p class="tiny" style="margin-top:12px">'+reviewT('The file is not stored on the server. Choose your copy of this exact file once; this device keeps it for next time.','File tidak disimpan di server. Pilih salinan file yang sama sekali saja; perangkat ini menyimpannya untuk berikutnya.')+'</p>'+link+'<input id="ocdaAttachFile" type="file" accept=".pdf,image/*,'+ocdaEsc('.'+String(d.type||'').toLowerCase())+'"><p id="ocdaAttachMsg" class="tiny" role="status" style="margin-top:8px"></p></div>');
@@ -662,18 +667,21 @@ function documents(){
  list.forEach(function(x){if(x.supersedes&&!x.localOnly)newer[x.supersedes]=x});
  var html='<div class="card" style="margin-bottom:14px"><div class="sectiontop"><div><h2>'+T('Project document register','Register dokumen proyek')+'</h2><div class="tiny muted">'+(shared?T('Shared with project members by role. Only the register entry and markups are stored online; each member opens their own copy of the file once, and the app checks it is the same file.','Dibagikan ke anggota proyek sesuai peran. Hanya entri register dan markup yang disimpan online; tiap anggota membuka salinan file mereka sekali, dan aplikasi memeriksa bahwa file-nya sama.'):T('Original files remain in this browser. No server upload is made.','File asli tetap di browser ini. Tidak ada unggahan ke server.'))+'</div></div><span style="display:flex;gap:8px;align-items:center;flex:none">'+(shared?'<button class="btn" id="ocdaRefreshBtn" onclick="ocdaRefresh()">'+T('Refresh','Muat ulang')+'</button>':'')+'<span class="badge blue">'+list.length+' '+T('documents','dokumen')+'</span></span></div>';
  if(window.ocdaMissing&&!list.some(function(d){return d.id===window.ocdaMissing.doc}))html+='<div class="ocda-missing" role="status" style="border:1px solid var(--amber);border-radius:9px;padding:11px 13px;margin:0 0 12px;line-height:1.55"><b>'+T('The document from that chat link is not in the shared register yet.','Dokumen dari tautan obrolan itu belum ada di register bersama.')+'</b><div class="tiny" style="margin-top:4px">'+T('It is most likely still only on the device of the person who registered it. Ask them to open Documents in this project and press Share with project, then press Check again. If it is shared only with Owner and Admin, ask them to include your role.','Kemungkinan besar dokumen masih hanya di perangkat orang yang mendaftarkannya. Minta mereka membuka Dokumen di proyek ini dan menekan Bagikan ke proyek, lalu tekan Periksa lagi. Jika hanya dibagikan ke Owner dan Admin, minta mereka menyertakan peran Anda.')+'</div><button class="btn" style="margin-top:8px" onclick="ocdaRefresh()">'+T('Check again','Periksa lagi')+'</button></div>';
- if(shared&&window.alsoDocs.folderLink){var fl=window.alsoDocs.folderLink();html+='<div class="ocda-folder" style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:0 0 12px"><span class="tiny muted">'+T('PROJECT FOLDER','FOLDER PROYEK')+'</span>'+(fl?'<a class="btn" href="'+ocdaEsc(fl)+'" target="_blank" rel="noopener noreferrer">'+T('Open project folder','Buka folder proyek')+' ↗</a>':'<span class="tiny" style="'+(owner?'color:var(--amber)':'')+'">'+(owner?T('Not set up yet. Members download files from the project folder you share from your Google Drive.','Belum disiapkan. Anggota mengunduh file dari folder proyek yang Anda bagikan dari Google Drive.'):T('The project owner has not set up the project folder yet.','Pemilik proyek belum menyiapkan folder proyek.'))+'</span>')+(owner?'<button class="btn'+(fl?'':' primary')+'" onclick="ocdaFolderLink()">'+(fl?T('Change','Ubah'):T('Set up project folder','Siapkan folder proyek'))+'</button>':'')+(fl&&!owner&&window.alsoDocs.requestAccess?'<button class="btn" data-request-access onclick="ocdaRequestAccess()">'+T('Request access','Minta akses')+'</button>':'')+'</div>'}
+ if(shared&&window.ocdaDriveOn&&ocdaDriveOn())html+=ocdaIsoNote()+ocdaDriveBar();
+ else if(shared&&window.alsoDocs.folderLink){var fl=window.alsoDocs.folderLink();html+='<div class="ocda-folder" style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:0 0 12px"><span class="tiny muted">'+T('PROJECT FOLDER','FOLDER PROYEK')+'</span>'+(fl?'<a class="btn" href="'+ocdaEsc(fl)+'" target="_blank" rel="noopener noreferrer">'+T('Open project folder','Buka folder proyek')+' ↗</a>':'<span class="tiny" style="'+(owner?'color:var(--amber)':'')+'">'+(owner?T('Not set up yet. Members download files from the project folder you share from your Google Drive.','Belum disiapkan. Anggota mengunduh file dari folder proyek yang Anda bagikan dari Google Drive.'):T('The project owner has not set up the project folder yet.','Pemilik proyek belum menyiapkan folder proyek.'))+'</span>')+(owner?'<button class="btn'+(fl?'':' primary')+'" onclick="ocdaFolderLink()">'+(fl?T('Change','Ubah'):T('Set up project folder','Siapkan folder proyek'))+'</button>':'')+(fl&&!owner&&window.alsoDocs.requestAccess?'<button class="btn" data-request-access onclick="ocdaRequestAccess()">'+T('Request access','Minta akses')+'</button>':'')+'</div>'}
  if(ocdaShared.error)html+='<p class="tiny" style="color:var(--amber)">'+T('The shared register could not be loaded: ','Register bersama tidak dapat dimuat: ')+ocdaEsc(ocdaShared.error)+'</p>';
- if(canAdd)html+='<div class="reportform"><div class="field full"><label>'+T('DOCUMENT TITLE','JUDUL DOKUMEN')+'</label><input id="ocdaTitle" placeholder="e.g. DED Structure"></div><div class="field"><label>'+T('REVISION','REVISI')+'</label><input id="ocdaRevision" value="00" maxlength="12"></div><div class="field"><label>'+T('SELECT ORIGINAL FILE','PILIH FILE ASLI')+'</label><input id="ocdaFile" type="file"></div>'+(shared?'<div class="field"><label>'+T('VISIBLE TO','DAPAT DILIHAT OLEH')+'</label><select id="ocdaVisible">'+ocdaVisOptions(['member'])+'</select></div><div class="field"><label>'+T('GOOGLE DRIVE FILE LINK FOR MEMBERS TO DOWNLOAD','TAUTAN FILE GOOGLE DRIVE UNTUK DIUNDUH ANGGOTA')+'</label><input id="ocdaLink" placeholder="https://drive.google.com/file/d/…">'+ocdaFolderHint()+'</div>':'')+'<div class="field full"><button class="btn primary" onclick="ocdaUpload()">'+T('Register and open →','Daftarkan dan buka →')+'</button></div></div>';
+ if(shared&&window.ocdaDriveOn&&ocdaDriveOn())html+=ocdaDriveForm();
+ else if(canAdd)html+='<div class="reportform"><div class="field full"><label>'+T('DOCUMENT TITLE','JUDUL DOKUMEN')+'</label><input id="ocdaTitle" placeholder="e.g. DED Structure"></div><div class="field"><label>'+T('REVISION','REVISI')+'</label><input id="ocdaRevision" value="00" maxlength="12"></div><div class="field"><label>'+T('SELECT ORIGINAL FILE','PILIH FILE ASLI')+'</label><input id="ocdaFile" type="file"></div>'+(shared?'<div class="field"><label>'+T('VISIBLE TO','DAPAT DILIHAT OLEH')+'</label><select id="ocdaVisible">'+ocdaVisOptions(['member'])+'</select></div><div class="field"><label>'+T('GOOGLE DRIVE FILE LINK FOR MEMBERS TO DOWNLOAD','TAUTAN FILE GOOGLE DRIVE UNTUK DIUNDUH ANGGOTA')+'</label><input id="ocdaLink" placeholder="https://drive.google.com/file/d/…">'+ocdaFolderHint()+'</div>':'')+'<div class="field full"><button class="btn primary" onclick="ocdaUpload()">'+T('Register and open →','Daftarkan dan buka →')+'</button></div></div>';
  else html+='<p class="tiny muted">'+T('Viewers can open documents shared with them and read the markups.','Viewer dapat membuka dokumen yang dibagikan dan membaca markup.')+'</p>';
  html+='</div><div class="card" style="margin-bottom:14px">';
  if(!list.length)html+='<p class="muted">'+(shared&&!ocdaShared.loaded?T('Loading the register…','Memuat register…'):T('No documents registered yet.','Belum ada dokumen terdaftar.'))+'</p>';
  else html+='<div style="overflow-x:auto"><table><thead><tr><th>'+T('FILE','FILE')+'</th><th>REV.</th><th>'+T('REGISTERED BY','DIDAFTARKAN OLEH')+'</th><th>'+T('VISIBLE TO','DAPAT DILIHAT')+'</th><th>'+T('ON THIS DEVICE','DI PERANGKAT INI')+'</th><th>'+T('ACTION','AKSI')+'</th></tr></thead><tbody>'+list.map(function(d){
   var reg=d.createdAt?new Date(d.createdAt).toLocaleDateString(window.workspaceLanguage==='id'?'id-ID':'en-GB',{day:'numeric',month:'short',year:'numeric'}):'',edit=shared&&(d.localOnly?true:(ocdaMine(d)||mgr)),q='\''+d.id+'\'';
   var nw=newer[d.id];
-  return '<tr'+(nw?' class="ocda-superseded" style="opacity:.72"':'')+'><td><b>'+ocdaEsc(d.title)+'</b>'+(nw?' '+badge(T('Superseded by Rev. ','Digantikan Rev. ')+ocdaEsc(nw.revision||''),'amber'):'')+'<div class="tiny muted">'+ocdaEsc(d.fileName)+' · '+ocdaEsc(d.type||'')+' · '+ocdaSize(d.size||0)+'</div></td><td>'+ocdaEsc(d.revision||'00')+'</td><td>'+ocdaEsc(d.ownerName||d.owner||'—')+'<div class="tiny muted">'+ocdaEsc(reg)+'</div></td><td>'+badge(ocdaVisLabel(d),d.localOnly?'amber':'blue')+'</td><td>'+(d.blob?T('Yes','Ya'):(d.fileLink?T('Not yet: download, then Open','Belum: unduh, lalu Buka'):T('Not yet: no file link, ask ','Belum: tanpa tautan, minta ')+ocdaEsc(d.ownerName||T('the uploader','pengunggah'))))+'</td><td style="white-space:nowrap">'+
+  return '<tr'+(nw?' class="ocda-superseded" style="opacity:.72"':'')+'><td><b>'+ocdaEsc(d.title)+'</b>'+(nw?' '+badge(T('Superseded by Rev. ','Digantikan Rev. ')+ocdaEsc(nw.revision||''),'amber'):'')+(window.ocdaStageBadge?ocdaStageBadge(d):'')+(window.ocdaDriveStatusBadge?ocdaDriveStatusBadge(d):'')+'<div class="tiny muted">'+ocdaEsc(d.fileName)+' · '+ocdaEsc(d.type||'')+' · '+ocdaSize(d.size||0)+'</div>'+(window.ocdaHistory?ocdaHistory(d):'')+'</td><td>'+ocdaEsc(d.revision||'00')+'</td><td>'+ocdaEsc(d.ownerName||d.owner||'—')+'<div class="tiny muted">'+ocdaEsc(reg)+'</div></td><td>'+badge(ocdaVisLabel(d),d.localOnly?'amber':'blue')+'</td><td>'+(d.blob?T('Yes','Ya'):d.driveFileId&&window.ocdaDriveOn&&ocdaDriveOn()?T('Not yet: Open gets it from Google Drive','Belum: Buka mengambilnya dari Google Drive'):(d.fileLink?T('Not yet: download, then Open','Belum: unduh, lalu Buka'):T('Not yet: no file link, ask ','Belum: tanpa tautan, minta ')+ocdaEsc(d.ownerName||T('the uploader','pengunggah'))))+'</td><td style="white-space:nowrap">'+(window.ocdaStageActions?ocdaStageActions(d):'')+
    (d.blob?'<button class="btn primary" onclick="openRegisteredDocument('+q+')">'+T('Open','Buka')+'</button> <button class="btn" onclick="ocdaDownload('+q+')">'+T('Download','Unduh')+'</button> '
-    :(d.fileLink?'<a class="btn primary" data-doc-download href="'+ocdaEsc(d.fileLink)+'" target="_blank" rel="noopener noreferrer">'+T('Download','Unduh')+' ↗</a> <button class="btn" onclick="openRegisteredDocument('+q+')">'+T('Open','Buka')+'</button> '+(!mgr&&!ocdaMine(d)&&window.alsoDocs&&window.alsoDocs.requestAccess?'<button class="btn" data-request-access onclick="ocdaRequestAccess('+q+')">'+T('Request access','Minta akses')+'</button> ':'')
+    :(d.driveFileId&&window.ocdaDriveOn&&ocdaDriveOn()?'<button class="btn primary" data-drive-copy onclick="ocdaDriveCopy('+q+',function(x){return openDocumentReview(x,false)})">'+T('Open','Buka')+'</button> '+(d.fileLink?'<a class="btn" href="'+ocdaEsc(d.fileLink)+'" target="_blank" rel="noopener noreferrer">'+T('Open in Drive','Buka di Drive')+' ↗</a> ':'')
+    :d.fileLink?'<a class="btn primary" data-doc-download href="'+ocdaEsc(d.fileLink)+'" target="_blank" rel="noopener noreferrer">'+T('Download','Unduh')+' ↗</a> <button class="btn" onclick="openRegisteredDocument('+q+')">'+T('Open','Buka')+'</button> '+(!mgr&&!ocdaMine(d)&&window.alsoDocs&&window.alsoDocs.requestAccess?'<button class="btn" data-request-access onclick="ocdaRequestAccess('+q+')">'+T('Request access','Minta akses')+'</button> ':'')
     :'<button class="btn primary" onclick="openRegisteredDocument('+q+')">'+T('Open your copy','Buka salinan Anda')+'</button> '))+
    (shared&&canAdd&&!d.localOnly&&!nw?'<button class="btn" onclick="ocdaNewRevision('+q+')">'+T('New revision','Revisi baru')+'</button> ':'')+
    (shared&&!d.localOnly&&!d.fileLink&&edit?'<button class="btn" style="border-color:var(--amber)" onclick="ocdaSharing('+q+')">'+T('Add file link','Tambah tautan file')+'</button> ':'')+
@@ -872,6 +880,8 @@ setTimeout(function(){if(window.activeProject)return;var v=document.getElementBy
 import { requireUser, showSignedInUser } from "./assets/js/also-firebase.js";
 import * as D from "./assets/js/also-data.js";
 import * as I from "./assets/js/also-inbox.js";
+import * as G from "./assets/js/also-drive.js";
+import { createProjectDrive, projectDriveErrorText } from "./assets/js/also-drive-project.js";
 const user=await requireUser();
 if(user){
   const isID=()=>window.workspaceLanguage==="id",t=(en,id)=>isID()?id:en;
@@ -1129,6 +1139,7 @@ if(user){
     role:()=>myRole(),uid:()=>user.uid,name:()=>myName(),canWrite:()=>D.canPostInChat(myRole()),
     list:()=>D.listDocuments(projectId,myRole(),user.uid),
     register:r=>D.registerDocument(projectId,user,myName(),r),
+    setStatus:(id,st,o)=>D.setDocumentStatus(projectId,user,id,st,o||{}),
     share:(id,o)=>D.updateDocumentSharing(projectId,id,o),
     remove:id=>D.removeDocument(projectId,id),
     load:id=>D.loadDocumentReview(projectId,id),
@@ -1140,6 +1151,19 @@ if(user){
     ownerName:()=>{const o=project&&project.ownerUid;return (o&&project.memberInfo&&project.memberInfo[o]&&project.memberInfo[o].name)||""},
     requestAccess:(text,link)=>D.requestDriveAccess(project,user,myName(),{text,link})
   };
+  // The project folder in the owner's Google Drive (ADR-0002; screens in assets/js/also-drive-ui.js).
+  const projectLink=()=>location.origin+location.pathname+"?project="+encodeURIComponent(projectId);
+  window.alsoDrive=createProjectDrive({drive:G,
+    data:{getConfig:pid=>D.getDriveConfig(pid),saveConfig:(pid,c)=>D.saveDriveConfig(pid,user,c),
+      getAccess:pid=>D.getDriveAccess(pid),saveAccess:(pid,p)=>D.saveDriveAccess(pid,p),
+      listRequests:pid=>D.listAccessRequests(pid),getMyRequest:(pid,uid)=>D.getMyAccessRequest(pid,uid),
+      sendRequest:(want,note)=>D.sendAccessRequest(project,user,myName(),{want,note,link:projectLink()}),
+      decideRequest:(pid,uid,state)=>D.decideAccessRequest(pid,user,uid,state),
+      setFolderLink:l=>D.updateProjectFields(projectId,{folderLink:l}).then(()=>{project={...project,folderLink:l}}),
+      markDocument:(id,f)=>D.updateDocumentDrive(projectId,id,f),
+      getSubmitFolder:(pid,uid)=>D.getSubmitFolder(pid,uid),saveSubmitFolder:(pid,r)=>D.saveSubmitFolder(pid,user,r)},
+    getProject:()=>project,getUser:()=>({uid:user.uid,email:user.email||"",name:myName()}),getRole:()=>myRole(),lang:()=>isID()?"id":"en"});
+  window.alsoDriveText=e=>projectDriveErrorText(e,isID()?"id":"en")||G.driveErrorText(e,isID()?"id":"en");
   window.alsoChat={
     canPost:()=>D.canPostInChat(myRole()),
     syncCounts(pa){const s=totals();pa.unreadMessages=s.msgs;pa.unreadMentions=s.ment},
@@ -1189,6 +1213,8 @@ if(user){
     window.alsoCurrentProject={id:project.id,name:project.name||""};
     // The register depends on the role: read it again when the role first becomes known or changes.
     if(myRole()==="owner"&&typeof ocdaMaybeFolderSetup==="function")setTimeout(()=>ocdaMaybeFolderSetup(),600);
+    // Read the project's Drive folder records once the role is known (again when the role changes).
+    if(myRole()&&window.alsoDrive&&window.alsoDriveRole!==myRole()){window.alsoDriveRole=myRole();window.alsoDrive.load().then(()=>{if(typeof ocdaDriveAfterLoad==="function")ocdaDriveAfterLoad()}).catch(e=>console.warn("ALSO Drive:",e?.code||e))}
     if(myRole()&&window.alsoDocsRole!==myRole()){window.alsoDocsRole=myRole();if(window.ocdaReady&&typeof ocdaLoad==="function")ocdaLoad().then(()=>{if(current==="documents"&&!document.querySelector("#modal.show"))render()})}
     window.mentions=members().map(m=>`${m.name||m.email} · ${roleLabel(m.role)}`);
     const n=(project.memberUids||[]).length,el=$("#memberCountNav");if(el)el.textContent=n;
@@ -1558,4 +1584,5 @@ document.addEventListener('keydown',function(e){var ed=reviewEditor;if(!ed.recor
 document.addEventListener('fullscreenchange',function(){if(reviewEditor.record)setTimeout(reviewRedrawPage,60)});
 
 </script>
+<script src="assets/js/also-drive-ui.js"></script>
 <script src="assets/js/also-app-theme.js" defer></script></body></html>

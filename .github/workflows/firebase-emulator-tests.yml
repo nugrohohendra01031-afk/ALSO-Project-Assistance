@@ -33,6 +33,9 @@ jobs:
       - name: Test ALSO Document Collaboration Stage A
         run: node tests/document-collaboration-prototype.test.mjs
 
+      - name: Test the Google Drive client (requests, errors, picker) and project folder logic
+        run: node tests/drive-client.test.mjs && node tests/drive-project.test.mjs
+
       - name: Set up Java for Firebase emulators
         uses: actions/setup-java@v4
         with:
@@ -69,6 +72,9 @@ jobs:
       - name: Test notifications in each member's bell (inbox data and rules)
         run: npx firebase emulators:exec --config tests/firebase.emulators.json --only firestore,auth --project demo-also "node tests/inbox.test.mjs"
 
+      - name: Test the project folder records, access requests and document life cycle (rules)
+        run: npx firebase emulators:exec --config tests/firebase.emulators.json --only firestore,auth --project demo-also "node tests/drive-rules.test.mjs"
+
   document-review-workflow:
     # The real review workspace with real multi-page PDFs (PDF.js 6.5.438 needs Node 22+).
     runs-on: ubuntu-latest
@@ -96,3 +102,6 @@ jobs:
 
       - name: Test the bell list, browser pop-ups and installing the app
         run: node tests/inbox-ui-pwa.test.mjs
+
+      - name: Test Documents with the project's Google Drive folder (real page)
+        run: node tests/drive-documents-page.test.mjs

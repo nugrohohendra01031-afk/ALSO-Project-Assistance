@@ -10,6 +10,8 @@
 //   projects/{id}/documents/{docId}/markups/{markupId}   one shared markup with its comments
 //   projects/{id}/documents/{docId}/state/review         page scales, page order, recent activity
 //   inbox/{uid}/items/{itemId}            that person's notifications, written by the sender's app when posting
+//   projects/{id}/drive/config, .../drive/access   the project folder in the owner's Google Drive and who it is shared with (ADR-0002)
+//   projects/{id}/accessRequests/{uid}    a person's request for view or edit access to the project folder
 import * as F from "./also-firebase.js";
 import { initializeFirestore, persistentLocalCache, persistentMultipleTabManager, terminate, clearIndexedDbPersistence,
   connectFirestoreEmulator, doc, collection, collectionGroup, query, where, getDoc, getDocs, setDoc, updateDoc, deleteDoc,
@@ -26,11 +28,11 @@ if(useEmulator)connectFirestoreEmulator(db,"127.0.0.1",8085);
 export async function clearLocalCopy(){try{await terminate(db);await clearIndexedDbPersistence(db)}catch(e){console.warn("ALSO: local copy not cleared",e?.code||e)}}
 if(Array.isArray(F.signOutHooks))F.signOutHooks.push(clearLocalCopy);
 
-export const ROLES=["owner","admin","member","viewer"];
-export const INVITE_ROLES=["admin","member","viewer"];
-export const ROLE_LABEL={owner:"Owner",admin:"Admin",member:"Member",viewer:"Viewer"};
+export const ROLES=["owner","admin","contributor","member","viewer"];
+export const INVITE_ROLES=["admin","contributor","member","viewer"];
+export const ROLE_LABEL={owner:"Owner",admin:"Admin",contributor:"Contributor",member:"Member",viewer:"Viewer"};
 export const ROLE_HELP={owner:"Created the project. Full control.",admin:"Adds, invites and removes people; edits project details.",
-  member:"Works in the project.",viewer:"Can open the project and read it."};
+  contributor:"Prepares, uploads and registers documents (engineers, drafters).",member:"Works in the project.",viewer:"Can open the project and read it."};
 export const canManage=role=>role==="owner"||role==="admin";
 
 export const normEmail=e=>String(e||"").trim().toLowerCase();
@@ -326,7 +328,7 @@ if(typeof document!=="undefined"&&!document.getElementById("alsoPresenceStyle"))
 // Channels are fixed for now; each channel is its own message list, newest last.
 export const CHAT_CHANNELS=["general","announcements","updates","questions","ideas"];
 export const CHAT_MAX_LENGTH=4000;
-export const canPostInChat=role=>role==="owner"||role==="admin"||role==="member";
+export const canPostInChat=role=>role==="owner"||role==="admin"||role==="contributor"||role==="member";
 const messageOf=d=>{const x=d.data({serverTimestamps:"estimate"});
   return {id:d.id,text:String(x.text||""),uid:x.uid||"",name:x.name||"",kind:x.kind||"message",reportId:x.reportId||"",reportType:x.reportType||"",reportTitle:x.reportTitle||"",reportDate:x.reportDate||"",reportSummary:x.reportSummary||"",at:x.createdAt?.toMillis?x.createdAt.toMillis():Date.now(),pending:d.metadata.hasPendingWrites}};
 const messagesOf=(pid,ch)=>collection(db,"projects",pid,"channels",ch,"messages");
@@ -407,15 +409,19 @@ const iso=v=>v&&typeof v.toMillis==="function"?new Date(v.toMillis()).toISOStrin
 const plain=v=>JSON.parse(JSON.stringify(v??null));
 export const cleanFileLink=v=>{v=String(v||"").trim();return /^https:\/\/[^\s]{4,990}$/.test(v)?v:""};
 export const cleanVisibleTo=v=>DOC_ROLES.filter(r=>Array.isArray(v)&&v.includes(r));
-export const canSeeDocument=(role,d)=>canManage(role)||((role==="member"||role==="viewer")&&Array.isArray(d?.visibleTo)&&d.visibleTo.includes(role));
+export const canSeeDocument=(role,d)=>canManage(role)||((role==="member"||role==="viewer")&&Array.isArray(d?.visibleTo)&&d.visibleTo.includes(role))||(role==="contributor"&&Array.isArray(d?.visibleTo)&&d.visibleTo.includes("member"));
+// Owner, Admin and Contributor register and upload documents (Contributor: engineers, drafters, document preparers).
+export const canRegisterDocuments=role=>role==="owner"||role==="admin"||role==="contributor";
 export async function listDocuments(pid,role,uid){
   if(!pid||!ROLES.includes(role))return [];
-  const qs=canManage(role)?[docsOf(pid)]:[query(docsOf(pid),where("visibleTo","array-contains",role)),...(role==="member"?[query(docsOf(pid),where("ownerUid","==",uid||""))]:[])];
+  const qs=canManage(role)?[docsOf(pid)]:[query(docsOf(pid),where("visibleTo","array-contains",role==="contributor"?"member":role)),...(role==="member"||role==="contributor"?[query(docsOf(pid),where("ownerUid","==",uid||""))]:[])];
   const snaps=await Promise.all(qs.map(q=>getDocs(q))),seen=new Map();
   snaps.forEach(s=>s.docs.forEach(d=>seen.set(d.id,d)));
-  return [...seen.values()].map(d=>{const x=d.data({serverTimestamps:"estimate"});return {...x,id:d.id,projectId:pid,createdAt:iso(x.createdAt),updatedAt:iso(x.updatedAt),shared:true}})
+  return [...seen.values()].map(d=>{const x=d.data({serverTimestamps:"estimate"});return {...x,id:d.id,projectId:pid,createdAt:iso(x.createdAt),updatedAt:iso(x.updatedAt),
+    reviewedAt:iso(x.reviewedAt),approvedAt:iso(x.approvedAt),archivedAt:iso(x.archivedAt),returnedAt:iso(x.returnedAt),driveCheckedAt:iso(x.driveCheckedAt),shared:true}})
     .sort((a,b)=>String(b.createdAt||"").localeCompare(String(a.createdAt||"")));
 }
+const DRIVE_ID=/^[A-Za-z0-9_-]{10,200}$/;
 export function registerDocument(pid,u,ownerName,r){
   const rec={title:String(r.title||"").trim().slice(0,200),fileName:String(r.fileName||"").slice(0,255),type:String(r.type||"").slice(0,8),
     size:Math.max(0,Math.floor(Number(r.size)||0)),revision:String(r.revision||"00").slice(0,12),sha256:String(r.sha256||"").toLowerCase(),
@@ -424,9 +430,41 @@ export function registerDocument(pid,u,ownerName,r){
   if(!rec.title)return Promise.reject(new Error("Enter a document title."));
   if(!/^[0-9a-f]{64}$/.test(rec.sha256))return Promise.reject(new Error("The file fingerprint is missing."));
   if(r.supersedes&&/^[A-Za-z0-9_-]{1,140}$/.test(String(r.supersedes)))rec.supersedes=String(r.supersedes);
+  // ISO 19650 life cycle: a newly registered document is Shared, waiting for checking and the Owner's approval.
+  rec.status="shared";
+  // A file picked from the project's Google Drive folder (ADR-0002): its Drive id, folder and owner.
+  if(r.driveFileId){
+    if(!DRIVE_ID.test(String(r.driveFileId))||!DRIVE_ID.test(String(r.driveParentId||"")))return Promise.reject(new Error("The Google Drive file reference is not valid."));
+    rec.driveFileId=String(r.driveFileId);rec.driveParentId=String(r.driveParentId);rec.driveStatus="ok";rec.driveCheckedAt=serverTimestamp();
+    rec.driveOwnerEmail=normEmail(r.driveOwnerEmail).slice(0,200);
+  }
   return setDoc(doc(docsOf(pid),r.id),rec);
 }
 export const updateDocumentSharing=(pid,id,{visibleTo,fileLink})=>updateDoc(doc(docsOf(pid),id),{visibleTo:cleanVisibleTo(visibleTo),fileLink:cleanFileLink(fileLink),updatedAt:serverTimestamp()});
+// Folder health (Owner/Admin): the state of a registered file in Google Drive.
+export const DRIVE_STATUS=["ok","trashed","deleted","moved","unknown"];
+export const updateDocumentDrive=(pid,id,{driveStatus,driveOwnerEmail=""})=>DRIVE_STATUS.includes(driveStatus)
+  ?updateDoc(doc(docsOf(pid),id),{driveStatus,driveOwnerEmail:normEmail(driveOwnerEmail).slice(0,200),driveCheckedAt:serverTimestamp(),updatedAt:serverTimestamp()})
+  :Promise.reject(new Error("Unknown Drive status."));
+// ISO 19650 document life cycle (ADR-0002 §12): shared (a Contributor submits) → reviewed (an Admin reviews and passes it on;
+// every submission, no exceptions) → published (the Owner approves); archived (superseded). 'returned' waits for the owner's
+// answer and the rules refuse it for now. The rules check who may move it where.
+export const DOC_STATUS=["shared","reviewed","returned","published","archived"];
+// o.from: the document's current status. The Owner approving straight from "shared" is recorded as reviewSkipped
+// ("approved by Owner, Admin review skipped", with the Owner's name and the time), and the rules insist on it.
+// Publishing names the official copy in the Owner's project folder (o.publishedFileId, o.publishedLink).
+export function setDocumentStatus(pid,u,id,status,o={}){
+  const note=o.note||"",from=o.from||"";
+  if(!DOC_STATUS.includes(status)||status==="shared")return Promise.reject(new Error("Unknown document status."));
+  const f={status,updatedAt:serverTimestamp()};
+  if(status==="reviewed"){f.reviewedBy=u.uid;f.reviewedAt=serverTimestamp()}
+  if(status==="published"){f.approvedBy=u.uid;f.approvedAt=serverTimestamp();if(from==="shared")f.reviewSkipped=true;
+    if(!DRIVE_ID.test(String(o.publishedFileId||"")))return Promise.reject(new Error("The published copy in Google Drive is missing."));
+    f.publishedFileId=String(o.publishedFileId);f.publishedLink=/^https:\/\/drive\.google\.com\/\S{1,900}$/.test(String(o.publishedLink||""))?String(o.publishedLink):"https://drive.google.com/file/d/"+f.publishedFileId+"/view"}
+  if(status==="returned"){f.returnedBy=u.uid;f.returnedAt=serverTimestamp();f.returnNote=String(note||"").slice(0,500)}
+  if(status==="archived"){f.archivedBy=u.uid;f.archivedAt=serverTimestamp()}
+  return updateDoc(doc(docsOf(pid),id),f);
+}
 export async function removeDocument(pid,id){
   const s=await getDocs(markupsOf(pid,id)),b=writeBatch(db);
   s.docs.forEach(d=>b.delete(d.ref));b.delete(reviewStateOf(pid,id));b.delete(doc(docsOf(pid),id));
@@ -518,4 +556,61 @@ export async function notifyDocumentUpdate(project,u,name,{docId,visibleTo=[],ow
   const id=(pid+"_doc_"+docId).slice(0,200),b=writeBatch(db);
   to.slice(0,400).forEach(uid=>b.set(doc(inboxOf(uid),id),item));
   await b.commit();return {sent:to.length};
+}
+
+// ---------- the project folder in the owner's Google Drive (ADR-0002) ----------
+// Only the project owner writes these; every project member reads them. Google itself is called from
+// assets/js/also-drive.js; these records say which folder belongs to the project and who Drive shares it with.
+const driveDocOf=(pid,id)=>doc(db,"projects",pid,"drive",id);
+const accessReqOf=pid=>collection(db,"projects",pid,"accessRequests");
+export const getDriveConfig=pid=>getDoc(driveDocOf(pid,"config")).then(s=>s.exists()?s.data():null);
+export function saveDriveConfig(pid,u,c){
+  const subs={};Object.entries(c.subfolders||{}).slice(0,50).forEach(([k,v])=>{if(DRIVE_ID.test(k))subs[k]=String(v||"").slice(0,200)});
+  const rec={folderId:String(c.folderId||""),folderLink:String(c.folderLink||""),folderName:String(c.folderName||"").slice(0,200),
+    ownerUid:u.uid,ownerEmail:normEmail(c.ownerEmail).slice(0,200),subfolders:subs,updatedAt:serverTimestamp()};
+  // ISO 19650 life-cycle folders inside the project folder (wip, shared, published, archive).
+  if(c.stages){const st={};["wip","shared","published","archive"].forEach(k=>{if(DRIVE_ID.test(String(c.stages[k]||"")))st[k]=String(c.stages[k])});rec.stages=st}
+  if(!DRIVE_ID.test(rec.folderId))return Promise.reject(new Error("The Google Drive folder id is not valid."));
+  if(!/^https:\/\/drive\.google\.com\/\S{1,900}$/.test(rec.folderLink))rec.folderLink="https://drive.google.com/drive/folders/"+rec.folderId;
+  return setDoc(driveDocOf(pid,"config"),rec);
+}
+export const getDriveAccess=pid=>getDoc(driveDocOf(pid,"access")).then(s=>s.exists()?{people:s.data().people||{}}:{people:{}});
+export function saveDriveAccess(pid,people){
+  const clean={};
+  Object.entries(people||{}).slice(0,500).forEach(([uid,p])=>{if(!/^[A-Za-z0-9_-]{1,128}$/.test(uid)||!p)return;const x={};
+    if(p.email)x.email=normEmail(p.email).slice(0,200);
+    if(["reader","writer"].includes(p.role))x.role=p.role;
+    if(p.permissionId)x.permissionId=String(p.permissionId).slice(0,200);
+    if(["shared","needs-google-account","failed"].includes(p.state))x.state=p.state;
+    if(p.override==="writer")x.override="writer";
+    if(p.error)x.error=String(p.error).slice(0,60);
+    if(p.updatedAt)x.updatedAt=String(p.updatedAt).slice(0,40);
+    clean[uid]=x});
+  return setDoc(driveDocOf(pid,"access"),{people:clean,updatedAt:serverTimestamp()});
+}
+const reqRow=d=>{const x=d.data({serverTimestamps:"estimate"});return {...x,uid:d.id,createdAt:iso(x.createdAt),decidedAt:iso(x.decidedAt)}};
+export const listAccessRequests=pid=>getDocs(accessReqOf(pid)).then(s=>s.docs.map(reqRow).sort((a,b)=>String(b.createdAt||"").localeCompare(String(a.createdAt||""))));
+export const getMyAccessRequest=(pid,uid)=>getDoc(doc(accessReqOf(pid),uid)).then(s=>s.exists()?reqRow(s):null);
+// A request for view or edit access to the project folder; the owner also gets a notice in their bell.
+export async function sendAccessRequest(project,u,name,{want="view",note="",link=""}){
+  if(!project||!project.id||project.ownerUid===u.uid)return false;
+  await setDoc(doc(accessReqOf(project.id),u.uid),{uid:u.uid,email:normEmail(u.email).slice(0,200),name:String(name||"").slice(0,120),
+    want:want==="edit"?"edit":"view",note:String(note||"").slice(0,300),state:"pending",createdAt:serverTimestamp()});
+  const text=`${String(name||"Someone").slice(0,80)} asks for ${want==="edit"?"edit":"view"} access to the project folder.${note?" "+String(note).slice(0,150):""}`;
+  try{await requestDriveAccess(project,u,name,{text,link})}catch(e){console.warn("ALSO access request bell:",e?.code||e)}
+  return true;
+}
+export const decideAccessRequest=(pid,u,uid,state)=>["approved","declined"].includes(state)
+  ?updateDoc(doc(accessReqOf(pid),uid),{state,decidedBy:u.uid,decidedAt:serverTimestamp()})
+  :Promise.reject(new Error("Unknown decision."));
+
+// This person's submissions folder in their own Drive (ADR-0002): only they write it; project members read it.
+const submitOf=(pid,uid)=>doc(db,"projects",pid,"submitFolders",uid);
+export const getSubmitFolder=(pid,uid)=>getDoc(submitOf(pid,uid)).then(s=>s.exists()?s.data():null);
+export function saveSubmitFolder(pid,u,r){
+  const rec={folderId:String(r.folderId||""),wipId:String(r.wipId||""),sharedId:String(r.sharedId||""),folderLink:String(r.folderLink||""),
+    ownerEmail:normEmail(r.ownerEmail).slice(0,200),sharedWith:[...new Set((r.sharedWith||[]).map(normEmail))].filter(Boolean).slice(0,100),updatedAt:serverTimestamp()};
+  if(![rec.folderId,rec.wipId,rec.sharedId].every(x=>DRIVE_ID.test(x)))return Promise.reject(new Error("The submissions folder is not valid."));
+  if(!/^https:\/\/drive\.google\.com\/\S{1,900}$/.test(rec.folderLink))rec.folderLink="https://drive.google.com/drive/folders/"+rec.folderId;
+  return setDoc(submitOf(pid,u.uid),rec);
 }
