@@ -35,6 +35,14 @@ for (const [path, title] of Object.entries(pages)) {
   for (const m of body.matchAll(/(?:href|src)="(\/[^"#]*)"/g)) internal.add(m[1]);
 }
 
+
+const services = await (await get("/services")).text();
+ok((services.match(/<details class="service-details">/g) || []).length === 4, "all four service cards have expandable details");
+ok((services.match(/<summary>Learn more<\/summary>/g) || []).length === 4, "all service cards expose a learn-more action");
+ok(services.includes("<ul>") && services.includes("Drawing clarification"), "expanded service details include scoped service information");
+const translations = await (await get("/site-i18n.js")).text();
+ok(translations.includes('"Learn more":"Pelajari selengkapnya"') && translations.includes('"This service may include:":"Layanan ini dapat mencakup:"'), "service expansion labels are translated into Indonesian");
+
 for (const link of internal) {
   const r = await get(link);
   ok([200, 301, 302].includes(r.status), `link ${link} resolves`, `got ${r.status}`);
