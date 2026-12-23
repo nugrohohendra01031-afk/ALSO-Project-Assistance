@@ -39,6 +39,12 @@ Shared record for every contributor (Claude, ChatGPT/Codex, people). **Read this
 
 ## Log
 
+### 2026-12-23 14:10 — OpenAI — PR #53
+- Changed: mapped the project portfolio hero, category panels, active view control and category dropdown to the canonical light-theme tokens. Their page-level CSS had hard-coded dark surfaces, which bypassed the shared theme switch (app).
+- Live: not yet; isolated branch and PR only. Production remains unchanged pending owner approval.
+- Decided: preserve both themes; light mode must use white/cool-grey surfaces and readable dark text.
+- Open: verify the portfolio screen in both themes and review remaining hard-coded dark component colours before merge.
+
 ### 2026-12-23 08:27 — Claude — PR #51
 - Changed: the website footer heading stays "OUR SUPPORTING PARTNERS" on the Indonesian page too; its entry was removed from the Indonesian dictionary in `website/public/site-i18n.js` (website).
 - Live: yes, after merge.
