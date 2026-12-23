@@ -16,6 +16,7 @@ assert.doesNotThrow(() => new Function(source), "Stage A client code parses");
 for (const text of [
   "openDocumentReview(rec,true)",
   "openRegisteredDocument",
+  ">Open</button>",
   "reviewMarkups",
   "pageIndex:reviewEditor.page-1",
   "geometry:g",
