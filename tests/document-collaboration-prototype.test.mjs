@@ -34,7 +34,8 @@ for (const text of [
 assert.match(page, /pdfjs-dist@6\.5\.438\/legacy\/build\/pdf\.min\.mjs/, "PDF.js uses a pinned release (legacy build, works on older tablet browsers)");
 assert.match(page, /pdfjs-dist@6\.5\.438\/legacy\/build\/pdf\.worker\.min\.mjs/, "PDF.js worker is pinned to the same release");
 assert.match(page, /getDocument\(\{data:new Uint8Array\(await r\.blob\.arrayBuffer\(\)\),/, "PDF bytes are rendered from the local record");
-assert.ok(page.includes("await p.render({canvasContext:c.getContext('2d',{alpha:false}),viewport:v,transform:[dpr,0,0,dpr,0,0]}).promise"), "PDF page is rendered to a canvas (canvas transforms take six numbers)");
+assert.ok(page.includes("p.render({canvasContext:c.getContext('2d',{alpha:false}),viewport:v,transform:[dpr,0,0,dpr,0,0]})"), "PDF page is rendered to a canvas (canvas transforms take six numbers)");
+assert.ok(page.includes("ed.renderTask.cancel()"), "a new zoom or page cancels the render still drawing on the same canvas");
 assert.match(page, /localOnly:true/, "new records are marked as local-only");
 assert.match(page, /Original file is not modified/i, "source-file preservation is communicated");
 assert.match(architecture, /Do not describe Stage A as real-time or multi-user collaboration/i, "architecture declares Stage A local-only");
