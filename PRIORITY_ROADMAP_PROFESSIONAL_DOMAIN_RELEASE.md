@@ -204,3 +204,14 @@ Before modifying any file or provider setting, every contributor MUST:
 - **RISK:** merge creates the Firebase site and publishes alsoengineers.web.app; app untouched. DNS change affects only the website records; mail records kept.
 - **NEXT:** owner answers; then merge, read the DNS records the workflow prints, change them at Hostinger, verify on https://alsoengineers.com.
 - **ROLLBACK:** see `docs/WEBSITE_DOMAIN_PLAN.md` > Rollback.
+
+
+## 2026-12-23 — Services page expandable-card improvement
+
+- **CURRENT:** The four service cards on `/services` now include native expandable details using the accessible HTML `details/summary` interaction.
+- **CURRENT:** Expanded content lists only the scope already described by the published service summaries; no new certifications, guarantees, or unsupported capabilities have been added.
+- **CURRENT:** The action label and expanded details have English/Indonesian translations through the existing site language system.
+- **CURRENT:** Styling uses the public site's existing semantic colour variables and includes visible keyboard focus treatment.
+- **CURRENT:** Website route regression coverage now checks all four expandable actions and the Indonesian translation strings.
+- **OPEN:** Wait for the latest pull-request workflow and Firebase preview; visually verify expand/collapse behavior on mobile and desktop in both themes before treating this change as complete.
+- **SAFETY:** Changes are isolated on `feat/also-light-theme-brand-system` / PR #40. No merge or production deployment was performed.
