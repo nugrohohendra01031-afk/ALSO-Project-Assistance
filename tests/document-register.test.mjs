@@ -89,6 +89,19 @@ t('a viewer reads the shared scale and page order',R.scales['1']?.length===6&&JS
 t('activity from both people is merged, oldest first',R.log.length===2&&R.log[0].byUid===uid('hendra')&&R.log[1].byUid===uid('elfaza'));
 t('a viewer cannot change the shared scale',await denied(A.vina.D.saveReviewState(P,'D-1',A.vina.u,{scales:{},pageOrder:null,log:[]})));
 
+// 3b. New revision and the project folder link
+await A.elfaza.D.registerDocument(P,A.elfaza.u,'Elfaza Athika',rec('D-2',{revision:'01',sha256:'c'.repeat(64),fileLink:'https://drive.google.com/file/d/elfaza-rev01/view',supersedes:'D-1'}));
+L=await A.hendra.D.listDocuments(P,'owner',uid('hendra'));
+t('a member registers a new revision from her own Drive link, naming the revision it replaces',L.some(d=>d.id==='D-2'&&d.supersedes==='D-1'&&d.ownerUid===uid('elfaza')&&d.fileLink.includes('elfaza-rev01')));
+t('the older revision keeps its own link',L.find(d=>d.id==='D-1')?.fileLink==='https://drive.google.com/file/d/abc/view');
+t('the rules refuse a malformed revision reference',await denied(setDoc(doc(env.authenticatedContext(uid('elfaza')).firestore(),'projects',P,'documents','D-3'),{title:'x',fileName:'x.pdf',type:'PDF',size:1,revision:'02',sha256:SHA,fileLink:'',visibleTo:['member'],ownerUid:uid('elfaza'),ownerName:'E',createdAt:serverTimestamp(),updatedAt:serverTimestamp(),supersedes:'../D-1'})));
+await A.hendra.D.updateProjectFields(P,{folderLink:'https://drive.google.com/drive/folders/PROJ1'});
+let fl='';await env.withSecurityRulesDisabled(async ctx=>{fl=(await getDoc(doc(ctx.firestore(),'projects',P))).data().folderLink});
+t('the project owner saves the project folder link',fl==='https://drive.google.com/drive/folders/PROJ1');
+t('the folder link must be https',await denied(A.hendra.D.updateProjectFields(P,{folderLink:'javascript:alert(1)'})));
+t('a member cannot change the project folder link',await denied(A.elfaza.D.updateProjectFields(P,{folderLink:'https://evil.example/x'})));
+await A.elfaza.D.removeDocument(P,'D-2');
+
 // 4. Remove
 t("a member cannot remove the owner's entry",await denied(A.elfaza.D.removeDocument(P,'D-1')));
 await A.hendra.D.removeDocument(P,'D-1');

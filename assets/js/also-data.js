@@ -423,6 +423,7 @@ export function registerDocument(pid,u,ownerName,r){
     createdAt:serverTimestamp(),updatedAt:serverTimestamp()};
   if(!rec.title)return Promise.reject(new Error("Enter a document title."));
   if(!/^[0-9a-f]{64}$/.test(rec.sha256))return Promise.reject(new Error("The file fingerprint is missing."));
+  if(r.supersedes&&/^[A-Za-z0-9_-]{1,140}$/.test(String(r.supersedes)))rec.supersedes=String(r.supersedes);
   return setDoc(doc(docsOf(pid),r.id),rec);
 }
 export const updateDocumentSharing=(pid,id,{visibleTo,fileLink})=>updateDoc(doc(docsOf(pid),id),{visibleTo:cleanVisibleTo(visibleTo),fileLink:cleanFileLink(fileLink),updatedAt:serverTimestamp()});

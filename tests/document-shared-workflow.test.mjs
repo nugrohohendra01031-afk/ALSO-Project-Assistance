@@ -27,11 +27,11 @@ async function makePdf(pages, label) {
   for (let i = 0; i < pages; i++) { const p = doc.addPage([595.28, 841.89]); p.drawRectangle({ x: 40, y: 600, width: 200, height: 200, color: rgb(0, 0, 0) }); p.drawText(label + ' PAGE ' + (i + 1), { x: 40, y: 40, size: 18, font }) }
   return Buffer.from(await doc.save());
 }
-const pdfBytes = await makePdf(3, 'DED STR'), otherBytes = await makePdf(3, 'DED STR REV 01');
+const pdfBytes = await makePdf(3, 'DED STR'), otherBytes = await makePdf(3, 'DED STR REV 01'), rev01Bytes = await makePdf(3, 'DED STR REVISION 01 UPDATED');
 const sha = b => createHash('sha256').update(b).digest('hex');
 
 // ---- the shared project database (same contract and role rules as the real one) ----
-const server = { docs: new Map(), markups: new Map(), state: new Map(), reads: 0, writes: 0 };
+const server = { docs: new Map(), markups: new Map(), state: new Map(), reads: 0, writes: 0, folderLink: '' };
 const clone = x => JSON.parse(JSON.stringify(x));
 const deny = () => Object.assign(new Error('Missing or insufficient permissions.'), { code: 'permission-denied' });
 function sharedDb(me) {
@@ -48,7 +48,9 @@ function sharedDb(me) {
       if (cur) { const ids = new Set(out.comments.map(c => c.id)); cur.comments.forEach(c => { if (!ids.has(c.id)) out.comments.push(c) }); out.comments.sort((a, b) => a.createdAt.localeCompare(b.createdAt)); out.authorUid = cur.authorUid } else if (out.authorUid !== me.uid) throw deny();
       server.writes++; map.set(m.id, out) },
     deleteMarkup: async (id, mid) => { const cur = (server.markups.get(id) || new Map()).get(mid); if (cur && !(cur.authorUid === me.uid || mgr || server.docs.get(id).ownerUid === me.uid)) throw deny(); server.markups.get(id)?.delete(mid) },
-    saveState: async (id, st) => { if (!canWrite() || !see(server.docs.get(id))) throw deny(); server.writes++; server.state.set(id, clone(st)) }
+    saveState: async (id, st) => { if (!canWrite() || !see(server.docs.get(id))) throw deny(); server.writes++; server.state.set(id, clone(st)) },
+    folderLink: () => server.folderLink,
+    setFolderLink: async l => { if (!mgr) throw deny(); if (l && !/^https:\/\/\S+$/.test(l)) throw deny(); server.folderLink = l }
   };
 }
 
@@ -163,7 +165,7 @@ clearInterval(feed); w.reviewClose(); await sleep(100); w.close();
 
 // ---- 4. A Viewer can't see an entry shared with Members only ----
 ({ w, errors } = loadPage(V, { idb: new IDBFactory(), query: '&review=' + docId + '&markup=' + mkId }));
-t('the viewer is told the document is not shared with their role', await until(() => /not shared with your role/.test(toastText(w))));
+t('the viewer sees a notice that the linked document is not in their register, and asks to include their role', await until(() => /not in the shared register yet/.test(w.document.getElementById('view').textContent) && /include your role/.test(w.document.getElementById('view').textContent)));
 w.eval('render()');
 t('the viewer register does not list it', await until(() => /No documents registered yet/.test(w.document.getElementById('view').textContent)));
 w.close();
@@ -200,9 +202,46 @@ w.reviewSetTool('pin'); pointer(w, 'pointerdown', 0.3, 0.3);
 await sleep(700); w.reviewClose(); await sleep(200);
 w.alsoDocs = sharedDb(H);
 await w.ocdaLoad(); w.eval('render()');
-t('an older local document shows as only on this device, with Share with project', /Only on this device/.test(w.document.getElementById('view').textContent) && [...w.document.querySelectorAll('#view button')].some(b => b.textContent === 'Share with project'));
-w.ocdaSharing(oldId); w.document.getElementById('ocdaShareSave').click();
-t('sharing it sends the entry and its existing markups', await until(() => server.docs.has(oldId) && (server.markups.get(oldId)?.size === 1) && server.docs.get(oldId).sha256 === sha(otherBytes)));
+t('a document registered only on this device goes into the shared register by itself, with its markups', await until(() => server.docs.has(oldId) && (server.markups.get(oldId)?.size === 1) && server.docs.get(oldId).sha256 === sha(otherBytes) && JSON.stringify(server.docs.get(oldId).visibleTo) === '["member"]'));
+t('…and the owner is told it was added', await until(() => /added to the shared register/.test(toastText(w))));
+w.eval('render()');
+t('…and the register no longer shows it as only on this device', !/Only on this device/.test(w.document.getElementById('view').textContent));
+t('a shared entry with no file link offers Add file link to its registrant', [...w.document.querySelectorAll('#view button')].some(b => b.textContent === 'Add file link'));
+// Registering without a link asks first
+w.confirm = () => false;
+setFiles(w.document.getElementById('ocdaFile'), [fileOf(w, otherBytes, 'nolink.pdf')]);
+w.document.getElementById('ocdaTitle').value = 'NO LINK'; w.document.getElementById('ocdaLink').value = ''; const before = server.docs.size; w.ocdaUpload(); await sleep(300);
+t('registering without a file link asks first, and "Cancel" registers nothing', server.docs.size === before);
+w.confirm = () => true;
+// The project folder link: set by the owner, shown to everyone
+t('the owner can add the project folder link', [...w.document.querySelectorAll('#view button')].some(b => b.textContent === 'Add folder link'));
+w.ocdaFolderLink(); w.document.getElementById('ocdaFolderInput').value = 'javascript:alert(1)'; w.document.getElementById('ocdaFolderSave').click(); await sleep(50);
+t('a folder link must be https', server.folderLink === '');
+w.document.getElementById('ocdaFolderInput').value = 'https://drive.google.com/drive/folders/PROJ1'; w.document.getElementById('ocdaFolderSave').click();
+t('…saved and shown as Open project folder', await until(() => server.folderLink === 'https://drive.google.com/drive/folders/PROJ1' && !!w.document.querySelector('#view .ocda-folder a[href="https://drive.google.com/drive/folders/PROJ1"]')));
+// A new revision from someone's own Drive becomes the active entry; the old one keeps its link and markups
+w.ocdaNewRevision(docId);
+t('New revision suggests the next revision number', w.document.getElementById('ocdaRevNo').value === '01');
+setFiles(w.document.getElementById('ocdaRevFile'), [fileOf(w, pdfBytes, 'same.pdf')]);
+w.document.getElementById('ocdaRevLink').value = 'https://drive.google.com/file/d/rev01/view'; const n0 = server.docs.size; w.document.getElementById('ocdaRevSave').click();
+t('the same file as the current revision is refused', await until(() => /same file as the current revision/.test(toastText(w))) && server.docs.size === n0);
+setFiles(w.document.getElementById('ocdaRevFile'), [fileOf(w, rev01Bytes, 'S-101 rev01.pdf')]);
+w.document.getElementById('ocdaRevSave').click();
+const revId = await (async () => { await until(() => [...server.docs.values()].some(d => d.supersedes === docId)); return [...server.docs.values()].find(d => d.supersedes === docId)?.id })();
+t('the new revision is registered with its own link and fingerprint, naming the revision it replaces', !!revId && server.docs.get(revId).revision === '01' && server.docs.get(revId).fileLink === 'https://drive.google.com/file/d/rev01/view' && server.docs.get(revId).sha256 === sha(rev01Bytes) && JSON.stringify(server.docs.get(revId).visibleTo) === JSON.stringify(server.docs.get(docId).visibleTo));
+t('the older revision keeps its link and its markups', server.docs.get(docId).fileLink === 'https://drive.google.com/file/d/abc123/view' && server.markups.get(docId)?.size >= 1);
+await sleep(300); try { w.reviewClose() } catch (e) {} await sleep(100); w.eval('render()');
+t('the register marks the older revision as superseded by Rev. 01', await until(() => /Superseded by Rev\. 01/.test(w.document.getElementById('view').textContent)));
+w.close();
+
+// ---- 7. A member sees the same list: Download from the link, then Open ----
+({ w, errors } = loadPage(E, { idb: new IDBFactory() }));
+w.eval('render()');
+t('the member sees the same register, including the new revision', await until(() => /DRAFT DED STR/.test(w.document.getElementById('view').textContent) && /OLD LOCAL DRAWING/.test(w.document.getElementById('view').textContent) && /Superseded by Rev\. 01/.test(w.document.getElementById('view').textContent)));
+t('she gets Download from the uploader\'s link and Open for her copy', !![...w.document.querySelectorAll('#view a[data-doc-download]')].find(a => a.href === 'https://drive.google.com/file/d/rev01/view') && [...w.document.querySelectorAll('#view button')].some(b => b.textContent === 'Open'));
+t('she sees the project folder link the owner shared', !!w.document.querySelector('#view .ocda-folder a[href="https://drive.google.com/drive/folders/PROJ1"]') && ![...w.document.querySelectorAll('#view button')].some(b => /folder link/.test(b.textContent)));
+t('the register tells her to ask the project owner if a link asks for access', /ask the project owner/.test(w.document.getElementById('view').textContent));
+t('no page script errors on the member device', errors.length === 0, errors.join(' | ').slice(0, 300));
 w.close();
 
 console.log(`${pass} PASS, ${fail} FAIL`);

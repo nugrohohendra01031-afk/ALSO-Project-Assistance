@@ -274,7 +274,7 @@ t('no page script errors after reload', errors.length === 0, errors.slice(0, 3).
   t('the link parameters are cleared after opening', !/review=/.test(w.location.search));
   w.eval('closeModal()');
   ({ w, errors } = loadPage({ width: 1280, query: '&review=D-not-on-this-device&markup=MK-x' }));
-  t('a link to a markup kept on another device explains that', await until(() => /saved on the device of the person who made it/.test(w.document.getElementById('toast').textContent)));
+  t('a link to a document that is not in the register explains why and offers Check again', await until(() => /not in the shared register yet/.test(w.document.getElementById('view').textContent) && [...w.document.querySelectorAll('#view button')].some(b => b.textContent === 'Check again')));
 }
 
 // ---- Toolbox, undo/redo, eraser, calibration and measurement, cloud leader, page order, activity, attach ------------
