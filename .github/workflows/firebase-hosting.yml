@@ -109,10 +109,9 @@ jobs:
 
       - name: Authorize this Firebase preview host for sign-in
         if: github.event_name == 'pull_request'
-        continue-on-error: true
         env:
           FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
-          PREVIEW_URL: ${{ steps.firebase_hosting_preview.outputs.url }}
+          PREVIEW_URL: ${{ steps.firebase_hosting_preview.outputs.details_url }}
         run: |
           trap 'rm -f "$RUNNER_TEMP/sa-auth-config.json"' EXIT
           printf '%s' "$FIREBASE_SERVICE_ACCOUNT" > "$RUNNER_TEMP/sa-auth-config.json"
