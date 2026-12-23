@@ -126,7 +126,7 @@ Google's Picker setting `DocsView.setParent(folderId)` only sets the folder the 
 2. **Hard check after the pick:** the app reads `files.get(id, fields=parents,trashed,owners,md5Checksum,webViewLink)` with the person's own token (the pick grants access to that file). If `parents[0]` is not the project folder or an app-created subfolder, or the file is trashed, the app refuses it: "This file is outside ALSO - <project>. Move it into the project folder in Drive, or ask the owner to add it." Nothing is written to Firestore.
 3. **Re-check later:** Folder health flags `moved` when a registered file's parent changes.
 
-Members are Viewers in Drive, so they can pick files that are already in the folder (to open or attach them) but cannot add new ones. See open decision D1.
+Members are Viewers in Drive, so they can pick files that are already in the folder (to open or attach them) but cannot add new ones. Registering is Owner/Admin only (decision D1).
 
 ## 7. Flows
 
@@ -135,7 +135,7 @@ Members are Viewers in Drive, so they can pick files that are already in the fol
 | Connect Drive | Anyone | Profile menu → "Connect Google Drive" → Google consent (drive.file) → status "Connected as name@gmail.com". Disconnect clears the token in this tab and revokes it. |
 | New project | Owner | New project dialog gains step 2 "Project folder": "ALSO will create **ALSO - <name>** in your Google Drive and share it with your team." [Create folder] (or "Skip for now" → project shows a banner until done). Existing projects: banner "Create project folder". The #59 pasted-link step stays as a fallback for people who don't use Google. |
 | Member joins / role changes / removed | Owner/Admin in ALSO | ALSO roles change as today → pending sharing change → applied by the owner's app (§5.3). Google sends its own share email to the person (free, no server). |
-| Register / new revision | Owner/Admin (D1) | Register → "Pick from project folder" → Picker → parent check → fingerprint computed from the downloaded bytes → entry saved with `driveFileId`. New revision = new pick, `supersedes` (#59). |
+| Register / new revision | Owner/Admin only (D1, decided) | Register → "Pick from project folder" → Picker → parent check → fingerprint computed from the downloaded bytes → entry saved with `driveFileId`. New revision = new pick, `supersedes` (#59). |
 | Get my copy / Open | Anyone who can see the entry | If the local copy is missing: Picker opened on that one file (`setFileIds`) → one tap Select → download → SHA-256 must match → open at page/markup. |
 | Attach to chat | Anyone | Attach → choose from the register (not from Drive directly) → chat card with `{docId, revision}`. |
 | Request access | Anyone | Request access (view or edit) → owner bell notice → Approve / Decline in the project's Folder health → pending change applied. |
@@ -173,7 +173,7 @@ Members are Viewers in Drive, so they can pick files that are already in the fol
 
 | # | Question | Suggested answer |
 |---|---|---|
-| D1 | Members are Viewers in Drive, so they cannot put files into the folder. Today the register lets Members register documents. Should registering be Owner/Admin only, or should Members get Editor on request? | Owner/Admin register; a Member who needs to add files uses Request access → edit (owner approves). |
+| D1 | Members are Viewers in Drive, so they cannot put files into the folder. Today the register lets Members register documents. Should registering be Owner/Admin only, or should Members get Editor on request? | **Decided 2026-12-24 00:33 Jakarta, owner: "Owner and Admin only".** Registering and new revisions become Owner/Admin only (rules change in Phase 3); a Member who needs to add files uses Request access → edit (owner approves). |
 | D2 | Default subfolders when the folder is created (for example `01 Drawings`, `02 Calculations`, `03 Reports`, `04 Correspondence`)? | Root folder only in Phase 1; owner adds subfolders from the app in Phase 3. |
 | D3 | Viewer role in ALSO (below Member): same Drive Viewer access as Members? | Yes, Viewer. |
 | D4 | Logo on Google's permission screen now (Google checks the brand, usually minutes, sometimes 2–3 business days) or later? | Later; app name only first, so nothing waits on Google. |
