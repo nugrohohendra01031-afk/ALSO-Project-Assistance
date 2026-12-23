@@ -38,52 +38,6 @@ jobs:
           export GOOGLE_APPLICATION_CREDENTIALS="$RUNNER_TEMP/sa.json"
           echo "Deploying as service account: $(jq -r .client_email "$RUNNER_TEMP/sa.json")"
           npx --yes firebase-tools@13 deploy --only firestore --project also-project-assistance --non-interactive $DRY_RUN
-      - name: Reclaim preview channels for closed pull requests
-        if: github.event_name == 'pull_request'
-        env:
-          FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: |
-          trap 'rm -f "$RUNNER_TEMP/sa-preview.json" "$RUNNER_TEMP/hosting-channels.json" "$RUNNER_TEMP/pull-requests.json"' EXIT
-          printf '%s' "$FIREBASE_SERVICE_ACCOUNT" > "$RUNNER_TEMP/sa-preview.json"
-          export GOOGLE_APPLICATION_CREDENTIALS="$RUNNER_TEMP/sa-preview.json"
-
-          npx --yes firebase-tools@13 hosting:channel:list \
-            --site also-project-assistance \
-            --project also-project-assistance \
-            --json > "$RUNNER_TEMP/hosting-channels.json"
-
-          curl -fsSL \
-            -H "Accept: application/vnd.github+json" \
-            -H "Authorization: Bearer $GITHUB_TOKEN" \
-            "$GITHUB_API_URL/repos/$GITHUB_REPOSITORY/pulls?state=all&per_page=100" \
-            > "$RUNNER_TEMP/pull-requests.json"
-
-          node - "$RUNNER_TEMP/hosting-channels.json" "$RUNNER_TEMP/pull-requests.json" > "$RUNNER_TEMP/closed-pr-channels.txt" <<'NODE'
-          const fs = require('node:fs');
-          const inventory = JSON.parse(fs.readFileSync(process.argv[2], 'utf8'));
-          const prs = JSON.parse(fs.readFileSync(process.argv[3], 'utf8'));
-          const open = new Set(prs.filter(pr => pr.state === 'open').map(pr => Number(pr.number)));
-          const channels = inventory.result?.channels || [];
-          for (const channel of channels) {
-            const id = channel.name.split('/channels/').pop();
-            if (id === 'live') continue;
-            const match = id.match(/(?:^|-)pr-?(\d+)(?:-|$)/i);
-            if (!match) continue;
-            if (!open.has(Number(match[1]))) console.log(id);
-          }
-          NODE
-
-          echo "Closed-PR preview channels selected for cleanup:"
-          cat "$RUNNER_TEMP/closed-pr-channels.txt"
-          while IFS= read -r channel_id; do
-            [ -z "$channel_id" ] && continue
-            npx --yes firebase-tools@13 hosting:channel:delete "$channel_id" \
-              --site also-project-assistance \
-              --project also-project-assistance \
-              --force --non-interactive
-          done < "$RUNNER_TEMP/closed-pr-channels.txt"
-
       # Give every code file a new address on each publish (assets/js/x.js?v=<commit>), so browsers
       # can never pair a new page with an old saved copy of a code file. Only this run's copy changes.
       - name: Stamp code files with this build's version
@@ -97,75 +51,15 @@ jobs:
           printf '{"build":"%s"}\n' "${V}" > version.json
           if grep -n '__ALSO_BUILD__' *.html; then echo "::error::A page was left without its version"; exit 1; fi
           echo "Code files stamped with v=${V}"
-      - name: Deploy Firebase Hosting preview or live site
-        id: firebase_hosting_preview
+      - name: Deploy Firebase Hosting to the existing live address
+        if: github.event_name != 'pull_request'
         uses: FirebaseExtended/action-hosting-deploy@v0
         with:
           repoToken: ${{ secrets.GITHUB_TOKEN }}
           firebaseServiceAccount: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
           projectId: also-project-assistance
-          channelId: ${{ github.event_name == 'pull_request' && format('pr-{0}', github.event.pull_request.number) || 'live' }}
-          expires: 7d
+          channelId: live
 
-      - name: Authorize this Firebase preview host for sign-in
+      - name: Confirm no separate Hosting preview is created for pull requests
         if: github.event_name == 'pull_request'
-        env:
-          FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
-          PREVIEW_URL: ${{ steps.firebase_hosting_preview.outputs.details_url }}
-        run: |
-          trap 'rm -f "$RUNNER_TEMP/sa-auth-config.json"' EXIT
-          printf '%s' "$FIREBASE_SERVICE_ACCOUNT" > "$RUNNER_TEMP/sa-auth-config.json"
-          export GOOGLE_APPLICATION_CREDENTIALS="$RUNNER_TEMP/sa-auth-config.json"
-          npm install --no-save --no-package-lock google-auth-library@9
-          node --input-type=module <<'NODE'
-          import { GoogleAuth } from 'google-auth-library';
-
-          const projectId = 'also-project-assistance';
-          if (!process.env.PREVIEW_URL) {
-            throw new Error('Firebase Hosting did not return a preview URL.');
-          }
-          const hostname = new URL(process.env.PREVIEW_URL).hostname;
-          const auth = new GoogleAuth({
-            keyFile: process.env.GOOGLE_APPLICATION_CREDENTIALS,
-            scopes: ['https://www.googleapis.com/auth/cloud-platform']
-          });
-          const client = await auth.getClient();
-          const token = (await client.getAccessToken()).token;
-          if (!token) throw new Error('Could not obtain a Google Cloud access token.');
-
-          const endpoint = `https://identitytoolkit.googleapis.com/admin/v2/projects/${projectId}/config`;
-          const headers = {
-            Authorization: `Bearer ${token}`,
-            'x-goog-user-project': projectId,
-            'Content-Type': 'application/json'
-          };
-          const currentResponse = await fetch(endpoint, { headers });
-          const currentBody = await currentResponse.json();
-          if (!currentResponse.ok) {
-            throw new Error(`Unable to read Firebase Auth settings (${currentResponse.status}): ${JSON.stringify(currentBody)}`);
-          }
-
-          const domains = currentBody.authorizedDomains || [];
-          if (domains.includes(hostname)) {
-            console.log(`Firebase Auth already authorizes ${hostname}`);
-          } else {
-            const updatedDomains = [...domains, hostname];
-            const updateResponse = await fetch(`${endpoint}?updateMask=authorizedDomains`, {
-              method: 'PATCH',
-              headers,
-              body: JSON.stringify({ authorizedDomains: updatedDomains })
-            });
-            const updateBody = await updateResponse.json();
-            if (!updateResponse.ok) {
-              throw new Error(`Unable to authorize preview host (${updateResponse.status}): ${JSON.stringify(updateBody)}`);
-            }
-            console.log(`Added ${hostname} to Firebase Authentication Authorized domains.`);
-          }
-
-          const verifyResponse = await fetch(endpoint, { headers });
-          const verified = await verifyResponse.json();
-          if (!verifyResponse.ok || !(verified.authorizedDomains || []).includes(hostname)) {
-            throw new Error('Firebase Auth authorized-domain update could not be verified.');
-          }
-          console.log(`Verified Firebase Auth authorization for ${hostname}`);
-          NODE
+        run: echo "Pull request checks only. Hosting remains on the existing production address; no preview URL is created."
