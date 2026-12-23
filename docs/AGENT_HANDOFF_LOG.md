@@ -39,6 +39,12 @@ Shared record for every contributor (Claude, ChatGPT/Codex, people). **Read this
 
 ## Log
 
+### 2026-12-23 08:27 — Claude — PR #51
+- Changed: the website footer heading stays "OUR SUPPORTING PARTNERS" on the Indonesian page too; its entry was removed from the Indonesian dictionary in `website/public/site-i18n.js` (website).
+- Live: yes, after merge.
+- Decided: owner: "OUR SUPPORTING PARTNERS for both language". Do not translate this heading.
+- Open: none.
+
 ### 2026-12-23 08:25 — Claude — PR #50
 - Changed: added this hand-off log, a "Before you start" section and a commit message rule in `AGENTS.md`, and `CLAUDE.md` pointing to them (docs). `CLAUDE.md` added to the Hosting ignore list in `firebase.json` so it is not published on the app site.
 - Live: nothing, docs only.
