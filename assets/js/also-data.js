@@ -494,6 +494,14 @@ export async function notifyProjectPost(project,u,name,{channel,text,link=""}){
   }
   return {sent:others.length,mentioned};
 }
+// An access request for the project's Drive folder or a document's file, sent to the project owner's bell.
+// The app never grants Drive access; the owner does that in Drive.
+export function requestDriveAccess(project,u,name,{text,link=""}){
+  if(!project||!project.ownerUid||project.ownerUid===u.uid)return Promise.resolve(false);
+  const clean=String(link||"");
+  return setDoc(doc(collection(db,"inbox",project.ownerUid,"items")),{kind:"request",projectId:project.id,projectName:String(project.name||"").slice(0,120),channel:"documents",
+    fromUid:u.uid,fromName:String(name||"").slice(0,120),text:String(text||"").slice(0,300),link:/^https:\/\/\S+$/.test(clean)?clean.slice(0,1000):"",read:false,at:serverTimestamp()}).then(()=>true);
+}
 export function markInboxRead(u,ids){
   ids=[...new Set(ids||[])].filter(Boolean);if(!ids.length)return Promise.resolve();
   const b=writeBatch(db);ids.slice(0,400).forEach(id=>b.update(doc(inboxOf(u.uid),id),{read:true}));return b.commit();

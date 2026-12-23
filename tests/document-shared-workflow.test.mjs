@@ -31,7 +31,7 @@ const pdfBytes = await makePdf(3, 'DED STR'), otherBytes = await makePdf(3, 'DED
 const sha = b => createHash('sha256').update(b).digest('hex');
 
 // ---- the shared project database (same contract and role rules as the real one) ----
-const server = { docs: new Map(), markups: new Map(), state: new Map(), reads: 0, writes: 0, folderLink: '' };
+const server = { docs: new Map(), markups: new Map(), state: new Map(), reads: 0, writes: 0, folderLink: '', requests: [] };
 const clone = x => JSON.parse(JSON.stringify(x));
 const deny = () => Object.assign(new Error('Missing or insufficient permissions.'), { code: 'permission-denied' });
 function sharedDb(me) {
@@ -49,7 +49,8 @@ function sharedDb(me) {
       server.writes++; map.set(m.id, out) },
     deleteMarkup: async (id, mid) => { const cur = (server.markups.get(id) || new Map()).get(mid); if (cur && !(cur.authorUid === me.uid || mgr || server.docs.get(id).ownerUid === me.uid)) throw deny(); server.markups.get(id)?.delete(mid) },
     saveState: async (id, st) => { if (!canWrite() || !see(server.docs.get(id))) throw deny(); server.writes++; server.state.set(id, clone(st)) },
-    folderLink: () => server.folderLink,
+    folderLink: () => server.folderLink, ownerName: () => 'Hendra Nugroho',
+    requestAccess: async (text, link) => { if (me.role === 'owner') return false; server.requests.push({ from: me.uid, text, link }); return true },
     setFolderLink: async l => { if (!mgr) throw deny(); if (l && !/^https:\/\/\S+$/.test(l)) throw deny(); server.folderLink = l }
   };
 }
@@ -214,14 +215,26 @@ w.document.getElementById('ocdaTitle').value = 'NO LINK'; w.document.getElementB
 t('registering without a file link asks first, and "Cancel" registers nothing', server.docs.size === before);
 w.confirm = () => true;
 // The project folder link: set by the owner, shown to everyone
-t('the owner can add the project folder link', [...w.document.querySelectorAll('#view button')].some(b => b.textContent === 'Add folder link'));
+t('the owner is asked to set up the project folder', [...w.document.querySelectorAll('#view button')].some(b => b.textContent === 'Set up project folder') && /Not set up yet/.test(w.document.getElementById('view').textContent));
+w.ocdaMaybeFolderSetup();
+t('the guided setup suggests the folder name and opens Google Drive', w.document.getElementById('ocdaFolderName')?.value === 'ALSO - Rusun' && w.document.getElementById('ocdaFolderDrive')?.href === 'https://drive.google.com/drive/my-drive' && /New folder/.test(w.document.getElementById('modal').textContent));
+w.document.getElementById('ocdaFolderSkip').click();
+t('"Skip for now" closes it and it does not come back this visit', !w.document.querySelector('#modal.show') && (w.ocdaMaybeFolderSetup(), !w.document.querySelector('#modal.show')));
 w.ocdaFolderLink(); w.document.getElementById('ocdaFolderInput').value = 'javascript:alert(1)'; w.document.getElementById('ocdaFolderSave').click(); await sleep(50);
 t('a folder link must be https', server.folderLink === '');
-w.document.getElementById('ocdaFolderInput').value = 'https://drive.google.com/drive/folders/PROJ1'; w.document.getElementById('ocdaFolderSave').click();
-t('…saved and shown as Open project folder', await until(() => server.folderLink === 'https://drive.google.com/drive/folders/PROJ1' && !!w.document.querySelector('#view .ocda-folder a[href="https://drive.google.com/drive/folders/PROJ1"]')));
+w.document.getElementById('ocdaFolderInput').value = 'https://drive.google.com/file/d/notafolder123456/view'; w.document.getElementById('ocdaFolderSave').click(); await sleep(50);
+t('the project folder must be a Google Drive folder link', server.folderLink === '' && /Google Drive folder/.test(toastText(w)));
+w.document.getElementById('ocdaFolderInput').value = 'https://drive.google.com/drive/folders/PROJ1abcdef12'; w.document.getElementById('ocdaFolderSave').click();
+t('…saved and shown as Open project folder', await until(() => server.folderLink === 'https://drive.google.com/drive/folders/PROJ1abcdef12' && !!w.document.querySelector('#view .ocda-folder a[href="https://drive.google.com/drive/folders/PROJ1abcdef12"]')));
 // A new revision from someone's own Drive becomes the active entry; the old one keeps its link and markups
 w.ocdaNewRevision(docId);
 t('New revision suggests the next revision number', w.document.getElementById('ocdaRevNo').value === '01');
+t('…and shows the project folder beside the link field: save the file there first', /Save the file in the project folder first/.test(w.document.getElementById('modal').textContent) && !!w.document.querySelector('#modal a[href="https://drive.google.com/drive/folders/PROJ1abcdef12"]'));
+setFiles(w.document.getElementById('ocdaRevFile'), [fileOf(w, rev01Bytes, 'S-101 rev01.pdf')]);
+w.document.getElementById('ocdaRevLink').value = 'https://drive.google.com/drive/folders/PROJ1abcdef12'; w.document.getElementById('ocdaRevSave').click(); await sleep(80);
+t('a folder link is refused where a file link is expected', /That is a folder link/.test(toastText(w)) && ![...server.docs.values()].some(d => d.supersedes === docId));
+w.document.getElementById('ocdaRevLink').value = 'https://www.dropbox.com/s/abc/file.pdf'; w.document.getElementById('ocdaRevSave').click(); await sleep(80);
+t('a link outside Google Drive is refused', /Paste a Google Drive file link/.test(toastText(w)) && ![...server.docs.values()].some(d => d.supersedes === docId));
 setFiles(w.document.getElementById('ocdaRevFile'), [fileOf(w, pdfBytes, 'same.pdf')]);
 w.document.getElementById('ocdaRevLink').value = 'https://drive.google.com/file/d/rev01/view'; const n0 = server.docs.size; w.document.getElementById('ocdaRevSave').click();
 t('the same file as the current revision is refused', await until(() => /same file as the current revision/.test(toastText(w))) && server.docs.size === n0);
@@ -239,8 +252,17 @@ w.close();
 w.eval('render()');
 t('the member sees the same register, including the new revision', await until(() => /DRAFT DED STR/.test(w.document.getElementById('view').textContent) && /OLD LOCAL DRAWING/.test(w.document.getElementById('view').textContent) && /Superseded by Rev\. 01/.test(w.document.getElementById('view').textContent)));
 t('she gets Download from the uploader\'s link and Open for her copy', !![...w.document.querySelectorAll('#view a[data-doc-download]')].find(a => a.href === 'https://drive.google.com/file/d/rev01/view') && [...w.document.querySelectorAll('#view button')].some(b => b.textContent === 'Open'));
-t('she sees the project folder link the owner shared', !!w.document.querySelector('#view .ocda-folder a[href="https://drive.google.com/drive/folders/PROJ1"]') && ![...w.document.querySelectorAll('#view button')].some(b => /folder link/.test(b.textContent)));
-t('the register tells her to ask the project owner if a link asks for access', /ask the project owner/.test(w.document.getElementById('view').textContent));
+t('she sees the project folder link the owner shared', !!w.document.querySelector('#view .ocda-folder a[href="https://drive.google.com/drive/folders/PROJ1abcdef12"]') && ![...w.document.querySelectorAll('#view button')].some(b => /folder link/.test(b.textContent)));
+t('the register tells her to press Request access if a link asks for access', /press Request access: the project owner is told/.test(w.document.getElementById('view').textContent));
+const reqBtn = [...w.document.querySelectorAll('#view button[data-request-access]')];
+t('she gets Request access on the folder and on documents she has no copy of', reqBtn.length >= 2, String(reqBtn.length));
+w.ocdaRequestAccess(revId);
+t('Request access tells the project owner who asked, for which document, and to grant view access', await until(() => server.requests.some(r => r.from === 'uE' && /Elfaza Athika \(Member\) asks for view access \(Viewer\) to DRAFT DED STR · Rev\. 01/.test(r.text) && /review=/.test(r.link))));
+t('…and confirms the owner was told', /Hendra Nugroho is told in their bell/.test(toastText(w)));
+const nReq = server.requests.length; w.ocdaRequestAccess(revId); await sleep(50);
+t('asking twice for the same file sends one request', server.requests.length === nReq);
+w.ocdaRequestAccess();
+t('the folder request names the project folder', await until(() => server.requests.some(r => /view access \(Viewer\) to the project folder/.test(r.text))));
 t('no page script errors on the member device', errors.length === 0, errors.join(' | ').slice(0, 300));
 w.close();
 

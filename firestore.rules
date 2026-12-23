@@ -377,7 +377,7 @@ service cloud.firestore {
       function validItem(d) {
         return d.keys().hasOnly(['kind','projectId','projectName','channel','fromUid','fromName','text','link','read','at'])
           && d.keys().hasAll(['kind','projectId','projectName','channel','fromUid','fromName','text','link','read','at'])
-          && d.kind in ['chat', 'mention', 'update']
+          && d.kind in ['chat', 'mention', 'update', 'request']
           && d.projectId is string && d.projectId.size() >= 1 && d.projectId.size() <= 128
           && d.projectName is string && d.projectName.size() <= 120
           && d.channel is string && d.channel.size() >= 1 && d.channel.size() <= 40
@@ -389,11 +389,13 @@ service cloud.firestore {
       }
       function senderMayPost(d) {
         let p = get(/databases/$(database)/documents/projects/$(d.projectId)).data;
-        return roleOf(p, me()) in ['owner', 'admin', 'member'] && uid in p.memberUids;
+        return (d.kind != 'request' && roleOf(p, me()) in ['owner', 'admin', 'member'] && uid in p.memberUids)
+          // An access request (Drive folder or file) goes only to the project owner, from any project member, viewers included.
+          || (d.kind == 'request' && d.channel == 'documents' && roleOf(p, me()) in ['admin', 'member', 'viewer'] && uid == p.ownerUid);
       }
-      // chat: one item per channel; update: one item per document; mention: one item each.
+      // chat: one item per channel; update: one item per document; mention and request: one item each.
       function rightId(d) {
-        return d.kind == 'mention'
+        return d.kind in ['mention', 'request']
           || (d.kind == 'chat' && itemId == d.projectId + '_' + d.channel)
           || (d.kind == 'update' && d.channel == 'documents' && itemId.matches('^' + d.projectId + '_doc_[A-Za-z0-9_-]{1,120}$'));
       }
