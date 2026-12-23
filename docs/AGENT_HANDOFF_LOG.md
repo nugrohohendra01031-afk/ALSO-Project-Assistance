@@ -40,6 +40,12 @@ Shared record for every contributor (Claude, ChatGPT/Codex, people). **Read this
 
 ## Log
 
+### 2026-12-23 19:35 — Claude — PR (maintenance team: second account)
+- Changed (rules): added one SHA-256 hash to `maintenanceTeam()` in `firestore.rules`, so a second team account can use the app during the soft-launch pause. The address is not written in the repository (public repo); the owner named it in the main chat.
+- Live: after the owner's Merge (the Hosting workflow publishes the rules). That account must sign in with a confirmed email.
+- Decided: owner, asked whether to add the account: "Ok. i am relying on you. Add Elfaza".
+- Open: OpenAI PR #43 also edits this list; whichever merges second needs its list merged by hand.
+
 ### 2026-12-23 19:45 — Claude — PR #55 (same PR as the chat mentions; owner: one merge)
 - Changed (app): review workspace rebuilt to the owner's sketch. Full screen. Left top: document switcher and page list (thumbnails, drag a page or use the arrows to reorder; the order is saved with the review, the original PDF is untouched). Left bottom: one toolbox of ALSO icon buttons (tooltip and aria-label in English/Indonesian): Select, Comment pin, Pen, Revision cloud, Arrow, Highlight, Text, Calibrate, Length, Polyline, Area, Eraser, Undo, Redo, Delete, Cloud outline/filled, page and zoom. Middle: the page. Right: Comment control (Thread, Markups on this page, Activity), folds away; slides over the page below 1100 px. Top right: page-list and comment toggles, Full screen, Attach to chat, Save, Close.
 - Changed (tools): Undo/Redo cover every change (create, erase, delete, reply, status, cloud style, scale, page order); Delete key and Ctrl/⌘+Z, Ctrl+Y. Scale calibration per page (line over a known dimension, real length such as 6 m or 6000 mm), then Length, Polyline and Area in real units, kept at every zoom. Revision cloud has a leader arrow to a callout showing its first comment, and an outline or filled style. Activity record: who did what with the exact time (created, replied, mentioned, posted to chat, status, deleted, style, scale, page moved, undo/redo, attached). Attach to chat posts the document card and a link to #general. Overlapping page renders are now cancelled instead of failing.
