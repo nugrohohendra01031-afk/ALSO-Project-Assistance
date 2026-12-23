@@ -38,6 +38,87 @@ jobs:
           export GOOGLE_APPLICATION_CREDENTIALS="$RUNNER_TEMP/sa.json"
           echo "Deploying as service account: $(jq -r .client_email "$RUNNER_TEMP/sa.json")"
           npx --yes firebase-tools@13 deploy --only firestore --project also-project-assistance --non-interactive $DRY_RUN
+      - name: Remove this PR's temporary Firebase preview and Auth allowlist entry
+        if: github.event_name == 'pull_request' && github.event.pull_request.number == 54
+        env:
+          FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+        run: |
+          trap 'rm -f "$RUNNER_TEMP/sa-cleanup.json" "$RUNNER_TEMP/hosting-channels.json"' EXIT
+          printf '%s' "$FIREBASE_SERVICE_ACCOUNT" > "$RUNNER_TEMP/sa-cleanup.json"
+          export GOOGLE_APPLICATION_CREDENTIALS="$RUNNER_TEMP/sa-cleanup.json"
+
+          CHANNEL_ID="pr-54"
+          npx --yes firebase-tools@13 hosting:channel:list \
+            --site also-project-assistance \
+            --project also-project-assistance \
+            --json > "$RUNNER_TEMP/hosting-channels.json"
+
+          if node - "$RUNNER_TEMP/hosting-channels.json" "$CHANNEL_ID" <<'NODE'
+          const fs = require('node:fs');
+          const payload = JSON.parse(fs.readFileSync(process.argv[2], 'utf8'));
+          const channelId = process.argv[3];
+          const found = (payload.result?.channels || []).some(c => c.name.endsWith('/channels/' + channelId));
+          process.exit(found ? 0 : 1);
+          NODE
+          then
+            npx --yes firebase-tools@13 hosting:channel:delete "$CHANNEL_ID" \
+              --site also-project-assistance \
+              --project also-project-assistance \
+              --force --non-interactive
+            echo "Removed the temporary PR #54 Firebase preview channel."
+          else
+            echo "No temporary PR #54 Firebase preview channel remains."
+          fi
+
+          npm install --no-save --no-package-lock google-auth-library@9
+          node --input-type=module <<'NODE'
+          import { GoogleAuth } from 'google-auth-library';
+
+          const projectId = 'also-project-assistance';
+          const previewHost = 'also-project-assistance--pr-54-zvy5fpvv.web.app';
+          const auth = new GoogleAuth({
+            keyFile: process.env.GOOGLE_APPLICATION_CREDENTIALS,
+            scopes: ['https://www.googleapis.com/auth/cloud-platform']
+          });
+          const client = await auth.getClient();
+          const token = (await client.getAccessToken()).token;
+          if (!token) throw new Error('Could not obtain a Google Cloud access token.');
+
+          const endpoint = `https://identitytoolkit.googleapis.com/admin/v2/projects/${projectId}/config`;
+          const headers = {
+            Authorization: `Bearer ${token}`,
+            'x-goog-user-project': projectId,
+            'Content-Type': 'application/json'
+          };
+
+          const currentResponse = await fetch(endpoint, { headers });
+          const current = await currentResponse.json();
+          if (!currentResponse.ok) {
+            throw new Error(`Unable to read Firebase Auth settings (${currentResponse.status}): ${JSON.stringify(current)}`);
+          }
+
+          const domains = current.authorizedDomains || [];
+          const remaining = domains.filter(domain => domain !== previewHost);
+          if (remaining.length !== domains.length) {
+            const update = await fetch(`${endpoint}?updateMask=authorizedDomains`, {
+              method: 'PATCH',
+              headers,
+              body: JSON.stringify({ authorizedDomains: remaining })
+            });
+            const body = await update.json();
+            if (!update.ok) {
+              throw new Error(`Unable to remove temporary preview host (${update.status}): ${JSON.stringify(body)}`);
+            }
+          }
+
+          const verifyResponse = await fetch(endpoint, { headers });
+          const verified = await verifyResponse.json();
+          if (!verifyResponse.ok || (verified.authorizedDomains || []).includes(previewHost)) {
+            throw new Error('Temporary Firebase preview hostname removal could not be verified.');
+          }
+          console.log('Verified removal of the temporary PR #54 hostname from Firebase Auth.');
+          NODE
+
       # Give every code file a new address on each publish (assets/js/x.js?v=<commit>), so browsers
       # can never pair a new page with an old saved copy of a code file. Only this run's copy changes.
       - name: Stamp code files with this build's version
