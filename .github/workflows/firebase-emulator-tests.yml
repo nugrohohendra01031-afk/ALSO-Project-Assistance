@@ -66,6 +66,9 @@ jobs:
       - name: Test the shared document register (roles, shared markups, merge of simultaneous replies)
         run: npx firebase emulators:exec --config tests/firebase.emulators.json --only firestore,auth --project demo-also "node tests/document-register.test.mjs"
 
+      - name: Test notifications in each member's bell (inbox data and rules)
+        run: npx firebase emulators:exec --config tests/firebase.emulators.json --only firestore,auth --project demo-also "node tests/inbox.test.mjs"
+
   document-review-workflow:
     # The real review workspace with real multi-page PDFs (PDF.js 6.5.438 needs Node 22+).
     runs-on: ubuntu-latest
@@ -90,3 +93,6 @@ jobs:
 
       - name: Test the shared register across devices (chat link opens the marked page)
         run: node tests/document-shared-workflow.test.mjs
+
+      - name: Test the bell list, browser pop-ups and installing the app
+        run: node tests/inbox-ui-pwa.test.mjs

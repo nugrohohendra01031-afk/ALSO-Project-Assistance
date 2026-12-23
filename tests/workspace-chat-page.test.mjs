@@ -6,7 +6,7 @@ import { JSDOM, VirtualConsole } from 'jsdom';
 import { initializeTestEnvironment } from '@firebase/rules-unit-testing';
 import { readFileSync, mkdirSync, writeFileSync } from 'fs';
 import { openRules } from './rules-for-tests.mjs';
-import { doc, setDoc, Timestamp, collection, serverTimestamp } from 'firebase/firestore';
+import { doc, setDoc, getDoc, Timestamp, collection, serverTimestamp } from 'firebase/firestore';
 const dir=new URL('./.e2e-tmp/',import.meta.url); mkdirSync(dir,{recursive:true});
 writeFileSync(new URL('wstub.mjs',dir),`import { initializeApp } from 'firebase/app';
 import { getAuth, connectAuthEmulator, createUserWithEmailAndPassword, updateProfile } from 'firebase/auth';
@@ -39,9 +39,9 @@ const vc=new VirtualConsole();vc.on('jsdomError',e=>{if(!/Not implemented/.test(
 const dom=new JSDOM(html,{url:'https://also.test/project-workspace-prototype.html?project=P1#connect',runScripts:'dangerously',pretendToBeVisual:true,virtualConsole:vc});
 const w=dom.window;w.scrollTo=()=>{};globalThis.document=w.document;
 w.localStorage.setItem(`also.chatRead.${H}.P1`,JSON.stringify(Object.fromEntries(CH.map(c=>[c,T0]))));
-w.__F={requireUser:async()=>u,showSignedInUser:()=>{}};w.__D=D;
+w.__F={requireUser:async()=>u,showSignedInUser:()=>{}};w.__D=D;w.__I=await import('../assets/js/also-inbox.js');
 const mod=[...html.matchAll(/<script type="module">([\s\S]*?)<\/script>/g)].map(m=>m[1]).find(s=>s.includes('also-data.js'));
-const code='(async()=>{'+mod.replace(/import \{ requireUser, showSignedInUser \} from "[^"]+";/,'const {requireUser,showSignedInUser}=window.__F;').replace(/import \* as D from "[^"]+";/,'const D=window.__D;')+'\n})().catch(e=>console.log("MODULE ERROR",e&&e.stack||e));';
+const code='(async()=>{'+mod.replace(/import \{ requireUser, showSignedInUser \} from "[^"]+";/,'const {requireUser,showSignedInUser}=window.__F;').replace(/import \* as D from "[^"]+";/,'const D=window.__D;').replace(/import \* as I from "[^"]+";/,'const I=window.__I;')+'\n})().catch(e=>console.log("MODULE ERROR",e&&e.stack||e));';
 C.resetUsage();
 w.eval(code);
 const $=s=>w.document.querySelector(s),msgs=()=>[...w.document.querySelectorAll('#messages .bubble')].map(b=>b.textContent);
@@ -51,15 +51,19 @@ t('opening the project reads under 50 documents', C.usage.reads<50, `(reads ${C.
 const pill=c=>$(`.channels [data-channel="${c}"] .pill`);
 t('#questions (not opened) shows no unread', pill('questions')?.hidden===true);
 C.resetUsage();
-await admin(async db=>{for(let i=0;i<2;i++)await setDoc(doc(collection(db,'projects/P1/channels/questions/messages')),{text:'new q '+i,uid:'uB',name:'Budi',createdAt:serverTimestamp()})});
+// Budi's app writes the messages and, as the app does after posting, one item in Hendra's inbox for #questions.
+await admin(async db=>{for(let i=0;i<2;i++){await setDoc(doc(collection(db,'projects/P1/channels/questions/messages')),{text:'new q '+i,uid:'uB',name:'Budi',createdAt:serverTimestamp()});
+  await setDoc(doc(db,'inbox',H,'items','P1_questions'),{kind:'chat',projectId:'P1',projectName:'Rusun',channel:'questions',fromUid:'uB',fromName:'Budi',text:'new q '+i,link:'',read:false,at:serverTimestamp()})}});
 t('2 new messages in #questions: its counter shows 2', await until(()=>pill('questions')&&!pill('questions').hidden&&pill('questions').textContent==='2'));
-t('the bell counts them too', await until(()=>$('#notificationBellCount')?.textContent==='2'));
+t('the bell shows the #questions update from the inbox (one item per channel)', await until(()=>$('#notificationBellCount')?.textContent==='1'));
 await sleep(800);
-t('those 2 messages cost about 2 reads', C.usage.reads<=3, `(reads ${C.usage.reads})`);
+t('those 2 messages and their inbox item cost about 4 reads', C.usage.reads<=5, `(reads ${C.usage.reads})`);
 C.resetUsage();
 w.setChatChannel('questions');
 t('#questions opens with its newest 30, including the new ones', await until(()=>msgs().length===30&&msgs()[29]==='new q 1'));
 t('#questions counter clears once opened', await until(()=>pill('questions')?.hidden===true));
+const inboxItem=async(who,id)=>{let v=null;await admin(async db=>{const x=await getDoc(doc(db,'inbox',who,'items',id));v=x.exists()?x.data():null});return v};
+t('opening #questions marks its bell item read', await until(()=>$('#notificationBellCount')?.textContent==='0'||$('#notificationBellCount')?.style.display==='none')&&(await inboxItem(H,'P1_questions'))?.read===true);
 await sleep(800);const openCost=C.usage.reads;
 C.resetUsage();w.setChatChannel('general');
 t('back on #general, same 30 messages', await until(()=>msgs().length===30&&msgs()[29]==='general 69'));
@@ -77,8 +81,10 @@ w.alsoChat.older();
 t('second Show older reaches the first message, button goes away', await until(()=>msgs().length===70&&msgs()[0]==='general 0'&&!olderBtn()), `(${msgs().length})`);
 await admin(async db=>setDoc(doc(collection(db,'projects/P1/channels/general/messages')),{text:'live after older',uid:'uA',name:'Andi',createdAt:serverTimestamp()}));
 t('a new message after loading older: 71 shown, no gap', await until(()=>msgs().length===71&&msgs()[70]==='live after older'&&msgs()[0]==='general 0'&&new Set(msgs()).size===71), `(${msgs().length})`);
-await D.sendChatMessage('P1','general',u,'Hendra','my own message');
+{const ci=$('#chatInput');ci.value='my own message';await w.alsoChat.send()}   // the page's own Send
 t('your own message appears live', await until(()=>msgs()[msgs().length-1]==='my own message'));
+let aItem=null;await sleep(1500);aItem=await inboxItem('uA','P1_general');
+t("posting puts an unread item in the other members' inboxes through the real rules", !!aItem&&aItem.read===false&&aItem.fromUid===H&&aItem.text==='my own message'&&aItem.kind==='chat', JSON.stringify(aItem||{}).slice(0,120));
 w.confirm=()=>true;
 // delete the oldest message (it came from "Show older")
 const firstDel=w.document.querySelector('#messages .msg .chat-del');
@@ -107,5 +113,7 @@ const reviewPost='@Andi you were mentioned in a document markup.\nDocument: S-10
 await w.alsoChat.postReviewMention(reviewPost);
 t('a markup @mention is posted to #general through the real chat rules', await until(()=>msgs()[msgs().length-1]===reviewPost));
 t('…with @Andi highlighted as a mention and the link clickable', await until(()=>{const b=[...w.document.querySelectorAll('#messages .bubble')].pop();return !!b&&!!b.querySelector('.mention')&&/@Andi/.test(b.querySelector('.mention').textContent)&&!!b.querySelector('a[href*="review=D-1"]')}));
+let mention=null;await sleep(1200);await admin(async db=>{const {getDocs}=await import('firebase/firestore');mention=(await getDocs(collection(db,'inbox','uA','items'))).docs.map(d=>d.data()).find(x=>x.kind==='mention')||null});
+t('the mentioned member gets an @mention item that links to the markup', !!mention&&/review=D-1/.test(mention.link)&&mention.fromUid===H, JSON.stringify(mention||{}).slice(0,160));
 console.log(`\n${pass}/${pass+fail} passed`);
 await env.cleanup();process.exit(fail?1:0);

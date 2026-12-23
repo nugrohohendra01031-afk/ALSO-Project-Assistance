@@ -1,0 +1,14 @@
+{
+  "note": "App-wide notices shown in every account's bell (software updates, terms and policy changes). Newest first. Add an entry only through a reviewed pull request; id must be unique and never reused.",
+  "items": [
+    {
+      "id": "2026-12-23-shared-register",
+      "type": "update",
+      "date": "2026-12-23T22:00:00+07:00",
+      "title": "Shared documents and notifications",
+      "title_id": "Dokumen bersama dan notifikasi",
+      "body": "The document register is now shared with project members by role, a chat mention opens the marked page, and this bell shows updates from all your projects. You can also install ALSO as an app from your browser.",
+      "body_id": "Register dokumen kini dibagikan ke anggota proyek sesuai peran, sebutan di obrolan membuka halaman yang ditandai, dan lonceng ini menampilkan pembaruan dari semua proyek Anda. Anda juga bisa memasang ALSO sebagai aplikasi dari browser."
+    }
+  ]
+}

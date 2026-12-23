@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>ALSO Project Assistant</title>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>ALSO Project Assistant</title><link rel="manifest" href="manifest.webmanifest"><meta name="theme-color" content="#0B2346"><link rel="icon" type="image/png" sizes="32x32" href="assets/icons/favicon-32.png"><link rel="apple-touch-icon" href="assets/icons/apple-touch-icon.png"><meta name="apple-mobile-web-app-title" content="ALSO"><script src="assets/js/also-pwa.js" defer></script>
 <script>
 // Build check: if a newer version of the site has been published since this page was loaded
 // (or this page came from an old browser copy), open the newest one once. Replaced at publish.
@@ -351,7 +351,7 @@ var u=new URL(location.href);u.searchParams.set("v",j.build);location.replace(u.
 <div class="navlabel">PROJECT WORKSPACE</div><div id="projectWorkspaceNav"><nav class="nav" id="nav">
 <button class="active" data-page="connect"><span class="ico">◉</span>Chat <span class="count" id="chatUnreadCount" onclick="event.stopPropagation();openNotifications('chat')" title="Chat notifications">12</span></button><button data-page="workspace"><span class="ico">▤</span>Workspace </button><button data-page="overview"><span class="ico">⌂</span>Overview </button>
 </nav></div><div class="sidefoot">ALSO Project Assistant<br>Web prototype · Sample project data<br><span style="color:#28c993">● Prototype environment</span><br><span style="color:#6f8796">Version __ALSO_BUILD__</span></div></aside>
-<main class="main"><header class="top"><div><span class="crumb"><button type="button" class="project-context-btn" id="crumbProject" onclick="returnToProjects()" aria-label="Back to all projects"><span aria-hidden="true">←</span> <span class="project-context-name">Project workspace</span></button></span></div><div class="topright"><div class="notif-wrap"><button class="btn notif-bell" id="notificationBell" type="button" onclick="toggleNotificationPanel()" aria-label="Open notifications" aria-haspopup="true" aria-expanded="false" aria-controls="notificationPanel" title="Notifications"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 10a6 6 0 0 1 12 0c0 4 1.5 6 2.5 7h-17C4.5 16 6 14 6 10z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="M10 20a2 2 0 0 0 4 0" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg><span class="notif-badge" id="notificationBellCount">16</span></button><div class="notif-panel" id="notificationPanel" role="dialog" aria-label="Notifications" hidden></div></div><span class="avatar">PA</span><span class="tiny" id="workspaceUser">Project Admin · Admin Proyek</span></div></header>
+<main class="main"><header class="top"><div><span class="crumb"><button type="button" class="project-context-btn" id="crumbProject" onclick="returnToProjects()" aria-label="Back to all projects"><span aria-hidden="true">←</span> <span class="project-context-name">Project workspace</span></button></span></div><div class="topright"><button type="button" class="btn" data-install-app hidden>Install app</button><div class="notif-wrap"><button class="btn notif-bell" id="notificationBell" type="button" onclick="toggleNotificationPanel()" aria-label="Open notifications" aria-haspopup="true" aria-expanded="false" aria-controls="notificationPanel" title="Notifications"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 10a6 6 0 0 1 12 0c0 4 1.5 6 2.5 7h-17C4.5 16 6 14 6 10z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="M10 20a2 2 0 0 0 4 0" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg><span class="notif-badge" id="notificationBellCount">16</span></button><div class="notif-panel" id="notificationPanel" role="dialog" aria-label="Notifications" hidden></div></div><span class="avatar">PA</span><span class="tiny" id="workspaceUser">Project Admin · Admin Proyek</span></div></header>
 <div class="wrap"><div class="ws-sticky" id="workspaceSticky"><div class="head" id="workspaceHead"><div><h1 id="pageTitle">Project Overview</h1><p id="pageSub">A shared operational view of project progress, people, documents and site activity.</p></div><div class="head-actions"><div id="chatHeaderActions" class="chat-header-actions" hidden></div><button class="btn primary" id="primaryAction" onclick="primaryAction()">＋ New update</button></div></div>
 <div class="tabs" id="tabs"><button class="active" data-page="connect">Chat <span class="tab-count">💬 <span id="chatTabUnreadCount">0</span> · @ <span id="mentionTabUnreadCount">0</span></span></button><button data-page="workspace">Workspace </button><button data-page="overview">Overview </button></div></div><div id="view"></div></div></main></div>
 <script>
@@ -444,7 +444,7 @@ function ocdaUpload(){
  .then(function(){
   if(!window.alsoDocs||!rec.sha256)return;
   return window.alsoDocs.register({id:rec.id,title:rec.title,fileName:rec.fileName,type:rec.type,size:rec.size,revision:rec.revision,sha256:rec.sha256,fileLink:link,visibleTo:vis})
-   .then(function(){shared=true;rec.shared=true;rec.localOnly=false;rec.visibleTo=vis;rec.fileLink=link;return ocdaPutLocal(rec)})
+   .then(function(){shared=true;rec.shared=true;rec.localOnly=false;rec.visibleTo=vis;rec.fileLink=link;ocdaNotifyRegistered(rec);return ocdaPutLocal(rec)})
    .catch(function(e){console.error('ALSO register share:',e);toast(reviewT('Saved on this device only. Sharing with the project failed: ','Hanya tersimpan di perangkat ini. Gagal membagikan ke proyek: ')+(e&&e.message||e))});
  })
  .then(function(){return ocdaLoad()})
@@ -474,11 +474,13 @@ function ocdaSharing(id){
   var job=d.localOnly?ocdaShareLocal(d,vis,link):window.alsoDocs.share(d.id,{visibleTo:vis,fileLink:link});
   job.then(function(){closeModal();return ocdaLoad()}).then(function(){render();toast(reviewT('Sharing saved.','Pengaturan berbagi disimpan.'))}).catch(function(e){console.error('ALSO sharing:',e);toast(reviewT('Could not save sharing: ','Gagal menyimpan pengaturan berbagi: ')+(e&&e.message||e))})});
 }
+function ocdaDocLink(rec){var u=new URL(location.origin+location.pathname);u.searchParams.set('project',(window.alsoCurrentProject&&window.alsoCurrentProject.id)||rec.projectId||'');u.searchParams.set('review',rec.id);return u.toString()}
+function ocdaNotifyRegistered(rec){if(window.alsoInbox)window.alsoInbox.notifyDocument(rec,reviewT('Registered ','Mendaftarkan ')+rec.title+' · Rev. '+(rec.revision||'00'),ocdaDocLink(rec))}
 function ocdaShareLocal(d,vis,link){
  var A=window.alsoDocs,local=ocdaLocalDocs.find(function(x){return x.id===d.id})||d,members=reviewMembers().map(function(m){return m.uid});
  if(!local.blob)return Promise.reject(new Error(reviewT('The file is not on this device.','File tidak ada di perangkat ini.')));
  return ocdaHash(local.blob).then(function(sha){local.sha256=sha;return A.register({id:local.id,title:local.title,fileName:local.fileName,type:local.type||ocdaType(local.fileName),size:local.size||0,revision:local.revision||'00',sha256:sha,fileLink:link,visibleTo:vis})})
- .then(function(){local.shared=true;local.localOnly=false;local.visibleTo=vis;local.fileLink=link;local.ownerUid=A.uid();local.ownerName=A.name();return ocdaPutLocal(local)})
+ .then(function(){local.shared=true;local.localOnly=false;local.visibleTo=vis;local.fileLink=link;local.ownerUid=A.uid();local.ownerName=A.name();ocdaNotifyRegistered(local);return ocdaPutLocal(local)})
  .then(function(){return ocdaStore('reviews','readonly',function(st){return st.get(local.id)})})
  .then(function(rv){if(!rv)return;var list=reviewNormalise(Array.isArray(rv.markups)?rv.markups:[]);
   return list.reduce(function(p,m){if(members.indexOf(m.authorUid)<0)m.authorUid=A.uid();return p.then(function(){return A.saveMarkup(local.id,m)})},Promise.resolve())
@@ -596,25 +598,18 @@ function documents(){
 }
 function documentRequest(){return documents()}
 function msg(i,n,t,txt,file){var safe=txt.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/@([A-Za-z ]+)/g,'<span class="mention">@$1</span>');return '<div class="msg"><div class="avatar sm">'+i+'</div><div class="msgbody"><div class="msghead">'+n+'<time>'+t+'</time></div><div class="bubble">'+safe+'</div>'+(file?'<div class="attach">▤ '+file+'</div>':'')+'</div></div>'}
-var activeChatChannel='general';
+var activeChatChannel=(function(){try{var c=new URLSearchParams(location.search).get('channel');return c&&/^[a-z0-9-]{2,40}$/.test(c)?c:'general'}catch(_){return 'general'}})();
 function setChatChannel(name){if(window.alsoChat)window.alsoChat.setChannel(name);activeChatChannel=name;render()}
 function openChannelMembers(){go('members')}
 var notificationMode='all',notificationsRead=false;
-function notifications(){var id=window.workspaceLanguage==='id',chat=notificationMode==='chat',items=[
-{type:'chat',title:id?'Pesan baru di #general':'New message in #general',body:id?'Project Coordinator mengirim pembaruan proyek.':'Project Coordinator posted a project update.',time:id?'5 menit lalu':'5 minutes ago',unread:!notificationsRead},
-{type:'mention',title:id?'Anda disebut dalam percakapan':'You were mentioned in a conversation',body:id?'Project Analyst meminta konfirmasi jadwal tinjauan.':'Project Analyst asked you to confirm the review schedule.',time:id?'18 menit lalu':'18 minutes ago',unread:!notificationsRead},
-{type:'task',title:id?'Tugas memerlukan tindak lanjut':'Task requires attention',body:id?'Penyusunan rencana pelaksanaan perlu diperbarui.':'The delivery plan needs an update.',time:id?'1 jam lalu':'1 hour ago',unread:!notificationsRead},
-{type:'review',title:id?'Dokumen menunggu pemeriksaan':'Document awaiting review',body:id?'Site Layout Rev. 03 menunggu tanggapan Anda.':'Site Layout Rev. 03 is awaiting your response.',time:id?'3 jam lalu':'3 hours ago',unread:false}
-].filter(function(x){return !chat||x.type==='chat'||x.type==='mention'});
-var rows=items.map(function(x){return '<article class="card" style="display:flex;gap:12px;align-items:flex-start;margin-bottom:9px"><span class="badge '+(x.type==='chat'?'blue':x.type==='task'?'amber':'')+'">'+(x.type==='chat'?(id?'Obrolan':'Chat'):x.type==='mention'?(id?'Sebutan':'Mention'):x.type==='task'?(id?'Tugas':'Task'):(id?'Dokumen':'Document'))+'</span><div style="flex:1;min-width:0"><b>'+x.title+'</b><p class="muted tiny" style="margin:5px 0">'+x.body+'</p><small class="muted">'+x.time+'</small></div>'+(x.unread?'<span class="badge red">'+(id?'Baru':'New')+'</span>':'')+'</article>'}).join('');
-return '<div class="card"><div class="sectiontop"><div><h2>'+(id?'Pusat Notifikasi':'Notification Center')+'</h2><p class="muted tiny">'+(id?'Semua pembaruan proyek dan aktivitas obrolan.':'Project-wide updates and chat activity in one place.')+'</p></div><button class="btn" onclick="markNotificationsRead()">'+(id?'Tandai semua dibaca':'Mark all as read')+'</button></div><div class="tabs" style="margin:12px 0 14px"><button class="'+(!chat?'active':'')+'" onclick="openNotifications(\'all\')">'+(id?'Semua Notifikasi':'All Notifications')+'</button><button class="'+(chat?'active':'')+'" onclick="openNotifications(\'chat\')">'+(id?'Notifikasi Obrolan':'Chat Notifications')+'</button></div>'+(rows||'<p class="muted tiny">'+(id?'Tidak ada notifikasi.':'No notifications.')+'</p>')+'</div>'}
+function notifications(){var id=window.workspaceLanguage==='id';if(window.alsoInbox)return window.alsoInbox.panelHTML();return '<div class="card"><h2>'+(id?'Notifikasi':'Notifications')+'</h2><p class="muted tiny">'+(id?'Memuat…':'Loading…')+'</p></div>'}
 function openNotifications(mode){notificationMode=mode||'all';showNotificationPanel(true)}
 function showNotificationPanel(open){var panel=$('#notificationPanel'),bell=$('#notificationBell');if(!panel)return;if(open){panel.innerHTML=notifications();panel.hidden=false}else{panel.hidden=true}if(bell){bell.setAttribute('aria-expanded',open?'true':'false');bell.classList.toggle('active',!!open)}}
 function toggleNotificationPanel(){var panel=$('#notificationPanel');if(panel&&!panel.hidden)showNotificationPanel(false);else openNotifications('all')}
 function refreshNotificationPanel(){var panel=$('#notificationPanel');if(panel&&!panel.hidden)panel.innerHTML=notifications()}
 document.addEventListener('click',function(e){var panel=$('#notificationPanel');if(!panel||panel.hidden)return;var path=e.composedPath?e.composedPath():[e.target];for(var i=0;i<path.length;i++){if(path[i].classList&&path[i].classList.contains('notif-wrap'))return}showNotificationPanel(false)});
 document.addEventListener('keydown',function(e){if(e.key==='Escape'){var panel=$('#notificationPanel');if(panel&&!panel.hidden){showNotificationPanel(false);var b=$('#notificationBell');if(b)b.focus()}}});
-function markNotificationsRead(){notificationsRead=true;if(activeProject){var a=projectActivity(activeProject);a.unreadMessages=0;a.unreadMentions=0;persistProjects()}render();refreshNotificationPanel();toast(window.workspaceLanguage==='id'?'Notifikasi ditandai telah dibaca.':'Notifications marked as read.')}
+function markNotificationsRead(){notificationsRead=true;if(window.alsoInbox)window.alsoInbox.markAll();if(activeProject){var a=projectActivity(activeProject);a.unreadMessages=0;a.unreadMentions=0;persistProjects()}render();refreshNotificationPanel();toast(window.workspaceLanguage==='id'?'Notifikasi ditandai telah dibaca.':'Notifications marked as read.')}
 function chatActions(){return '<div class="chat-actions"><button class="btn primary chat-action" onclick="openMeetings()" aria-label="Meetings"><svg class="chat-action-icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="6" width="13" height="12" rx="2" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="m16 10 5-3v10l-5-3z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg><span>Meetings</span></button><button class="btn chat-action" onclick="openChannelMembers()" aria-label="Members"><svg class="chat-action-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M3 19c0-3 2.5-5 6-5s6 2 6 5M17 5.5a3 3 0 0 1 0 5.8M18 14c2 .5 3 2 3 4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg><span>Members</span></button></div>'}
 // The chat is drawn by the database module at the bottom of this page (window.alsoChat).
 function connect(){if(window.alsoChat)return window.alsoChat.markup();return '<div class="card"><p class="muted">'+(window.workspaceLanguage==='id'?'Memuat obrolan…':'Loading chat…')+'</p></div>'}
@@ -695,7 +690,7 @@ function render(){
  $('#crumbProject').style.display='inline-flex';
  $('#pageTitle').textContent=window.workspaceLanguage==='id'?({overview:'Ikhtisar',plan:'Ruang Kerja',reports:'Ruang Kerja',documents:'Ruang Kerja',connect:'Obrolan',notifications:'Notifikasi',members:'Anggota'}[current]||'Modul ALSO'):(titles[current]||['ALSO Module',''])[0];
  $('#pageSub').textContent=current==='overview'?(activeProject.description||(window.workspaceLanguage==='id'?'Tambahkan deskripsi singkat proyek ini.':'Add a short description for this project.')):(window.workspaceLanguage==='id'?({plan:'Jadwal & Laporan: rencanakan aktivitas, tetapkan penanggung jawab dan tenggat, lalu pantau progres.',reports:'Jadwal & Laporan: laporan harian, mingguan, progres, dan periode khusus.',documents:'Dokumen: kelola berkas, catatan, revisi, pemeriksaan, dan sumber daya bersama.',connect:'Percakapan dan rapat proyek dalam satu ruang bersama.',members:'Orang-orang dalam proyek ini dan apa yang dapat mereka lakukan.',notifications:'Pembaruan proyek, sebutan, penugasan, dan aktivitas obrolan.'}[current]||''):(titles[current]||['',''])[1]);
- $('#crumbProject .project-context-name').textContent=activeProject.name;var pa=projectActivity(activeProject);if(window.alsoChat)window.alsoChat.syncCounts(pa);var chatUnread=Number(pa.unreadMessages||0),mentionUnread=Number(pa.unreadMentions||0),unreadTotal=chatUnread+mentionUnread;$('#chatUnreadCount').textContent=String(chatUnread);$('#chatUnreadCount').style.display=chatUnread>0?'inline-flex':'none';var chatTab=$('#chatTabUnreadCount'),mentionTab=$('#mentionTabUnreadCount');if(chatTab)chatTab.textContent=String(chatUnread);if(mentionTab)mentionTab.textContent=String(mentionUnread);var nb=$('#notificationUnreadCount'),bb=$('#notificationBellCount');if(nb){nb.textContent=String(unreadTotal);nb.style.display=unreadTotal>0?'inline-flex':'none'}if(bb){bb.textContent=String(unreadTotal);bb.style.display=unreadTotal>0?'inline-flex':'none'}
+ $('#crumbProject .project-context-name').textContent=activeProject.name;var pa=projectActivity(activeProject);if(window.alsoChat)window.alsoChat.syncCounts(pa);var chatUnread=Number(pa.unreadMessages||0),mentionUnread=Number(pa.unreadMentions||0),unreadTotal=window.alsoInbox?window.alsoInbox.unread():chatUnread+mentionUnread;$('#chatUnreadCount').textContent=String(chatUnread);$('#chatUnreadCount').style.display=chatUnread>0?'inline-flex':'none';var chatTab=$('#chatTabUnreadCount'),mentionTab=$('#mentionTabUnreadCount');if(chatTab)chatTab.textContent=String(chatUnread);if(mentionTab)mentionTab.textContent=String(mentionUnread);var nb=$('#notificationUnreadCount'),bb=$('#notificationBellCount');if(nb){nb.textContent=String(unreadTotal);nb.style.display=unreadTotal>0?'inline-flex':'none'}if(bb){bb.textContent=String(unreadTotal);bb.style.display=unreadTotal>0?'inline-flex':'none'}
  var menu=menuOf(current);$$('[data-page]').forEach(function(b){b.classList.toggle('active',b.dataset.page===current||b.dataset.page===menu)});
  var pageRenderer=({overview:overview,plan:plan,reports:reports,documents:documents,connect:connect,notifications:notifications,members:members}[current]||function(){return platformPage(current)});
  var pageMarkup='';
@@ -789,6 +784,7 @@ setTimeout(function(){if(window.activeProject)return;var v=document.getElementBy
 // The project, its members and invitations come from the shared database (assets/js/also-data.js).
 import { requireUser, showSignedInUser } from "./assets/js/also-firebase.js";
 import * as D from "./assets/js/also-data.js";
+import * as I from "./assets/js/also-inbox.js";
 const user=await requireUser();
 if(user){
   const isID=()=>window.workspaceLanguage==="id",t=(en,id)=>isID()?id:en;
@@ -967,13 +963,14 @@ if(user){
     const pa=activeProject&&projectActivity(activeProject);if(!pa)return;
     window.alsoChat.syncCounts(pa);const n=pa.unreadMessages,m=pa.unreadMentions;
     const set=(sel,v)=>{const el=$(sel);if(el){el.textContent=String(v);el.style.display=v>0?"inline-flex":"none"}};
-    set("#chatUnreadCount",n);set("#notificationUnreadCount",n+m);set("#notificationBellCount",n+m);
+    set("#chatUnreadCount",n);const bellN=window.alsoInbox?window.alsoInbox.unread():n+m;set("#notificationUnreadCount",bellN);set("#notificationBellCount",bellN);
     const ct=$("#chatTabUnreadCount"),mt=$("#mentionTabUnreadCount");if(ct)ct.textContent=String(n);if(mt)mt.textContent=String(m);
     allChannels().forEach(c=>{const el=document.querySelector(`.channels [data-channel="${c}"] .pill`);if(el){const u=c===chat.active&&onChat()?0:unread(c).length;el.textContent=u>99?"99+":String(u);el.hidden=!u}})}
   function markRead(){
     if(!onChat()||document.visibilityState!=="visible")return;
     const list=chat.msgs[chat.active]||[];if(!list.length)return;
-    const last=list[list.length-1].at;if(last>(readAt[chat.active]||0)){readAt[chat.active]=last;saveRead()}}
+    const last=list[list.length-1].at;if(last>(readAt[chat.active]||0)){readAt[chat.active]=last;saveRead()}
+    if(window.alsoInbox)window.alsoInbox.markChannel(projectId,chat.active)}
   // Free-plan friendly: a channel reads its newest PAGE messages only once you open it (it then stays
   // open, so going back to it costs nothing). A channel you haven't opened reads just its unread
   // messages (usually none), which is all its counter needs.
@@ -1012,6 +1009,34 @@ if(user){
     const sw=document.querySelector(".app .wrap"),top=el.getBoundingClientRect().top+window.scrollY+(sw?sw.scrollTop:0),bottom=24;
     el.style.setProperty("--chat-h",Math.max(420,Math.floor(window.innerHeight-top-bottom))+"px")}
   window.addEventListener("resize",()=>{if(onChat()){sizeChat();paintMessages()}});
+  // ---------- notifications: your inbox from all projects + ALSO notices (also-inbox.js) ----------
+  // Posting writes one small item into each other member's inbox (see D.notifyProjectPost); failures never block the post.
+  const notify=(channel,text,link="")=>{if(project)D.notifyProjectPost(project,user,myName(),{channel,text,link}).catch(e=>console.warn("ALSO notify:",e?.code||e))};
+  const inbox={items:[],notices:[],filter:""};
+  const inboxAll=()=>inbox.items.concat(I.noticeItems(inbox.notices,user.uid,isID()?"id":"en"));
+  const openTarget=x=>{const url=I.inboxTarget(x);if(!url)return;const u=new URL(url);
+    if(x.kind!=="notice"&&!x.link&&x.projectId===projectId){showNotificationPanel(false);setChatChannel(x.channel);go("connect");return}
+    if(x.kind==="notice"){window.open(url,"_blank","noopener");return}location.href=url};
+  const popups=I.inboxPopups({lang:()=>isID()?"id":"en",onClick:x=>{window.alsoInbox.open(x.id)}});
+  I.installInboxStyles();
+  const repaintBell=()=>{paintCounts();const n=window.alsoInbox.unread(),bb=$("#notificationBellCount");if(bb){bb.textContent=n>99?"99+":String(n);bb.style.display=n>0?"inline-flex":"none"}if(typeof refreshNotificationPanel==="function")refreshNotificationPanel()};
+  window.alsoInbox={
+    unread:()=>I.inboxUnread(inboxAll()),
+    panelHTML:()=>`<div class="card"><div class="sectiontop"><div><h2>${t("Notifications","Notifikasi")}</h2><p class="muted tiny">${t("Everything from all your projects, plus ALSO notices.","Semua dari seluruh proyek Anda, serta pemberitahuan ALSO.")}</p></div></div>${I.notifyPromptHTML(isID()?"id":"en")}${I.inboxRowsHTML(inboxAll(),{lang:isID()?"id":"en",filter:inbox.filter})}</div>`,
+    open(id){const x=inboxAll().find(z=>z.id===id);if(!x)return;if(x.kind==="notice")I.markNoticesRead(user.uid,[id]);else if(x.read===false)D.markInboxRead(user,[id]).catch(()=>{});repaintBell();openTarget(x)},
+    markAll(){const ids=inbox.items.filter(x=>x.read===false).map(x=>x.id);I.markNoticesRead(user.uid,inbox.notices.map(n=>n.id));if(ids.length)D.markInboxRead(user,ids).catch(e=>toast(D.errorText(e)));repaintBell()},
+    markChannel(pid,ch){const ids=inbox.items.filter(x=>x.read===false&&x.projectId===pid&&x.channel===ch&&!x.link).map(x=>x.id);if(ids.length)D.markInboxRead(user,ids).catch(()=>{})},
+    markLink(docId){const ids=inbox.items.filter(x=>x.read===false&&x.link&&x.link.includes("review="+docId)).map(x=>x.id);if(ids.length)D.markInboxRead(user,ids).catch(()=>{})},
+    notifyDocument:(rec,text,link,except=[])=>{if(project)D.notifyDocumentUpdate(project,user,myName(),{docId:rec.id,visibleTo:rec.visibleTo||[],ownerUid:rec.ownerUid||"",text,link,except}).catch(e=>console.warn("ALSO notify:",e?.code||e))}
+  };
+  window.alsoOpenInboxItem=id=>window.alsoInbox.open(id);
+  window.alsoMarkAllInboxRead=()=>window.alsoInbox.markAll();
+  window.alsoFilterInbox=v=>{inbox.filter=v||"";repaintBell()};
+  window.alsoAskNotify=async()=>{await I.askNotify();repaintBell()};
+  window.alsoNotifyNotNow=()=>{I.notifyNotNow();repaintBell()};
+  D.watchInbox(user,items=>{inbox.items=items;popups(items);repaintBell()},e=>console.warn("ALSO inbox:",e?.code||e));
+  I.loadNotices().then(n=>{inbox.notices=n;repaintBell()});
+
   // Shared document register (see ocdaLoad in the page script). Metadata and markups only; files stay on devices.
   window.alsoDocs={
     role:()=>myRole(),uid:()=>user.uid,name:()=>myName(),canWrite:()=>D.canPostInChat(myRole()),
@@ -1043,14 +1068,15 @@ if(user){
     // Same path, rules and unread/mention counting as a typed chat message.
     async postReviewMention(text){
       if(!this.canPost())throw new Error(t("Viewers can't post in the chat.","Viewer tidak dapat mengirim pesan."));
-      await D.sendChatMessage(projectId,"general",user,myName(),text)},
+      await D.sendChatMessage(projectId,"general",user,myName(),text);
+      const link=(String(text).match(/https:\/\/\S+[?&]review=\S+/)||[])[0]||"";notify("general",text,link)},
     async send(){
       const el=$("#chatInput");if(!el||chat.sending)return;
       const text=el.value.trim();if(!text){toast(t("Write a message first.","Tulis pesan terlebih dahulu."));return}
       if(!this.canPost()){toast(t("Viewers can't post in the chat.","Viewer tidak dapat mengirim pesan."));return}
       const c=chat.active;chat.sending=true;el.value="";chat.drafts[c]="";chat.forceBottom=true;
       const box=$("#suggestbox");if(box)box.classList.remove("show");
-      try{await D.sendChatMessage(projectId,c,user,myName(),text)}
+      try{await D.sendChatMessage(projectId,c,user,myName(),text);notify(c,text)}
       catch(e){toast(D.errorText(e));if(!el.value){el.value=text;chat.drafts[c]=text}}
       finally{chat.sending=false;el.focus()}},
     async remove(id){
@@ -1101,7 +1127,7 @@ if(user){
     if(!watchingExitRequests)watchingExitRequests=D.watchProjectExitRequests(projectId,user,myRole(),l=>{exitRequests=l;rerender()},e=>console.error('ALSO exit requests:',e));
     if(!D.canManage(myRole())&&watchingInvites){watchingInvites();watchingInvites=null;invites=[]}
   },e=>{console.error("ALSO project:",e);backToProjects(e?.code==="permission-denied"?t("You are not a member of that project.","Anda bukan anggota proyek itu."):D.errorText(e))});
-  window.alsoReports={save:async data=>{const result=await D.saveProjectReport(projectId,user,myName(),data);toast('Report saved and published in #updates.');return result;},open:async id=>{try{const r=await D.getProjectReport(projectId,id);const html='<div class="reportform"><div class="field"><label>REPORT TYPE</label><p>'+esc(r.type)+'</p></div><div class="field"><label>REPORT DATE</label><p>'+esc(r.reportDate||'—')+'</p></div><div class="field full"><label>PARTICIPANTS</label><p>'+esc(r.participants||'—')+'</p></div><div class="field full"><label>RESOURCES</label><p>'+esc(r.resources||'—')+'</p></div><div class="field full"><label>ACTIVITIES COMPLETED</label><p>'+esc(r.activities||'—')+'</p></div><div class="field full"><label>PROGRESS / OBSERVATIONS</label><p>'+esc(r.progress||'—')+'</p></div><div class="field full"><label>ISSUES / FOLLOW-UP</label><p>'+esc(r.issues||'—')+'</p></div><div class="field full tiny muted">Submitted by '+esc(r.authorName||'')+'</div></div>';openModal(r.title||'Project report',html)}catch(e){toast(D.errorText(e))}}};
+  window.alsoReports={save:async data=>{const result=await D.saveProjectReport(projectId,user,myName(),data);notify("updates",(result.type||"Project")+" report submitted: "+(result.title||""));toast('Report saved and published in #updates.');return result;},open:async id=>{try{const r=await D.getProjectReport(projectId,id);const html='<div class="reportform"><div class="field"><label>REPORT TYPE</label><p>'+esc(r.type)+'</p></div><div class="field"><label>REPORT DATE</label><p>'+esc(r.reportDate||'—')+'</p></div><div class="field full"><label>PARTICIPANTS</label><p>'+esc(r.participants||'—')+'</p></div><div class="field full"><label>RESOURCES</label><p>'+esc(r.resources||'—')+'</p></div><div class="field full"><label>ACTIVITIES COMPLETED</label><p>'+esc(r.activities||'—')+'</p></div><div class="field full"><label>PROGRESS / OBSERVATIONS</label><p>'+esc(r.progress||'—')+'</p></div><div class="field full"><label>ISSUES / FOLLOW-UP</label><p>'+esc(r.issues||'—')+'</p></div><div class="field full tiny muted">Submitted by '+esc(r.authorName||'')+'</div></div>';openModal(r.title||'Project report',html)}catch(e){toast(D.errorText(e))}}};
   // Free-plan friendly: the report list is read only once the Reports tab is opened.
   let watchingReports=null;
   window.alsoReports.watch=()=>{if(watchingReports)return;watchingReports=D.watchProjectReports(projectId,list=>{window.alsoReportsLoaded=true;projectReportPosts=list.map(r=>({type:r.type,title:r.title,period:(r.periodFrom||r.reportDate||'Date not set')+(r.periodTo?' to '+r.periodTo:''),author:r.authorName||'',summary:r.activities||r.progress||'',id:r.id}));if(typeof current!=='undefined'&&current==='reports')render()},e=>console.error('ALSO reports:',e));};
@@ -1194,6 +1220,7 @@ function reviewOpenHtml(){
 function reviewLoadPrefs(){try{return JSON.parse(localStorage.getItem('also.review.layout')||'{}')||{}}catch(_){return {}}}
 function reviewSavePrefs(){var ed=reviewEditor;try{localStorage.setItem('also.review.layout',JSON.stringify({pages:ed.showPages,right:ed.showRight,cloud:ed.cloudStyle}))}catch(_){}}
 async function openDocumentReview(record,isNew){
+ if(record&&window.alsoInbox)window.alsoInbox.markLink(record.id);
  var prev=reviewEditor,wasOpen=!!prev.record;if(prev.record){reviewFlush(prev);reviewReleaseDocument(prev)}
  var ed=reviewBlankEditor();ed.record=record;ed.isNew=!!isNew;
  /* Comments sit beside the page on a wide screen and slide in on a tablet in portrait or a phone; the page list starts open except on a phone. The person's last choice wins. */
@@ -1331,7 +1358,7 @@ function reviewMentionSuggest(el){var box=document.getElementById('reviewMention
 function reviewInsertMention(uid){var m=reviewMembers().find(x=>x.uid===uid),e=document.getElementById('reviewCommentInput');if(!m||!e)return;var pos=e.selectionStart,before=e.value.slice(0,pos),q=before.match(/@([^\n@]{0,40})$/);if(!q)return;var start=pos-q[0].length,token='@'+m.name+' ',next=e.value.slice(0,start)+token+e.value.slice(pos);e.value=next;e.focus();e.setSelectionRange(start+token.length,start+token.length);reviewEditor.mentionTokens=reviewEditor.mentionTokens.filter(x=>next.includes(x.token));reviewEditor.mentionTokens.push({uid:m.uid,name:m.name,token:'@'+m.name});document.getElementById('reviewMentionSuggestions').classList.remove('show')}
 function reviewCommentKey(e){if(e.key==='Escape')document.getElementById('reviewMentionSuggestions').classList.remove('show')}
 
-function reviewAddComment(){var m=reviewCurrentMarkup(),e=document.getElementById('reviewCommentInput');if(!m||!e)return;var text=e.value.trim();if(!text){toast(reviewT('Write a comment first.','Tulis komentar terlebih dahulu.'));return}var p=reviewPerson(),mentions=reviewEditor.mentionTokens.filter(x=>text.includes(x.token)).map(x=>x.uid).filter((u,i,a)=>a.indexOf(u)===i),c={id:'CM-'+Date.now().toString(36)+'-'+Math.random().toString(36).slice(2,6),text:text,authorUid:p.uid,authorName:p.name,createdAt:new Date().toISOString(),mentions:mentions};reviewRecord();m.comments.push(c);reviewLog('replied',m,text.length>200?text.slice(0,199)+'…':text);if(mentions.length)reviewLog('mentioned',m,mentions.map(function(uid){var x=reviewMembers().find(z=>z.uid===uid);return x?'@'+x.name:''}).filter(Boolean).join(', '));e.value='';reviewEditor.mentionTokens=[];document.getElementById('reviewMentionSuggestions').classList.remove('show');reviewRenderThread();reviewRenderMarkupList();reviewRenderHistory();reviewDrawMarkups();reviewUpdateTools();reviewQueueSave();if(mentions.length){reviewWarnHiddenMentions(reviewEditor.record,mentions);reviewPostMentionToChat(reviewEditor,m,c)}}
+function reviewAddComment(){var m=reviewCurrentMarkup(),e=document.getElementById('reviewCommentInput');if(!m||!e)return;var text=e.value.trim();if(!text){toast(reviewT('Write a comment first.','Tulis komentar terlebih dahulu.'));return}var p=reviewPerson(),mentions=reviewEditor.mentionTokens.filter(x=>text.includes(x.token)).map(x=>x.uid).filter((u,i,a)=>a.indexOf(u)===i),c={id:'CM-'+Date.now().toString(36)+'-'+Math.random().toString(36).slice(2,6),text:text,authorUid:p.uid,authorName:p.name,createdAt:new Date().toISOString(),mentions:mentions};reviewRecord();m.comments.push(c);reviewLog('replied',m,text.length>200?text.slice(0,199)+'…':text);if(mentions.length)reviewLog('mentioned',m,mentions.map(function(uid){var x=reviewMembers().find(z=>z.uid===uid);return x?'@'+x.name:''}).filter(Boolean).join(', '));e.value='';reviewEditor.mentionTokens=[];document.getElementById('reviewMentionSuggestions').classList.remove('show');reviewRenderThread();reviewRenderMarkupList();reviewRenderHistory();reviewDrawMarkups();reviewUpdateTools();reviewQueueSave();var rr=reviewEditor.record;if(reviewIsShared(rr)&&window.alsoInbox)window.alsoInbox.notifyDocument(rr,(p.name||'')+' · '+rr.title+', '+reviewT('page ','halaman ')+(m.pageIndex+1)+': '+text,reviewMarkupLink(reviewEditor,m),mentions);if(mentions.length){reviewWarnHiddenMentions(reviewEditor.record,mentions);reviewPostMentionToChat(reviewEditor,m,c)}}
 /* A mention reaches the chat either way; this says when the person can't open the document yet. */
 function reviewWarnHiddenMentions(r,uids){var names=uids.map(function(uid){var x=reviewMembers().find(function(z){return z.uid===uid});if(!x)return '';if(!reviewIsShared(r))return x.name;var role=x.role||'';return (role==='owner'||role==='admin'||(r.visibleTo||[]).indexOf(role)>=0||uid===r.ownerUid)?'':x.name}).filter(Boolean);if(!names.length)return;toast(reviewIsShared(r)?reviewT(names.join(', ')+' can\'t open this document with their role yet. Change who can see it in the register.',names.join(', ')+' belum dapat membuka dokumen ini dengan perannya. Ubah siapa yang dapat melihatnya di register.'):reviewT('This document is only on your device, so '+names.join(', ')+' can\'t open it yet. Share it from the register.','Dokumen ini hanya di perangkat Anda, jadi '+names.join(', ')+' belum dapat membukanya. Bagikan dari register.'))}
 /* Markup @mentions reach people through the project chat (#general), which already notifies and counts mentions. */

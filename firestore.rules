@@ -9,6 +9,7 @@ rules_version = '2';
 //   projects/{projectId}/channels/{channel}/messages/{messageId}   project chat
 //   projects/{projectId}/documents/{docId}   shared document register (metadata only; files stay on devices)
 //   projects/{projectId}/documents/{docId}/markups/{markupId}, .../state/review   shared markups
+//   inbox/{uid}/items/{itemId}   a person's notifications, written by a fellow project member's app
 //
 // Roles: owner (one per project, the creator), admin and owner manage members,
 // member and viewer can open the project. Anyone but the owner can leave.
@@ -361,6 +362,42 @@ service cloud.firestore {
       allow update: if false;
       allow delete: if serviceOpen() && (signedIn()
         && ((resource.data.uid == me() && chatRole() != '') || chatRole() in ['owner', 'admin']));
+    }
+
+    // ---------- notifications (per-person inbox) ----------
+    // Only the owner of the inbox reads it, marks items read or deletes them. A fellow member of the named
+    // project who may post there (Owner, Admin, Member) writes an item as themselves: one per project channel
+    // (id = projectId_channel, overwritten by the newest message), one per shared document (projectId_doc_docId)
+    // or one per @mention.
+    match /inbox/{uid}/items/{itemId} {
+      function validItem(d) {
+        return d.keys().hasOnly(['kind','projectId','projectName','channel','fromUid','fromName','text','link','read','at'])
+          && d.keys().hasAll(['kind','projectId','projectName','channel','fromUid','fromName','text','link','read','at'])
+          && d.kind in ['chat', 'mention', 'update']
+          && d.projectId is string && d.projectId.size() >= 1 && d.projectId.size() <= 128
+          && d.projectName is string && d.projectName.size() <= 120
+          && d.channel is string && d.channel.size() >= 1 && d.channel.size() <= 40
+          && d.fromName is string && d.fromName.size() <= 120
+          && d.text is string && d.text.size() <= 300
+          && d.link is string && d.link.size() <= 1000 && (d.link == '' || d.link.matches('^https://[^ ]+$'))
+          && d.read == false && d.at == request.time
+          && d.fromUid == me() && uid != me();
+      }
+      function senderMayPost(d) {
+        let p = get(/databases/$(database)/documents/projects/$(d.projectId)).data;
+        return roleOf(p, me()) in ['owner', 'admin', 'member'] && uid in p.memberUids;
+      }
+      // chat: one item per channel; update: one item per document; mention: one item each.
+      function rightId(d) {
+        return d.kind == 'mention'
+          || (d.kind == 'chat' && itemId == d.projectId + '_' + d.channel)
+          || (d.kind == 'update' && d.channel == 'documents' && itemId.matches('^' + d.projectId + '_doc_[A-Za-z0-9_-]{1,120}$'));
+      }
+      allow read, delete: if serviceOpen() && (signedIn() && me() == uid);
+      allow create: if serviceOpen() && (signedIn() && validItem(request.resource.data) && rightId(request.resource.data) && senderMayPost(request.resource.data));
+      allow update: if serviceOpen() && (signedIn() && (
+        (me() == uid && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['read']) && request.resource.data.read == true)
+        || (resource.data.kind in ['chat', 'update'] && request.resource.data.kind == resource.data.kind && validItem(request.resource.data) && rightId(request.resource.data) && senderMayPost(request.resource.data))));
     }
 
     // Your own invitations across all projects (collection-group query by email).

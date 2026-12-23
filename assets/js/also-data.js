@@ -9,6 +9,7 @@
 //   projects/{id}/documents/{docId}       shared document register entry (metadata only, ~1 KB; the file stays on devices)
 //   projects/{id}/documents/{docId}/markups/{markupId}   one shared markup with its comments
 //   projects/{id}/documents/{docId}/state/review         page scales, page order, recent activity
+//   inbox/{uid}/items/{itemId}            that person's notifications, written by the sender's app when posting
 import * as F from "./also-firebase.js";
 import { initializeFirestore, persistentLocalCache, persistentMultipleTabManager, terminate, clearIndexedDbPersistence,
   connectFirestoreEmulator, doc, collection, collectionGroup, query, where, getDoc, getDocs, setDoc, updateDoc, deleteDoc,
@@ -458,4 +459,54 @@ export function saveReviewState(pid,id,u,{scales,pageOrder,log}){
     const merged=unionBy(remote.log,plain(log),logKey).sort((a,b)=>String(a.at).localeCompare(String(b.at))).slice(-DOC_LOG_KEEP);
     tx.set(ref,{scales:plain(scales||{}),pageOrder:Array.isArray(pageOrder)?pageOrder:null,log:merged,updatedBy:u.uid,updatedAt:serverTimestamp()});
   });
+}
+
+// ---------- notifications (per-person inbox; no server needed) ----------
+// When someone posts in a project chat, their own app writes one small item into each other member's inbox:
+// one item per project channel (overwritten by the newest message, so it never grows) and one item per @mention.
+// Each person's bell watches only their own newest INBOX_KEEP items.
+export const INBOX_KEEP=30;
+const inboxOf=uid=>collection(db,"inbox",uid,"items");
+const msOf=v=>v&&typeof v.toMillis==="function"?v.toMillis():(typeof v==="number"?v:0);
+export function watchInbox(u,cb,onError){
+  return onSnapshot(query(inboxOf(u.uid),orderBy("at","desc"),limit(INBOX_KEEP)),
+    s=>cb(s.docs.map(d=>{const x=d.data({serverTimestamps:"estimate"});return {...x,id:d.id,at:msOf(x.at)}})),onError);
+}
+// Members named as "@Name" in the text (names from the project's member list).
+export function mentionedIn(project,text,exceptUid){
+  const info=project?.memberInfo||{},low=String(text||"").toLowerCase();
+  return (project?.memberUids||[]).filter(uid=>{if(uid===exceptUid)return false;const n=String(info[uid]?.name||"").trim().toLowerCase();return n.length>1&&low.includes("@"+n)});
+}
+export async function notifyProjectPost(project,u,name,{channel,text,link=""}){
+  const pid=project?.id,others=(project?.memberUids||[]).filter(x=>x&&x!==u.uid);
+  if(!pid||!others.length||!channel)return {sent:0,mentioned:[]};
+  const mentioned=mentionedIn(project,text,u.uid);
+  const base={projectId:pid,projectName:String(project.name||"").slice(0,120),channel:String(channel).slice(0,40),fromUid:u.uid,
+    fromName:String(name||"").slice(0,120),text:String(text||"").replace(/\s+/g," ").trim().slice(0,240),link:cleanFileLink(link),read:false,at:serverTimestamp()};
+  for(let i=0;i<others.length;i+=200){
+    const b=writeBatch(db);
+    others.slice(i,i+200).forEach(uid=>{
+      if(mentioned.includes(uid))b.set(doc(inboxOf(uid)),{...base,kind:"mention"});
+      else b.set(doc(inboxOf(uid),pid+"_"+base.channel),{...base,kind:"chat"});
+    });
+    await b.commit();
+  }
+  return {sent:others.length,mentioned};
+}
+export function markInboxRead(u,ids){
+  ids=[...new Set(ids||[])].filter(Boolean);if(!ids.length)return Promise.resolve();
+  const b=writeBatch(db);ids.slice(0,400).forEach(id=>b.update(doc(inboxOf(u.uid),id),{read:true}));return b.commit();
+}
+// A document change (newly shared document, a markup comment) for the members whose role can see it:
+// one item per document, overwritten by the newest change.
+export async function notifyDocumentUpdate(project,u,name,{docId,visibleTo=[],ownerUid="",text,link="",except=[]}){
+  const pid=project?.id,roles=project?.roles||{};
+  if(!pid||!docId)return {sent:0};
+  const to=(project?.memberUids||[]).filter(uid=>uid&&uid!==u.uid&&!except.includes(uid)&&(canManage(roles[uid])||(Array.isArray(visibleTo)&&visibleTo.includes(roles[uid]))||uid===ownerUid));
+  if(!to.length)return {sent:0};
+  const item={kind:"update",projectId:pid,projectName:String(project.name||"").slice(0,120),channel:"documents",fromUid:u.uid,fromName:String(name||"").slice(0,120),
+    text:String(text||"").replace(/\s+/g," ").trim().slice(0,240),link:cleanFileLink(link),read:false,at:serverTimestamp()};
+  const id=(pid+"_doc_"+docId).slice(0,200),b=writeBatch(db);
+  to.slice(0,400).forEach(uid=>b.set(doc(inboxOf(uid),id),item));
+  await b.commit();return {sent:to.length};
 }

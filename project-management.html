@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>ALSO Project Assistant</title>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>ALSO Project Assistant</title><link rel="manifest" href="manifest.webmanifest"><meta name="theme-color" content="#0B2346"><link rel="icon" type="image/png" sizes="32x32" href="assets/icons/favicon-32.png"><link rel="apple-touch-icon" href="assets/icons/apple-touch-icon.png"><meta name="apple-mobile-web-app-title" content="ALSO"><script src="assets/js/also-pwa.js" defer></script>
 <script>
 // Build check: if a newer version of the site has been published since this page was loaded
 // (or this page came from an old browser copy), open the newest one once. Replaced at publish.
@@ -226,7 +226,7 @@ var u=new URL(location.href);u.searchParams.set("v",j.build);location.replace(u.
 <link rel="stylesheet" href="assets/css/also-mobile.css"><link rel="stylesheet" href="assets/css/also-layout.css"><script src="assets/js/also-mobile.js" defer></script><link rel="stylesheet" href="assets/css/also-app-theme.css"></head><body>
 <div class="portfolio-shell">
 <aside class="portfolio-side"><div class="brand"><div class="word">ALSO</div><div class="brand-divider"></div><div class="brand-name">Project<br>Assistant</div></div><div class="navlabel" id="navLabel">PORTFOLIO</div><nav class="nav"><button type="button" data-view="projects" class="active"><span class="ico">▦</span><span class="lbl">All Projects</span><span class="count pill red" id="navInviteCount" hidden></span></button><button type="button" data-view="contacts"><span class="ico">◍</span><span class="lbl">Contacts</span><span class="count pill" id="navContactCount" hidden></span></button><button type="button" id="navCreate" onclick="openCreateProject()"><span class="ico">＋</span><span class="lbl">Create Project</span></button></nav><div class="sidefoot">ALSO Project Assistant<br><span style="color:#28c993">● Preview environment</span><br><span style="color:#6f8796">Version __ALSO_BUILD__</span></div></aside>
-<main class="portfolio-main"><header class="portfolio-top"><div class="crumb">ALSO Project Assistant <span style="color:var(--c)" id="crumbView"> / Projects</span></div><div class="topright"><div class="notif-wrap"><button class="btn notif-bell" id="topBell" type="button" onclick="toggleTopBell()" aria-label="Notifications" aria-haspopup="true" aria-expanded="false" aria-controls="topBellPanel" title="Notifications"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 10a6 6 0 0 1 12 0c0 4 1.5 6 2.5 7h-17C4.5 16 6 14 6 10z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="M10 20a2 2 0 0 0 4 0" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg><span class="notif-badge" id="topBadge" hidden></span></button><div class="notif-panel" id="topBellPanel" role="dialog" aria-label="Notifications" hidden></div></div><span class="avatar">PA</span><span class="tiny">Signed in</span></div></header>
+<main class="portfolio-main"><header class="portfolio-top"><div class="crumb">ALSO Project Assistant <span style="color:var(--c)" id="crumbView"> / Projects</span></div><div class="topright"><button type="button" class="btn" data-install-app hidden>Install app</button><div class="notif-wrap"><button class="btn notif-bell" id="topBell" type="button" onclick="toggleTopBell()" aria-label="Notifications" aria-haspopup="true" aria-expanded="false" aria-controls="topBellPanel" title="Notifications"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 10a6 6 0 0 1 12 0c0 4 1.5 6 2.5 7h-17C4.5 16 6 14 6 10z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="M10 20a2 2 0 0 0 4 0" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg><span class="notif-badge" id="topBadge" hidden></span></button><div class="notif-panel" id="topBellPanel" role="dialog" aria-label="Notifications" hidden></div></div><span class="avatar">PA</span><span class="tiny">Signed in</span></div></header>
 <div class="portfolio-wrap">
 <div class="tabs view-tabs" id="viewTabs"><button type="button" data-view="projects" class="active"><span class="lbl">Projects</span> <span class="pill red" id="tabInviteCount" hidden></span></button><button type="button" data-view="contacts"><span class="lbl">Contacts</span> <span class="pill" id="tabContactCount" hidden></span></button></div>
 <div id="projectsView">
@@ -245,6 +245,7 @@ setTimeout(function(){var g=document.getElementById('projectGrid');if(g&&/Loadin
 // ALSO Project Assistant: project portfolio and contacts (shared database: assets/js/also-data.js).
 import { requireUser, showSignedInUser, displayName } from "./assets/js/also-firebase.js";
 import * as D from "./assets/js/also-data.js";
+import * as I from "./assets/js/also-inbox.js";
 import { sendEmailVerification } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-auth.js";
 
 const uiLanguage=new URLSearchParams(location.search).get("lang")||"en";document.documentElement.lang=uiLanguage;
@@ -268,6 +269,9 @@ const roleOptions=(sel,roles=D.INVITE_ROLES)=>roles.map(r=>`<option value="${r}"
 
 // ---------- state ----------
 let user=null,projects=null,contacts=[],myInvites=[],view="projects",projectError="",inviteError="";
+// The bell: invitations, contact requests, and your inbox from all projects plus ALSO notices (also-inbox.js).
+const inbox={items:[],notices:[],filter:""};
+const inboxAll=()=>user?inbox.items.concat(I.noticeItems(inbox.notices,user.uid,uiLanguage)):[];
 let portfolioPrefs={mode:"board",categories:[{id:"uncategorized",name:"Uncategorized"}],assignments:{}},portfolioPrefsReady=false;
 // Online status of your contacts (green dot, "Active now" / "Last seen …").
 const presence=D.presenceWatcher(data=>D.paintPresence(data,uiLanguage));
@@ -288,12 +292,12 @@ document.addEventListener("click",e=>{const b=e.target.closest("[data-view]");if
 
 function render(){renderCounts();if(view==="projects")renderProjects();else renderContacts();}
 function renderCounts(){
-  const inv=myInvites.length,req=contacts.filter(c=>c.incoming).length;
+  const inv=myInvites.length,req=contacts.filter(c=>c.incoming).length,upd=I.inboxUnread(inboxAll()),all=inv+req+upd;
   for(const [id,n] of [["navInviteCount",inv],["tabInviteCount",inv],["navContactCount",req],["tabContactCount",req]]){const el=document.getElementById(id);el.hidden=!n;el.textContent=n}
-  // Bell before the account icon: red count of invitations and contact requests waiting for you (hidden at 0).
+  // Bell before the account icon: red count of everything waiting for you (hidden at 0).
   const b=document.getElementById("topBadge"),bell=document.getElementById("topBell");
-  if(b){b.hidden=!(inv+req);b.textContent=inv+req>99?"99+":String(inv+req)}
-  if(bell){const label=t("Notifications","Notifikasi")+(inv+req?` (${inv+req})`:"");bell.title=label;bell.setAttribute("aria-label",label)}
+  if(b){b.hidden=!all;b.textContent=all>99?"99+":String(all)}
+  if(bell){const label=t("Notifications","Notifikasi")+(all?` (${all})`:"");bell.title=label;bell.setAttribute("aria-label",label)}
   paintTopBell();
 }
 
@@ -301,10 +305,18 @@ function renderCounts(){
 function paintTopBell(){const p=document.getElementById("topBellPanel");if(!p||p.hidden)return;
   const inv=myInvites.length,req=contacts.filter(c=>c.incoming).length;
   const row=(n,label,help,act)=>`<div class="notif-row"><span class="notif-count${n?"":" zero"}">${n}</span><div class="notif-text"><b>${label}</b><small>${help}</small></div><button type="button" class="btn small" onclick="${act}">${t("Open","Buka")}</button></div>`;
-  p.innerHTML=`<div class="notif-head"><h2>${t("Notifications","Notifikasi")}</h2></div>`+
-    (inv+req?"":`<p class="notif-empty">${t("Nothing new. Project invitations and contact requests show here.","Tidak ada yang baru. Undangan proyek dan permintaan kontak muncul di sini.")}</p>`)+
-    row(inv,t("Project invitations","Undangan proyek"),t("Projects someone invited you to join","Proyek yang mengundang Anda bergabung"),"openTopBellItem('invites')")+
-    row(req,t("Contact requests","Permintaan kontak"),t("People who want to add you as a contact","Orang yang ingin menambahkan Anda sebagai kontak"),"openTopBellItem('contacts')")}
+  p.innerHTML=`<div class="notif-head"><h2>${t("Notifications","Notifikasi")}</h2></div>`+I.notifyPromptHTML(uiLanguage)+
+    (inv?row(inv,t("Project invitations","Undangan proyek"),t("Projects someone invited you to join","Proyek yang mengundang Anda bergabung"),"openTopBellItem('invites')"):"")+
+    (req?row(req,t("Contact requests","Permintaan kontak"),t("People who want to add you as a contact","Orang yang ingin menambahkan Anda sebagai kontak"),"openTopBellItem('contacts')"):"")+
+    I.inboxRowsHTML(inboxAll(),{lang:uiLanguage,filter:inbox.filter})}
+window.alsoOpenInboxItem=id=>{const x=inboxAll().find(z=>z.id===id);if(!x)return;
+  if(x.kind==="notice")I.markNoticesRead(user.uid,[id]);else if(x.read===false)D.markInboxRead(user,[id]).catch(()=>{});
+  const url=I.inboxTarget(x);renderCounts();if(!url)return;if(x.kind==="notice"){window.open(url,"_blank","noopener");return}
+  const u=new URL(url);u.searchParams.set("lang",uiLanguage);location.href=u.toString()};
+window.alsoMarkAllInboxRead=()=>{const ids=inbox.items.filter(x=>x.read===false).map(x=>x.id);I.markNoticesRead(user.uid,inbox.notices.map(n=>n.id));if(ids.length)D.markInboxRead(user,ids).catch(e=>toast(D.errorText(e)));renderCounts()};
+window.alsoFilterInbox=v=>{inbox.filter=v||"";paintTopBell()};
+window.alsoAskNotify=async()=>{await I.askNotify();paintTopBell()};
+window.alsoNotifyNotNow=()=>{I.notifyNotNow();paintTopBell()};
 function showTopBell(open){const p=document.getElementById("topBellPanel"),bell=document.getElementById("topBell");if(!p)return;p.hidden=!open;if(bell){bell.setAttribute("aria-expanded",open?"true":"false");bell.classList.toggle("active",!!open)}if(open)paintTopBell()}
 window.toggleTopBell=()=>{const p=document.getElementById("topBellPanel");showTopBell(!!(p&&p.hidden))};
 window.openTopBellItem=what=>{showTopBell(false);if(what==="contacts"){setView("contacts");return}setView("projects");const box=document.querySelector(".portfolio-invitations");if(box)box.scrollIntoView({behavior:"smooth",block:"start"})};
@@ -521,6 +533,10 @@ if(user){
   D.watchContacts(user,list=>{contacts=list;presence.watch(accepted().map(c=>c.other.uid));render()},e=>console.error("ALSO contacts:",e));
   D.startPresence(user);
   D.watchMyInvites(user,list=>{myInvites=list;inviteError="";render()},e=>{console.error("ALSO invitations:",e);inviteError=D.errorText(e);render()});
+  I.installInboxStyles();
+  const popups=I.inboxPopups({lang:()=>uiLanguage,onClick:x=>window.alsoOpenInboxItem(x.id)});
+  D.watchInbox(user,items=>{inbox.items=items;popups(items);renderCounts()},e=>console.warn("ALSO inbox:",e?.code||e));
+  I.loadNotices().then(n=>{inbox.notices=n;renderCounts()});
   setView(location.hash==="#contacts"?"contacts":"projects");
   try{const f=sessionStorage.getItem("also.flash");if(f){sessionStorage.removeItem("also.flash");toast(f)}}catch(e){}
 }
