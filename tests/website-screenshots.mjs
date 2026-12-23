@@ -33,7 +33,9 @@ for (const scheme of ["light", "dark"]) for (const [size, [w, h]] of Object.entr
 const KEEP = new Set(["ALSO Engineers","Project Assistant","Menu","ALSO ENGINEERS","Engineers & Project Assistance","info@alsoengineers.com",
   "Structural Engineering","BIM & Digital Coordination","Estimation & Project Planning","Construction Support","01 / DESIGN","02 / DIGITAL",
   "03 / COST & PLANNING","04 / DELIVERY","STRUCTURAL ENGINEERING · BIM COORDINATION · PROJECT SUPPORT","STRUCTURE · COORDINATION · DELIVERY",
-  "ALSO PROJECT ASSISTANT","Email:","EN","ID","→",".","©"]);
+  "ALSO PROJECT ASSISTANT","Email:","EN","ID","→",".","©",
+  // Owner, 2026-12-23: "Please keep using OUR SUPPORTING PARTNERS on both English and Indonesia".
+  "OUR SUPPORTING PARTNERS"]);
 for (const [size, [w, h]] of Object.entries({ "tablet-upright": [800, 1280], phone: [390, 844], computer: [1440, 900] })) {
   const ctx = await browser.newContext({ viewport: { width: w, height: h }, hasTouch: size !== "computer" });
   const page = await ctx.newPage();

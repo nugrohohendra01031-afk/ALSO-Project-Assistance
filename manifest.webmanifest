@@ -1,0 +1,16 @@
+{
+  "id": "/project-management.html",
+  "name": "ALSO Project Assistant",
+  "short_name": "ALSO",
+  "description": "Project chat, documents and markups for engineering teams.",
+  "start_url": "/project-management.html?source=app",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#ffffff",
+  "theme_color": "#0B2346",
+  "icons": [
+    { "src": "/assets/icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "/assets/icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "/assets/icons/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

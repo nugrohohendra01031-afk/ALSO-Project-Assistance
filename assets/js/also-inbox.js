@@ -1,0 +1,112 @@
+// ALSO Project Assistant: the bell's notification list and browser pop-ups (shared by the portfolio and workspace pages).
+// Items come from inbox/{uid}/items (see also-data.js watchInbox / notifyProjectPost). Pop-ups show only while an
+// ALSO tab is open: without a server, nothing can reach a browser that has the app closed.
+const NOT_NOW_KEY = "also.notify.notNow";
+const esc = v => String(v == null ? "" : v).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const T = (lang, en, id) => lang === "id" ? id : en;
+
+export const inboxUnread = items => (items || []).filter(x => x && x.read === false).length;
+
+// Where an item leads: a document markup link from this app, or the project chat channel.
+export function inboxTarget(item, origin = location.origin) {
+  if (item && item.kind === "notice") { try { const u = new URL(item.link, origin); if (u.protocol === "https:" || u.origin === origin) return u.toString() } catch (e) {} return "" }
+  if (item && item.link) { try { const u = new URL(item.link); if (u.origin === origin && /\/project-workspace-prototype\.html$/.test(u.pathname)) return u.toString() } catch (e) {} }
+  const u = new URL(origin + "/project-workspace-prototype.html");
+  u.searchParams.set("project", item.projectId); u.searchParams.set("channel", item.channel || "general"); u.hash = "connect";
+  return u.toString();
+}
+function ago(ms, lang) {
+  if (!ms) return "";
+  const m = Math.max(0, Math.round((Date.now() - ms) / 60000));
+  if (m < 1) return T(lang, "just now", "baru saja");
+  if (m < 60) return T(lang, `${m} min ago`, `${m} menit lalu`);
+  const h = Math.round(m / 60); if (h < 24) return T(lang, `${h} h ago`, `${h} jam lalu`);
+  return new Date(ms).toLocaleDateString(lang === "id" ? "id-ID" : "en-GB", { day: "numeric", month: "short" });
+}
+export function inboxTitle(item, lang = "en") {
+  if (item.kind === "notice") return item.title || T(lang, "ALSO notice", "Pemberitahuan ALSO");
+  if (item.kind === "mention") return T(lang, `${item.fromName || "Someone"} mentioned you in ${item.projectName || "a project"}`, `${item.fromName || "Seseorang"} menyebut Anda di ${item.projectName || "proyek"}`);
+  if (item.kind === "update") return T(lang, `Document update in ${item.projectName || "a project"}`, `Pembaruan dokumen di ${item.projectName || "proyek"}`);
+  return T(lang, `New message in ${item.projectName || "a project"} · #${item.channel}`, `Pesan baru di ${item.projectName || "proyek"} · #${item.channel}`);
+}
+
+// ---------- app-wide notices (software updates, terms and policy changes) ----------
+// announcements.json is published with the app itself, so only a reviewed change to the repository can add one.
+// Read state is kept per account on this device.
+const annKey = uid => "also.noticesRead." + uid;
+export async function loadNotices() {
+  try { const r = await fetch("announcements.json", { cache: "no-cache" }); if (!r.ok) return []; const j = await r.json();
+    return (Array.isArray(j.items) ? j.items : []).filter(x => x && typeof x.id === "string" && typeof x.title === "string").slice(0, 20) } catch (e) { return [] }
+}
+const readNotices = uid => { try { return new Set(JSON.parse(localStorage.getItem(annKey(uid)) || "[]")) } catch (e) { return new Set() } };
+export function noticeItems(notices, uid, lang = "en") {
+  const read = readNotices(uid);
+  return (notices || []).map(n => ({ id: "notice:" + n.id, kind: "notice", noticeType: n.type || "update", title: (lang === "id" && n.title_id) || n.title,
+    text: (lang === "id" && n.body_id) || n.body || "", at: Date.parse(n.date) || 0, read: read.has(n.id), link: typeof n.link === "string" ? n.link : "" }));
+}
+export function markNoticesRead(uid, ids) {
+  const read = readNotices(uid); (ids || []).forEach(id => read.add(String(id).replace(/^notice:/, "")));
+  try { localStorage.setItem(annKey(uid), JSON.stringify([...read].slice(-200))) } catch (e) {}
+}
+
+// The list inside a bell panel: project activity from every project you belong to, plus ALSO notices, newest first.
+// filter: "" (everything), "notices", or a projectId. onOpen / onMarkAll / onFilter name global functions.
+export function inboxRowsHTML(items, { lang = "en", filter = "", onOpen = "alsoOpenInboxItem", onMarkAll = "alsoMarkAllInboxRead", onFilter = "alsoFilterInbox" } = {}) {
+  const all = (items || []).slice().sort((a, b) => (b.at || 0) - (a.at || 0));
+  if (!all.length) return `<p class="notif-empty">${T(lang, "Nothing yet. Messages, @mentions and document updates from all your projects, and ALSO notices, show here.", "Belum ada. Pesan, @sebutan dan pembaruan dokumen dari semua proyek Anda, serta pemberitahuan ALSO, muncul di sini.")}</p>`;
+  const projects = []; all.forEach(x => { if (x.projectId && !projects.some(p => p.id === x.projectId)) projects.push({ id: x.projectId, name: x.projectName || x.projectId }) });
+  const list = all.filter(x => !filter || (filter === "notices" ? x.kind === "notice" : x.projectId === filter));
+  const unread = inboxUnread(all);
+  const opts = [["", T(lang, "Everything", "Semua")], ...projects.map(p => [p.id, p.name]), ["notices", T(lang, "ALSO notices", "Pemberitahuan ALSO")]];
+  return `<div class="inbox-head"><select class="inbox-filter" aria-label="${T(lang, "Show", "Tampilkan")}" onchange="${onFilter}(this.value)">${opts.map(o => `<option value="${esc(o[0])}"${o[0] === filter ? " selected" : ""}>${esc(o[1])}</option>`).join("")}</select>${unread ? `<button type="button" class="btn small" onclick="${onMarkAll}()">${T(lang, "Mark all as read", "Tandai semua dibaca")}</button>` : ""}</div>` +
+    (list.length ? "" : `<p class="notif-empty">${T(lang, "Nothing here.", "Tidak ada.")}</p>`) +
+    list.map(x => `<button type="button" class="inbox-row${x.read === false ? " unread" : ""}" data-inbox-id="${esc(x.id)}" onclick="${onOpen}('${esc(x.id)}')">` +
+      `<span class="inbox-kind ${x.kind}">${x.kind === "mention" ? "@" : x.kind === "notice" ? "i" : x.kind === "update" ? "▤" : "#"}</span>` +
+      `<span class="inbox-text"><b>${esc(inboxTitle(x, lang))}</b><small>${x.kind === "notice" ? "" : esc(x.fromName || "") + (x.fromName ? ": " : "")}${esc(String(x.text || "").slice(0, 160))}</small><small class="muted">${esc(ago(x.at, lang))}</small></span>` +
+      `${x.read === false ? `<span class="inbox-dot" aria-label="${T(lang, "Unread", "Belum dibaca")}"></span>` : ""}</button>`).join("");
+}
+
+// ---------- browser pop-ups (asked for after a click, never on page load) ----------
+export const notifySupported = () => typeof window !== "undefined" && "Notification" in window;
+export function notifyPromptHTML(lang = "en", { onAsk = "alsoAskNotify", onNotNow = "alsoNotifyNotNow" } = {}) {
+  if (!notifySupported() || Notification.permission !== "default") return "";
+  try { if (localStorage.getItem(NOT_NOW_KEY)) return "" } catch (e) {}
+  return `<div class="notify-ask"><span>${T(lang, "Get a pop-up on this device when someone messages or mentions you (while ALSO is open in a tab).", "Dapatkan pop-up di perangkat ini saat seseorang mengirim pesan atau menyebut Anda (selama ALSO terbuka di tab).")}</span>` +
+    `<span class="notify-ask-actions"><button type="button" class="btn small primary" onclick="${onAsk}()">${T(lang, "Turn on notifications", "Aktifkan notifikasi")}</button><button type="button" class="btn small" onclick="${onNotNow}()">${T(lang, "Not now", "Nanti saja")}</button></span></div>`;
+}
+export async function askNotify() { if (!notifySupported()) return "unsupported"; try { return await Notification.requestPermission() } catch (e) { return Notification.permission } }
+export function notifyNotNow() { try { localStorage.setItem(NOT_NOW_KEY, String(Date.now())) } catch (e) {} }
+
+// Returns a function to call with every inbox snapshot. The first snapshot only records what is already there;
+// later, each new unread item (or a channel item with a newer message) shows one system notification.
+export function inboxPopups({ lang = () => "en", onClick } = {}) {
+  let seen = null;
+  const key = x => x.id + "@" + (x.at || 0);
+  return items => {
+    const list = items || [];
+    if (seen === null) { seen = new Set(list.map(key)); return [] }
+    const fresh = list.filter(x => x.read === false && !seen.has(key(x)));
+    list.forEach(x => seen.add(key(x)));
+    if (!fresh.length || !notifySupported() || Notification.permission !== "granted") return fresh;
+    fresh.slice(0, 3).forEach(x => {
+      try {
+        const n = new Notification(inboxTitle(x, lang()), { body: `${x.fromName ? x.fromName + ": " : ""}${String(x.text || "").slice(0, 160)}`, tag: "also-" + x.id, icon: "/favicon.ico" });
+        n.onclick = () => { try { window.focus() } catch (e) {} n.close(); if (onClick) onClick(x) };
+      } catch (e) { console.warn("ALSO pop-up:", e) }
+    });
+    return fresh;
+  };
+}
+
+// Small styles for the list, shared by both bells.
+export const INBOX_CSS = `.inbox-head{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:10px 0 6px}
+.inbox-row{display:flex;gap:10px;align-items:flex-start;width:100%;text-align:left;background:none;border:0;border-top:1px solid var(--line,#253442);padding:9px 4px;color:inherit;font:inherit;cursor:pointer}
+.inbox-row:hover,.inbox-row:focus-visible{background:var(--hover,rgba(127,127,127,.08))}
+.inbox-row.unread b{font-weight:800}.inbox-text{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
+.inbox-text small{overflow:hidden;text-overflow:ellipsis;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+.inbox-kind{flex:0 0 22px;height:22px;border-radius:6px;display:grid;place-items:center;font-weight:800;background:#176B9A;color:#fff}
+.inbox-kind.mention{background:#C6A76A;color:#1b1b1b}.inbox-kind.notice{background:#5b6b78}.inbox-kind.update{background:#2f7d5b}
+.inbox-filter{flex:1;min-width:0;max-width:220px;padding:5px 8px;border-radius:7px;border:1px solid var(--line,#253442);background:transparent;color:inherit;font:inherit;font-size:12px}.inbox-dot{flex:0 0 9px;height:9px;border-radius:50%;background:#e5484d;margin-top:5px}
+.notify-ask{display:flex;flex-direction:column;gap:8px;padding:10px;margin:8px 0;border:1px solid var(--line,#253442);border-radius:8px;font-size:13px}
+.notify-ask-actions{display:flex;gap:6px;flex-wrap:wrap}`;
+export function installInboxStyles() { if (document.getElementById("alsoInboxCss")) return; const s = document.createElement("style"); s.id = "alsoInboxCss"; s.textContent = INBOX_CSS; document.head.appendChild(s) }

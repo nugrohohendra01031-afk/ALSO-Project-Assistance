@@ -102,6 +102,8 @@ function loadPage({ width = 1280, lang = 'en', query = '' } = {}) {
   w.eval('current="documents";activeProject={id:"P1",name:"Rusun",description:"",memberUids:["uH","uA","uB"]};projects=[activeProject]');
   // The page loads PDF.js from the CDN with import(); here the same release comes from node_modules.
   w.reviewEnsurePdfJs = async () => pagePdfjs;
+  // jsdom has no Web Crypto digest; the page fingerprints files with SHA-256 (crypto.subtle), as every current browser can.
+  if (!(w.crypto && w.crypto.subtle)) Object.defineProperty(w, 'crypto', { configurable: true, value: globalThis.crypto });
   return { w, errors };
 }
 const fileOf = (w, bytes, name, type) => new w.File([bytes], name, { type });

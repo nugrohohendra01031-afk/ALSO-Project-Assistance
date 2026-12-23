@@ -169,3 +169,25 @@ Start with Stage A in the existing document review prototype:
 - preserve the current project chat and all existing project workflows.
 
 Do not begin unrelated project scheduling or management enhancements in this workstream.
+
+## 11. Stage B — shared register and markups (2026-12-23)
+
+Goal (owner): a member who is @mentioned in a markup clicks the chat message and lands on that document, at the marked page and markup, on their own device.
+
+- **Stored online (Firestore, Spark plan):** `projects/{pid}/documents/{docId}` holds only the register entry: title, file name, type, size, revision, SHA-256 fingerprint of the file, optional https file link, `visibleTo` (`member`, `viewer`), owner uid and name. About 0.5 KB. `.../markups/{markupId}` holds one markup with its comments and status events; `.../state/review` holds page scales, page order and the last 400 activity entries.
+- **Not stored online:** the file. Each member opens their own copy once (from the entry's link, WhatsApp, email); the app accepts it only if its SHA-256 matches the entry, then keeps it in that browser (IndexedDB).
+- **Who sees what (rules):** Owner and Admin see every entry; Members and Viewers see an entry when `visibleTo` names their role; a Member also sees their own entries. Owner, Admin and Member write markups on entries they can see; Viewers read only. The registrant, Owner or Admin change sharing or remove the entry (with its markups).
+- **Traffic:** the register is read once per visit (no live listener); markups are read once when a document opens; saving writes only the markups that changed. Two people commenting on one markup at once are merged by comment id in a transaction.
+- **Not yet:** live updates while two people have the same document open (reopen to see new comments); exporting a reordered PDF; fetching the file automatically from Google Drive (needs Google sign-in setup, owner's decision).
+
+## 12. Notifications across accounts, app notices and installing the app (2026-12-23)
+
+Goal (owner): a member sees a red badge on the bell when someone posts, mentions them or updates a document, from any project, plus ALSO's own notices (software updates, terms and policy). Spark plan, no Cloud Functions.
+
+- **Per-person inbox:** `inbox/{uid}/items/{id}`. The sender's app writes the items when it posts (no server). Kinds: `chat` (one item per project channel, overwritten by each new message, so it never grows per message), `mention` (one per @mention, links to the markup), `update` (one per shared document, sent only to the roles that can see it). Each person's bell listens to their newest 30 items.
+- **Rules:** only the inbox owner reads or deletes; the owner may change only `read` to true. A sender must be Owner, Admin or Member of the project and the recipient a project member; the item carries the sender's own uid, arrives unread with the server time, text up to 300 characters, link https or empty. Viewers can't send. Chat items must use the id `projectId_channel`; document updates `projectId_doc_docId`.
+- **App notices:** `announcements.json` in the repository, read without cache when the bell loads. Added only by a reviewed pull request. Read marks are kept per account on each device (localStorage), so a notice can show as unread again on another device.
+- **Browser pop-ups:** the bell offers "Turn on notifications"; the browser asks only after that click, and "Not now" is remembered on that device. While any ALSO tab is open, new unread items show a system notification (at most 3 at a time; items present when the page opens never pop up). Nothing arrives while the app is fully closed: that needs a push server, which is not built.
+- **Installing:** `manifest.webmanifest` (icons from the ALSO logo, colours unchanged), `sw.js` and `assets/js/also-pwa.js`. The Install app button shows only when the browser offers installing (Chrome, Edge, Android) and gives the Add to Home Screen steps on iPhone and iPad. The service worker caches nothing: it only passes this site's own page loads through and shows an offline notice when there is no connection, so a new release is always served and Firebase sign-in and the maintenance check are untouched. `firebase.json` serves `sw.js` and the manifest with `no-cache`.
+- **Traffic:** one listener per signed-in person (30 items at most); posting writes one item per other member in batches of 200.
+
