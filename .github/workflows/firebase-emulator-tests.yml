@@ -30,6 +30,9 @@ jobs:
       - name: Test the shared ALSO light/dark palette contract
         run: node tests/app-theme-palette.test.mjs
 
+      - name: Test ALSO Document Collaboration Stage A
+        run: node tests/document-collaboration-prototype.test.mjs
+
       - name: Set up Java for Firebase emulators
         uses: actions/setup-java@v4
         with:
