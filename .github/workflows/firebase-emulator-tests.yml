@@ -27,6 +27,9 @@ jobs:
         with:
           node-version: "20"
 
+      - name: Test the shared ALSO light/dark palette contract
+        run: node tests/app-theme-palette.test.mjs
+
       - name: Set up Java for Firebase emulators
         uses: actions/setup-java@v4
         with:
