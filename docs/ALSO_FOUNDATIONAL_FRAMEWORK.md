@@ -24,7 +24,7 @@ ALSO supports people and organizations across the engineering and construction i
 
 ## 5. HOW ALSO WORKS
 
-ALSO brings people and organizations together to share knowledge, learn from each other, and develop competence that improves decision-making, professional practice, and project outcomes. It stays open to learning from useful developments, from global practice and from our own region, while respecting Indonesia’s diverse cultures, values, and heritage, grounding its work in respect, professionalism, and shared progress.
+ALSO brings people and organizations together to share knowledge, learn from each other, and develop competence that improves decision-making, professional practice, and project outcomes. It stays open to learning from useful developments, while respecting Indonesia’s diverse cultures, values, and heritage, grounding its work in respect, professionalism, and shared progress.
 
 ## 6. HUMAN-CENTRED PRINCIPLES
 
