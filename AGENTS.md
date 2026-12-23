@@ -4,7 +4,7 @@
 
 Claude, ChatGPT/Codex and any other contributor work on this repo in turns. Before you change anything:
 
-1. Read this file, `docs/AGENT_HANDOFF_LOG.md` (current state and latest entries) and `docs/BRAND_IDENTITY_AND_UI_DESIGN_STANDARD.md`.
+1. Read `docs/ALSO_FOUNDATIONAL_FRAMEWORK.md` first as the highest ALSO-specific authority, then `docs/ALSO_WEB_DEVELOPMENT_GOVERNING_PRINCIPLES.md` for website work, this file, `docs/AGENT_HANDOFF_LOG.md` (current state and latest entries), and `docs/BRAND_IDENTITY_AND_UI_DESIGN_STANDARD.md`.
 2. Run `git log --oneline -20 origin/main` and look at the open pull requests, so you know what the other agent did since your last session.
 3. Work on a branch and open a PR. Do not push straight to `main`: a merge to `main` deploys live, and it waits for the owner's explicit yes.
 4. In the same PR as your change, add an entry at the top of the Log in `docs/AGENT_HANDOFF_LOG.md` and update its "Current state" section if anything there changed.
@@ -24,11 +24,12 @@ Before starting any task, read:
 3. `README.md`
 4. The relevant deployment and authentication documentation under `docs/`
 
-The roadmap is the shared, mandatory operating contract for every human and AI contributor (including ChatGPT, Claude, and other agents). The brand identity and UI design standard is the mandatory visual contract for every user-facing change.
+The ALSO Foundational Framework is the highest ALSO-specific authority for organizational identity, purpose, independence, support, operations, and guiding principles. The ALSO Web Development Governing Principles translate that foundation into mandatory website direction. The release roadmap remains the production-safety contract, and the brand identity and UI design standard remains the mandatory visual contract. These operational documents must be applied consistently with the foundational framework.
 
 ### Mandatory rules
 
 - Follow **PRESERVE → INSPECT → MAP → MODIFY → VERIFY**.
+- Keep every website page, feature, public statement, and implementation consistent with `docs/ALSO_FOUNDATIONAL_FRAMEWORK.md` and `docs/ALSO_WEB_DEVELOPMENT_GOVERNING_PRINCIPLES.md`. Do not silently alter the six owner-approved definitions.
 - Follow the canonical ALSO brand identity and UI design standard for every new or modified page, feature, component, document, icon, and user-facing description.
 - Keep the shared identity blue-led; use the approved white/cool-grey light theme and charcoal/slate dark theme; use champagne gold only as a restrained decorative accent (approximately five percent of visual emphasis).
 - Treat light and dark themes as equally supported. Never remove, disable, or regress either theme or the theme switcher while changing the other.
