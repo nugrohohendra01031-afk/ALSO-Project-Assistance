@@ -197,7 +197,8 @@ for (const theme of ['light', 'dark']) {
   t(`${L}: a tap on the sheet's top bar makes it full`, await page.evaluate(() => reviewEditor.sheet === 'full') && full.h > sheet.h + 100, JSON.stringify(full));
   await fingerTap(page, ...(await headB())); await sleep(200);
   const peek = await box(page, '.review-right'), panelP = await box(page, '.review-canvas-panel'), compP = await box(page, '#reviewCommentInput');
-  t(`${L}: another tap folds it to the text box only (peek)`, await page.evaluate(() => reviewEditor.sheet === 'peek') && peek.h < 140 && compP.shown && panelP.h > 844 * 0.7, JSON.stringify({ peek, panelP }));
+  const parts = await page.evaluate(() => [...document.querySelectorAll('.review-right *')].filter(e => e.getBoundingClientRect().height > 0 && e.children.length < 4).slice(0, 14).map(e => (e.id || e.className.baseVal === undefined && e.className || e.tagName) + ':' + Math.round(e.getBoundingClientRect().height)).join(' '));
+  t(`${L}: another tap folds it to the text box only (peek)`, await page.evaluate(() => reviewEditor.sheet === 'peek') && peek.h < 140 && compP.shown && panelP.h > 844 * 0.7, JSON.stringify({ peek, panelP, compP, parts }));
   await shot(page, `phone-${theme}-5-sheet-peek`);
   const hb = await headB();
   await fingerDrag(cdp, hb, [hb[0], 844 * 0.45]);
