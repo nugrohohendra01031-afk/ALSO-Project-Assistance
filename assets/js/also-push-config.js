@@ -3,7 +3,7 @@
 // notifications show only while ALSO is open.
 export const PUSH_CONFIG = {
   // Firebase console > Project settings > Cloud Messaging > Web Push certificates > Key pair (the public key; it is public by design).
-  vapidKey: "",
+  vapidKey: "BBKhKjVngKCDUUv2y-cKjcT3HazGsSinT77_wO8ZHZWowYhBuRa08jj6rLXtjM7tv4PuaY6mRpDJNsGXvRaEIhY",
   // Apps Script > Deploy > Manage deployments > Web app URL (ends in /exec).
-  senderUrl: ""
+  senderUrl: "https://script.google.com/macros/s/AKfycby_ZeBaQs_siOkkXH0gD8H4NH7Ww0iE6G3wKLkcB9ioOtcUJqycpDoUVegD0m-q0oW9/exec"
 };

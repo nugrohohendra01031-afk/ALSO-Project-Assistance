@@ -48,7 +48,9 @@ t('the bell keeps its old offer (pop-ups while a tab is open)', /while ALSO is o
 t('only an Apps Script web app address is accepted as the sender', !P.pushConfigured({ vapidKey: VAPID, senderUrl: 'https://evil.example/exec' }) && !P.pushConfigured({ vapidKey: VAPID, senderUrl: SENDER.replace('/exec', '/dev') }) && P.pushConfigured({ vapidKey: VAPID, senderUrl: SENDER }));
 t('a VAPID key must look like one', !P.pushConfigured({ vapidKey: 'paste here', senderUrl: SENDER }));
 const cfgFile = readFileSync(new URL('../assets/js/also-push-config.js', import.meta.url), 'utf8');
-t('the settings file ships empty: the owner pastes both values himself', /vapidKey: ""/.test(cfgFile) && /senderUrl: ""/.test(cfgFile));
+const cfgValue = name => (cfgFile.match(new RegExp(name + ': "([^"]*)"')) || [])[1];
+const shipped = { vapidKey: cfgValue('vapidKey'), senderUrl: cfgValue('senderUrl') };
+t('the settings file has both values in a usable form, or both empty', (shipped.vapidKey === '' && shipped.senderUrl === '') || P.pushConfigured(shipped));
 
 // ---------- 2. Turned on after a tap ----------
 globalThis.__cfg.vapidKey = VAPID; globalThis.__cfg.senderUrl = SENDER;

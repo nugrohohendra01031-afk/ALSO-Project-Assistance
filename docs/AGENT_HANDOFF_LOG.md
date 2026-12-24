@@ -22,7 +22,7 @@ Shared record for every contributor (Claude, ChatGPT/Codex, people). **Read this
 - **Colour standard:** `docs/BRAND_IDENTITY_AND_UI_DESIGN_STANDARD.md`: 80% neutral, 15% ALSO blue `#176B9A`, up to 5% champagne gold `#C6A76A`. New colours go into the standard first.
 - **Merging:** a merge to `main` deploys live (app and website). Merge only after the owner's explicit yes.
 - **Hosting/backend:** Firebase only (Auth, Firestore, Hosting). Free Spark plan, so no Cloud Functions or Storage. No Supabase, Vercel or Netlify.
-- **Notifications when the app is closed:** Firebase Cloud Messaging + a Google Apps Script web app under the owner's Google account (`apps-script/push-sender`), owner's choice 2026-12-24 ("Build with Apps Script"; Google only, no Blaze, no outside providers). Dormant until the owner pastes the two values in `assets/js/also-push-config.js` (setup: `docs/PUSH_NOTIFICATIONS_SETUP.md`). Never put the service account key in the repository.
+- **Notifications when the app is closed:** Firebase Cloud Messaging + a Google Apps Script web app under the owner's Google account (`apps-script/push-sender`), owner's choice 2026-12-24 ("Build with Apps Script"; Google only, no Blaze, no outside providers). Google setup done 2026-12-24 (sender deployed, service account key only in Script Properties); switched on in the app when the PR that fills `assets/js/also-push-config.js` is merged (setup: `docs/PUSH_NOTIFICATIONS_SETUP.md`). Never put the service account key in the repository.
 - **Preview links:** the app's Hosting workflow (`firebase-hosting.yml`) no longer creates Firebase preview channels for pull requests once PR #54 is merged; PRs only run checks, and only a merge to `main` deploys to https://also-project-assistance.web.app. Do not add preview URLs or other hostnames (owner rule).
 - **Architecture:** `docs/architecture/ADR-0001-COMPUTATIONAL-TECHNOLOGY-STRATEGY.md` (TypeScript primary; Rust→WASM preferred for new performance-critical modules; C++ where a mature library justifies it; Python for scripts). Measure before moving any feature off JavaScript.
 
@@ -41,6 +41,12 @@ Shared record for every contributor (Claude, ChatGPT/Codex, people). **Read this
 ---
 
 ## Log
+
+### 2026-12-24 20:15 — Claude — PR (switch on notifications when ALSO is closed)
+- Changed (app): `assets/js/also-push-config.js` now has the Web Push public key and the sender's web app URL. `tests/push-client.test.mjs` accepts filled settings (both valid, or both empty).
+- Done on Google (not in the repository): service account `also-push-sender` with only Firebase Cloud Messaging API Admin and Cloud Datastore Viewer; Apps Script project "ALSO push sender" (files as on `main`), deployed as web app (execute as owner, access anyone); `checkSetup` passed; key pasted into Script Properties by the owner, local key file deleted. FCM API (V1) was already on. FCM Registration API (`fcmregistrations.googleapis.com`) was off and was turned on with the owner's yes; the setup guide does not mention this step. No billing, OAuth client or other IAM change.
+- Live after merge: team accounts see "Turn on notifications" in the bell (pause still on).
+- Open: owner turns it on per device and tries "Send a test"; real closed-app test with a second person.
 
 ### 2026-12-24 17:40 — Claude — PR (notifications when ALSO is closed, via Google Apps Script)
 - Changed (app): new `assets/js/also-push.js` + `assets/js/also-push-config.js` (empty). After a tap on the bell's "Turn on notifications", the device gets its Firebase Cloud Messaging address (VAPID key, ALSO's own `sw.js`) and is recorded in `pushDevices/{uid}/devices/{deviceId}`; the bell then offers "Send a test" and "Turn off"; signing out removes the device first (`beforeSignOutHooks` in `also-firebase.js`). `also-data.js` hands every inbox write (chat, @mention, document update, access request) to `inboxWriteHooks`; also-push tells the sender which items (ids only) with the sender's ID token. `sw.js` shows the notification and opens only ALSO pages on a tap (still caches nothing). The open tab skips its own pop-up when closed-app notifications are on.
