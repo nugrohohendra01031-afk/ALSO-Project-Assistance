@@ -506,7 +506,8 @@ window.createProject=async()=>{
   if(!name){toast(t("Enter a project name.","Masukkan nama proyek."));return}
   // Google Drive first, straight from this tap (the browser allows Google's window only from a tap). The project
   // page then creates the "ALSO - <name>" folder by itself. If the window is closed, the project page offers it again.
-  if(G.configured()&&!G.connected()){try{await G.connect({hint:user.email||""})}catch(e){console.warn("ALSO Drive:",e?.code||e)}}
+  // In the installed app Google opens in this same window, which would leave the form; the project page asks instead.
+  if(G.configured()&&!G.connected()&&!(G.isStandalone&&G.isStandalone())){try{await G.connect({hint:user.email||""})}catch(e){console.warn("ALSO Drive:",e?.code||e)}}
   const typed=D.normEmail($("#newInviteEmail").value);if(typed&&D.isEmail(typed)&&!pendingEmails.some(x=>x.email===typed))await addPendingEmail();
   const picked=$$(".pickContact:checked").map(b=>{const c=accepted().find(x=>x.other.uid===b.value);return {...c.other,role:document.querySelector(`.pickRole[data-uid="${b.value}"]`).value}});
   const btn=$("#createProjectBtn");btn.disabled=true;btn.textContent=t("Creating…","Membuat…");

@@ -1,0 +1,32 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ALSO Project Assistant</title><meta name="robots" content="noindex"></head>
+<body style="font:16px system-ui,sans-serif;display:grid;place-items:center;min-height:100vh;margin:0;background:#fff;color:#0B2346;text-align:center;padding:24px">
+<div><p id="msg">Connecting Google Drive…</p><p><a id="back" href="project-management.html" hidden>Back to ALSO</a></p></div>
+<script>
+/* Google Drive sign-in for the installed app (assets/js/also-drive.js, connectInSameWindow): Google comes back here with
+   a 1-hour drive.file token in the address. The token is kept only for this window (sessionStorage, the same place
+   the pop-up sign-in keeps it), only when the answer belongs to the request this window started, and the address is
+   cleared before going back to the page that asked. */
+(function () {
+  var KEY = "also.drive.redirect", TOKEN = "also.drive.token";
+  var msg = document.getElementById("msg"), back = document.getElementById("back");
+  var h = new URLSearchParams((location.hash || "").replace(/^#/, ""));
+  var saved = null; try { saved = JSON.parse(localStorage.getItem(KEY) || "null"); localStorage.removeItem(KEY) } catch (e) {}
+  try { history.replaceState(null, "", location.pathname) } catch (e) {}
+  var to = saved && typeof saved.back === "string" && saved.back.indexOf(location.origin + "/") === 0 ? saved.back : location.origin + "/project-management.html";
+  function done(text) { try { sessionStorage.setItem("also.drive.returned", text) } catch (e) {} location.replace(to) }
+  var fresh = saved && saved.at && Date.now() - saved.at < 15 * 60 * 1000;
+  if (!saved || !fresh || h.get("state") !== saved.state) { msg.textContent = "This Google answer doesn't belong to ALSO's request. Go back to ALSO and try again."; back.hidden = false; return }
+  if (h.get("error")) { done(h.get("error") === "access_denied" ? "not-granted" : "auth"); return }
+  var token = h.get("access_token"), scopes = (h.get("scope") || "").split(" ");
+  if (!token || scopes.indexOf("https://www.googleapis.com/auth/drive.file") < 0) { done("not-granted"); return }
+  var t = { value: token, exp: Date.now() + Math.max(60, Number(h.get("expires_in")) || 3600) * 1000 - 30000, email: "", name: "" };
+  try { sessionStorage.setItem(TOKEN, JSON.stringify(t)) } catch (e) {}
+  var finished = false, finish = function () { if (finished) return; finished = true; done("ok") };
+  setTimeout(finish, 4000);
+  fetch("https://www.googleapis.com/drive/v3/about?fields=user(emailAddress,displayName)", { headers: { Authorization: "Bearer " + token } })
+    .then(function (r) { return r.ok ? r.json() : null }).then(function (a) {
+      if (a && a.user) { t.email = a.user.emailAddress || ""; t.name = a.user.displayName || ""; try { sessionStorage.setItem(TOKEN, JSON.stringify(t)) } catch (e) {} }
+    }).catch(function () {}).then(finish);
+})();
+</script></body></html>

@@ -1165,6 +1165,9 @@ if(user){
       getSubmitFolder:(pid,uid)=>D.getSubmitFolder(pid,uid),saveSubmitFolder:(pid,r)=>D.saveSubmitFolder(pid,user,r)},
     getProject:()=>project,getUser:()=>({uid:user.uid,email:user.email||"",name:myName()}),getRole:()=>myRole(),lang:()=>isID()?"id":"en"});
   window.alsoDriveText=e=>projectDriveErrorText(e,isID()?"id":"en")||G.driveErrorText(e,isID()?"id":"en");
+  // Load Google's sign-in code now, so a tap opens Google's window at once (a window opened after a wait is blocked).
+  try{if(typeof G.preload==="function")G.preload()}catch(e){}
+  window.alsoDriveStandalone=()=>typeof G.isStandalone==="function"&&G.isStandalone();
   window.alsoChat={
     canPost:()=>D.canPostInChat(myRole()),
     syncCounts(pa){const s=totals();pa.unreadMessages=s.msgs;pa.unreadMentions=s.ment},

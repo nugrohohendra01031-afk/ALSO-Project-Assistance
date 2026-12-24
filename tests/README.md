@@ -26,6 +26,8 @@ npx firebase emulators:exec --config tests/firebase.emulators.json --only firest
 
 ## Google Drive project folders (ADR-0002)
 
+- `drive-return.test.mjs`: `drive-return.html`, where Google comes back in the installed app: keeps the token only for this window's own request, clears the address, never goes to another site. No emulator.
+- `signin-popup.test.mjs`: the sign-in page's Google/Microsoft buttons open a pop-up first and fall back to the same-tab redirect only when a pop-up can't open (fix for the "missing initial state" page on some phone browsers). No emulator.
 - `drive-client.test.mjs`: `assets/js/also-drive.js` against a stand-in for Google (scope drive.file only, folder settings, sharing, uploads, plain error texts, picker at the project folder, empty Picker key message). No emulator.
 - `drive-project.test.mjs`: `assets/js/also-drive-project.js` with the in-memory Drive in `fake-drive.mjs`: one-tap folder with ISO 19650 folders, sharing by role, waiting changes applied by the owner or an Admin, no Google account, requests, folder-only picking, uploads, copies, folder health. No emulator.
 - `drive-documents-page.test.mjs`: the real workspace page (jsdom) with the fake Drive: owner's one tap, upload into 02 SHARED, refusal outside the folder, Member and Contributor views, Request access, Folder health with Approve, Admin applies waiting sharing, new project gets its folder by itself.

@@ -20,6 +20,14 @@ const env = {
   google: () => globalThis.google,
   gapi: () => globalThis.gapi,
   storage: () => { try { return globalThis.sessionStorage } catch (e) { return null } },
+  local: () => { try { return globalThis.localStorage } catch (e) { return null } },
+  // The installed app (Add to Home screen / Install app) runs without browser tabs. There Google's pop-up window loses
+  // its way (it reaches Google without its details: "Required parameter is missing: response_type"), so ALSO goes to
+  // Google in the same window and comes back through drive-return.html instead.
+  standalone: () => { try { return !!(globalThis.matchMedia && (globalThis.matchMedia("(display-mode: standalone)").matches || globalThis.matchMedia("(display-mode: fullscreen)").matches)) || globalThis.navigator?.standalone === true } catch (e) { return false } },
+  navigate: url => { globalThis.location.assign(url) },
+  origin: () => globalThis.location ? globalThis.location.origin : "",
+  here: () => globalThis.location ? globalThis.location.href : "",
   loadScript: src => new Promise((resolve, reject) => {
     if (document.querySelector(`script[data-also-src="${src}"]`)) { resolve(); return }
     const s = document.createElement("script"); s.src = src; s.async = true; s.dataset.alsoSrc = src;
@@ -38,6 +46,9 @@ const driveError = (code, message, status) => new DriveError(code, message, stat
 export const configured = () => !!env.config.clientId;
 export const pickerConfigured = () => !!(env.config.pickerKey && env.config.appId);
 export const uploadTabOn = () => !!env.config.uploadTab;
+export const isStandalone = () => env.standalone();
+export const REDIRECT_PAGE = "/drive-return.html";
+const REDIRECT_KEY = "also.drive.redirect";
 
 // ---------- token ----------
 let token = readToken();
@@ -58,7 +69,11 @@ export const preload = () => configured() ? loadGis().catch(() => {}) : Promise.
 // After the first Allow, Google normally returns a new token without asking again.
 export async function connect({ hint = "" } = {}) {
   if (!configured()) throw driveError("not-configured");
-  await loadGis();
+  if (env.standalone()) return connectInSameWindow(hint);
+  // Google's window opens only straight from a tap. If Google's sign-in code still had to load, the tap is used up by the
+  // wait and the browser would block the window (and a window it re-opens later reaches Google without its details:
+  // "Required parameter is missing: response_type"). So load it, then ask for one more tap ("popup-blocked").
+  if (!env.google()?.accounts?.oauth2) { await loadGis(); throw driveError("popup-blocked", "Google's sign-in code was still loading."); }
   const oauth = env.google()?.accounts?.oauth2;
   if (!oauth) throw driveError("network", "Google sign-in did not load.");
   const resp = await new Promise((resolve, reject) => {
@@ -74,6 +89,16 @@ export async function connect({ hint = "" } = {}) {
   saveToken(t);
   try { const a = await call("/about", { query: { fields: "user(emailAddress,displayName)" } }); t.email = a?.user?.emailAddress || ""; t.name = a?.user?.displayName || ""; saveToken(t) } catch (e) { if (e.code === "auth") throw e }
   return { email: t.email, name: t.name };
+}
+// The installed app: go to Google in this window. drive-return.html checks the answer, keeps the 1-hour token for this
+// window and comes back to the page that asked. Never resolves (the page is left).
+function connectInSameWindow(hint) {
+  const state = Array.from({ length: 4 }, () => Math.random().toString(36).slice(2, 10)).join("");
+  try { env.local()?.setItem(REDIRECT_KEY, JSON.stringify({ state, back: env.here(), at: env.now() })) } catch (e) {}
+  const q = new URLSearchParams({ client_id: env.config.clientId, redirect_uri: env.origin() + REDIRECT_PAGE, response_type: "token", scope: SCOPE,
+    include_granted_scopes: "true", state, ...(hint ? { login_hint: hint } : {}) });
+  env.navigate("https://accounts.google.com/o/oauth2/v2/auth?" + q.toString());
+  return new Promise(() => {});
 }
 export async function disconnect() {
   const v = token && token.value; saveToken(null);
@@ -218,7 +243,7 @@ const TEXT = {
   "not-configured": ["Google Drive isn't switched on in ALSO yet.", "Google Drive belum diaktifkan di ALSO."],
   "picker-not-configured": ["Picking files from Google Drive isn't switched on in ALSO yet. The ALSO team is finishing it.", "Memilih file dari Google Drive belum diaktifkan di ALSO. Tim ALSO sedang menyelesaikannya."],
   "popup-closed": ["The Google window was closed before you allowed access. Try again and press Allow.", "Jendela Google ditutup sebelum akses diizinkan. Coba lagi dan tekan Izinkan."],
-  "popup-blocked": ["Your browser blocked the Google window. Allow pop-ups for ALSO, then try again.", "Browser memblokir jendela Google. Izinkan pop-up untuk ALSO, lalu coba lagi."],
+  "popup-blocked": ["Google's window didn't open. Tap the button again.", "Jendela Google tidak terbuka. Tekan tombolnya sekali lagi."],
   "not-granted": ["ALSO needs permission to use its own files in your Google Drive. Try again and tick the Drive box before you press Continue.", "ALSO memerlukan izin untuk file miliknya di Google Drive Anda. Coba lagi dan centang kotak Drive sebelum menekan Lanjutkan."],
   "auth": ["Your Google Drive connection has ended. Press Reconnect Google Drive.", "Koneksi Google Drive Anda berakhir. Tekan Hubungkan ulang Google Drive."],
   "no-access": ["Google Drive refused this. You may not have access to that file or folder.", "Google Drive menolak ini. Anda mungkin tidak memiliki akses ke file atau folder itu."],

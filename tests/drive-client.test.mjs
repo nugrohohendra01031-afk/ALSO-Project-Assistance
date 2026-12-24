@@ -115,5 +115,29 @@ built.views = []; built.features = [];
 await G.pick({ fileIds: ['X12345678901'] });
 t('getting a copy shows just that file', built.views[0].ids === 'X12345678901' && !built.views[0].parent && !built.views.some(v => v.upload));
 
+// Google's sign-in code not loaded yet at the tap: ALSO loads it and asks for one more tap instead of opening a
+// window the browser would block ("Required parameter is missing: response_type" when the browser re-opens it)
+let gisHere = false; tokenOpts = null;
+G.__setEnvironment({ google: () => gisHere ? google : undefined });
+err = await G.connect().catch(e => e);
+t('with Google\'s code still loading, Connect opens no window and asks for another tap', err.code === 'popup-blocked' && tokenOpts === null && /Tap the button again/.test(G.driveErrorText(err)) && !/pop-ups|setting/i.test(G.driveErrorText(err)));
+gisHere = true; replies = [reply(200, { user: { emailAddress: 'hendra@gmail.com' } })];
+await G.connect();
+t('the next tap opens Google\'s window', !!tokenOpts && G.connected());
+
+// The installed app: Google opens in the same window and comes back through drive-return.html (no pop-up)
+{
+  const local = store(); let went = '';
+  G.disconnect(); tokenOpts = null;
+  G.__setEnvironment({ standalone: () => true, local: () => local, navigate: u => { went = u }, origin: () => 'https://also-project-assistance.web.app', here: () => 'https://also-project-assistance.web.app/project-workspace-prototype.html?project=P1' });
+  t('ALSO knows it runs as the installed app', G.isStandalone());
+  G.connect({ hint: 'elfaza@gmail.com' });
+  await new Promise(r => setTimeout(r, 0));
+  const u = new URL(went), saved = JSON.parse(local.getItem('also.drive.redirect') || 'null');
+  t('the installed app goes to Google in the same window, with every detail Google needs', u.origin + u.pathname === 'https://accounts.google.com/o/oauth2/v2/auth' && u.searchParams.get('response_type') === 'token' && u.searchParams.get('client_id') === GOOGLE_CLIENT_ID && u.searchParams.get('scope') === G.SCOPE && u.searchParams.get('redirect_uri') === 'https://also-project-assistance.web.app/drive-return.html' && u.searchParams.get('login_hint') === 'elfaza@gmail.com' && tokenOpts === null);
+  t('it remembers the request (state) and the page to come back to', saved && saved.state === u.searchParams.get('state') && saved.state.length >= 24 && /project=P1/.test(saved.back));
+  G.__setEnvironment({ standalone: () => false });
+}
+
 console.log(`${pass} PASS, ${fail} FAIL`);
 process.exit(fail ? 1 : 0);

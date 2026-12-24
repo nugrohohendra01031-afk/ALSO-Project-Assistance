@@ -395,9 +395,10 @@ document.querySelectorAll(".nav").forEach(b=>b.onclick=()=>page(b.dataset.page))
 </script><style>.auth-legacy{display:none!important}#googleSignIn,#microsoftSignIn{display:flex;align-items:center;justify-content:center;gap:12px;font-weight:600;letter-spacing:.1px}#googleSignIn:before,#microsoftSignIn:before{content:"";flex:0 0 18px;width:18px;height:18px;background:center/contain no-repeat}#googleSignIn:before{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 48'%3E%3Cpath fill='%23EA4335' d='M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z'/%3E%3Cpath fill='%234285F4' d='M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z'/%3E%3Cpath fill='%23FBBC05' d='M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z'/%3E%3Cpath fill='%2334A853' d='M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z'/%3E%3Cpath fill='none' d='M0 0h48v48H0z'/%3E%3C/svg%3E")}#microsoftSignIn:before{flex-basis:17px;width:17px;height:17px;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 21 21'%3E%3Cpath fill='%23F25022' d='M0 0h10v10H0z'/%3E%3Cpath fill='%237FBA00' d='M11 0h10v10H11z'/%3E%3Cpath fill='%2300A4EF' d='M0 11h10v10H0z'/%3E%3Cpath fill='%23FFB900' d='M11 11h10v10H11z'/%3E%3C/svg%3E")}#googleSignIn:disabled,#microsoftSignIn:disabled,#signin:disabled{opacity:.65;cursor:wait}.note.is-error{color:#ff9b9b}.note.is-ok{color:#6fe3b4}</style>
 <script type="module">
 // Sign-in and sign-up through Firebase Authentication: email + password, Google, Microsoft.
-// Google and Microsoft use a redirect in the same tab. Console settings: docs/AUTH_SETUP.md
+// Google and Microsoft open Google's (or Microsoft's) window as a pop-up; only when a pop-up can't open does the
+// tab redirect. Console settings: docs/AUTH_SETUP.md
 import { onAuthStateChanged, signInWithEmailAndPassword, createUserWithEmailAndPassword, sendEmailVerification,
-  sendPasswordResetEmail, updateProfile, signInWithRedirect, getRedirectResult, GoogleAuthProvider, OAuthProvider, signOut,
+  sendPasswordResetEmail, updateProfile, signInWithPopup, signInWithRedirect, getRedirectResult, GoogleAuthProvider, OAuthProvider, signOut,
   EmailAuthProvider, linkWithCredential
 } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-auth.js";
 import { auth, rememberChoice, setRememberChoice, isAcceptedUser, displayName, useEmulator } from "./assets/js/also-firebase.js";
@@ -435,7 +436,8 @@ function friendly(error){
     case "auth/unauthorized-domain":return L("This web address ("+location.hostname+") is not on Firebase's Authorized domains list yet.","Alamat web ini ("+location.hostname+") belum ada di daftar Authorized domains Firebase.");
     case "auth/unauthorized-continue-uri":case "auth/invalid-continue-uri":return L("This web address ("+location.hostname+") is not on Firebase's Authorized domains list yet, so the email link cannot return here.","Alamat web ini ("+location.hostname+") belum ada di daftar Authorized domains Firebase, jadi tautan email tidak bisa kembali ke sini.");
     case "auth/account-exists-with-different-credential":return L("This email already uses another sign-in method. Sign in the way you did before.","Email ini sudah memakai metode masuk lain. Masuk dengan cara yang sama seperti sebelumnya.");
-    case "auth/redirect-cancelled-by-user":case "auth/user-cancelled":return "";
+    case "auth/redirect-cancelled-by-user":case "auth/user-cancelled":case "auth/popup-closed-by-user":case "auth/cancelled-popup-request":return "";
+    case "auth/missing-initial-state":case "auth/web-storage-unsupported":return L("This browser lost the sign-in step. Press Continue with Google again.","Browser ini kehilangan langkah masuk. Tekan Lanjutkan dengan Google sekali lagi.");
     default:return m||L("Something went wrong. Please try again.","Terjadi kesalahan. Silakan coba lagi.");
   }
 }
@@ -585,12 +587,27 @@ $id("forgotPassword")?.addEventListener("click",async e=>{
   catch(error){if(error.code==="auth/user-not-found")authMessage(sent,false);else showError(error);}
 });
 
-// ---- Google and Microsoft: same-tab redirect ----------------------------------------
+// ---- Google and Microsoft: pop-up first, same-tab redirect only as a fallback ------------
+// A redirect keeps its sign-in step in this tab's sessionStorage. Some phone browsers and installed apps lose it on
+// the way back from Google (the "missing initial state" page; seen on 2026-12-24 with an Android browser), so the
+// pop-up comes first: it starts straight from the tap (nothing awaited before it, so the browser allows it) and
+// reports back to this page without that stored step. The "Remember me" choice is already applied when it changes.
+const standaloneApp=()=>{try{return matchMedia("(display-mode: standalone)").matches||matchMedia("(display-mode: fullscreen)").matches||navigator.standalone===true}catch(e){return false}};
+const POPUP_FALLBACK=new Set(["auth/popup-blocked","auth/operation-not-supported-in-this-environment","auth/web-storage-unsupported"]);
 async function social(button,provider){
   if(!notFromFile())return;
   const label=button.textContent;button.disabled=true;button.textContent=L("Connecting…","Menghubungkan…");auth.languageCode=lang();
-  try{await applyRemember();await signInWithRedirect(auth,provider);}
-  catch(error){showError(error);button.disabled=false;button.textContent=label;}
+  const reset=()=>{button.disabled=false;button.textContent=label;};
+  // The installed app has no browser tabs for a pop-up: it signs in in the same window, as before.
+  if(standaloneApp()){try{await applyRemember();await signInWithRedirect(auth,provider);}catch(e){showError(e);reset();}return;}
+  try{await signInWithPopup(auth,provider);reset();}
+  catch(error){
+    if(POPUP_FALLBACK.has(error&&error.code)){
+      try{await applyRemember();await signInWithRedirect(auth,provider);return;}
+      catch(e2){showError(e2);reset();return;}
+    }
+    showError(error);reset();
+  }
 }
 const google=new GoogleAuthProvider();google.setCustomParameters({prompt:"select_account"});
 const microsoft=new OAuthProvider("microsoft.com");microsoft.setCustomParameters({prompt:"select_account"});
