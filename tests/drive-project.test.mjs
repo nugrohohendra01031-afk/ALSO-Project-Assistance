@@ -46,8 +46,8 @@ t('a person without a Google account is recorded, not retried forever', store.ac
 t('setup reports what was done', setup.done === 2 && setup.failed === 1, JSON.stringify(setup));
 t('nothing is waiting after setup', h.pd.pending().length === 0, JSON.stringify(h.pd.pending()));
 const tagged = (tag, em) => [...world.files.values()].filter(f => f.tag === tag && f.owners[0].emailAddress === em);
-const homeH = tagged('home', H.email), projH = tagged('projects', H.email);
-t('nothing loose in My Drive: the project folder sits in My Drive / ALSO / PROJECTS', homeH.length === 1 && homeH[0].name === 'ALSO' && homeH[0].parents[0] === 'root_' + H.email && projH.length === 1 && projH[0].name === 'PROJECTS' && projH[0].parents[0] === homeH[0].id && folder.parents[0] === projH[0].id);
+const homeH = tagged('home', H.email), projH = tagged('project-assistant', H.email);
+t('nothing loose in My Drive: the project folder sits in My Drive / ALSO / ALSO PROJECT ASSISTANT', homeH.length === 1 && homeH[0].name === 'ALSO' && homeH[0].parents[0] === 'root_' + H.email && projH.length === 1 && projH[0].name === 'ALSO PROJECT ASSISTANT' && projH[0].parents[0] === homeH[0].id && folder.parents[0] === projH[0].id);
 t('a second setup tap does not create a second folder', (await h.pd.setupFolder(), [...world.files.values()].filter(f => f.name === 'ALSO - Rusun Kuala Tungkal').length === 1));
 
 // ---- role changes, joins, removals: waiting changes applied by the owner's app ----
@@ -120,8 +120,8 @@ const cg = await c.pd.uploadForRegister(drawing);
 const sub = store.submit.uC, subRoot = sub && world.files.get(sub.folderId), cfile = cg && world.files.get(cg.file.id);
 t('her first submission makes "ALSO - <project> - SUBMISSIONS" in her own Drive with 01 WIP and 02 SHARED', subRoot && /^ALSO - Rusun Kuala Tungkal - SUBMISSIONS/.test(subRoot.name) && subRoot.owners[0].emailAddress === C.email && world.files.get(sub.wipId).name === '01 WIP' && world.files.get(sub.sharedId).name === '02 SHARED');
 t('the drawing goes into her 02 SHARED, owned by her', cfile && cfile.parents[0] === sub.sharedId && cfile.owners[0].emailAddress === C.email);
-const projC = tagged('projects', C.email);
-t('her submissions folder sits in her own My Drive / ALSO / PROJECTS', projC.length === 1 && subRoot.parents[0] === projC[0].id && world.files.get(projC[0].parents[0]).name === 'ALSO');
+const projC = tagged('project-assistant', C.email);
+t('her submissions folder sits in her own My Drive / ALSO / ALSO PROJECT ASSISTANT', projC.length === 1 && subRoot.parents[0] === projC[0].id && world.files.get(projC[0].parents[0]).name === 'ALSO');
 const subPerm = em => (world.perms.get(sub.sharedId) || []).find(p => p.emailAddress === em);
 t('her 02 SHARED is view-only for the Owner and the Admins (not for Members)', subPerm(H.email)?.role === 'reader' && subPerm(A.email)?.role === 'reader' && !subPerm(V.email) && sub.sharedWith.includes(H.email));
 t('the bytes kept for review are the device file', new Uint8Array(cg.bytes)[0] === 4);
@@ -201,7 +201,7 @@ const h2 = session(H); await h2.pd.load();
 h2.drive.connect = async () => { throw Object.assign(new Error('closed'), { code: 'popup-closed' }) };
 t('if the owner closes Google\'s window, nothing changes and the change keeps waiting', await rejects(h2.pd.applyPending({ interactive: true }), 'popup-closed') && JSON.stringify(store.access) === before && h2.pd.pending().length === 1);
 
-// ---- a second project reuses the same ALSO / PROJECTS ----
+// ---- a second project reuses the same ALSO / ALSO PROJECT ASSISTANT ----
 {
   const w2 = createDriveWorld(), st2 = {};
   let pj = { id: 'P2', name: 'Gedung KANIM', ownerUid: H.uid, roles: { uH: 'owner' }, memberInfo: { uH: { name: H.name, email: H.email } } };
@@ -209,8 +209,8 @@ t('if the owner closes Google\'s window, nothing changes and the change keeps wa
   const a = mk(pj); await a.pd.load(); await a.pd.setupFolder();
   const firstFolder = st2.config.folderId; st2.config = null;
   const pj3 = { ...pj, id: 'P3', name: 'Sekolah Rakyat' }; const b = mk(pj3); await b.pd.load(); await b.pd.setupFolder();
-  const homes = [...w2.files.values()].filter(f => f.tag === 'home'), projs = [...w2.files.values()].filter(f => f.tag === 'projects');
-  t('a second project goes into the same ALSO / PROJECTS (no second ALSO folder)', homes.length === 1 && projs.length === 1 && w2.files.get(firstFolder).parents[0] === projs[0].id && w2.files.get(st2.config.folderId).parents[0] === projs[0].id);
+  const homes = [...w2.files.values()].filter(f => f.tag === 'home'), projs = [...w2.files.values()].filter(f => f.tag === 'project-assistant');
+  t('a second project goes into the same ALSO / ALSO PROJECT ASSISTANT (no second ALSO folder)', homes.length === 1 && projs.length === 1 && w2.files.get(firstFolder).parents[0] === projs[0].id && w2.files.get(st2.config.folderId).parents[0] === projs[0].id);
   // A folder called "ALSO" that the person made themselves is never taken over (ALSO only finds its own, by tag)
   const w3 = createDriveWorld(), st3 = {}; w3.addFile({ id: 'myOwnAlso', name: 'ALSO', mimeType: 'application/vnd.google-apps.folder', parents: ['root_' + H.email], ownerEmail: H.email });
   const d3 = w3.account(H.email); const p3 = createProjectDrive({ drive: d3, data: createDriveData(st3, H, () => pj), getProject: () => pj, getUser: () => H, getRole: () => 'owner' });
@@ -231,8 +231,8 @@ t('if the owner closes Google\'s window, nothing changes and the change keeps wa
   const p4 = createProjectDrive({ drive: d4, data: createDriveData(st4, H, () => pj), getProject: () => pj, getUser: () => H, getRole: () => 'owner' });
   await p4.load();
   const r = await p4.tidyFolders();
-  const proj = [...w4.files.values()].find(f => f.tag === 'projects');
-  t('the loose project folder and submissions folder move into ALSO / PROJECTS', r.moved === 2 && w4.files.get(looseP).parents[0] === proj.id && w4.files.get(looseS).parents[0] === proj.id, JSON.stringify(r));
+  const proj = [...w4.files.values()].find(f => f.tag === 'project-assistant');
+  t('the loose project folder and submissions folder move into ALSO / ALSO PROJECT ASSISTANT', r.moved === 2 && w4.files.get(looseP).parents[0] === proj.id && w4.files.get(looseS).parents[0] === proj.id, JSON.stringify(r));
   t('moving keeps the same folders (same links, same sharing)', st4.config.folderId === looseP && st4.submit.uH.folderId === looseS);
   t('running it again moves nothing', (await p4.tidyFolders()).moved === 0);
   // A folder the person moved somewhere else themselves stays there

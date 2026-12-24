@@ -34,14 +34,14 @@ const f = await G.createFolder('ALSO - Rusun');
 const body = JSON.parse(reqs.slice(-1)[0].body);
 t('the folder is created as a folder, and Editors (Admins) may share it', body.mimeType === 'application/vnd.google-apps.folder' && body.writersCanShare === true && body.name === 'ALSO - Rusun' && f.id === 'F12345678901');
 
-// My Drive / ALSO / PROJECTS: ALSO tags its own two folders and finds them again by the tag, never by name
+// My Drive / ALSO / ALSO PROJECT ASSISTANT: ALSO tags its own two folders and finds them again by the tag, never by name
 replies = [reply(200, { id: 'H12345678901', name: 'ALSO' })];
 await G.createFolder('ALSO', '', 'home');
 t('the ALSO folder is created at the top of My Drive with a hidden ALSO tag', JSON.parse(reqs.slice(-1)[0].body).appProperties?.also === 'home' && !JSON.parse(reqs.slice(-1)[0].body).parents);
-replies = [reply(200, { files: [{ id: 'P12345678901', name: 'PROJECTS', parents: ['H12345678901'] }] })];
-const pf = await G.findTaggedFolder('projects', 'H12345678901');
+replies = [reply(200, { files: [{ id: 'P12345678901', name: 'ALSO PROJECT ASSISTANT', parents: ['H12345678901'] }] })];
+const pf = await G.findTaggedFolder('project-assistant', 'H12345678901');
 let q = new URL(reqs.slice(-1)[0].url).searchParams.get('q');
-t('finding PROJECTS asks for ALSO\'s tagged folder inside ALSO, not in the trash', pf.id === 'P12345678901' && /appProperties has \{ key='also' and value='projects' \}/.test(q) && /'H12345678901' in parents/.test(q) && /trashed=false/.test(q));
+t('finding ALSO PROJECT ASSISTANT asks for ALSO\'s tagged folder inside ALSO, not in the trash', pf.id === 'P12345678901' && /appProperties has \{ key='also' and value='project-assistant' \}/.test(q) && /'H12345678901' in parents/.test(q) && /trashed=false/.test(q));
 replies = [reply(200, { files: [] })];
 t('no tagged folder yet gives null (ALSO then makes it)', (await G.findTaggedFolder('home')) === null);
 replies = [reply(200, { id: 'root0AAA' })];

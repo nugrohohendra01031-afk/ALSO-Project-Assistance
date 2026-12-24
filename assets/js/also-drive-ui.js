@@ -122,7 +122,7 @@
       '<label class="btn primary" style="cursor:pointer">' + T('Upload from this device', 'Unggah dari perangkat ini') + '<input id="ocdaDriveFile" type="file" accept=".pdf,image/*,.dwg,.dxf,.xlsx,.xls,.docx,.doc" style="display:none" onchange="ocdaDriveRegister(\'upload\')"></label>' +
       '<button class="btn" data-drive-pick onclick="ocdaDriveFiles(false)">' + T('Choose from your submissions folder', 'Pilih dari folder pengajuan Anda') + '</button></div>' +
       '<div id="ocdaFileList" class="ocda-file-list"></div>' +
-      '<p class="tiny muted" style="margin:6px 0 0;line-height:1.5">' + T('Your file goes into your own Google Drive (My Drive › ALSO › PROJECTS › ' + esc(folderName()) + ' - SUBMISSIONS › 02 SHARED), view-only for the Owner and Admins. An Admin reviews it; the Owner\'s approval copies it into ' + esc(folderName()) + '. On a phone, Upload from this device can also take a file from Google Drive.', 'File Anda masuk ke Google Drive Anda sendiri (My Drive › ALSO › PROJECTS › ' + esc(folderName()) + ' - SUBMISSIONS › 02 SHARED), hanya dapat dilihat Owner dan Admin. Admin memeriksanya; persetujuan Owner menyalinnya ke ' + esc(folderName()) + '. Di ponsel, Unggah dari perangkat ini juga dapat mengambil file dari Google Drive.') + '</p></div></div>';
+      '<p class="tiny muted" style="margin:6px 0 0;line-height:1.5">' + T('Your file goes into your own Google Drive (My Drive › ALSO › ALSO PROJECT ASSISTANT › ' + esc(folderName()) + ' - SUBMISSIONS › 02 SHARED), view-only for the Owner and Admins. An Admin reviews it; the Owner\'s approval copies it into ' + esc(folderName()) + '. On a phone, Upload from this device can also take a file from Google Drive.', 'File Anda masuk ke Google Drive Anda sendiri (My Drive › ALSO › ALSO PROJECT ASSISTANT › ' + esc(folderName()) + ' - SUBMISSIONS › 02 SHARED), hanya dapat dilihat Owner dan Admin. Admin memeriksanya; persetujuan Owner menyalinnya ke ' + esc(folderName()) + '. Di ponsel, Unggah dari perangkat ini juga dapat mengambil file dari Google Drive.') + '</p></div></div>';
   };
 
   function readForm(over) {
@@ -227,7 +227,7 @@
     return run('', function () { return D().applyPending({ interactive: true }).then(function (r) { rerender(); toast(sharedSummary(r) || T('Sharing is up to date.', 'Pengaturan berbagi sudah terbaru.')); if (document.querySelector('.ocda-health')) ocdaDriveHealth() }) });
   };
   window.ocdaDriveSetupModal = function () {
-    openModal(T('Project folder', 'Folder proyek'), '<div class="ocda-drive-setup"><p style="line-height:1.6;margin:0 0 12px">' + T('ALSO keeps the documents you approve in one folder in your Google Drive, <b>My Drive › ALSO › PROJECTS › ' + esc(folderName()) + '</b>, and shares it with your team for you: Admins can edit, everyone else can view.', 'ALSO menyimpan dokumen yang Anda setujui dalam satu folder di Google Drive Anda, <b>My Drive › ALSO › PROJECTS › ' + esc(folderName()) + '</b>, dan membagikannya ke tim untuk Anda: Admin dapat mengedit, yang lain dapat melihat.') + '</p>' +
+    openModal(T('Project folder', 'Folder proyek'), '<div class="ocda-drive-setup"><p style="line-height:1.6;margin:0 0 12px">' + T('ALSO keeps the documents you approve in one folder in your Google Drive, <b>My Drive › ALSO › ALSO PROJECT ASSISTANT › ' + esc(folderName()) + '</b>, and shares it with your team for you: Admins can edit, everyone else can view.', 'ALSO menyimpan dokumen yang Anda setujui dalam satu folder di Google Drive Anda, <b>My Drive › ALSO › ALSO PROJECT ASSISTANT › ' + esc(folderName()) + '</b>, dan membagikannya ke tim untuk Anda: Admin dapat mengedit, yang lain dapat melihat.') + '</p>' +
       '<p class="tiny muted" style="line-height:1.6;margin:0 0 14px">' + T('Google asks you once to allow ALSO. ALSO only sees the files it creates and the files you pick, nothing else in your Drive.', 'Google meminta izin Anda sekali. ALSO hanya melihat file yang dibuatnya dan file yang Anda pilih, tidak ada yang lain di Drive Anda.') + '</p>' +
       '<div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn primary" data-drive-setup onclick="ocdaDriveSetup()">' + T('Connect Google Drive', 'Hubungkan Google Drive') + '</button><button class="btn" onclick="ocdaDriveSkip()">' + T('Later', 'Nanti') + '</button></div></div>');
   };
@@ -247,7 +247,7 @@
       if (!document.querySelector('#modal.show')) ocdaDriveSetupModal();
       return;
     }
-    if (d.connected() && d.tidyFolders) d.tidyFolders().then(function (r) { if (r && r.moved) toast(T('Your ALSO folders are now in My Drive › ALSO › PROJECTS.', 'Folder ALSO Anda kini ada di My Drive › ALSO › PROJECTS.')) }).catch(function (e) { console.warn('ALSO Drive tidy:', e && e.code || e) });
+    if (d.connected() && d.tidyFolders) d.tidyFolders().then(function (r) { if (r && r.moved) toast(T('Your ALSO folders are now in My Drive › ALSO › ALSO PROJECT ASSISTANT.', 'Folder ALSO Anda kini ada di My Drive › ALSO › ALSO PROJECT ASSISTANT.')) }).catch(function (e) { console.warn('ALSO Drive tidy:', e && e.code || e) });
     if (isMgr() && d.connected() && d.pending().length) { d.applyPending().then(function (r) { if (r && r.done) toast(sharedSummary(r)); rerender() }).catch(function (e) { console.warn('ALSO Drive sharing:', e && e.code || e); rerender() }); return }
     rerender();
   };

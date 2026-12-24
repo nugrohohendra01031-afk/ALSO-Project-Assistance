@@ -111,7 +111,7 @@ export function mapError(status, j) {
 
 // The project folder: created in the connected person's own Drive. Editors (Admins) may share it, so an Admin's ALSO
 // can add new project members when the owner is not around (owner's decision, ADR-0002).
-// tag: an ALSO-only label (appProperties, not shown to people) so ALSO can find its own "ALSO" and "PROJECTS" folders again.
+// tag: an ALSO-only label (appProperties, not shown to people) so ALSO can find its own "ALSO" and "ALSO PROJECT ASSISTANT" folders again.
 export const createFolder = (name, parentId = "", tag = "") => call("/files", {
   method: "POST", query: { fields: "id,name,webViewLink,parents" },
   body: { name: String(name).slice(0, 200), mimeType: FOLDER_MIME, writersCanShare: true, ...(parentId ? { parents: [parentId] } : {}), ...(tag ? { appProperties: { also: tag } } : {}) }

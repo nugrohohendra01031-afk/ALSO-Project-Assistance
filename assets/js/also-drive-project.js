@@ -19,10 +19,10 @@
 
 export const FOLDER_PREFIX = "ALSO - ";
 // Owner's decision (2026-12-24): nothing loose in My Drive. Every ALSO folder lives in one "ALSO" folder with one child
-// folder that holds the project folders: My Drive / ALSO / PROJECTS / "ALSO - <project>" (and each person's
+// folder that holds the project folders: My Drive / ALSO / ALSO PROJECT ASSISTANT / "ALSO - <project>" (and each person's
 // "ALSO - <project> - SUBMISSIONS"). ALSO finds its own two folders again by a hidden tag, never by name.
 export const HOME_FOLDER = ["ALSO", "home"];
-export const PROJECTS_FOLDER = ["PROJECTS", "projects"];
+export const PROJECTS_FOLDER = ["ALSO PROJECT ASSISTANT", "project-assistant"];
 // ISO 19650 common data environment. WIP and SHARED live in each submitter's own Drive; PUBLISHED (approved by the
 // Owner) and ARCHIVE (superseded) live in the Owner's project folder.
 export const STAGE_FOLDERS = [["published", "03 PUBLISHED"], ["archive", "04 ARCHIVE"]];
@@ -102,7 +102,7 @@ export function createProjectDrive({ drive, data, getProject, getUser, getRole, 
     for (const [key, label] of STAGE_FOLDERS) { const sub = await drive.createFolder(label, parentId); stages[key] = sub.id; subfolders[sub.id] = label }
     return { stages, subfolders };
   };
-  // My Drive / ALSO / PROJECTS, made once per Google account and found again by its tag.
+  // My Drive / ALSO / ALSO PROJECT ASSISTANT, made once per Google account and found again by its tag.
   let projectsMemo = null, tidied = false;
   const projectsFolder = () => {
     if (!drive.findTaggedFolder) return Promise.resolve("");
@@ -256,7 +256,7 @@ export function createProjectDrive({ drive, data, getProject, getUser, getRole, 
       return rec;
     },
 
-    // Folders ALSO made loose in My Drive before the owner's decision move into My Drive / ALSO / PROJECTS: the Owner's
+    // Folders ALSO made loose in My Drive before the owner's decision move into My Drive / ALSO / ALSO PROJECT ASSISTANT: the Owner's
     // project folder (Owner only) and this person's own submissions folder. A folder the person moved somewhere else
     // themselves stays where it is. Runs once after Drive is connected; returns {moved}.
     async tidyFolders() {
