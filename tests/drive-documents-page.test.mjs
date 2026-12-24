@@ -3,12 +3,15 @@
 // picking only from the folder, a Member's view (no upload, Open gets the file from Drive, Request access), folder
 // health with Approve, and a new project getting its folder by itself. Google Drive is the in-memory fake
 // (tests/fake-drive.mjs) behind the app's own logic (assets/js/also-drive-project.js).
-// Needs: npm i --no-save jsdom@26 fake-indexeddb@6
+// Stamps: an Admin's Reviewed stamp and the Owner's Approved stamp on a PDF, with the Document Lifecycle Record.
+// Needs: npm i --no-save jsdom@26 fake-indexeddb@6 pdf-lib@1.17.1
 import { JSDOM, VirtualConsole } from 'jsdom';
 import { readFileSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import { IDBFactory, IDBKeyRange } from 'fake-indexeddb';
-import { createProjectDrive, projectDriveErrorText } from '../assets/js/also-drive-project.js';
+import { createProjectDrive, projectDriveErrorText, initialsOf } from '../assets/js/also-drive-project.js';
+import * as LifecyclePdf from '../assets/js/also-lifecycle-pdf.js';
+import * as pdfLib from 'pdf-lib';
 import { createDriveWorld, createDriveData } from './fake-drive.mjs';
 
 let pass = 0, fail = 0;
@@ -26,12 +29,13 @@ const people = [
   { uid: 'uE', name: 'Elfaza Athika', email: 'elfaza@gmail.com', role: 'member' }
 ];
 let project = { id: 'P1', name: 'Rusun Kuala Tungkal', ownerUid: 'uH', roles: Object.fromEntries(people.map(p => [p.uid, p.role])), memberInfo: Object.fromEntries(people.map(p => [p.uid, { name: p.name, email: p.email }])) };
-const world = createDriveWorld(), store = {}, register = new Map();
+const world = createDriveWorld(), store = {}, register = new Map(), markups = new Map(), lifecycle = new Map(), cleared = [];
 const deny = () => Object.assign(new Error('Missing or insufficient permissions.'), { code: 'permission-denied' });
 const clone = x => JSON.parse(JSON.stringify(x));
 function docsDb(me) {
   const mgr = ['owner', 'admin'].includes(me.role), canAdd = ['owner', 'admin', 'contributor'].includes(me.role);
-  const see = d => mgr || (d.visibleTo || []).includes(me.role === 'contributor' ? 'member' : me.role) || d.ownerUid === me.uid;
+  // Owner's rule: the Owner, the Admins and the Contributors see every submitted document.
+  const see = d => mgr || me.role === 'contributor' || (d.visibleTo || []).includes(me.role) || d.ownerUid === me.uid;
   return {
     role: () => me.role, uid: () => me.uid, name: () => me.name, canWrite: () => me.role !== 'viewer',
     list: async () => [...register.values()].filter(see).map(d => ({ ...clone(d), shared: true })),
@@ -43,7 +47,10 @@ function docsDb(me) {
       if (st === 'published') { d.approvedBy = me.uid; d.approvedAt = new Date().toISOString(); d.publishedFileId = o.publishedFileId; d.publishedLink = o.publishedLink; if (o.from === 'shared') d.reviewSkipped = true }
       if (st === 'archived') { d.archivedBy = me.uid; d.archivedAt = new Date().toISOString() } },
     share: async () => {}, remove: async id => register.delete(id), load: async () => ({ list: [], scales: {}, pageOrder: null, log: [] }),
-    saveMarkup: async () => {}, deleteMarkup: async () => {}, saveState: async () => {},
+    saveMarkup: async (id, m) => { if (m.kind === 'stamp' && !((m.geometry.type === 'reviewed' && me.role === 'admin') || (m.geometry.type === 'approved' && me.role === 'owner'))) throw deny(); const l = markups.get(id) || []; markups.set(id, l.filter(x => x.id !== m.id).concat([clone(m)])) },
+    deleteMarkup: async (id, mid) => { markups.set(id, (markups.get(id) || []).filter(x => x.id !== mid)) }, saveState: async () => {},
+    saveLifecycle: async (id, r) => { if (me.role !== 'owner' || !['shared', 'reviewed'].includes(register.get(id).status)) throw deny(); lifecycle.set(id, clone(r)) },
+    clearReview: async id => { if (me.role !== 'owner') throw deny(); cleared.push(id); markups.delete(id) },
     folderLink: () => store.folderLink || '', ownerName: () => 'Hendra Nugroho', requestAccess: async () => true, setFolderLink: async l => { store.folderLink = l }
   };
 }
@@ -63,6 +70,9 @@ function loadPage(me, { query = '', connected = false, idb = new IDBFactory() } 
   w.alsoCurrentProject = { id: 'P1', name: project.name };
   w.alsoChat = { canPost: () => true, syncCounts: () => {}, postReviewMention: async () => {} };
   w.alsoDocs = docsDb(me);
+  w.alsoDriveInitials = (n, e) => initialsOf(n, e);
+  w.alsoLifecyclePdf = LifecyclePdf;
+  w.ALSO_PDFLIB = pdfLib;
   w.eval(uiScript);
   const drive = world.account(me.email, { connected });
   w.alsoDrive = createProjectDrive({ drive, data: createDriveData(store, me, () => project), getProject: () => project, getUser: () => me, getRole: () => project.roles[me.uid] || '', lang: () => 'en' });
@@ -92,27 +102,31 @@ w.eval('render()'); await sleep(30);
 t('the folder bar shows the folder, Open in Google Drive and Folder health', /ALSO - Rusun Kuala Tungkal/.test(text(w, '.ocda-drive')) && /Open in Google Drive/.test(text(w, '.ocda-drive')) && !!$(w, '[data-drive-health]'));
 t('the register form offers Upload from this device and Choose from your submissions folder only', !!$(w, '#ocdaDriveFile') && !!$(w, '[data-drive-pick]') && !$(w, '#ocdaFile') && !$(w, '#ocdaLink'));
 
-// ---- 2. Upload a drawing from the device: it goes into the submitter's own 02 SHARED and is submitted ----
+// ---- 2. Upload a drawing from the device: it goes into the Owner's 01 UNREVIEWED and is submitted ----
+const RV = store.config.review;
+t('the review folder (01 UNREVIEWED, 02 REVIEWED) is made with the project folder, and the bar links it', RV && world.files.get(RV.unreviewedId).name === '01 UNREVIEWED' && !!$(w, '[data-drive-review-folder]'));
 const dwg = new Uint8Array([68, 87, 71, 1, 2, 3, 4]);
 $(w, '#ocdaTitle').value = 'Column detail';
 Object.defineProperty($(w, '#ocdaDriveFile'), 'files', { configurable: true, value: [fileOf(w, dwg, 'K2 column detail.dwg')] });
 w.ocdaDriveRegister('upload');
-t('the upload lands in 02 SHARED of the submitter\'s own submissions folder in Google Drive', await until(() => store.submit && store.submit.uH && [...world.files.values()].some(f => f.name === 'S3_K2 column detail.dwg' && f.parents[0] === store.submit.uH.sharedId)));
-t('it is submitted with its Drive file, fingerprint and link', await until(() => [...register.values()].some(d => d.title === 'Column detail' && d.driveFileId && d.driveParentId === store.submit.uH.sharedId && d.sha256 === sha(dwg) && /^https:\/\/drive\.google\.com\/file\//.test(d.fileLink))));
+t('the upload lands in the Owner\'s 01 UNREVIEWED with the name it was submitted with', await until(() => [...world.files.values()].some(f => f.name === 'K2 column detail.dwg' && f.parents[0] === RV.unreviewedId)));
+t('it is submitted with its Drive file, fingerprint and link', await until(() => [...register.values()].some(d => d.title === 'Column detail' && d.driveFileId && d.driveParentId === RV.unreviewedId && d.sha256 === sha(dwg) && /^https:\/\/drive\.google\.com\/file\//.test(d.fileLink))));
 w.eval('render()'); await sleep(30);
 t('the register row shows its life-cycle stage and who submitted it', /Shared · awaiting review/.test(text(w, 'table')) && /Submitted by Hendra Nugroho/.test(text(w, '.ocda-history')));
-t('the owner\'s folder and the submissions folder sit in My Drive / ALSO / ALSO PROJECT ASSISTANT, nothing loose', (() => { const pf = [...world.files.values()].find(f => f.tag === 'project-assistant' && f.owners[0].emailAddress === 'hendra@gmail.com'); return pf && world.files.get(folderId).parents[0] === pf.id && world.files.get(store.submit.uH.folderId).parents[0] === pf.id && world.files.get(pf.parents[0]).name === 'ALSO' })());
-// ALSO's own list of the submissions folder (Google's picker only as a fallback)
+t('the project folder and the review folder sit in My Drive / ALSO / ALSO PROJECT ASSISTANT, nothing loose', (() => { const pf = [...world.files.values()].find(f => f.tag === 'project-assistant' && f.owners[0].emailAddress === 'hendra@gmail.com'); return pf && world.files.get(folderId).parents[0] === pf.id && world.files.get(RV.folderId).parents[0] === pf.id && world.files.get(pf.parents[0]).name === 'ALSO' })());
+t('the form says where the file goes: the Owner\'s 01 UNREVIEWED', /REVIEW › 01 UNREVIEWED/.test(text(w, '.ocda-drive-form')));
+// An older submissions folder of one's own (before this update): ALSO's own list, Google's picker only as a fallback
 $(w, '[data-drive-pick]').click();
-t('Choose from your submissions folder shows ALSO\'s own list, with what was already submitted', await until(() => /K2 column detail\.dwg/.test(text(w, '#ocdaFileList'))) && /02 SHARED/.test(text(w, '#ocdaFileList')) && /submitted as Column detail Rev\. 00/.test(text(w, '#ocdaFileList')));
-t('Google\'s picker is only a fallback button under the list', !!$(w, '#ocdaFileList [data-drive-google]') && /Find it in Google Drive/.test(text(w, '#ocdaFileList')) && !P.drive.calls.some(c => c[0] === 'pick'));
+t('without an older submissions folder the list says so, with Google\'s picker as the fallback', await until(() => /No files in your submissions folder yet/.test(text(w, '#ocdaFileList'))) && !!$(w, '#ocdaFileList [data-drive-google]') && !P.drive.calls.some(c => c[0] === 'pick'));
+const oldRoot = await P.drive.createFolder('ALSO - Rusun Kuala Tungkal - SUBMISSIONS (Hendra Nugroho)'), oldWip = await P.drive.createFolder('01 WIP', oldRoot.id), oldShared = await P.drive.createFolder('02 SHARED', oldRoot.id);
+store.submit = { uH: { folderId: oldRoot.id, wipId: oldWip.id, sharedId: oldShared.id, sharedWith: [] } }; w.alsoDrive.state.mySubmit = store.submit.uH;
 const draft = world.addFile({ name: 'B1 beam draft.dwg', mimeType: 'application/acad', parents: [store.submit.uH.wipId], ownerEmail: 'hendra@gmail.com', byApp: true, modifiedTime: '2026-12-24T03:00:00Z' });
 $(w, '#ocdaTitle').value = 'Beam B1';
 $(w, '[data-drive-pick]').click();
 await until(() => $(w, '[data-drive-use="' + draft + '"]'));
 t('a file still in 01 WIP is listed as 01 WIP', /B1 beam draft\.dwg/.test(text(w, '#ocdaFileList')) && /01 WIP/.test(text(w, '#ocdaFileList')));
 $(w, '[data-drive-use="' + draft + '"]').click();
-t('Submit from the list registers it and moves it from 01 WIP to 02 SHARED', await until(() => [...register.values()].some(d => d.title === 'Beam B1' && d.driveFileId === draft)) && world.files.get(draft).parents[0] === store.submit.uH.sharedId);
+t('Submit from the list registers it and moves it into the Owner\'s 01 UNREVIEWED', await until(() => [...register.values()].some(d => d.title === 'Beam B1' && d.driveFileId === draft)) && world.files.get(draft).parents[0] === RV.unreviewedId && world.files.get(draft).name === 'B1 beam draft.dwg');
 // Pick a file outside the folder: refused
 const outside = world.addFile({ name: 'Private.pdf', parents: ['root_hendra@gmail.com'], ownerEmail: 'hendra@gmail.com' });
 P.drive.next.pick = [outside];
@@ -158,9 +172,11 @@ P.drive.expire();
 let blockedOnce = true; const realConnect = P.drive.connect;
 P.drive.connect = async (...a) => { if (blockedOnce) { blockedOnce = false; throw Object.assign(new Error('blocked'), { code: 'popup-blocked' }) } return realConnect(...a) };
 $(w, '[data-drive-pick]').click();
+await until(() => $(w, '#ocdaFileList [data-drive-google]'));
+$(w, '#ocdaFileList [data-drive-google]').click();
 t('a blocked Google window shows Continue instead of an error', await until(() => $(w, '#modal.show [data-drive-continue]')) && !/blocked/i.test(text(w, '#toast')));
 $(w, '#modal.show [data-drive-continue]').click();
-t('after Continue the file list loads', await until(() => /Grid layout\.dwg/.test(text(w, '#ocdaFileList'))));
+t('after Continue the same step carries on (Google\'s picker opens at the Owner\'s 01 UNREVIEWED)', await until(() => P.drive.calls.some(c => c[0] === 'pick' && c[1].folderId === store.config.review.unreviewedId)));
 t('no page errors (contributor)', P.errors.length === 0, P.errors.join(' | ').slice(0, 300));
 w.close();
 
@@ -169,7 +185,7 @@ P = loadPage(people[2], { connected: true }); w = P.w;
 w.sessionStorage.setItem('also.drive.returned', 'ok');
 w.localStorage.setItem('also.drive.resume', JSON.stringify({ what: 'files', pid: 'P1', at: Date.now() }));
 await P.start();
-t('back from Google, ALSO opens the file list the tap was for', await until(() => /Grid layout\.dwg/.test(text(w, '#ocdaFileList'))) && !w.sessionStorage.getItem('also.drive.returned') && !w.localStorage.getItem('also.drive.resume'));
+t('back from Google, ALSO opens the file list the tap was for', await until(() => /No files in your submissions folder yet|Grid layout\.dwg/.test(text(w, '#ocdaFileList'))) && !w.sessionStorage.getItem('also.drive.returned') && !w.localStorage.getItem('also.drive.resume'));
 w.close();
 P = loadPage(people[2], { connected: true }); w = P.w;
 w.sessionStorage.setItem('also.drive.returned', 'not-granted');
@@ -213,7 +229,7 @@ $(w, '#ocdaTitle').value = 'Beam schedule';
 Object.defineProperty($(w, '#ocdaDriveFile'), 'files', { configurable: true, value: [fileOf(w, k2, 'Beam schedule.dwg')] });
 w.ocdaDriveRegister('upload');
 if (!P.drive.connected()) { await until(() => $(w, '#modal.show [data-drive-continue]')); $(w, '#modal.show [data-drive-continue]').click() }
-t('the Contributor\'s submission stays in her own Drive', await until(() => [...register.values()].some(d => d.title === 'Beam schedule')) && world.files.get([...register.values()].find(d => d.title === 'Beam schedule').driveFileId).owners[0].emailAddress === 'citra@gmail.com');
+t('the Contributor\'s submission goes into the Owner\'s 01 UNREVIEWED (Google keeps her as the file\'s owner)', await until(() => [...register.values()].some(d => d.title === 'Beam schedule')) && (() => { const f = world.files.get([...register.values()].find(d => d.title === 'Beam schedule').driveFileId); return f.parents[0] === RV.unreviewedId && f.owners[0].emailAddress === 'citra@gmail.com' })());
 t('the Contributor has no Review or Approve button', !$(w, '[data-doc-review]') && !$(w, '[data-doc-approve]'));
 w.close();
 const beam = [...register.values()].find(d => d.title === 'Beam schedule');
@@ -223,8 +239,8 @@ t('the Admin never gets a Request access button (the Owner\'s second hand; acces
 t('the Admin sees "Reviewed: pass to Owner", and no Approve or Return', !!$(w, '[data-doc-review]') && !$(w, '[data-doc-approve]') && !/Return/.test(text(w, 'table')));
 w.ocdaDriveReview(beam.id);
 t('the Admin passes it to the Owner', await until(() => register.get(beam.id).status === 'reviewed' && register.get(beam.id).reviewedBy === 'uA'));
-t('the reviewed file is in the Owner\'s 02 REVIEWED as S4-AA_<name> (ISO 19650 status code with the Admin\'s initials)', (() => { const f = world.files.get(register.get(beam.id).reviewedFileId), dir = f && world.files.get(f.parents[0]); return f && f.name === 'S4-AA_Beam schedule.dwg' && dir && dir.name === '02 REVIEWED' && dir.parents[0] === folderId })());
-t('Documents explains the codes: S3, S4 with initials, A1 (UK National Annex)', /ISO 19650 status codes \(UK National Annex\)/.test(text(w, '.ocda-codes')) && /S3/.test(text(w, '.ocda-codes')) && /S4-HN/.test(text(w, '.ocda-codes')) && /A1/.test(text(w, '.ocda-codes')));
+t('the reviewed file is in the Owner\'s 02 REVIEWED as S4-AA_<name> (ISO 19650 status code with the Admin\'s initials)', (() => { const f = world.files.get(register.get(beam.id).reviewedFileId), dir = f && world.files.get(f.parents[0]); return f && f.name === 'S4-AA_Beam schedule.dwg' && dir && dir.name === '02 REVIEWED' && dir.id === RV.reviewedId })());
+t('Documents explains the codes: own name in 01 UNREVIEWED, S4 with initials, A1 (UK National Annex)', /ISO 19650 status codes \(UK National Annex\)/.test(text(w, '.ocda-codes')) && /01 UNREVIEWED/.test(text(w, '.ocda-codes')) && !/S3/.test(text(w, '.ocda-codes')) && /S4-HN/.test(text(w, '.ocda-codes')) && /A1/.test(text(w, '.ocda-codes')));
 w.close();
 P = loadPage(people[0], { connected: true }); await P.start(); w = P.w;
 await until(() => $(w, '[data-doc-approve]'));
@@ -249,6 +265,63 @@ w.eval('ocdaDocs').length;
 w.ocdaDriveCopy(beam.id);
 t('a Member opens the published document from the Owner\'s folder', await until(() => /Got your copy/.test(toast(w))));
 w.close();
+
+// ---- 4c. A PDF: stamped in the review workspace (Admin's Reviewed stamp, Owner's Approved stamp) ----
+{
+  const src = await pdfLib.PDFDocument.create(), f = await src.embedFont(pdfLib.StandardFonts.Helvetica);
+  src.addPage([842, 595]).drawText('FOUNDATION PLAN', { x: 40, y: 40, size: 20, font: f }); src.addPage([842, 595]);
+  const pdfBytes = new Uint8Array(await src.save());
+  const fakePdf = { numPages: 2, getPage: async n => ({ getViewport: () => ({ width: 842, height: 595 }) }), getData: async () => pdfBytes.slice(), destroy() {}, loadingTask: { destroy() {} } };
+  const openStamp = async (P, id) => { const w = P.w; await until(() => $(w, '[data-doc-stamp]')); w.ocdaOpenToStamp(id); await until(() => w.reviewEditor && w.reviewEditor.record && w.reviewEditor.record.id === id && $(w, '#reviewStampBar')); await sleep(50); w.reviewEditor.pdf = fakePdf; w.reviewRefreshStampBar() };
+  P = loadPage(people[2], { connected: true }); await P.start(); w = P.w;
+  $(w, '#ocdaTitle').value = 'Foundation plan';
+  Object.defineProperty($(w, '#ocdaDriveFile'), 'files', { configurable: true, value: [fileOf(w, pdfBytes, 'Foundation plan.pdf', 'application/pdf')] });
+  w.ocdaDriveRegister('upload');
+  t('a PDF is submitted into the Owner\'s 01 UNREVIEWED with its own name', await until(() => [...register.values()].some(d => d.title === 'Foundation plan')) && world.files.get([...register.values()].find(d => d.title === 'Foundation plan').driveFileId).name === 'Foundation plan.pdf');
+  t('a Contributor gets no stamp buttons', await until(() => w.reviewEditor && w.reviewEditor.record) && (await sleep(200), !$(w, '[data-review-stamp]')));
+  w.reviewClose(); await sleep(50); w.close();
+  const plan = [...register.values()].find(d => d.title === 'Foundation plan');
+  // The Admin
+  P = loadPage(people[1], { connected: true }); await P.start(); w = P.w;
+  await until(() => $(w, '[data-doc-stamp]'));
+  const actsA = w.ocdaStageActions(w.ocdaDocs.find(d => d.id === plan.id));
+  t('for a PDF the Admin gets "Open to review" (the stamp is put on in the review workspace), not the plain button', /data-doc-stamp/.test(actsA) && /Open to review/.test(actsA) && !/data-doc-review/.test(actsA), actsA);
+  await openStamp(P, plan.id);
+  t('the review workspace shows the Admin a Reviewed stamp button, and no Approved stamp', !!$(w, '[data-review-stamp="reviewed"]') && !$(w, '[data-review-stamp="approved"]'));
+  w.reviewStampReviewed();
+  t('the Reviewed stamp passes it to the Owner', await until(() => register.get(plan.id).status === 'reviewed' && register.get(plan.id).reviewedBy === 'uA'));
+  const fileNow = world.files.get(register.get(plan.id).reviewedFileId);
+  t('and renames it S4-AA_<name> in the Owner\'s 02 REVIEWED', fileNow && fileNow.name === 'S4-AA_Foundation plan.pdf' && fileNow.parents[0] === store.config.review.reviewedId);
+  t('the stamp is saved on the document: REVIEWED, S4-AA, Ari Admin, first page top right', await until(() => (markups.get(plan.id) || []).some(m => m.kind === 'stamp' && m.geometry.type === 'reviewed' && m.geometry.code === 'S4-AA' && m.geometry.name === 'Ari Admin' && m.pageIndex === 0 && m.geometry.x > 0.6)));
+  t('the stamp is drawn on the page', !!w.document.querySelector('#reviewOverlay rect.review-stamp') && /REVIEWED/.test(w.document.querySelector('#reviewOverlay').textContent));
+  w.reviewDeleteMarkup((markups.get(plan.id) || []).find(m => m.kind === 'stamp').id);
+  t('a stamp can\'t be deleted', w.reviewEditor.markups.some(m => m.kind === 'stamp') && /stays on the document/.test(toast(w)));
+  t('after the stamp the Reviewed button is gone', !$(w, '[data-review-stamp]'));
+  w.reviewClose(); w.close();
+  // The Owner: a comment from the review, then the Approved stamp
+  P = loadPage(people[0], { connected: true }); await P.start(); w = P.w;
+  await until(() => w.ocdaDocs.some(d => d.id === plan.id));
+  const actsO = w.ocdaStageActions(w.ocdaDocs.find(d => d.id === plan.id));
+  t('for a PDF the Owner gets "Open to approve", not the plain Approve', /Open to approve/.test(actsO) && !/data-doc-approve/.test(actsO), actsO);
+  await openStamp(P, plan.id);
+  w.reviewEditor.markups.push(...clone(markups.get(plan.id) || []));
+  w.reviewEditor.markups.push({ id: 'MK-1', kind: 'cloud', pageIndex: 0, geometry: { x: .1, y: .1, x2: .3, y2: .3 }, comments: [{ id: 'C1', text: 'Check the pile cap reinforcement at grid B', authorUid: 'uA', authorName: 'Ari Admin', createdAt: '2026-12-24T14:30:00Z' }], events: [], status: 'resolved', authorUid: 'uA', authorName: 'Ari Admin', createdAt: '2026-12-24T14:29:00Z' });
+  t('the Owner sees the Approved stamp button', !!$(w, '[data-review-stamp="approved"]') && !$(w, '[data-review-stamp="reviewed"]'));
+  let asked = '';
+  w.confirm = q => { asked = q; return true };
+  w.reviewStampApproved();
+  t('the Owner is asked first: final, can\'t be undone, comments go into the record, prints blank', /final step and can't be undone/.test(asked) && /Document Lifecycle Record/.test(asked) && /printed blank/.test(asked) && /A1_Foundation plan\.pdf/.test(asked));
+  t('the Approved stamp publishes it', await until(() => register.get(plan.id).status === 'published', 15000), toast(w));
+  const a1 = world.files.get(register.get(plan.id).publishedFileId);
+  t('A1_<name>.pdf is in the Owner\'s 03 PUBLISHED, owned by the Owner', a1 && a1.name === 'A1_Foundation plan.pdf' && a1.parents[0] === store.config.stages.published && a1.owners[0].emailAddress === 'hendra@gmail.com');
+  const back = a1 && await pdfLib.PDFDocument.load(a1.bytes);
+  t('the approved copy has both sheets and the Document Lifecycle Record page at the end', back && back.getPageCount() === 3 && !!back.getPage(2).node.lookup(pdfLib.PDFName.of('Annots')));
+  const rec = lifecycle.get(plan.id);
+  t('the whole record is kept in ALSO: both stamps, the markup and its comment', rec && /Reviewed stamp S4-AA · Ari Admin/.test(rec.text) && /Approved stamp A1 · Hendra Nugroho/.test(rec.text) && /Check the pile cap reinforcement at grid B/.test(rec.text) && rec.count === 2);
+  t('then the review\'s markups and comments are removed', cleared.includes(plan.id) && !markups.has(plan.id));
+  t('the review workspace closes and the Owner is told where the copy is', await until(() => !w.reviewEditor.record) && /03 PUBLISHED/.test(toast(w)));
+  w.close();
+}
 
 // ---- 5. Waiting sharing changes: an Admin's app applies them ----
 project = { ...project, roles: { ...project.roles, uB: 'member' }, memberInfo: { ...project.memberInfo, uB: { name: 'Budi', email: 'budi@gmail.com' } } };

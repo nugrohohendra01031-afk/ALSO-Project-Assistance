@@ -4,7 +4,7 @@
 // without a Google account, requests for access, picking only from the folder, uploads into the folder,
 // getting a copy, folder health, and what happens without a Drive connection.
 // Run: node tests/drive-project.test.mjs
-import { createProjectDrive, pendingChanges, wantedDriveRole, folderNameFor, projectDriveErrorText, SUBMIT_FOLDERS, baseName, initialsOf, codeName } from '../assets/js/also-drive-project.js';
+import { createProjectDrive, pendingChanges, wantedDriveRole, wantedReviewRole, wantedUploadRole, folderNameFor, reviewFolderNameFor, projectDriveErrorText, SUBMIT_FOLDERS, baseName, initialsOf, codeName, pdfName } from '../assets/js/also-drive-project.js';
 import { createDriveWorld, createDriveData } from './fake-drive.mjs';
 
 let pass = 0, fail = 0;
@@ -27,6 +27,8 @@ const session = (me, opts) => { const drive = world.account(me.email, opts); con
 // ---- pure rules ----
 t('Owner owns, Admin edits, Contributor, Member and Viewer view the Owner\'s folder', wantedDriveRole('owner') === 'owner' && wantedDriveRole('admin') === 'writer' && wantedDriveRole('contributor') === 'reader' && wantedDriveRole('member') === 'reader' && wantedDriveRole('viewer') === 'reader');
 t('an approved edit request lifts a Member to Editor', wantedDriveRole('member', 'writer') === 'writer' && wantedDriveRole('viewer', 'writer') === 'writer');
+t('the review folder: Admins edit, Contributors view and add to 01 UNREVIEWED, Members and Viewers nothing', wantedReviewRole('admin') === 'writer' && wantedReviewRole('contributor') === 'reader' && wantedReviewRole('member') === '' && wantedReviewRole('viewer') === '' && wantedUploadRole('contributor') === 'writer' && wantedUploadRole('admin') === '' && wantedUploadRole('member') === '');
+t('review folder name is "ALSO - <project> - REVIEW"', reviewFolderNameFor('Rusun Kuala Tungkal') === 'ALSO - Rusun Kuala Tungkal - REVIEW');
 t('folder name is "ALSO - <project>"', folderNameFor('Rusun Kuala Tungkal') === 'ALSO - Rusun Kuala Tungkal' && folderNameFor('') === 'ALSO - Project');
 t('before any sharing every non-owner is a waiting change', pendingChanges(project, null).filter(c => c.type === 'add').map(c => c.uid).sort().join() === 'uA,uE,uV');
 
@@ -43,7 +45,11 @@ t('the project keeps the folder record (owner, link)', store.config.ownerUid ===
 const perm = em => (world.perms.get(folderId) || []).find(p => p.emailAddress === em);
 t('Admin gets Editor, Member and Viewer get Viewer, automatically', perm(A.email)?.role === 'writer' && perm(E.email)?.role === 'reader');
 t('a person without a Google account is recorded, not retried forever', store.access.people.uV.state === 'needs-google-account' && !perm(V.email));
-t('setup reports what was done', setup.done === 2 && setup.failed === 1, JSON.stringify(setup));
+t('setup reports what was done (the Admin also gets the review folder)', setup.done === 3 && setup.failed === 1, JSON.stringify(setup));
+const RV = store.config.review, rperm = (id, em) => (world.perms.get(id) || []).find(p => p.emailAddress === em);
+t('setup also makes "ALSO - <project> - REVIEW" with 01 UNREVIEWED and 02 REVIEWED in the Owner\'s Drive', RV && world.files.get(RV.folderId)?.name === 'ALSO - Rusun Kuala Tungkal - REVIEW' && world.files.get(RV.unreviewedId)?.name === '01 UNREVIEWED' && world.files.get(RV.reviewedId)?.name === '02 REVIEWED' && world.files.get(RV.unreviewedId).parents[0] === RV.folderId && world.files.get(RV.folderId).owners[0].emailAddress === H.email);
+t('the review folder is not inside the project folder (Members and Viewers view the project folder)', world.files.get(RV.folderId).parents[0] === folder.parents[0] && world.files.get(RV.folderId).parents[0] !== folderId);
+t('the Admin may edit the review folder; the Member and the Viewer get nothing', rperm(RV.folderId, A.email)?.role === 'writer' && !rperm(RV.folderId, E.email) && !rperm(RV.folderId, V.email) && store.reviewAccess.people.uA.state === 'shared');
 t('nothing is waiting after setup', h.pd.pending().length === 0, JSON.stringify(h.pd.pending()));
 const tagged = (tag, em) => [...world.files.values()].filter(f => f.tag === tag && f.owners[0].emailAddress === em);
 const homeH = tagged('home', H.email), projH = tagged('project-assistant', H.email);
@@ -56,9 +62,9 @@ let pend = h.pd.pending();
 t('promoting a Member to Admin and a new member joining are waiting changes', pend.some(c => c.type === 'role' && c.uid === 'uE' && c.role === 'writer') && pend.some(c => c.type === 'add' && c.uid === 'uB'));
 h.drive.expire();
 let r = await h.pd.applyPending();
-t('without a Drive connection in this tab, changes wait for a tap (no Google window opened by itself)', r.needsTap && r.waiting === 2 && !world.calls.slice(-1)[0][0].startsWith('connect'));
+t('without a Drive connection in this tab, changes wait for a tap (no Google window opened by itself)', r.needsTap && r.waiting === 3 && !world.calls.slice(-1)[0][0].startsWith('connect'));
 r = await h.pd.applyPending({ interactive: true });
-t('one tap applies them: Elfaza now Editor, Budi Viewer', perm(E.email)?.role === 'writer' && perm(B.email)?.role === 'reader' && r.done === 2);
+t('one tap applies them: Elfaza now Editor (and Editor of the review folder), Budi Viewer', perm(E.email)?.role === 'writer' && perm(B.email)?.role === 'reader' && rperm(RV.folderId, E.email)?.role === 'writer' && !rperm(RV.folderId, B.email) && r.done === 3);
 const { uB, ...rolesNoB } = project.roles; project = { ...project, roles: rolesNoB };
 r = await h.pd.applyPending({ interactive: true });
 t('removing a person from the project removes their Drive access', !perm(B.email) && !store.access.people.uB);
@@ -67,14 +73,15 @@ const pE = perm(E.email); world.perms.set(folderId, world.perms.get(folderId).fi
 project = { ...project, roles: { ...project.roles, uE: 'member' } };
 r = await h.pd.applyPending({ interactive: true });
 t('a permission removed by hand in Drive is shared again on the next change', perm(E.email)?.role === 'reader');
+t('back to Member: her review folder access is removed', !rperm(RV.folderId, E.email) && !store.reviewAccess.people.uE);
 t('a Member cannot apply sharing changes', await rejects(session(E).pd.applyPending({ interactive: true }), 'not-manager'));
 // An Admin's app applies waiting changes too, so they don't wait for a rarely active owner.
 const C = { uid: 'uC', name: 'Citra Drafter', email: 'citra@gmail.com' };
 project = { ...project, roles: { ...project.roles, uC: 'contributor' }, memberInfo: { ...project.memberInfo, uC: { name: C.name, email: C.email } } };
 const aq = session(A); await aq.pd.load();
-t('a new Contributor joining is a waiting change the Admin sees', aq.pd.pending().some(c => c.type === 'add' && c.uid === 'uC' && c.role === 'reader'));
+t('a new Contributor joining is a waiting change the Admin sees', aq.pd.pending().some(c => c.type === 'add' && c.uid === 'uC' && c.role === 'reader') && aq.pd.pendingAll().filter(c => c.uid === 'uC').length === 3);
 r = await aq.pd.applyPending({ interactive: true });
-t('the Admin\'s app shares the folder: the Contributor can view it', perm(C.email)?.role === 'reader' && store.access.people.uC.state === 'shared' && r.done === 1);
+t('the Admin\'s app shares the folders: the Contributor views the project and review folders and may add to 01 UNREVIEWED', perm(C.email)?.role === 'reader' && store.access.people.uC.state === 'shared' && rperm(RV.folderId, C.email)?.role === 'reader' && rperm(RV.unreviewedId, C.email)?.role === 'writer' && store.uploadAccess.people.uC.state === 'shared' && r.done === 3);
 
 // ---- requests for access ----
 const e = session(E);
@@ -91,7 +98,7 @@ await h.pd.removeEditOverride('uE');
 t('the owner can take the edit access back', perm(E.email)?.role === 'reader' && !store.access.people.uE.override);
 t('the owner never sends a request', (await h.pd.requestAccess('view')) === false);
 
-// ---- picking: from the Owner's folder or the person's own submissions folder ----
+// ---- picking: from the Owner's folders (or an older own submissions folder) ----
 const inFolder = world.addFile({ name: 'DED STR Rev00.pdf', parents: [folderId], ownerEmail: H.email, bytes: new Uint8Array([7, 7, 7]) });
 const outside = world.addFile({ name: 'Personal.pdf', parents: ['root_' + H.email], ownerEmail: H.email });
 const trashed = world.addFile({ name: 'Old.pdf', parents: [folderId], trashed: true, ownerEmail: H.email });
@@ -99,7 +106,7 @@ const gdoc = world.addFile({ name: 'Notes', parents: [folderId], mimeType: 'appl
 h.drive.next.pick = [inFolder];
 let got = await h.pd.pickForRegister();
 const lastPick = world.calls.filter(c => c[0] === 'pick').slice(-1)[0][1];
-t('the picker opens at the person\'s own submissions folder (02 SHARED)', lastPick.folderId === store.submit.uH.sharedId && world.files.get(store.submit.uH.sharedId).name === '02 SHARED');
+t('the picker opens at the Owner\'s 01 UNREVIEWED', lastPick.folderId === RV.unreviewedId);
 t('a file in the Owner\'s project folder is accepted, with its bytes', got && got.file.id === inFolder && new Uint8Array(got.bytes)[0] === 7);
 h.drive.next.pick = [outside];
 const outErr = await h.pd.pickForRegister().catch(x => x);
@@ -113,80 +120,98 @@ t('closing the picker registers nothing', (await h.pd.pickForRegister()) === nul
 t('a Member cannot submit (Owner, Admin and Contributor only)', await rejects(e.pd.pickForRegister(), 'not-contributor'));
 t('a Member cannot upload', await rejects(e.pd.uploadForRegister({ name: 'x.pdf' }), 'not-contributor'));
 
-// ---- a Contributor submits from her laptop: the file stays in HER Drive ----
-const c = session(C); await c.pd.load();
+// ---- older projects (before this update): submissions go to the submitter's own Drive, as before ----
+const keepReview = store.config.review; delete store.config.review;
+const cl = session(C); await cl.pd.load();
 const drawing = { name: 'Column detail.dwg', type: 'application/acad', size: 3, arrayBuffer: async () => new Uint8Array([4, 4, 4]).buffer };
-const cg = await c.pd.uploadForRegister(drawing);
-const sub = store.submit.uC, subRoot = sub && world.files.get(sub.folderId), cfile = cg && world.files.get(cg.file.id);
-t('her first submission makes "ALSO - <project> - SUBMISSIONS" in her own Drive with 01 WIP and 02 SHARED', subRoot && /^ALSO - Rusun Kuala Tungkal - SUBMISSIONS/.test(subRoot.name) && subRoot.owners[0].emailAddress === C.email && world.files.get(sub.wipId).name === '01 WIP' && world.files.get(sub.sharedId).name === '02 SHARED');
-t('the drawing goes into her 02 SHARED, owned by her', cfile && cfile.parents[0] === sub.sharedId && cfile.owners[0].emailAddress === C.email);
+t('without the review folder a Contributor is not "review ready"', !cl.pd.reviewReady());
+const lg = await cl.pd.uploadForRegister({ ...drawing, name: 'Old detail.dwg' });
+const sub = store.submit.uC, subRoot = sub && world.files.get(sub.folderId), lfile = lg && world.files.get(lg.file.id);
+t('older project: the first submission makes "ALSO - <project> - SUBMISSIONS" in her own Drive with 01 WIP and 02 SHARED', subRoot && /^ALSO - Rusun Kuala Tungkal - SUBMISSIONS/.test(subRoot.name) && subRoot.owners[0].emailAddress === C.email && world.files.get(sub.wipId).name === '01 WIP' && world.files.get(sub.sharedId).name === '02 SHARED');
+t('older project: the drawing goes into her 02 SHARED, owned by her, with its own name (no code on submit)', lfile && lfile.parents[0] === sub.sharedId && lfile.owners[0].emailAddress === C.email && lfile.name === 'Old detail.dwg');
 const projC = tagged('project-assistant', C.email);
 t('her submissions folder sits in her own My Drive / ALSO / ALSO PROJECT ASSISTANT', projC.length === 1 && subRoot.parents[0] === projC[0].id && world.files.get(projC[0].parents[0]).name === 'ALSO');
 const subPerm = em => (world.perms.get(sub.sharedId) || []).find(p => p.emailAddress === em);
-t('her 02 SHARED: the Owner and the Admins may edit (the Admin\'s review renames and moves the file), not Members', subPerm(H.email)?.role === 'writer' && subPerm(A.email)?.role === 'writer' && !subPerm(V.email) && sub.sharedWith.includes(H.email + '#writer'));
-t('her file is named with the ISO 19650 code S3 (shared for review)', world.files.get(cg.file.id).name === 'S3_Column detail.dwg');
-t('the bytes kept for review are the device file', new Uint8Array(cg.bytes)[0] === 4);
-const cg2 = await c.pd.uploadForRegister({ ...drawing, name: 'Beam detail.dwg' });
-t('her next submission uses the same folder (no second folder)', [...world.files.values()].filter(f => /SUBMISSIONS/.test(f.name || '') && f.owners[0].emailAddress === C.email).length === 1 && world.files.get(cg2.file.id).parents[0] === sub.sharedId);
-// A new Admin joins later: her next submission shares 02 SHARED with him too
-const A2 = { uid: 'uA2', name: 'Dedi Site Manager', email: 'dedi@gmail.com' };
-project = { ...project, roles: { ...project.roles, uA2: 'admin' }, memberInfo: { ...project.memberInfo, uA2: { name: A2.name, email: A2.email } } };
-await c.pd.uploadForRegister({ ...drawing, name: 'Slab detail.dwg' });
-t('a new Admin gets access to her submissions with her next submission', subPerm(A2.email)?.role === 'writer');
-// Owner's rule: Owner, Admins and Contributors all see submissions, without anyone sharing by hand
+t('her 02 SHARED: the Owner and the Admins may edit, not Members', subPerm(H.email)?.role === 'writer' && subPerm(A.email)?.role === 'writer' && !subPerm(V.email) && sub.sharedWith.includes(H.email + '#writer'));
 const C2 = { uid: 'uC2', name: 'Dodi Engineer', email: 'dodi@gmail.com' };
 project = { ...project, roles: { ...project.roles, uC2: 'contributor' }, memberInfo: { ...project.memberInfo, uC2: { name: C2.name, email: C2.email } } };
-t('before she opens ALSO again, the new Contributor has no access yet', !subPerm(C2.email));
-const addedNow = await c.pd.syncSubmissionSharing();
-t('when she next opens ALSO, a new Contributor gets view access to her submissions by itself', addedNow === 1 && subPerm(C2.email)?.role === 'reader' && store.submit.uC.sharedWith.includes(C2.email));
-t('Members and Viewers still do not see submissions before the Owner publishes them', !subPerm(E.email) && !subPerm(V.email));
-t('running it again shares nothing twice', (await c.pd.syncSubmissionSharing()) === 0);
+t('older project: when she next opens ALSO, a new Contributor gets view access to her submissions by itself', (await cl.pd.syncSubmissionSharing()) === 1 && subPerm(C2.email)?.role === 'reader');
+t('running it again shares nothing twice', (await cl.pd.syncSubmissionSharing()) === 0);
+store.config.review = keepReview;
+
+// ---- a Contributor submits from her laptop: straight into the Owner's 01 UNREVIEWED (owner's decision, 22:06) ----
+const c = session(C); await c.pd.load();
+t('once the Owner\'s or an Admin\'s app has shared the review folder, she is "review ready"', c.pd.reviewReady());
+const cg = await c.pd.uploadForRegister(drawing);
+const cfile = cg && world.files.get(cg.file.id);
+t('the drawing goes into the Owner\'s 01 UNREVIEWED', cfile && cfile.parents[0] === RV.unreviewedId);
+t('it keeps the name it was submitted with until it is stamped', cfile.name === 'Column detail.dwg');
+t('no submissions folder of her own is made for it', [...world.files.values()].filter(f => /SUBMISSIONS/.test(f.name || '') && f.owners[0].emailAddress === C.email).length === 1);
+t('the bytes kept for review are the device file', new Uint8Array(cg.bytes)[0] === 4);
+const cg2 = await c.pd.uploadForRegister({ ...drawing, name: 'Beam detail.dwg' });
+t('her next submission goes to the same 01 UNREVIEWED', world.files.get(cg2.file.id).parents[0] === RV.unreviewedId);
+// Owner's rule: Owner, Admins and Contributors all see submissions, and nobody's app (not even hers) has to be open
+const pendNew = h.pd.pendingAll().filter(x => x.uid === 'uC2');
+t('the new Contributor is a waiting change for the review folder too', pendNew.some(x => x.target === 'reviewAccess' && x.role === 'reader') && pendNew.some(x => x.target === 'uploadAccess' && x.role === 'writer'));
+await h.pd.applyPending({ interactive: true });
 const c2 = session(C2, { connected: true }); await c2.pd.load();
 const otherEntry = { id: 'D-C', driveFileId: cg.file.id, ownerUid: C.uid, title: 'Column detail', fileName: 'Column detail.dwg' };
-c2.drive.next.pick = [cg.file.id];
+const picks0 = world.calls.filter(x => x[0] === 'pick').length;
 const seen2 = await c2.pd.getCopy(otherEntry);
-t('another Contributor can open a submission before it is published (shared, so Google shows it)', seen2 && seen2.file.id === cg.file.id);
+t('another Contributor opens her submission from the Owner\'s folder, with no Google picker window', seen2 && seen2.file.id === cg.file.id && world.calls.filter(x => x[0] === 'pick').length === picks0);
+const a0 = session(A, { connected: true }); await a0.pd.load();
+t('the Admin opens it too, though her app is closed (Google gives the Admin the review folder\'s access)', !!(await a0.pd.getCopy(otherEntry)));
+t('Members and Viewers have no access to 01 UNREVIEWED', !rperm(RV.folderId, E.email) && !rperm(RV.unreviewedId, E.email) && !rperm(RV.folderId, V.email));
 // Drive connected with another Google account than the ALSO account: refused with a plain message
-const a3 = session({ ...A, email: 'ari@gmail.com' }); const wrong = world.account('somebody.else@gmail.com', { connected: true });
+const wrong = world.account('somebody.else@gmail.com', { connected: true });
 const pdWrong = createProjectDrive({ drive: wrong, data: createDriveData(store, A, () => project), getProject: () => project, getUser: () => A, getRole: () => 'admin' });
 await pdWrong.load();
 t('Drive connected with another Google account is refused (it would see "No documents")', await rejects(pdWrong.getCopy(otherEntry), 'wrong-google-account') && pdWrong.accountMismatch() && /another Google account/.test(projectDriveErrorText({ code: 'wrong-google-account' })));
 t('it never shares or changes anything with the other account', (await pdWrong.syncSubmissionSharing()) === 0);
 
-// ---- an Admin submits too: into the Admin's own Drive ----
+// ---- an Admin submits too: into the Owner's 01 UNREVIEWED ----
 await a.pd.load();
 const local = { name: 'Site photo.jpg', type: 'image/jpeg', size: 4, arrayBuffer: async () => new Uint8Array([9, 8, 7, 6]).buffer };
 got = await a.pd.uploadForRegister(local);
-t('an Admin\'s upload goes into the Admin\'s own submissions folder', got && world.files.get(got.file.id).parents[0] === store.submit.uA.sharedId && world.files.get(got.file.id).owners[0].emailAddress === A.email);
+t('an Admin\'s upload goes into the Owner\'s 01 UNREVIEWED', got && world.files.get(got.file.id).parents[0] === RV.unreviewedId && world.files.get(got.file.id).name === 'Site photo.jpg');
 
 // ---- ISO 19650 status codes in the file name (UK National Annex): S3 -> S4-<initials> -> A1 ----
 t('initials come from the person\'s name (Hendra Nugroho = HN)', initialsOf('Hendra Nugroho') === 'HN' && initialsOf('Elfaza Athika') === 'EA' && initialsOf('', 'ari@gmail.com') === 'AR');
 t('a code replaces an earlier one, the original name stays', codeName('S4', 'S3_Foundation Details.pdf', 'HN') === 'S4-HN_Foundation Details.pdf' && codeName('A1', 'S4-HN_Foundation Details.pdf') === 'A1_Foundation Details.pdf' && baseName('S3_x.pdf') === 'x.pdf');
-// ---- the Admin reviews: the file moves to the Owner's 02 REVIEWED as S4-<initials> ----
-const shared = { id: 'D-1', title: 'Column detail', fileName: 'Column detail.dwg', driveFileId: cg.file.id, driveParentId: sub.sharedId, ownerUid: C.uid, status: 'shared' };
+t('the approved copy is a PDF', pdfName('Column detail.dwg') === 'Column detail.pdf' && codeName('A1', pdfName('S4-AA_Site photo.jpg')) === 'A1_Site photo.pdf');
+// ---- the Admin's Reviewed stamp: the file moves to the Owner's 02 REVIEWED as S4-<initials> ----
+const shared = { id: 'D-1', title: 'Column detail', fileName: 'Column detail.dwg', driveFileId: cg.file.id, driveParentId: RV.unreviewedId, ownerUid: C.uid, status: 'shared' };
 t('the Owner cannot do the Admin\'s review', await rejects(h.pd.review(shared), 'not-admin'));
 t('a Contributor cannot review', await rejects(c.pd.review(shared), 'not-admin'));
 const rv = await a.pd.review(shared);
-const reviewedDir = [...world.files.values()].find(f => f.tag === 'reviewed');
-t('the Admin\'s review moves the file into 02 REVIEWED inside the Owner\'s project folder', rv && rv.moved && reviewedDir && reviewedDir.name === '02 REVIEWED' && reviewedDir.parents[0] === folderId && world.files.get(cg.file.id).parents[0] === reviewedDir.id);
+t('the Reviewed stamp moves the file from 01 UNREVIEWED into 02 REVIEWED', rv && rv.moved && world.files.get(cg.file.id).parents[0] === RV.reviewedId);
 t('and renames it S4-<the Admin\'s initials>_<name> (Ari Admin = AA)', world.files.get(cg.file.id).name === 'S4-AA_Column detail.dwg' && rv.file.id === cg.file.id);
 t('it is still the submitter\'s file (nothing copied)', world.files.get(cg.file.id).owners[0].emailAddress === C.email && [...world.files.values()].filter(f => /Column detail/.test(f.name || '')).length === 1);
 // If Google refuses to move another person's file, a copy with the S4 name goes to 02 REVIEWED instead
 world.onlyOwnerMoves = true;
-const beam = { id: 'D-2', title: 'Beam detail', fileName: 'Beam detail.dwg', driveFileId: cg2.file.id, driveParentId: sub.sharedId, ownerUid: C.uid, status: 'shared' };
+const beam = { id: 'D-2', title: 'Beam detail', fileName: 'Beam detail.dwg', driveFileId: cg2.file.id, driveParentId: RV.unreviewedId, ownerUid: C.uid, status: 'shared' };
 const rv2 = await a.pd.review(beam);
 world.onlyOwnerMoves = false;
-t('when Google refuses the move, ALSO puts an S4 copy in 02 REVIEWED and the submission stays', rv2 && !rv2.moved && world.files.get(rv2.file.id).parents[0] === reviewedDir.id && world.files.get(rv2.file.id).name === 'S4-AA_Beam detail.dwg' && world.files.get(cg2.file.id).parents[0] === sub.sharedId);
+t('when Google refuses the move, ALSO puts an S4 copy in 02 REVIEWED and the submission stays', rv2 && !rv2.moved && world.files.get(rv2.file.id).parents[0] === RV.reviewedId && world.files.get(rv2.file.id).name === 'S4-AA_Beam detail.dwg' && world.files.get(cg2.file.id).parents[0] === RV.unreviewedId);
+// An older submission in a submitter's own 02 SHARED goes to the same 02 REVIEWED
+const oldEntry = { id: 'D-0', title: 'Old detail', fileName: 'Old detail.dwg', driveFileId: lg.file.id, driveParentId: sub.sharedId, ownerUid: C.uid, status: 'shared' };
+const rv0 = await a.pd.review(oldEntry);
+t('an older submission (in the submitter\'s own Drive) also goes to the Owner\'s 02 REVIEWED', rv0 && world.files.get(rv0.file.id).parents[0] === RV.reviewedId && world.files.get(rv0.file.id).name === 'S4-AA_Old detail.dwg');
+t('no 02 REVIEWED is made inside the project folder (Members would see it)', ![...world.files.values()].some(f => f.tag === 'reviewed'));
 
-// ---- the Owner approves: the official copy is made in the Owner's 03 PUBLISHED, named A1 ----
-const entry = { id: 'D-1', title: 'Column detail', fileName: 'Column detail.dwg', driveFileId: cg.file.id, driveParentId: sub.sharedId, ownerUid: C.uid, status: 'reviewed', reviewedFileId: cg.file.id };
+// ---- the Owner's Approved stamp: A1 in the Owner's 03 PUBLISHED ----
+const entry = { id: 'D-1', title: 'Column detail', fileName: 'Column detail.dwg', driveFileId: cg.file.id, driveParentId: RV.unreviewedId, ownerUid: C.uid, status: 'reviewed', reviewedFileId: cg.file.id };
 t('an Admin cannot approve', await rejects(a.pd.approve(entry)));
 t('a Contributor cannot approve', await rejects(c.pd.approve(entry)));
 const ap = await h.pd.approve(entry);
 const official = ap && world.files.get(ap.copy.id);
-t('Approve copies the submission into 03 PUBLISHED of the Owner\'s folder', official && official.parents[0] === publishedId && official.name === 'A1_Column detail.dwg');
+t('a file without a stamp (e.g. DWG) is copied into 03 PUBLISHED as A1_<name>', official && official.parents[0] === publishedId && official.name === 'A1_Column detail.dwg');
 t('the Owner owns the official copy (the Owner\'s storage, not the submitter\'s)', official.owners[0].emailAddress === H.email && world.files.get(cg.file.id).owners[0].emailAddress === C.email);
 t('the copy is the same file, and the approval reports where it came from', official.bytes[0] === 4 && ap.from === 'reviewed');
+const stampedPdf = new Blob([new Uint8Array([37, 80, 68, 70])], { type: 'application/pdf' });
+const ap2 = await h.pd.approve({ ...entry, id: 'D-5', fileName: 'Site photo.jpg', driveFileId: got.file.id, reviewedFileId: '' }, { pdf: stampedPdf });
+const official2 = ap2 && world.files.get(ap2.copy.id);
+t('with the Approved stamp the stamped PDF (with the Document Lifecycle Record) is uploaded as A1_<name>.pdf', official2 && official2.parents[0] === publishedId && official2.name === 'A1_Site photo.pdf' && official2.bytes[0] === 37 && official2.owners[0].emailAddress === H.email);
 const published = { ...entry, status: 'published', publishedFileId: ap.copy.id };
 
 // ---- a Member opens documents ----
@@ -291,9 +316,11 @@ t('if the owner closes Google\'s window, nothing changes and the change keeps wa
   t('ALSO lists the files it can see in 01 WIP and 02 SHARED, newest first, with their stage', list.map(f => f.name + ':' + f.stage).join() === 'Draft section.pdf:wip,Plan.pdf:shared', JSON.stringify(list.map(f => f.name)));
   t('a file added only through Google Drive stays hidden until picked once in Google\'s window', !list.some(f => f.name === 'Added in Drive app.pdf'));
   const used = await p4.useFile(inWip);
-  t('submitting a file from 01 WIP moves it to 02 SHARED (ISO 19650: a submission is shared)', w4.files.get(inWip).parents[0] === shared && used.file.parents.includes(shared) && new Uint8Array(used.bytes).length === 3);
+  const unrev = st4.config.review && st4.config.review.unreviewedId;
+  t('a project made before this update gets its review folder on the Owner\'s first connect (nothing to set up)', unrev && w4.files.get(st4.config.review.folderId).name === 'ALSO - Project Beta - REVIEW' && w4.files.get(unrev).name === '01 UNREVIEWED');
+  t('submitting a file from the own submissions folder moves it into the Owner\'s 01 UNREVIEWED, name unchanged', unrev && w4.files.get(inWip).parents[0] === unrev && used.file.parents.includes(unrev) && w4.files.get(inWip).name === 'Draft section.pdf' && new Uint8Array(used.bytes).length === 3);
   const used2 = await p4.useFile(inShared);
-  t('a file already in 02 SHARED is submitted where it is', w4.files.get(inShared).parents[0] === shared && used2.file.id === inShared);
+  t('so does a file from 02 SHARED', w4.files.get(inShared).parents[0] === unrev && used2.file.id === inShared);
   t('a file outside the submissions folders is refused', await rejects(p4.useFile(w4.addFile({ name: 'Elsewhere.pdf', parents: [elsewhere], ownerEmail: H.email, byApp: true })), 'outside-folder'));
 }
 
