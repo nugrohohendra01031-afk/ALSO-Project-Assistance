@@ -85,6 +85,12 @@ export function notifyPromptHTML(lang = "en", { onAsk = "alsoAskNotify", onNotNo
 export async function askNotify() { if (!notifySupported()) return "unsupported"; try { return await Notification.requestPermission() } catch (e) { return Notification.permission } }
 export function notifyNotNow() { try { localStorage.setItem(NOT_NOW_KEY, String(Date.now())) } catch (e) {} }
 
+const safeTarget = x => { try { return inboxTarget(x) } catch (e) { return "" } };
+function swNotify(title, opts) {
+  const sw = typeof navigator !== "undefined" && navigator.serviceWorker;
+  if (!sw || typeof sw.getRegistration !== "function") return Promise.reject(new Error("no service worker"));
+  return sw.getRegistration().then(r => { if (!r || typeof r.showNotification !== "function") throw new Error("no service worker"); return r.showNotification(title, opts) });
+}
 // Returns a function to call with every inbox snapshot. The first snapshot only records what is already there;
 // later, each new unread item (or a channel item with a newer message) shows one system notification.
 // quiet(): true while closed-app notifications are on for this device (sw.js shows them, so no second pop-up here).
@@ -98,10 +104,15 @@ export function inboxPopups({ lang = () => "en", onClick, quiet = () => false } 
     list.forEach(x => seen.add(key(x)));
     if (!fresh.length || !notifySupported() || Notification.permission !== "granted" || quiet()) return fresh;
     fresh.slice(0, 3).forEach(x => {
+      const title = inboxTitle(x, lang()), body = `${x.fromName ? x.fromName + ": " : ""}${String(x.text || "").slice(0, 160)}`;
       try {
-        const n = new Notification(inboxTitle(x, lang()), { body: `${x.fromName ? x.fromName + ": " : ""}${String(x.text || "").slice(0, 160)}`, tag: "also-" + x.id, icon: "/favicon.ico" });
+        const n = new Notification(title, { body, tag: "also-" + x.id, icon: "/favicon.ico" });
         n.onclick = () => { try { window.focus() } catch (e) {} n.close(); if (onClick) onClick(x) };
-      } catch (e) { console.warn("ALSO pop-up:", e) }
+      } catch (e) {
+        // Android allows notifications only through the service worker. There they also go into the notification
+        // shade, which gives the installed app's icon its dot; sw.js opens the item when it is tapped.
+        swNotify(title, { body, tag: "also-" + x.id, icon: "/assets/icons/icon-192.png", badge: "/assets/icons/favicon-32.png", data: { link: safeTarget(x) } }).catch(err => console.warn("ALSO pop-up:", err || e));
+      }
     });
     return fresh;
   };
