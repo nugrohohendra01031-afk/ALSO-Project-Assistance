@@ -97,14 +97,14 @@ const quote=[...w.document.querySelectorAll('#messages .chat-reply-quote')].pop(
 if(quote)await w.alsoChat.jumpToMessage(replyTargetId);
 t('tapping a reply quote locates and highlights the original message', !!w.document.querySelector('[data-chat-message="'+replyTargetId+'"].chat-msg-highlight'));
 const mentionOptions=w.alsoChat.mentionOptions();
-t('@everyone is offered alongside actual project-member mentions',mentionOptions.some(x=>x.value==='everyone'&&x.label.includes('all project members'))&&mentionOptions.some(x=>x.value==='Andi')&&mentionOptions.some(x=>x.value==='Budi'));
-$('#chatInput').value='@everyone Please review the revised structural drawing.';
+t('@all is offered alongside actual project-member mentions',mentionOptions.some(x=>x.value==='all'&&x.label.includes('all project members'))&&mentionOptions.some(x=>x.value==='Andi')&&mentionOptions.some(x=>x.value==='Budi'));
+$('#chatInput').value='@all Please review the revised structural drawing.';
 await w.alsoChat.send();
-t('@everyone message is posted to the project chat', await until(()=>msgs().some(x=>x.includes('@everyone Please review the revised structural drawing.'))));
+t('@all message is posted to the project chat', await until(()=>msgs().some(x=>x.includes('@all Please review the revised structural drawing.'))));
 await sleep(1200);
-const everyoneInbox=async uid=>{let rows=[];await admin(async db=>{const {getDocs}=await import('firebase/firestore');rows=(await getDocs(collection(db,'inbox',uid,'items'))).docs.map(d=>d.data())});return rows};
-const allA=await everyoneInbox('uA'),allB=await everyoneInbox('uB');
-t('@everyone creates a mention notification for every other project member',allA.some(x=>x.kind==='mention'&&x.text.includes('@everyone'))&&allB.some(x=>x.kind==='mention'&&x.text.includes('@everyone')));
+const allInbox=async uid=>{let rows=[];await admin(async db=>{const {getDocs}=await import('firebase/firestore');rows=(await getDocs(collection(db,'inbox',uid,'items'))).docs.map(d=>d.data())});return rows};
+const allA=await allInbox('uA'),allB=await allInbox('uB');
+t('@all creates a mention notification for every other project member',allA.some(x=>x.kind==='mention'&&x.text.includes('@all'))&&allB.some(x=>x.kind==='mention'&&x.text.includes('@all')));
 
 let aItem=null;await sleep(1500);aItem=await inboxItem('uA','P1_general');
 t("posting puts an unread item in the other members' inboxes through the real rules", !!aItem&&aItem.read===false&&aItem.fromUid===H&&aItem.text==='Replying to Andi about the drawing.'&&aItem.kind==='chat', JSON.stringify(aItem||{}).slice(0,120));
