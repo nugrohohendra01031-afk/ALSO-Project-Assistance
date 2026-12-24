@@ -133,7 +133,7 @@ async function pen(cdp, pts) {
   const pd = await pdfjs.getDocument({ data: new Uint8Array(out), standardFontDataUrl: PDFJS_DIR + '/standard_fonts/' }).promise;
   const words = [];
   for (let n = 1; n <= pd.numPages; n++) words.push((await (await pd.getPage(n)).getTextContent()).items.map(x => x.str).join('').trim());
-  t('printed: not a single word added (page 1 carries only its pin number)', words[0] === '1' && words[1] === '' && words[2] === '', JSON.stringify(words));
+  t('printed: not a single word added (page 1 carries only its pin number; the cloud with no comment gets no "Cloud · Open" label)', words[0] === '1' && words[1] === '' && words[2] === '', JSON.stringify(words));
   const p1 = await pd.getPage(1), v = p1.getViewport({ scale: 0.25 }), c = createCanvas(Math.ceil(v.width), Math.ceil(v.height)), cx = c.getContext('2d');
   cx.fillStyle = '#fff'; cx.fillRect(0, 0, c.width, c.height); await p1.render({ canvasContext: cx, canvas: c, viewport: v }).promise;
   const px = (fx, fy) => cx.getImageData(Math.floor(fx * c.width), Math.floor(fy * c.height), 1, 1).data;
