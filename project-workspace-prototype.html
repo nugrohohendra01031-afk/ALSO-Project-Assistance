@@ -1001,7 +1001,7 @@ function mentionSuggest(el){
  box.classList.add('show')
 }
 function insertMention(name){
- var el=$('#chatInput'),p=el.selectionStart,before=el.value.slice(0,p).replace(/@([\w ]*)$/,''),token=name==='everyone'?'everyone':name.split(' · ')[0];
+ var el=$('#chatInput'),p=el.selectionStart,before=el.value.slice(0,p).replace(/@([\w ]*)$/,''),token=name==='all'?'all':name.split(' · ')[0];
  el.value=before+'@'+token+' '+el.value.slice(p);$('#suggestbox').classList.remove('show');el.focus()
 }
 
