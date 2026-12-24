@@ -213,7 +213,7 @@ for (const theme of ['light', 'dark']) {
   // Choose favourites
   const star = await box(page, '#reviewFav [data-fav-ui="edit"]');
   await fingerTap(page, star.cx, star.cy);
-  t(`${L}: the star opens the list of tools to pick`, await page.evaluate(() => !document.getElementById('reviewFavEdit').hidden && document.querySelectorAll('#reviewFavEdit .review-fav-row').length === 23));
+  t(`${L}: the star opens the list of tools to pick`, await page.evaluate(() => !document.getElementById('reviewFavEdit').hidden && document.querySelectorAll('#reviewFavEdit .review-fav-row').length === 25));
   await shot(page, `phone-${theme}-6-choose-favourites`);
   const addM = await box(page, '#reviewFavEdit [data-fav-row="measure"] .review-fav-star');
   await fingerTap(page, addM.cx, addM.cy);

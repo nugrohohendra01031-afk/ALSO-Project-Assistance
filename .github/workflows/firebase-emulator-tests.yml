@@ -111,7 +111,7 @@ jobs:
 
       - name: Test Documents with the project's Google Drive folder (real page)
         run: node tests/drive-documents-page.test.mjs
-      - name: Approved copy (stamps + Document Lifecycle Record, prints blank)
+      - name: Approved copy (stamps placed like a rubber stamp + Document Lifecycle Record)
         run: node tests/lifecycle-pdf.test.mjs
 
       - name: Test pinch zoom and panels on a tablet touch screen (real Chromium)
@@ -121,6 +121,9 @@ jobs:
 
       - name: Test the phone review screen by finger (comment sheet, favourite tools bar, comment box on the drawing; real Chromium)
         run: node tests/review-phone-browser.test.mjs
+
+      - name: Test print as submitted, the lasso, the Finger / Pen switch and placing a stamp (real Chromium, tablet and phone)
+        run: node tests/review-print-pen-browser.test.mjs
 
       - name: Text sizes by role on tablet, phone and desktop (real Chromium) - this PR, then main for comparison
         run: |
