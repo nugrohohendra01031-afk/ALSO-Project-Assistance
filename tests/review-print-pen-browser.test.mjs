@@ -200,7 +200,7 @@ for (const [label, width, height] of [['tablet landscape', 1280, 800], ['phone p
   await page.evaluate(() => reviewStampCancel());
   t(`${label}: Cancel puts no stamp on the document`, await page.evaluate(() => !reviewEditor.placing && !reviewEditor.markups.some(m => m.kind === 'stamp')));
   // One stamp button with the list of stamps (owner, 2026-12-25), opened with a real finger tap
-  await page.evaluate(() => { window.__realDocs = window.alsoDocs; window.alsoDocs = { role: () => 'owner' }; Object.assign(reviewEditor.record, { shared: true, driveFileId: 'F-TEST', status: 'shared', ownerUid: 'uC' }); reviewRefreshStampBar() });
+  await page.evaluate(() => { window.__realDocs = window.alsoDocs; window.alsoDocs = { role: () => 'owner' }; Object.assign(reviewEditor.record, { shared: true, localOnly: false, driveFileId: 'F-TEST', status: 'shared', ownerUid: 'uC' }); reviewRefreshStampBar() });
   const sb = await page.evaluate(() => { const b = document.getElementById('reviewStampBtn'); if (!b) return null; const r = b.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2, w: r.width, text: b.textContent.trim(), other: document.querySelectorAll('#reviewStampBar button').length } });
   t(`${label}: one stamp button, an icon only, in the header`, sb && sb.w > 20 && sb.w <= 48 && sb.text === '' && sb.other === 1, JSON.stringify(sb));
   if (sb) { await touch(cdp, 'touchStart', [[sb.x, sb.y]]); await touch(cdp, 'touchEnd', []) }
@@ -213,7 +213,7 @@ for (const [label, width, height] of [['tablet landscape', 1280, 800], ['phone p
   if (item) { await touch(cdp, 'touchStart', [[item.x, item.y]]); await touch(cdp, 'touchEnd', []) }
   await sleep(250);
   t(`${label}: tapping FOR CONSTRUCTION closes the list and starts placing that stamp`, await page.evaluate(() => !document.getElementById('reviewStampMenu') && reviewEditor.placing && reviewEditor.placing.type === 'for_construction' && /FOR CONSTRUCTION/.test(document.getElementById('reviewStampPlace').textContent)));
-  await page.evaluate(() => { reviewStampCancel(); window.alsoDocs = window.__realDocs; Object.assign(reviewEditor.record, { shared: false }); reviewRefreshStampBar() });
+  await page.evaluate(() => { reviewStampCancel(); window.alsoDocs = window.__realDocs; Object.assign(reviewEditor.record, { shared: false, localOnly: true }); reviewRefreshStampBar() });
   t(`${label}: no page script errors`, errors.length === 0, errors.slice(0, 3).join(' | '));
   await ctx.close();
 }

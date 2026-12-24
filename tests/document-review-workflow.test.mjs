@@ -539,6 +539,15 @@ t('no page script errors after reload', errors.length === 0, errors.slice(0, 3).
   w.reviewSetInput('finger');
   w.reviewSetTool('pen'); loop([[0.5, 0.8], [0.55, 0.82], [0.6, 0.85]], 'touch');
   t('back in Finger mode a finger draws again', markups(w).length === 6 && w.localStorage.getItem('also.review.input') === 'finger');
+  // One stamp button with the list of stamps (owner, 2026-12-25), on a shared document
+  w.eval("window.__realDocs = window.alsoDocs; window.alsoDocs = { role: () => 'owner' }; Object.assign(reviewEditor.record, { shared: true, localOnly: false, driveFileId: 'F-TEST', status: 'shared', ownerUid: 'uC' }); reviewRefreshStampBar()");
+  const sbtn = w.document.getElementById('reviewStampBtn');
+  t('a shared document shows one stamp icon button in the header', !!sbtn && !!sbtn.querySelector('svg.review-icon') && sbtn.textContent.trim() === '' && w.document.querySelectorAll('#reviewStampBar button').length === 1);
+  sbtn && sbtn.click();
+  t('the stamp button opens the Owner\'s list of nine stamps', [...w.document.querySelectorAll('#reviewStampMenu [data-review-stamp]')].map(b => b.dataset.reviewStamp).join() === 'draft,for_review,under_review,approved,approved_as_noted,revise_resubmit,rejected,for_construction,superseded');
+  w.document.querySelector('#reviewStampMenu [data-review-stamp="for_construction"]').click();
+  t('a stamp from the list starts placing it', !w.document.getElementById('reviewStampMenu') && await until(() => w.eval("reviewEditor.placing && reviewEditor.placing.type") === 'for_construction'));
+  w.eval("reviewStampCancel(); window.alsoDocs = window.__realDocs; Object.assign(reviewEditor.record, { shared: false, localOnly: true }); reviewRefreshStampBar()");
   // Favourite tool bar can carry both
   t('Lasso and the Pen switch can be added to the favourite tools', w.eval("REVIEW_FAV_ALL.some(a=>a[0]==='lasso')&&REVIEW_FAV_ALL.some(a=>a[0]==='input')"));
   w.eval('reviewEditor.isNew=false'); w.eval('closeModal()');
