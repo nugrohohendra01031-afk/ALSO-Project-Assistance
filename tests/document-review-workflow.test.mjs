@@ -168,7 +168,7 @@ t('the @mention is posted to the project chat', await until(() => chatPosts.leng
   const post = chatPosts[0] || '', link = (post.match(/https:\/\/\S+/) || [''])[0], u = link ? new URL(link) : null;
   t('chat post tags the member and names the document, file and revision', post.startsWith('@Andi Saputra you were mentioned in a document markup.') && /Document: S-101 Structural plan \(S-101 Structural plan\.pdf\)/.test(post) && /Revision: A · Page 1 · Pin 1 · Open/.test(post), JSON.stringify(post.split('\n').slice(0, 3)));
   t('chat post says who registered the document, who commented, and quotes the comment', /Registered by: Hendra · /.test(post) && /Comment by Hendra:/.test(post) && post.includes('"Check rebar lap at grid B-3 @Andi Saputra please confirm."'));
-  t('chat post links back to this markup', !!u && u.searchParams.get('project') === 'P1' && u.searchParams.get('review') === docId && u.searchParams.get('markup') === markups(w)[0].id, link);
+  t('chat post links back to the exact markup, page and comment', !!u && u.searchParams.get('project') === 'P1' && u.searchParams.get('review') === docId && u.searchParams.get('markup') === markups(w)[0].id && u.searchParams.get('pageIndex') === String(markups(w)[0].pageIndex) && u.searchParams.get('comment') === markups(w)[0].comments[0].id, link);
   t('the comment shows it was posted to chat', await until(() => markups(w)[0].comments[0].chatPosted === true && /Posted in #general/.test(w.document.getElementById('reviewThreadList').textContent)));
 }
 box.value = 'No mention in this one'; w.reviewAddComment();
@@ -267,10 +267,10 @@ t('no page script errors after reload', errors.length === 0, errors.slice(0, 3).
 // ---- The link in the chat post opens the review at that markup --------------------------------
 {
   const link = new URL((chatPosts[0].match(/https:\/\/\S+/) || [''])[0]);
-  ({ w, errors } = loadPage({ width: 1280, query: '&review=' + link.searchParams.get('review') + '&markup=' + link.searchParams.get('markup') }));
+  ({ w, errors } = loadPage({ width: 1280, query: '&review=' + link.searchParams.get('review') + '&markup=' + link.searchParams.get('markup') + '&pageIndex=' + link.searchParams.get('pageIndex') + '&comment=' + link.searchParams.get('comment') }));
   // The page reloads the register when it follows the link; hand the PDF bytes to each fresh copy (see withBytes).
   const feed = setInterval(() => { try { w.eval('ocdaDocs').forEach(d => d.blob && !Object.getOwnPropertyDescriptor(d.blob, 'arrayBuffer') && withBytes(d.blob, d.id === docId ? pdfBytes : pdf2)) } catch (e) {} }, 5);
-  t('opening the chat link shows that markup with its discussion', await until(() => w.eval('reviewEditor.selectedMarkupId') === link.searchParams.get('markup') && ready(w, docId) && /Check rebar lap/.test(w.document.getElementById('reviewThreadList').textContent)));
+  t('opening the notification link selects the markup and focuses the exact comment row', await until(() => w.eval('reviewEditor.selectedMarkupId') === link.searchParams.get('markup') && ready(w, docId) && /Check rebar lap/.test(w.document.getElementById('reviewThreadList').textContent) && !!w.document.querySelector('#reviewThreadList [data-cid="' + link.searchParams.get('comment') + '"].review-comment-flash')));
   clearInterval(feed);
   t('the link parameters are cleared after opening', !/review=/.test(w.location.search));
   w.eval('closeModal()');
