@@ -37,6 +37,8 @@ const inboxOf=async n=>{let out=[];await env.withSecurityRulesDisabled(async ctx
 
 // Elfaza's bell listens to her own inbox only
 let live=[];const stop=A.elfaza.D.watchInbox(A.elfaza.u,items=>{live=items},e=>console.log('watch error',e.code));
+// Closed-app notifications: after each inbox write the app hands the written items to inboxWriteHooks (assets/js/also-push.js).
+const hooked={hendra:[],vina:[]};for(const n of ['hendra','vina'])A[n].D.inboxWriteHooks.push((u,refs)=>{hooked[n].push(...refs.map(r=>({...r,by:u.uid})))});
 
 // 1. A plain chat message
 await A.hendra.D.sendChatMessage(P,'general',A.hendra.u,'Hendra Nugroho','Rapat koordinasi jam 9 besok');
@@ -80,6 +82,13 @@ t('an access request must be about documents',await denied(setDoc(doc(f('vina'),
 t('someone outside the project cannot send an access request',await denied(setDoc(doc(f('olga'),'inbox',uid('hendra'),'items','req-3'),item({kind:'request',channel:'documents',fromUid:uid('olga')}))));
 t('the owner asking himself sends nothing',(await A.hendra.D.requestDriveAccess(project,A.hendra.u,'Hendra',{text:'x'}))===false);
 
+// 7. Every item written was handed to the notification sender, with ids of the real items
+const itemOf=async r=>{let x=null;await env.withSecurityRulesDisabled(async ctx=>{const d=await getDoc(doc(ctx.firestore(),'inbox',r.uid,'items',r.itemId));x=d.exists()?d.data():null});return x};
+t('chat, @mention and document posts handed all 7 written items to the hook',hooked.hendra.length===7,`(${hooked.hendra.length})`);
+const got=await Promise.all(hooked.hendra.map(itemOf));
+t('each handed id points to a real item written by the sender',got.every(x=>x&&x.fromUid===uid('hendra'))&&hooked.hendra.every(r=>r.by===uid('hendra')&&r.uid!==uid('hendra')));
+t('the @mention is handed with its own item id',got.some((x,i)=>x.kind==='mention'&&hooked.hendra[i].uid===uid('elfaza')&&hooked.hendra[i].itemId!==P+'_general'));
+t('an access request is handed to the hook for the owner only',hooked.vina.length===1&&hooked.vina[0].uid===uid('hendra')&&(await itemOf(hooked.vina[0]))?.kind==='request');
 await A.elfaza.D.markInboxRead(A.elfaza.u,live.filter(x=>!x.read).map(x=>x.id));
 t('Mark all as read clears her bell',await until(()=>live.length>0&&live.every(x=>x.read===true)));
 stop();

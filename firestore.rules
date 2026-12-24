@@ -10,6 +10,7 @@ rules_version = '2';
 //   projects/{projectId}/documents/{docId}   shared document register (metadata only; files stay on devices)
 //   projects/{projectId}/documents/{docId}/markups/{markupId}, .../state/review   shared markups
 //   inbox/{uid}/items/{itemId}   a person's notifications, written by a fellow project member's app
+//   pushDevices/{uid}/devices/{deviceId}   a person's devices for notifications when ALSO is closed (only they write them)
 //   projects/{projectId}/drive/config, .../drive/access   the project folder in the owner's Google Drive (ADR-0002)
 //   projects/{projectId}/accessRequests/{uid}   a request for view or edit access to that folder
 //
@@ -529,6 +530,22 @@ service cloud.firestore {
       allow update: if serviceOpen() && (signedIn() && (
         (me() == uid && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['read']) && request.resource.data.read == true)
         || (resource.data.kind in ['chat', 'update'] && request.resource.data.kind == resource.data.kind && validItem(request.resource.data) && rightId(request.resource.data) && senderMayPost(request.resource.data))));
+    }
+
+    // ---------- devices for notifications when ALSO is closed ----------
+    // Each person reads and writes only their own devices (one record per browser: its Firebase Cloud Messaging
+    // address, language and kind of device). The notification sender (apps-script/push-sender) reads them with a
+    // Google service account on Google's side, after checking the sender's sign-in and the inbox item.
+    match /pushDevices/{uid}/devices/{deviceId} {
+      allow read, delete: if serviceOpen() && (signedIn() && me() == uid);
+      allow create, update: if serviceOpen() && (signedIn() && me() == uid
+        && deviceId.matches('^[A-Za-z0-9_-]{8,64}$')
+        && request.resource.data.keys().hasOnly(['token', 'lang', 'platform', 'updatedAt'])
+        && request.resource.data.keys().hasAll(['token', 'lang', 'platform', 'updatedAt'])
+        && request.resource.data.token is string && request.resource.data.token.size() >= 20 && request.resource.data.token.size() <= 4096
+        && request.resource.data.lang in ['en', 'id']
+        && request.resource.data.platform in ['android', 'windows', 'ios', 'mac', 'linux', 'other']
+        && request.resource.data.updatedAt == request.time);
     }
 
     // Your own invitations across all projects (collection-group query by email).

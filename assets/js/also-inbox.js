@@ -1,6 +1,6 @@
 // ALSO Project Assistant: the bell's notification list and browser pop-ups (shared by the portfolio and workspace pages).
-// Items come from inbox/{uid}/items (see also-data.js watchInbox / notifyProjectPost). Pop-ups show only while an
-// ALSO tab is open: without a server, nothing can reach a browser that has the app closed.
+// Items come from inbox/{uid}/items (see also-data.js watchInbox / notifyProjectPost). These pop-ups show only while an
+// ALSO tab is open; notifications when ALSO is closed come through sw.js (assets/js/also-push.js).
 const NOT_NOW_KEY = "also.notify.notNow";
 const esc = v => String(v == null ? "" : v).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const T = (lang, en, id) => lang === "id" ? id : en;
@@ -69,10 +69,17 @@ export function inboxRowsHTML(items, { lang = "en", filter = "", onOpen = "alsoO
 
 // ---------- browser pop-ups (asked for after a click, never on page load) ----------
 export const notifySupported = () => typeof window !== "undefined" && "Notification" in window;
-export function notifyPromptHTML(lang = "en", { onAsk = "alsoAskNotify", onNotNow = "alsoNotifyNotNow" } = {}) {
-  if (!notifySupported() || Notification.permission !== "default") return "";
+// push (from also-push.js pushPanelState): "on", "off", "blocked" or "" when closed-app notifications are not set up.
+export function notifyPromptHTML(lang = "en", { onAsk = "alsoAskNotify", onNotNow = "alsoNotifyNotNow", push = "", onTest = "alsoPushTest", onOff = "alsoPushOff" } = {}) {
+  if (push === "on") return `<div class="notify-ask"><span>${T(lang, "Notifications are on for this device, also when ALSO is closed.", "Notifikasi aktif di perangkat ini, juga saat ALSO ditutup.")}</span>` +
+    `<span class="notify-ask-actions"><button type="button" class="btn small" onclick="${onTest}()">${T(lang, "Send a test", "Kirim uji")}</button><button type="button" class="btn small" onclick="${onOff}()">${T(lang, "Turn off", "Matikan")}</button></span></div>`;
+  if (push === "blocked") return `<div class="notify-ask"><span>${T(lang, "Notifications are blocked for ALSO in this browser. Allow them in the browser's site settings to get them when ALSO is closed.", "Notifikasi untuk ALSO diblokir di browser ini. Izinkan di pengaturan situs browser agar tetap menerima notifikasi saat ALSO ditutup.")}</span></div>`;
+  if (!notifySupported() || (Notification.permission !== "default" && push !== "off")) return "";
   try { if (localStorage.getItem(NOT_NOW_KEY)) return "" } catch (e) {}
-  return `<div class="notify-ask"><span>${T(lang, "Get a pop-up on this device when someone messages or mentions you (while ALSO is open in a tab).", "Dapatkan pop-up di perangkat ini saat seseorang mengirim pesan atau menyebut Anda (selama ALSO terbuka di tab).")}</span>` +
+  const text = push === "off"
+    ? T(lang, "Get a notification on this device when someone messages or mentions you, or a document changes, even when ALSO is closed.", "Dapatkan notifikasi di perangkat ini saat seseorang mengirim pesan, menyebut Anda, atau dokumen berubah, meskipun ALSO ditutup.")
+    : T(lang, "Get a pop-up on this device when someone messages or mentions you (while ALSO is open in a tab).", "Dapatkan pop-up di perangkat ini saat seseorang mengirim pesan atau menyebut Anda (selama ALSO terbuka di tab).");
+  return `<div class="notify-ask"><span>${text}</span>` +
     `<span class="notify-ask-actions"><button type="button" class="btn small primary" onclick="${onAsk}()">${T(lang, "Turn on notifications", "Aktifkan notifikasi")}</button><button type="button" class="btn small" onclick="${onNotNow}()">${T(lang, "Not now", "Nanti saja")}</button></span></div>`;
 }
 export async function askNotify() { if (!notifySupported()) return "unsupported"; try { return await Notification.requestPermission() } catch (e) { return Notification.permission } }
@@ -80,7 +87,8 @@ export function notifyNotNow() { try { localStorage.setItem(NOT_NOW_KEY, String(
 
 // Returns a function to call with every inbox snapshot. The first snapshot only records what is already there;
 // later, each new unread item (or a channel item with a newer message) shows one system notification.
-export function inboxPopups({ lang = () => "en", onClick } = {}) {
+// quiet(): true while closed-app notifications are on for this device (sw.js shows them, so no second pop-up here).
+export function inboxPopups({ lang = () => "en", onClick, quiet = () => false } = {}) {
   let seen = null;
   const key = x => x.id + "@" + (x.at || 0);
   return items => {
@@ -88,7 +96,7 @@ export function inboxPopups({ lang = () => "en", onClick } = {}) {
     if (seen === null) { seen = new Set(list.map(key)); return [] }
     const fresh = list.filter(x => x.read === false && !seen.has(key(x)));
     list.forEach(x => seen.add(key(x)));
-    if (!fresh.length || !notifySupported() || Notification.permission !== "granted") return fresh;
+    if (!fresh.length || !notifySupported() || Notification.permission !== "granted" || quiet()) return fresh;
     fresh.slice(0, 3).forEach(x => {
       try {
         const n = new Notification(inboxTitle(x, lang()), { body: `${x.fromName ? x.fromName + ": " : ""}${String(x.text || "").slice(0, 160)}`, tag: "also-" + x.id, icon: "/favicon.ico" });

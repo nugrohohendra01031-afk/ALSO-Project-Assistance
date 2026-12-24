@@ -906,6 +906,7 @@ setTimeout(function(){if(window.activeProject)return;var v=document.getElementBy
 import { requireUser, showSignedInUser } from "./assets/js/also-firebase.js";
 import * as D from "./assets/js/also-data.js";
 import * as I from "./assets/js/also-inbox.js";
+import * as P from "./assets/js/also-push.js";
 import * as G from "./assets/js/also-drive.js";
 import { createProjectDrive, projectDriveErrorText } from "./assets/js/also-drive-project.js";
 const user=await requireUser();
@@ -1140,12 +1141,13 @@ if(user){
   const openTarget=x=>{const url=I.inboxTarget(x);if(!url)return;const u=new URL(url);
     if(x.kind!=="notice"&&!x.link&&x.projectId===projectId){showNotificationPanel(false);setChatChannel(x.channel);go("connect");return}
     if(x.kind==="notice"){window.open(url,"_blank","noopener");return}location.href=url};
-  const popups=I.inboxPopups({lang:()=>isID()?"id":"en",onClick:x=>{window.alsoInbox.open(x.id)}});
+  const popups=I.inboxPopups({lang:()=>isID()?"id":"en",onClick:x=>{window.alsoInbox.open(x.id)},quiet:()=>P.pushOnHere(user)});
+  P.refreshPush(user,isID()?"id":"en");
   I.installInboxStyles();
   const repaintBell=()=>{paintCounts();const n=window.alsoInbox.unread(),bb=$("#notificationBellCount");if(bb){bb.textContent=n>99?"99+":String(n);bb.style.display=n>0?"inline-flex":"none"}if(typeof refreshNotificationPanel==="function")refreshNotificationPanel()};
   window.alsoInbox={
     unread:()=>I.inboxUnread(inboxAll()),
-    panelHTML:()=>`<div class="card"><div class="sectiontop"><div><h2>${t("Notifications","Notifikasi")}</h2><p class="muted tiny">${t("Everything from all your projects, plus ALSO notices.","Semua dari seluruh proyek Anda, serta pemberitahuan ALSO.")}</p></div></div>${I.notifyPromptHTML(isID()?"id":"en")}${I.inboxRowsHTML(inboxAll(),{lang:isID()?"id":"en",filter:inbox.filter})}</div>`,
+    panelHTML:()=>`<div class="card"><div class="sectiontop"><div><h2>${t("Notifications","Notifikasi")}</h2><p class="muted tiny">${t("Everything from all your projects, plus ALSO notices.","Semua dari seluruh proyek Anda, serta pemberitahuan ALSO.")}</p></div></div>${I.notifyPromptHTML(isID()?"id":"en",{push:P.pushPanelState(user)})}${I.inboxRowsHTML(inboxAll(),{lang:isID()?"id":"en",filter:inbox.filter})}</div>`,
     open(id){const x=inboxAll().find(z=>z.id===id);if(!x)return;if(x.kind==="notice")I.markNoticesRead(user.uid,[id]);else if(x.read===false)D.markInboxRead(user,[id]).catch(()=>{});repaintBell();openTarget(x)},
     markAll(){const ids=inbox.items.filter(x=>x.read===false).map(x=>x.id);I.markNoticesRead(user.uid,inbox.notices.map(n=>n.id));if(ids.length)D.markInboxRead(user,ids).catch(e=>toast(D.errorText(e)));repaintBell()},
     markChannel(pid,ch){const ids=inbox.items.filter(x=>x.read===false&&x.projectId===pid&&x.channel===ch&&!x.link).map(x=>x.id);if(ids.length)D.markInboxRead(user,ids).catch(()=>{})},
@@ -1155,7 +1157,10 @@ if(user){
   window.alsoOpenInboxItem=id=>window.alsoInbox.open(id);
   window.alsoMarkAllInboxRead=()=>window.alsoInbox.markAll();
   window.alsoFilterInbox=v=>{inbox.filter=v||"";repaintBell()};
-  window.alsoAskNotify=async()=>{await I.askNotify();repaintBell()};
+  // Closed-app notifications (also-push.js) when set up; otherwise pop-ups while a tab is open.
+  window.alsoAskNotify=async()=>{if(P.pushSupported()){const r=await P.enablePush(user,isID()?"id":"en");if(r==="failed")toast(t("Notifications could not be turned on for this device. Try again later.","Notifikasi belum dapat diaktifkan di perangkat ini. Coba lagi nanti."))}else await I.askNotify();repaintBell()};
+  window.alsoPushTest=async()=>{toast(P.testResultText(await P.testPush(user,isID()?"id":"en"),isID()?"id":"en"))};
+  window.alsoPushOff=async()=>{await P.disablePush(user);repaintBell()};
   window.alsoNotifyNotNow=()=>{I.notifyNotNow();repaintBell()};
   D.watchInbox(user,items=>{inbox.items=items;popups(items);repaintBell()},e=>console.warn("ALSO inbox:",e?.code||e));
   I.loadNotices().then(n=>{inbox.notices=n;repaintBell()});

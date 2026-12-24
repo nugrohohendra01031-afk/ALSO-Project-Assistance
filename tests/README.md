@@ -24,6 +24,13 @@ npx firebase emulators:exec --config tests/firebase.emulators.json --only firest
   next 30 with no gaps, the page has only the Chat, Documents and Overview menus, and each step stays within its read budget (25 checks).
   `counting-firestore.mjs` counts reads the way Firestore bills them.
 
+## Notifications when ALSO is closed (docs/PUSH_NOTIFICATIONS_SETUP.md)
+
+- `push-sender.test.mjs`: the Apps Script sender (`apps-script/push-sender/Code.gs`) in Node with stand-ins for the Apps Script services and a fake Firestore/FCM: real RS256 sign-in tokens (wrong key, project, issuer, expiry, changed content all refused), only real recent unread items written by the caller are sent, never twice, link kept inside the app, both languages, test notification, limits, no key in the code (47 checks). No emulator, no installs.
+- `push-client.test.mjs`: `assets/js/also-push.js` (nothing runs while the settings are empty, turn on after a tap, device record, telling the sender, Send a test, Turn off, sign-out, permission taken back), the bell's offer in `also-inbox.js` and `sw.js` (shows the notification, opens only ALSO pages, brings an open ALSO forward) (41 checks). No emulator, no installs.
+- `push-rules.test.mjs` (emulator): only you read and write your own device records, exact fields, server time, maintenance pause (17 checks).
+- `inbox.test.mjs` also checks that every inbox write is handed to the notification hook with the real item ids.
+
 ## Document review on a touch screen (real browser)
 
 - `review-touch-browser.test.mjs`: the real review workspace in Chromium with a touch screen (tablet landscape in a browser tab, tablet portrait as the installed app, phone), real two-finger pinch and drag through the browser's input pipeline, and a multi-page A1/A3/A4 PDF: pinch zooms the drawing only (the screen stays at scale 1), centred between the fingers; two-finger pan; tool rail and header keep their size; pins stay on their spot at every zoom; sharp re-render with a capped canvas and a detail layer; a pinch with a markup tool draws nothing while one finger still draws; panels show/hide, pin/unpin, "Drawing only", remembered on the device. Needs `npm i --no-save playwright@1 pdf-lib@1.17.1 pdfjs-dist@6.5.438` and `npx playwright install chromium` (or `CHROME=/path/to/chrome`). `SHOTS=folder` saves screenshots.
