@@ -452,6 +452,38 @@ btn.onclick=function(){var u=new URL(location.href);u.searchParams.set("v",nb);l
   .review-mention-suggestions{left:12px;right:12px}
   .review-mention-suggestions button{min-height:40px;padding:9px 10px;font-size:12px}
 }
+
+/* DOCUMENT DISCUSSION — use the same compact left/right message language as project chat. */
+.review-thread-list .review-comment{
+  display:flex;flex-direction:column;align-items:flex-start;width:fit-content;max-width:88%;
+  margin:0 0 9px;padding:8px 11px;border:1px solid var(--line);border-radius:4px 12px 12px 12px;
+  background:var(--s2);color:var(--t);font-size:12px;line-height:1.5
+}
+.review-thread-list .review-comment-head{display:flex;flex-wrap:wrap;justify-content:flex-start;align-items:baseline;gap:3px 8px;width:100%;font-size:11px;line-height:1.4}
+.review-thread-list .review-comment-head time{font-size:10px}
+.review-thread-list .review-comment-body{margin-top:5px;font-size:12px;line-height:1.5}
+.review-thread-list .review-comment-ref{font-size:10px}
+.review-thread-list .review-comment-mine{
+  align-items:flex-end;margin-left:auto;margin-right:0;
+  border-color:color-mix(in srgb,var(--b) 35%,var(--line));
+  border-radius:12px 4px 12px 12px;background:color-mix(in srgb,var(--b) 13%,var(--s))
+}
+.review-thread-list .review-comment-mine .review-comment-head{justify-content:flex-end;text-align:right}
+.review-thread-list .review-comment-mine .review-comment-body{text-align:left}
+.review-thread-list .review-comment-mine .review-reply-btn{align-self:flex-end}
+.review-thread-list .review-comment-here{box-shadow:inset 3px 0 0 var(--b);padding-left:11px}
+.review-thread-list .review-comment-mine.review-comment-here{box-shadow:inset -3px 0 0 var(--b)}
+.review-thread-list .review-comment-doc{border-left:1px solid var(--line);padding-left:11px}
+.review-thread-list .review-comment-mine.review-comment-doc{border-left:1px solid var(--line)}
+.review-thread-list .review-quote{font-size:10px}
+:root[data-also-theme="light"] .review-thread-list .review-comment{background:#eef3f7;border-color:#d4e0e8;color:#344b5a}
+:root[data-also-theme="light"] .review-thread-list .review-comment-mine{background:#dcecf7;border-color:#b9d5e8;color:#173f59}
+@media(max-width:680px){
+  .review-thread-list{padding:9px}
+  .review-thread-list .review-comment{max-width:90%;padding:8px 10px}
+  .review-thread-list .review-comment-body{font-size:12px;line-height:1.5}
+}
+
 </style></head><body><div class="app">
 <aside class="side"><div class="brand"><div class="word">ALSO</div><div class="brand-divider"></div><div class="brand-name">Project<br>Assistant</div></div>
 </section>
@@ -1849,8 +1881,8 @@ function reviewRoleLabel(v){v=String(v||'').toLowerCase();return ({owner:'Owner'
 /* Every comment of the document, oldest first: {c: comment, m: markup or null, doc: true for a document comment}. */
 function reviewTranscript(ed){ed=ed||reviewEditor;var rows=[];reviewDiscussion(ed).forEach(function(c){rows.push({c:c,m:c.markupId?ed.markups.find(function(x){return x.id===c.markupId})||null:null,doc:true})});ed.markups.forEach(function(m){(m.comments||[]).forEach(function(c){rows.push({c:c,m:m,doc:false})})});rows.sort(function(a,b){return String(a.c.createdAt||'').localeCompare(String(b.c.createdAt||''))});return rows}
 function reviewMentionBody(x){var body=reviewEsc(x.text);(x.mentions||[]).forEach(function(uid){var mem=reviewMembers().find(function(z){return z.uid===uid});if(mem)body=body.split(reviewEsc('@'+mem.name)).join('<b class="review-mention-token">'+reviewEsc('@'+mem.name)+'</b>')});return body}
-function reviewCommentHtml(row,showRef,sel){var x=row.c,m=row.m,role=reviewRoleLabel(reviewRoleOf(x.authorUid,x.role)),shared=reviewIsShared(reviewEditor.record),q=x.replyTo&&x.replyTo.id?x.replyTo:null;
- return '<article class="review-comment'+(row.doc?' review-comment-doc':'')+(sel&&m&&m.id===sel.id?' review-comment-here':'')+'" data-cid="'+reviewEsc(x.id||'')+'"><span class="review-swipe-hint" aria-hidden="true">'+reviewIcon('reply')+'</span>'+(q?'<button type="button" class="review-quote" onclick="reviewJumpTo(\''+reviewEsc(q.id)+'\')" title="'+reviewT('Go to the original message','Ke pesan aslinya')+'"><b>'+reviewEsc(q.authorName||'')+'</b><span>'+reviewEsc(q.text||'')+'</span></button>':'')+'<div class="review-comment-head"><b>'+reviewEsc(x.authorName||reviewT('Project member','Anggota proyek'))+(role?' <span class="review-comment-role">'+reviewEsc(role)+'</span>':'')+'</b><time datetime="'+reviewEsc(x.createdAt||'')+'">'+reviewEsc(reviewWib(x.createdAt))+'</time></div>'+
+function reviewCommentHtml(row,showRef,sel){var x=row.c,m=row.m,role=reviewRoleLabel(reviewRoleOf(x.authorUid,x.role)),shared=reviewIsShared(reviewEditor.record),q=x.replyTo&&x.replyTo.id?x.replyTo:null,mine=!!(reviewPerson().uid&&x.authorUid===reviewPerson().uid);
+ return '<article class="review-comment'+(row.doc?' review-comment-doc':'')+(mine?' review-comment-mine':'')+(sel&&m&&m.id===sel.id?' review-comment-here':'')+'" data-cid="'+reviewEsc(x.id||'')+'"><span class="review-swipe-hint" aria-hidden="true">'+reviewIcon('reply')+'</span>'+(q?'<button type="button" class="review-quote" onclick="reviewJumpTo(\''+reviewEsc(q.id)+'\')" title="'+reviewT('Go to the original message','Ke pesan aslinya')+'"><b>'+reviewEsc(q.authorName||'')+'</b><span>'+reviewEsc(q.text||'')+'</span></button>':'')+'<div class="review-comment-head"><b>'+reviewEsc(x.authorName||reviewT('Project member','Anggota proyek'))+(role?' <span class="review-comment-role">'+reviewEsc(role)+'</span>':'')+'</b><time datetime="'+reviewEsc(x.createdAt||'')+'">'+reviewEsc(reviewWib(x.createdAt))+'</time></div>'+
   (showRef?(m?'<button type="button" class="review-comment-ref" onclick="reviewSelectMarkup(\''+reviewEsc(m.id)+'\')">'+reviewEsc(reviewMarkupRef(m))+'</button>':'<span class="review-comment-ref review-comment-ref-doc">'+reviewT('Document','Dokumen')+(x.pageIndex>=0?' · '+reviewT('page ','hal. ')+(x.pageIndex+1):'')+'</span>'):'')+
   '<div class="review-comment-body">'+reviewMentionBody(x)+'</div>'+(x.chatPosted?'<div class="review-chat-posted">'+reviewT('Posted in #general','Dikirim ke #general')+'</div>':'')+(row.doc&&shared&&!x.synced?'<div class="review-chat-posted">'+reviewT('Saved on this device · sharing with the project…','Tersimpan di perangkat ini · sedang dibagikan ke proyek…')+'</div>':'')+'<button type="button" class="review-reply-btn" onclick="reviewStartReply(\''+reviewEsc(x.id||'')+'\')">'+reviewIcon('reply')+reviewT('Reply','Balas')+'</button></article>'}
 /* Reply to one message (as in WhatsApp): swipe it to the left on a touch screen, or press Reply. The reply goes where the original is (its markup, or the document) and shows the quoted message above it; tapping the quote goes to the original. */
