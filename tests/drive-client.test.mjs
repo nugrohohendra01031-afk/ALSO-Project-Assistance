@@ -125,7 +125,8 @@ gisHere = true; replies = [reply(200, { user: { emailAddress: 'hendra@gmail.com'
 await G.connect();
 t('the next tap opens Google\'s window', !!tokenOpts && G.connected());
 
-// The installed app: Google opens in the same window and comes back through drive-return.html (no pop-up)
+// The installed app on a phone: ALSO opens drive-return.html in the same window (no pop-up). That page goes to Google
+// through Firebase's own sign-in page, so ALSO never sends Google a return address that isn't allowed yet.
 {
   const local = store(); let went = '';
   G.disconnect(); tokenOpts = null;
@@ -133,9 +134,10 @@ t('the next tap opens Google\'s window', !!tokenOpts && G.connected());
   t('ALSO knows it runs as the installed app on a phone', G.isStandalone());
   G.connect({ hint: 'elfaza@gmail.com' });
   await new Promise(r => setTimeout(r, 0));
-  const u = new URL(went), saved = JSON.parse(local.getItem('also.drive.redirect') || 'null');
-  t('the installed app goes to Google in the same window, with every detail Google needs', u.origin + u.pathname === 'https://accounts.google.com/o/oauth2/v2/auth' && u.searchParams.get('response_type') === 'token' && u.searchParams.get('client_id') === GOOGLE_CLIENT_ID && u.searchParams.get('scope') === G.SCOPE && u.searchParams.get('redirect_uri') === 'https://also-project-assistance.web.app/drive-return.html' && u.searchParams.get('login_hint') === 'elfaza@gmail.com' && tokenOpts === null);
-  t('it remembers the request (state) and the page to come back to', saved && saved.state === u.searchParams.get('state') && saved.state.length >= 24 && /project=P1/.test(saved.back));
+  const saved = JSON.parse(local.getItem('also.drive.redirect') || 'null');
+  t('the installed app on a phone opens drive-return.html in the same window, with no pop-up', went === 'https://also-project-assistance.web.app/drive-return.html' && tokenOpts === null);
+  t('it never sends Google a return address of its own (no redirect_uri_mismatch, nothing to set up in Google Cloud)', !/accounts\.google\.com|redirect_uri/.test(went));
+  t('it remembers the page to come back to and the Google account to suggest', saved && /project=P1/.test(saved.back) && saved.hint === 'elfaza@gmail.com' && saved.started === false && saved.at > 0);
   // The installed app on a computer (Windows, Mac): Google's pop-up works there and needs no extra return address
   went = ''; tokenOpts = null; G.disconnect();
   G.__setEnvironment({ mobile: () => false });

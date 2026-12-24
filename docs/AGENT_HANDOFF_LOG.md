@@ -42,6 +42,14 @@ Shared record for every contributor (Claude, ChatGPT/Codex, people). **Read this
 
 ## Log
 
+### 2026-12-24 20:30 — Claude — PR (installed app: Drive connects with no Google Cloud setup; replaces PR #69)
+- Changed (app): connecting Google Drive in the installed app showed Google's "Error 400: redirect_uri_mismatch" (owner's Android phone; a teammate on Windows). Cause, checked against Google directly: since PR #64 the installed app sent Google `https://also-project-assistance.web.app/drive-return.html` as its return address, and that address is not on the OAuth client (Google answers `redirect_uri_mismatch` for it; it accepts `/__/auth/handler` on web.app and firebaseapp.com). Fix, with nothing to set up: (1) from PR #69, the installed app on a computer uses Google's pop-up like a browser tab; (2) the installed app on a phone or tablet still goes to Google in the same window through `drive-return.html`, but that page now asks Firebase for the Google sign-in with the `drive.file` scope (`signInWithRedirect`), so Google returns through Firebase's own, already allowed `/__/auth/handler`. Firebase hands over Google's 1-hour Drive token; it is checked for the Drive permission (Google's tokeninfo), kept for that window only (same place as the pop-up's), and the page goes back to the project and carries on. The page uses a separate Firebase sign-in ("also-drive", this window only) and signs it out at once, so the person's ALSO sign-in never changes. Logic in the new `assets/js/also-drive-return.js`.
+- Checked: Firebase's own sign-in address for this request (accounts:createAuthUri) uses the same client and `redirect_uri=https://also-project-assistance.web.app/__/auth/handler` with the Drive scope, and Google answers it with its sign-in page, not an error. Not checked: a real sign-in on an Android installed app (no Android device here).
+- Side effect: Firebase Authentication records the Google account used for Drive (as with "Sign in with Google"). If that Gmail already has an ALSO account, Firebase adds Google to it; nothing else changes.
+- Owner step: none. The `drive-return.html` redirect URI is no longer needed (docs/GOOGLE_DRIVE_SETUP.md 4d updated).
+- Tests: drive-client 39, drive-return 20 (rewritten for the new page), drive-project 76, signin-popup 11.
+- Open: owner to try Connect Google Drive in the installed app on his phone after merge.
+
 ### 2026-12-24 17:40 — Claude — PR (notifications when ALSO is closed, via Google Apps Script)
 - Changed (app): new `assets/js/also-push.js` + `assets/js/also-push-config.js` (empty). After a tap on the bell's "Turn on notifications", the device gets its Firebase Cloud Messaging address (VAPID key, ALSO's own `sw.js`) and is recorded in `pushDevices/{uid}/devices/{deviceId}`; the bell then offers "Send a test" and "Turn off"; signing out removes the device first (`beforeSignOutHooks` in `also-firebase.js`). `also-data.js` hands every inbox write (chat, @mention, document update, access request) to `inboxWriteHooks`; also-push tells the sender which items (ids only) with the sender's ID token. `sw.js` shows the notification and opens only ALSO pages on a tap (still caches nothing). The open tab skips its own pop-up when closed-app notifications are on.
 - Changed (sender): `apps-script/push-sender/Code.gs` + `appsscript.json`: verifies the Firebase ID token itself (RS256, Google's securetoken keys, aud/iss/exp), reads each named inbox item with a service account and sends only items written by that caller in the last 10 minutes, unread, not sent before; FCM HTTP v1 to the recipient's newest 10 devices, title in the device's language, link kept inside the app; 30 calls/min per person. Service account key only in Script Properties.
@@ -72,11 +80,6 @@ Shared record for every contributor (Claude, ChatGPT/Codex, people). **Read this
 - Live after merge: the new zoom and panels in the review workspace for team accounts (pause still on).
 - Open: owner to try on his tablet. The bar with ✕ and the address at the top of his installed-app screenshot is Chrome's own; "Drawing only" hides it with full screen.
 
-
-### 2026-12-24 19:30 — Claude — PR (installed app on a computer: Drive uses Google's pop-up)
-- Changed (app): the owner's teammate got Google's "Error 400: redirect_uri_mismatch" connecting Drive in the installed app on Windows. Since PR #64 every installed app connected Drive in the same window through `drive-return.html`, which is not yet a return address on the OAuth client. Now only the installed app on a phone or tablet does that; on a computer the installed app (and every browser tab) uses Google's pop-up, which needs no return address. Firebase sign-in was not the cause (it returns to the already listed `/__/auth/handler`).
-- Owner step still needed for phones only: Google Cloud > Clients > Web client (auto created by Google Service) > Authorized redirect URIs > add `https://also-project-assistance.web.app/drive-return.html`.
-- Tests: drive-client 38.
 
 ### 2026-12-24 15:10 — Claude — PR (third team account for review during the pause)
 - Changed (rules): the maintenance team list in `firestore.rules` gets a third account (the owner's teammate who reviews the app), listed by SHA-256 like the others. The owner added the same address as a Google OAuth test user.

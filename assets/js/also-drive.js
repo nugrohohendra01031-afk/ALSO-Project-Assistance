@@ -23,7 +23,7 @@ const env = {
   local: () => { try { return globalThis.localStorage } catch (e) { return null } },
   // The installed app (Add to Home screen / Install app) runs without browser tabs. There Google's pop-up window loses
   // its way (it reaches Google without its details: "Required parameter is missing: response_type"), so ALSO goes to
-  // Google in the same window and comes back through drive-return.html instead.
+  // Google in the same window through drive-return.html instead (see connectInSameWindow).
   standalone: () => { try { return !!(globalThis.matchMedia && (globalThis.matchMedia("(display-mode: standalone)").matches || globalThis.matchMedia("(display-mode: fullscreen)").matches)) || globalThis.navigator?.standalone === true } catch (e) { return false } },
   // Phones and tablets: an installed app there has no separate windows, so Google's pop-up loses its way. On a computer
   // (Windows, Mac, Linux) an installed app opens Google's pop-up as a normal window, which works and needs no extra
@@ -50,8 +50,8 @@ const driveError = (code, message, status) => new DriveError(code, message, stat
 export const configured = () => !!env.config.clientId;
 export const pickerConfigured = () => !!(env.config.pickerKey && env.config.appId);
 export const uploadTabOn = () => !!env.config.uploadTab;
-// True when Drive connects in the same window: the installed app on a phone or tablet (needs drive-return.html as a
-// return address in Google Cloud). The installed app on a computer and every browser tab use Google's pop-up.
+// True when Drive connects in the same window: the installed app on a phone or tablet (through drive-return.html and
+// Firebase's Google sign-in page, no extra return address in Google Cloud). The installed app on a computer and every browser tab use Google's pop-up.
 export const isStandalone = () => env.standalone() && env.mobile();
 export const REDIRECT_PAGE = "/drive-return.html";
 const REDIRECT_KEY = "also.drive.redirect";
@@ -96,14 +96,14 @@ export async function connect({ hint = "" } = {}) {
   try { const a = await call("/about", { query: { fields: "user(emailAddress,displayName)" } }); t.email = a?.user?.emailAddress || ""; t.name = a?.user?.displayName || ""; saveToken(t) } catch (e) { if (e.code === "auth") throw e }
   return { email: t.email, name: t.name };
 }
-// The installed app: go to Google in this window. drive-return.html checks the answer, keeps the 1-hour token for this
-// window and comes back to the page that asked. Never resolves (the page is left).
+// The installed app on a phone or tablet: Google's pop-up loses its way there, so ALSO goes to Google in this window.
+// drive-return.html does the trip through Firebase's own Google sign-in page (/__/auth/handler), the return address
+// Google sign-in already uses, so no extra address is needed in Google Cloud (owner's rule: no setup steps; Google
+// refused drive-return.html itself with redirect_uri_mismatch, 2026-12-24). It keeps the 1-hour drive.file token for
+// this window and comes back to the page that asked. Never resolves (the page is left).
 function connectInSameWindow(hint) {
-  const state = Array.from({ length: 4 }, () => Math.random().toString(36).slice(2, 10)).join("");
-  try { env.local()?.setItem(REDIRECT_KEY, JSON.stringify({ state, back: env.here(), at: env.now() })) } catch (e) {}
-  const q = new URLSearchParams({ client_id: env.config.clientId, redirect_uri: env.origin() + REDIRECT_PAGE, response_type: "token", scope: SCOPE,
-    include_granted_scopes: "true", state, ...(hint ? { login_hint: hint } : {}) });
-  env.navigate("https://accounts.google.com/o/oauth2/v2/auth?" + q.toString());
+  try { env.local()?.setItem(REDIRECT_KEY, JSON.stringify({ back: env.here(), at: env.now(), hint: String(hint || "").slice(0, 200), started: false })) } catch (e) {}
+  env.navigate(env.origin() + REDIRECT_PAGE);
   return new Promise(() => {});
 }
 export async function disconnect() {
