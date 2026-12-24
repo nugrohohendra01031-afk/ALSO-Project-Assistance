@@ -997,7 +997,7 @@ function mentionSuggest(el){
  var pos=el.selectionStart,txt=el.value.slice(0,pos),m=txt.match(/@([\w ]*)$/),box=$('#suggestbox');
  if(!m){box.classList.remove('show');return}
  var q=m[1].toLowerCase(),opts=window.alsoChat&&window.alsoChat.mentionOptions?window.alsoChat.mentionOptions():mentions.map(function(x){return {value:x,label:'@'+x}}),matches=opts.filter(function(x){return x.value.toLowerCase().includes(q)});
- box.innerHTML=matches.map(function(x){return '<button onclick="insertMention(\\''+x.value.replace(/'/g,"\\\\'")+'\\')">'+x.label+'</button>'}).join('')||'<span class="tiny muted">No project members found</span>';
+ box.innerHTML=matches.map(function(x){return '<button onclick="insertMention(\''+x.value.replace(/'/g,"\\'")+'\')">'+x.label+'</button>'}).join('')||'<span class="tiny muted">No project members found</span>';
  box.classList.add('show')
 }
 function insertMention(name){
