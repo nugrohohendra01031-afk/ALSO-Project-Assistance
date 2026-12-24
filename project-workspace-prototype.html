@@ -1172,7 +1172,7 @@ if(user){
   const onChat=()=>typeof current!=="undefined"&&current==="connect";
   const myName=()=>(project?.memberInfo?.[user.uid]?.name)||user.displayName||user.email||"";
   const nameOf=m=>(project?.memberInfo?.[m.uid]?.name)||m.name||t("Former member","Mantan anggota");
-  const mentionsMe=m=>{const text=String(m.text||"").toLowerCase(),n=myName().toLowerCase();return text.includes("@everyone")||!!n&&text.includes("@"+n)};
+  const mentionsMe=m=>{const text=String(m.text||"").toLowerCase(),n=myName().toLowerCase();return text.includes("@all")||!!n&&text.includes("@"+n)};
   const unread=c=>(chat.msgs[c]||[]).filter(m=>m.uid!==user.uid&&m.at>(readAt[c]||0));
   const totals=()=>{let msgs=0,ment=0;allChannels().forEach(c=>{const u=unread(c);msgs+=u.length;ment+=u.filter(mentionsMe).length});return {msgs,ment}};
   const dayKey=ms=>new Date(ms).toDateString();
@@ -1186,7 +1186,7 @@ if(user){
     let h=esc(text).replace(/(https?:\/\/[^\s<]+)/g,u=>`<a href="${u}" target="_blank" rel="noopener noreferrer">${u}</a>`);
     const names=members().map(m=>m.name||"").filter(n=>n.length>1).sort((a,b)=>b.length-a.length).map(n=>esc(n).replace(/[.*+?^${}()|[\]\\]/g,"\\$&"));
     if(names.length)h=h.replace(new RegExp("@("+names.join("|")+")","gi"),'<span class="mention">@$1</span>');
-    h=h.replace(/@everyone\b/gi,'<span class="mention">@everyone</span>');
+    h=h.replace(/@all\b/gi,'<span class="mention">@all</span>');
     return h};
   const canDelete=m=>m.uid===user.uid||D.canManage(myRole());
   const shown=c=>chat.msgs[c]?(chat.older[c]||[]).concat(chat.msgs[c]):null;
@@ -1340,7 +1340,7 @@ if(user){
   window.alsoDriveStandalone=()=>typeof G.isStandalone==="function"&&G.isStandalone();
   window.alsoChat={
     canPost:()=>D.canPostInChat(myRole()),
-    mentionOptions(){return [{value:"everyone",label:t("@everyone — notify all project members","@everyone — beri tahu semua anggota proyek")}].concat(members().filter(m=>m.name).map(m=>({value:m.name,label:"@"+m.name})))},
+    mentionOptions(){return [{value:"all",label:t("@all — notify all project members","@all — beri tahu semua anggota proyek")}].concat(members().filter(m=>m.name).map(m=>({value:m.name,label:"@"+m.name})))},
     startReply(id){const m=(shown(chat.active)||[]).find(x=>x.id===id);if(!m||m.kind==="report")return;chat.replyTo={id:m.id,authorName:nameOf(m),text:String(m.text||"").replace(/\s+/g," ").slice(0,200)};const slot=$("#chatReplySlot");if(slot)slot.innerHTML=chatReplyChipHTML();const input=$("#chatInput");if(input)input.focus()},
     cancelReply(){chat.replyTo=null;const slot=$("#chatReplySlot");if(slot)slot.innerHTML="";const input=$("#chatInput");if(input)input.focus()},
     async jumpToMessage(id){let m=(shown(chat.active)||[]).find(x=>x.id===id);if(!m){try{m=await D.getChatMessage(projectId,chat.active,id);if(m){chat.older[chat.active]=[...(chat.older[chat.active]||[]),m].filter((x,i,a)=>a.findIndex(y=>y.id===x.id)===i).sort((a,b)=>a.at-b.at);paintMessages()}}catch(e){toast(D.errorText(e));return}}const el=document.querySelector('[data-chat-message="'+String(id).replace(/[^A-Za-z0-9_-]/g,'')+'"]');if(el){el.classList.add("chat-msg-highlight");if(el.scrollIntoView)el.scrollIntoView({block:"center",behavior:"smooth"});setTimeout(()=>el.classList.remove("chat-msg-highlight"),1800)}else toast(t("The original message is no longer available.","Pesan aslinya tidak lagi tersedia."))},
