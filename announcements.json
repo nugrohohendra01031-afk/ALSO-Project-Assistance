@@ -1,6 +1,37 @@
 {
-  "note": "App-wide notices shown in every account's bell (software updates, terms and policy changes). Newest first. Add an entry only through a reviewed pull request; id must be unique and never reused.",
+  "note": "App-wide notices shown in every account's bell (software updates, terms and policy changes). Newest first. The newest \"update\" entry is also shown once to each account as a What's new card the first time the app opens after it is deployed. Every pull request with a change users will notice adds its entry here (id unique, never reused; items and items_id are the short lines of the card, technical terms in English in both languages).",
   "items": [
+    {
+      "id": "2026-12-25-review-upgrades",
+      "type": "update",
+      "date": "2026-12-25T06:30:00+07:00",
+      "title": "What's new in document review",
+      "title_id": "Yang baru di pemeriksaan dokumen",
+      "body": "Edit placed markups, duplicate sheets, one stamp button with ten stamps, print as submitted, lasso delete, Finger / Pen switch, the Lifecycle Record as its own file and larger reading text.",
+      "body_id": "Ubah markup yang sudah ditaruh, duplikat lembar, satu tombol stamp dengan sepuluh stamp, cetak sesuai aslinya, lasso delete, pilihan Finger / Pen, Lifecycle Record sebagai file tersendiri, dan teks baca yang lebih besar.",
+      "items": [
+        "Edit placed markups: with Select, tap a markup to pick it, drag it to move it, drag a handle to resize it, tap its label or text to type over it, and delete it from its box or with the Delete key. Undo takes every step back.",
+        "Sheets panel: the document name stays inside the panel and the page thumbnails use the full width.",
+        "Duplicate a sheet: tap ⋮ on a page or hold the page for Duplicate, Move up, Move down and Delete (copies only). On a computer, Ctrl+D duplicates the page on screen. The submitted file is never changed.",
+        "Stamps: one stamp button with ten stamps, from DRAFT to SUPERSEDED, placed where you tap like a rubber stamp. APPROVED and APPROVED AS NOTED publish the A1 copy. Plain stamps come off again with Undo, the Eraser, the Lasso or Delete; REVIEWED, APPROVED and APPROVED AS NOTED stay because they renamed or published the file.",
+        "Print: the document prints exactly as submitted, on its own paper size, with only the markups on top.",
+        "Lasso: draw a loop around markups to delete them. Undo brings them back.",
+        "Finger / Pen: in Pen mode only the stylus draws, one finger moves the drawing and two fingers zoom.",
+        "Document Lifecycle Record: saved as its own PDF next to the approved A1 copy.",
+        "Easier reading: chat, comments, descriptions and help notes use larger text."
+      ],
+      "items_id": [
+        "Ubah markup yang sudah ditaruh: dengan Select, ketuk markup untuk memilihnya, seret untuk memindahkan, seret handle untuk mengubah ukuran, ketuk label atau teksnya untuk mengetik ulang, dan hapus dari kotaknya atau dengan tombol Delete. Undo membatalkan setiap langkah.",
+        "Panel Sheets: nama dokumen tetap di dalam panel dan thumbnail halaman memakai seluruh lebar.",
+        "Duplikat lembar: ketuk ⋮ pada halaman atau tahan halaman untuk Duplicate, Move up, Move down dan Delete (hanya salinan). Di komputer, Ctrl+D menduplikat halaman di layar. File yang diajukan tidak pernah diubah.",
+        "Stamp: satu tombol stamp dengan sepuluh stamp, dari DRAFT sampai SUPERSEDED, ditaruh di tempat yang Anda ketuk seperti stempel karet. APPROVED dan APPROVED AS NOTED menerbitkan salinan A1. Stamp biasa dapat dilepas lagi dengan Undo, Eraser, Lasso atau Delete; REVIEWED, APPROVED dan APPROVED AS NOTED tetap karena sudah mengganti nama atau menerbitkan file.",
+        "Print: dokumen dicetak persis seperti diajukan, dengan ukuran kertasnya sendiri, hanya dengan markup di atasnya.",
+        "Lasso: lingkari markup untuk menghapusnya. Undo mengembalikannya.",
+        "Finger / Pen: di mode Pen hanya stylus yang menggambar, satu jari menggeser gambar dan dua jari memperbesar.",
+        "Document Lifecycle Record: disimpan sebagai PDF tersendiri di samping salinan A1 yang disetujui.",
+        "Lebih mudah dibaca: chat, komentar, deskripsi dan catatan bantuan memakai teks yang lebih besar."
+      ]
+    },
     {
       "id": "2026-12-23-shared-register",
       "type": "update",

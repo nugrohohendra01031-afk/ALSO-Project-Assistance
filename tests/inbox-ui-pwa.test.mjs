@@ -104,5 +104,35 @@ t('on iPhone the button shows the Add to Home Screen steps', btn().hidden === fa
 pw = await pwaPage('Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) Safari/604.1', true);
 t('once installed, no Install button', btn().hidden === true);
 
+// ---- What's new (owner, 2026-12-25): every user sees what was upgraded, once, and can read it again in the bell ----
+{
+  const ann = JSON.parse(readFileSync(new URL('../announcements.json', import.meta.url), 'utf8'));
+  const newest = ann.items.filter(x => (x.type || 'update') === 'update').sort((a, b) => Date.parse(b.date) - Date.parse(a.date))[0];
+  t('announcements.json has a What\'s new entry with short lines in English and Indonesian', newest && Array.isArray(newest.items) && newest.items.length >= 3 && Array.isArray(newest.items_id) && newest.items_id.length === newest.items.length && newest.title && newest.title_id);
+  t('ids are unique', new Set(ann.items.map(x => x.id)).size === ann.items.length);
+  const uid = 'uWN';
+  const pending = I.whatsNewPending(ann.items, uid);
+  t('a user who has not seen the newest upgrade gets it once', pending && pending.id === newest.id);
+  let closed = 0;
+  const card = I.showWhatsNew(pending, { lang: 'en', onClose: () => { closed++ } });
+  t('the card shows the title and every line', card && /What's new/i.test(card.textContent) && card.querySelectorAll('li').length === newest.items.length && card.textContent.includes(newest.items[0].slice(0, 30)));
+  I.markWhatsNewShown(uid, pending.id);
+  card.querySelector('[data-whatsnew-close]').click();
+  t('Got it closes the card', closed === 1 && !w.document.getElementById('alsoWhatsNew'));
+  t('…and it is not shown again to that user', I.whatsNewPending(ann.items, uid) === null);
+  t('another user on the same device still gets it once', !!I.whatsNewPending(ann.items, 'uOther'));
+  const id = I.showWhatsNew(newest, { lang: 'id' });
+  t('in Indonesian the card uses the Indonesian lines, English technical terms kept', /YANG BARU/.test(id.textContent) && id.textContent.includes(newest.items_id[0].slice(0, 20)));
+  w.document.dispatchEvent(new w.KeyboardEvent('keydown', { key: 'Escape' }));
+  t('Escape closes it', !w.document.getElementById('alsoWhatsNew'));
+  const rowsN = I.noticeItems(ann.items, 'uOther', 'en');
+  t('the upgrade also stays in the bell as an ALSO notice', rowsN.some(x => x.id === 'notice:' + newest.id && x.kind === 'notice'));
+  const next = [{ id: 'later-update', type: 'update', date: new Date(Date.parse(newest.date) + 86400000).toISOString(), title: 'Next upgrade', items: ['One more thing'] }].concat(ann.items);
+  t('the next upgrade is shown again, once', I.whatsNewPending(next, uid) && I.whatsNewPending(next, uid).id === 'later-update');
+  const terms = [{ id: 'terms-x', type: 'terms', date: new Date(Date.parse(newest.date) + 2 * 86400000).toISOString(), title: 'Terms' }].concat(ann.items);
+  I.markWhatsNewShown('uT', newest.id);
+  t('a terms notice is not a What\'s new card', I.whatsNewPending(terms, 'uT') === null);
+}
+
 console.log(`${pass} PASS, ${fail} FAIL`);
 process.exit(fail ? 1 : 0);

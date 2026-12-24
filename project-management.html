@@ -322,6 +322,7 @@ function paintTopBell(){const p=document.getElementById("topBellPanel");if(!p||p
     I.inboxRowsHTML(inboxAll(),{lang:uiLanguage,filter:inbox.filter})}
 window.alsoOpenInboxItem=id=>{const x=inboxAll().find(z=>z.id===id);if(!x)return;
   if(x.kind==="notice")I.markNoticesRead(user.uid,[id]);else if(x.read===false)D.markInboxRead(user,[id]).catch(()=>{});
+  if(x.kind==="notice"&&!x.link){renderCounts();const n=inbox.notices.find(z=>"notice:"+z.id===x.id);if(n)I.showWhatsNew(n,{lang:uiLanguage});return}
   const url=I.inboxTarget(x);renderCounts();if(!url)return;if(x.kind==="notice"){window.open(url,"_blank","noopener");return}
   const u=new URL(url);u.searchParams.set("lang",uiLanguage);location.href=u.toString()};
 window.alsoMarkAllInboxRead=()=>{const ids=inbox.items.filter(x=>x.read===false).map(x=>x.id);I.markNoticesRead(user.uid,inbox.notices.map(n=>n.id));if(ids.length)D.markInboxRead(user,ids).catch(e=>toast(D.errorText(e)));renderCounts()};
@@ -556,7 +557,7 @@ if(user){
   const popups=I.inboxPopups({lang:()=>uiLanguage,onClick:x=>window.alsoOpenInboxItem(x.id),quiet:()=>P.pushOnHere(user)});
   P.refreshPush(user,uiLanguage);
   D.watchInbox(user,items=>{inbox.items=items;inbox.loaded=true;popups(items);renderCounts()},e=>console.warn("ALSO inbox:",e?.code||e));
-  I.loadNotices().then(n=>{inbox.notices=n;renderCounts()});
+  I.loadNotices().then(n=>{inbox.notices=n;renderCounts();const wn=I.whatsNewPending(n,user.uid);if(wn){I.markWhatsNewShown(user.uid,wn.id);I.showWhatsNew(wn,{lang:uiLanguage,onClose:()=>{I.markNoticesRead(user.uid,[wn.id]);renderCounts()}})}});
   setView(location.hash==="#contacts"?"contacts":"projects");
   try{const f=sessionStorage.getItem("also.flash");if(f){sessionStorage.removeItem("also.flash");toast(f)}}catch(e){}
 }

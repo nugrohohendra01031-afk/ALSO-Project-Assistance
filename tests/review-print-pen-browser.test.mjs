@@ -6,6 +6,7 @@
 // - Finger / Pen switch: in Pen mode a real stylus (CDP pointerType "pen") draws and one real finger moves the drawing.
 // - A stamp is placed where the finger taps (like a rubber stamp), then confirmed or cancelled.
 // - One stamp button (an icon) opens the list of stamps, on screen and big enough to tap.
+// - Sheet panel: the document name stays inside it, thumbnails use the width, holding a page opens Duplicate etc.
 // At tablet landscape and phone portrait sizes.
 // Needs: npm i --no-save playwright-core@1 pdf-lib@1.17.1 pdfjs-dist@6.5.438 @napi-rs/canvas
 // and a Chromium: CHROME=/path/to/chrome node tests/review-print-pen-browser.test.mjs
@@ -188,6 +189,24 @@ for (const [label, width, height] of [['tablet landscape', 1280, 800], ['phone p
   await touch(cdp, 'touchStart', [at(f, 0.1, 0.8)]); for (let i = 1; i <= 8; i++) { await touch(cdp, 'touchMove', [at(f, 0.1 + i * 0.01, 0.8 + i * 0.005)]); await sleep(16) } await touch(cdp, 'touchEnd', []);
   await sleep(200);
   t(`${label}: back in Finger mode a finger draws`, await count(page) === 5);
+  // A placed cloud: a finger tap on its line picks it, one finger drags it (owner, 2026-12-25)
+  await page.evaluate(() => reviewSetTool('select'));
+  await settle(page);
+  const cl = () => page.evaluate(() => { const m = reviewEditor.markups.find(x => x.kind === 'cloud'); return m && { x: m.geometry.x, y: m.geometry.y, sel: reviewEditor.selectedMarkupId === m.id } });
+  // A point on the cloud's line in the middle of its top edge, away from the corner handles.
+  const onCloud = () => page.evaluate(() => { const m = reviewEditor.markups.find(x => x.kind === 'cloud'), p = document.querySelector(`#reviewOverlay [data-markup-id="${m.id}"] path.review-shape`), L = p.getTotalLength(), g = m.geometry, tx = (g.x + g.x2) / 2 * reviewEditor.pageWidth, ty = Math.min(g.y, g.y2) * reviewEditor.pageHeight; let best = null; for (let i = 0; i <= 400; i++) { const q = p.getPointAtLength(L * i / 400), d = Math.hypot(q.x - tx, q.y - ty); if (!best || d < best.d) best = { d, q } } const q = best.q, c = p.getScreenCTM(); return [c.a * q.x + c.c * q.y + c.e, c.b * q.x + c.d * q.y + c.f] });
+  const c0 = await cl(), tapAt = await onCloud();
+  await touch(cdp, 'touchStart', [tapAt]); await touch(cdp, 'touchEnd', []); await sleep(350);
+  t(`${label}: a finger tap on a cloud's line picks it and shows its handles`, (await cl()).sel && await page.evaluate(() => document.querySelectorAll('#reviewOverlay [data-sel-ui] [data-handle]').length === 5), JSON.stringify(tapAt));
+  f = await frame(page);
+  const dragAt = await onCloud();
+  const hitDesc = await page.evaluate(([x, y]) => { const e = document.elementFromPoint(x, y); if (!e) return 'none'; const a = e.closest('[id]'); return e.tagName + '.' + (e.getAttribute('class') || '') + ' in #' + (a && a.id) + ' touchAction=' + document.getElementById('reviewOverlay').style.touchAction }, dragAt);
+  await touch(cdp, 'touchStart', [dragAt]); for (let i = 1; i <= 10; i++) { await touch(cdp, 'touchMove', [[dragAt[0] - i * f.w * 0.008, dragAt[1] - i * f.h * 0.004]]); await sleep(16) } await touch(cdp, 'touchEnd', []);
+  await sleep(350);
+  const c2 = await cl(), f2 = await frame(page);
+  t(`${label}: one finger drags the picked cloud, and the page stays put`, Math.abs(c2.x - (c0.x - 0.08)) < 0.012 && Math.abs(c2.y - (c0.y - 0.04)) < 0.012 && f2.sl === f.sl && f2.st === f.st && Math.abs(f2.x - f.x) < 1 && Math.abs(f2.y - f.y) < 1, JSON.stringify({ c0, c2, hitDesc, dragAt, f: [f.x, f.y, f.sl, f.st], f2: [f2.x, f2.y, f2.sl, f2.st] }));
+  await page.evaluate(() => { reviewUndo(); reviewClosePop(); reviewSetTool('pin'); reviewSetTool('select') });
+  t(`${label}: Undo puts the cloud back`, Math.abs((await cl()).x - c0.x) < 1e-9);
   // A stamp is placed where the finger taps
   await page.evaluate(() => { reviewSetTool('select'); reviewStampStart('approved') });
   await page.waitForSelector('#reviewStampPlace');
@@ -214,6 +233,25 @@ for (const [label, width, height] of [['tablet landscape', 1280, 800], ['phone p
   await sleep(250);
   t(`${label}: tapping FOR CONSTRUCTION closes the list and starts placing that stamp`, await page.evaluate(() => !document.getElementById('reviewStampMenu') && reviewEditor.placing && reviewEditor.placing.type === 'for_construction' && /FOR CONSTRUCTION/.test(document.getElementById('reviewStampPlace').textContent)));
   await page.evaluate(() => { reviewStampCancel(); window.alsoDocs = window.__realDocs; Object.assign(reviewEditor.record, { shared: false, localOnly: true }); reviewRefreshStampBar() });
+  // Sheet panel (owner, 2026-12-25): the document name stays inside, the thumbnail uses the width, a long press opens the page menu
+  await page.evaluate(() => reviewTogglePanel('left', true));
+  await sleep(500);
+  const sp = await page.evaluate(() => { const r = e => { const b = (typeof e === 'string' ? document.querySelector(e) : e).getBoundingClientRect(); return { l: b.left, r: b.right, t: b.top, b: b.bottom, w: b.width } };
+    const th = document.querySelector('#reviewThumbs .review-thumb'); const cs = getComputedStyle(document.getElementById('reviewDocSelect')); return { css: [cs.width, cs.maxWidth, cs.minWidth, cs.boxSizing].join(' '), panel: r('#reviewSheetsPanel'), sel: r('#reviewDocSelect'), wrap: r('.review-docwrap'), card: th && r(th), img: th && r(th.querySelector('canvas,.review-thumb-blank')), more: th && r(th.querySelector('[data-page-menu]')), vw: innerWidth } });
+  t(`${label}: the document name box stays inside the sheet panel`, sp.sel.r <= sp.panel.r + 0.5 && sp.sel.l >= sp.panel.l - 0.5, JSON.stringify([sp.sel, sp.wrap, sp.panel, sp.css]));
+  t(`${label}: the page thumbnail uses the card's width (no empty strip beside it)`, sp.img && sp.img.w >= sp.card.w * 0.85, JSON.stringify([sp.img, sp.card]));
+  t(`${label}: each page card has one ⋮ button`, sp.more && sp.more.w >= 24 && sp.more.w <= 32);
+  if (width < 760) t(`${label}: on a phone the panel takes about half the screen at most`, sp.panel.w <= sp.vw * 0.52 + 1, JSON.stringify([sp.panel.w, sp.vw]));
+  const before = await page.evaluate(() => reviewPageCountNow());
+  const hold = [sp.card.l + sp.card.w * 0.4, sp.card.t + 30];
+  await touch(cdp, 'touchStart', [hold]); await sleep(900); await touch(cdp, 'touchEnd', []); await sleep(600);
+  const pm = await page.evaluate(() => { const m = document.getElementById('reviewPageMenu'); if (!m) return null; const b = m.getBoundingClientRect(); return { acts: [...m.querySelectorAll('[data-page-act]')].map(x => x.dataset.pageAct), l: b.left, r: b.right, t: b.top, b: b.bottom, vw: innerWidth, vh: innerHeight, page: reviewEditor.page } });
+  t(`${label}: holding a page about a second opens its menu, on screen, without opening the page`, pm && pm.acts.join() === 'dup,up,down,del' && pm.l >= 0 && pm.r <= pm.vw && pm.t >= 0 && pm.b <= pm.vh, JSON.stringify(pm));
+  const dup = await page.evaluate(() => { const b = document.querySelector('#reviewPageMenu [data-page-act="dup"]'); if (!b) return null; const r = b.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2] });
+  if (dup) { await touch(cdp, 'touchStart', [dup]); await touch(cdp, 'touchEnd', []) }
+  await sleep(400);
+  t(`${label}: Duplicate adds a copy of the sheet`, await page.evaluate(() => reviewPageCountNow()) === before + 1 && await page.evaluate(() => !!document.querySelector('#reviewThumbs .review-thumb-copy')));
+  await page.evaluate(() => { reviewUndo(); reviewTogglePanel('left', false) });
   t(`${label}: no page script errors`, errors.length === 0, errors.slice(0, 3).join(' | '));
   await ctx.close();
 }

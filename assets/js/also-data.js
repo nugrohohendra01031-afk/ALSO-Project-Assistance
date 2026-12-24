@@ -521,7 +521,7 @@ export async function loadDocumentReview(pid,id){
   const [m,st]=await Promise.all([getDocs(markupsOf(pid,id)),getDoc(reviewStateOf(pid,id))]);
   const x=st.exists()?st.data():{};
   return {list:m.docs.map(d=>{const v=d.data();delete v.updatedAt;delete v.updatedBy;return v}),
-    scales:x.scales&&typeof x.scales==="object"?x.scales:{},pageOrder:Array.isArray(x.pageOrder)?x.pageOrder:null,log:Array.isArray(x.log)?x.log:[]};
+    scales:x.scales&&typeof x.scales==="object"?x.scales:{},pageOrder:Array.isArray(x.pageOrder)?x.pageOrder:null,pageCopies:Array.isArray(x.pageCopies)?x.pageCopies:[],log:Array.isArray(x.log)?x.log:[]};
 }
 // Two people may comment on the same markup at the same time: comments and status events are merged by id.
 const unionBy=(a,b,key)=>{const seen=new Set(),out=[];for(const x of [...(a||[]),...(b||[])]){const k=key(x);if(seen.has(k))continue;seen.add(k);out.push(x)}return out};
@@ -538,12 +538,13 @@ export function saveMarkup(pid,id,u,m){
 }
 export const deleteMarkup=(pid,id,markupId)=>deleteDoc(doc(markupsOf(pid,id),markupId));
 const logKey=e=>[e.at,e.byUid,e.type,e.markupId||""].join("|");
-export function saveReviewState(pid,id,u,{scales,pageOrder,log}){
+// pageCopies: copies of sheets made in the review (file page index of each copy; the file itself is never changed).
+export function saveReviewState(pid,id,u,{scales,pageOrder,pageCopies,log}){
   const ref=reviewStateOf(pid,id);
   return runTransaction(db,async tx=>{
     const cur=await tx.get(ref),remote=cur.exists()?cur.data():{};
     const merged=unionBy(remote.log,plain(log),logKey).sort((a,b)=>String(a.at).localeCompare(String(b.at))).slice(-DOC_LOG_KEEP);
-    tx.set(ref,{scales:plain(scales||{}),pageOrder:Array.isArray(pageOrder)?pageOrder:null,log:merged,updatedBy:u.uid,updatedAt:serverTimestamp()});
+    tx.set(ref,{scales:plain(scales||{}),pageOrder:Array.isArray(pageOrder)?pageOrder:null,pageCopies:(Array.isArray(pageCopies)?pageCopies:[]).filter(v=>Number.isInteger(v)&&v>=0).slice(0,200),log:merged,updatedBy:u.uid,updatedAt:serverTimestamp()});
   });
 }
 
