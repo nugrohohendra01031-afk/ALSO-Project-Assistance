@@ -286,7 +286,7 @@ t('no page script errors after reload', errors.length === 0, errors.slice(0, 3).
   const id3 = w.eval('reviewEditor.record.id'), svg = overlay(w);
   const box = w.document.getElementById('reviewToolbox');
   const toolBtns = [...box.querySelectorAll('[data-review-tool]')];
-  t('toolbox: every tool is an icon button with a name and tooltip, no text', toolBtns.length === 12 && toolBtns.every(b => b.querySelector('svg.review-icon') && b.getAttribute('aria-label') && b.title === b.getAttribute('aria-label') && b.textContent.trim() === ''), toolBtns.map(b => b.dataset.reviewTool).join());
+  t('toolbox: every tool is an icon button with a name and tooltip, no text', toolBtns.length === 13 && toolBtns.every(b => b.querySelector('svg.review-icon') && b.getAttribute('aria-label') && b.title === b.getAttribute('aria-label') && b.textContent.trim() === ''), toolBtns.map(b => b.dataset.reviewTool).join());
   t('layout: page list, toolbox and comment panel are open beside the page on a desktop', w.document.getElementById('reviewShell').classList.contains('show-pages') && w.document.getElementById('reviewShell').classList.contains('show-right'));
   t('page list shows 3 page thumbnails in order', await until(() => [...w.document.querySelectorAll('#reviewThumbs .review-thumb')].map(b => b.dataset.page).join() === '1,2,3'));
 
@@ -406,7 +406,7 @@ t('no page script errors after reload', errors.length === 0, errors.slice(0, 3).
   }
 }
 
-// ---- Document discussion stays on screen, is kept, and is printed as revision notes ------------
+// ---- Document discussion stays on screen and is kept; Print gives the document as submitted ------------
 {
   ({ w, errors } = loadPage({ width: 1280 }));
   w.print = () => { w.__printed = (w.__printed || 0) + 1 };
@@ -455,16 +455,27 @@ t('no page script errors after reload', errors.length === 0, errors.slice(0, 3).
   await w.reviewSave(); await sleep(200);
   const rec = await dbGet('reviews', docId);
   t('the document discussion is kept on this device with the review', rec && Array.isArray(rec.discussion) && rec.discussion.length === 2 && !!rec.discussion[1].replyTo && rec.discussion[0].text.includes('foundation levels') && !('posting' in rec.discussion[0]));
-  t('the header has Print with revision notes', !!w.document.getElementById('reviewPrintBtn') && w.document.getElementById('reviewPrintBtn').getAttribute('aria-label') === 'Print with revision notes');
+  t('the header has Print (the document as submitted, with the markups)', !!w.document.getElementById('reviewPrintBtn') && /^Print the document as submitted/.test(w.document.getElementById('reviewPrintBtn').getAttribute('aria-label')));
+  // jsdom's canvas never answers toBlob; a real browser does. Stand-in so the print is prepared at once.
+  w.HTMLCanvasElement.prototype.toBlob = function (cb) { cb(new w.Blob(['png'], { type: 'image/png' })) };
   await w.reviewPrint();
-  const sheet = w.document.getElementById('reviewPrintSheet');
-  t('Print prepares every page with its markups, then the revision notes', sheet && sheet.querySelectorAll('.rp-page').length === 3 && sheet.querySelectorAll('.rp-page svg').length === 3 && !!sheet.querySelector('.rp-notes'), sheet ? sheet.querySelectorAll('.rp-page').length + ' pages' : 'no sheet');
-  const rows = sheet ? [...sheet.querySelectorAll('.rp-notes .rp-table')[0].querySelectorAll('tbody tr')] : [];
-  t('REVISION NOTES list the whole discussion, oldest first, with time (WIB), author and reference', sheet && /REVISION NOTES/.test(sheet.querySelector('.rp-notes h1').textContent) && rows.length === before + 3 && / WIB/.test(rows[0].children[1].textContent) && /Pin 1 · page 1/.test(rows[0].textContent) && /Document/.test(rows.at(-1).children[3].textContent), rows.length + ' rows');
-  t('…and a reply names the message it answers', rows.some(r => /Reply to No\. 1 \(Hendra\): Check rebar lap/.test(r.textContent)), rows.map(r => r.children[4].textContent.slice(0, 60)).join(' | '));
-  t('…and the markup list', sheet && sheet.querySelectorAll('.rp-notes .rp-table')[1].querySelectorAll('tbody tr').length === markups(w).length);
+  const sheet = w.document.getElementById('reviewPrintSheet'), pages = sheet ? [...sheet.querySelectorAll('.rp-page')] : [];
+  t('Print prepares every page of the file, in its own order, each with its markups', pages.length === 3 && pages.map(p => p.dataset.page).join() === '1,2,3' && pages.every(p => p.querySelector('img') && p.querySelector('svg.rp-svg')), pages.length + ' pages');
+  t('…and nothing else: no revision notes, no footer', sheet && !sheet.querySelector('.rp-notes, .rp-foot, .rp-table') && !/REVISION NOTES|CATATAN REVISI/.test(sheet.textContent));
+  const bare = sheet && sheet.cloneNode(true); if (bare) bare.querySelectorAll('svg').forEach(x => x.remove());
+  t('…not a single word is added outside the markups themselves', bare && bare.textContent.trim() === '' && !sheet.querySelector('.rp-tag'), bare && bare.textContent.trim().slice(0, 80));
+  const pinSheet = pages[0] && pages[0].querySelector('svg.rp-svg');
+  t('the markups are drawn as on screen (pin with its number)', pinSheet && pinSheet.querySelector('circle.review-pin') && /1/.test(pinSheet.querySelector('.review-pin-text').textContent));
+  const css = (w.document.getElementById('reviewPrintPages') || {}).textContent || '';
+  const cls = pages.map(p => [...p.classList].find(c => /^rp-s\d+$/.test(c)));
+  t('each page prints on its own paper size, with no margin (A4 portrait, A3 landscape, A4 portrait)', /@page\{margin:0\}/.test(css) && cls[0] && cls[0] === cls[2] && cls[1] && cls[1] !== cls[0] && new RegExp('@page ' + cls[0] + '\\{size:595\\.28pt 841\\.89pt;margin:0\\}').test(css) && new RegExp('@page ' + cls[1] + '\\{size:1190\\.55pt 841\\.89pt;margin:0\\}').test(css), css.replace(/\n/g, ' | ').slice(0, 300));
+  t('…and the page uses that paper size', new RegExp('\\.rp-page\\.' + cls[1] + '\\{page:' + cls[1] + ';width:1190\\.05pt;height:841\\.39pt\\}').test(css));
+  const img0 = pages[0] && pages[0].querySelector('svg.rp-svg');
+  t('the page is drawn sharp enough for paper (up to 300 dpi)', img0 && Number(img0.getAttribute('viewBox').split(' ')[2]) >= Math.floor(595.28 * 300 / 72) - 2, img0 && img0.getAttribute('viewBox'));
   t('the browser print opens', await until(() => w.__printed === 1));
   t('the print is recorded in Activity', w.eval('reviewEditor.log.some(x=>x.type==="print")'));
+  w.dispatchEvent(new w.Event('afterprint')); await sleep(700);
+  t('after printing the print pages and their paper sizes are removed', !w.document.getElementById('reviewPrintSheet') && !w.document.getElementById('reviewPrintPages'));
   w.eval('closeModal()');
   ({ w, errors } = loadPage({ width: 1280 }));
   w.eval('ocdaRole="owner"'); w.eval('render()');
@@ -475,6 +486,63 @@ t('no page script errors after reload', errors.length === 0, errors.slice(0, 3).
   t('after a reload the document discussion is still there', w.eval('reviewEditor.discussion.length') === 2 && [...w.document.querySelectorAll('#reviewThreadList .review-comment')].some(a => a.textContent.includes('foundation levels')));
   w.eval('closeModal()');
   t('no page script errors in the discussion session', errors.length === 0, errors.slice(0, 3).join(' | '));
+}
+
+// ---- Lasso delete and the Finger / Pen switch (owner, 2026-12-25) ---------------------------------------------------
+{
+  ({ w, errors } = loadPage({ width: 1024 }));
+  const pdfL = await makePdf();
+  await register(w, pdfL, 'S-103 Lasso.pdf', 'S-103 Lasso');
+  await until(() => ready(w) && w.document.getElementById('reviewPageCount').textContent === '/ 3');
+  const pt = (type, fx, fy, pointerType, id = 1, target) => { const s = overlay(w), r = s.getBoundingClientRect(); s['on' + type]({ type, currentTarget: s, target: target || s, clientX: r.left + fx * r.width, clientY: r.top + fy * r.height, button: 0, pointerId: id, pointerType }) };
+  const loop = (pts, pointerType) => { pt('pointerdown', ...pts[0], pointerType); pts.slice(1).forEach(p => pt('pointermove', ...p, pointerType)); pt('pointerup', ...pts[pts.length - 1], pointerType) };
+  w.localStorage.removeItem('also.review.input');
+  w.reviewSetTool('pin'); pointer(w, 'pointerdown', 0.2, 0.2);
+  w.reviewSetTool('arrow'); drag(w, [0.25, 0.3], [0.35, 0.35]);
+  w.reviewSetTool('cloud'); drag(w, [0.6, 0.6], [0.8, 0.8]); w.eval('reviewClosePop&&reviewClosePop()');
+  t('three markups to start with', markups(w).length === 3);
+  t('the toolbox has the Lasso tool', !!w.document.querySelector('#reviewToolbox [data-review-tool="lasso"]') && /Lasso/.test(w.document.querySelector('#reviewToolbox [data-review-tool="lasso"]').getAttribute('aria-label')));
+  w.reviewSetTool('lasso');
+  t('choosing Lasso says how it works', /draw a loop around the markups to delete/i.test(w.document.querySelector('.toast, #toast') ? w.document.querySelector('.toast, #toast').textContent : w.document.body.textContent));
+  // A loop around the pin and the arrow only (the cloud stays)
+  loop([[0.1, 0.1], [0.3, 0.1], [0.45, 0.25], [0.45, 0.45], [0.15, 0.45], [0.1, 0.3], [0.1, 0.1]], 'mouse');
+  t('Lasso deletes the markups fully inside the loop, and only those', markups(w).map(m => m.kind).join() === 'cloud', markups(w).map(m => m.kind).join());
+  t('…and no loop is left on the drawing', !overlay(w).querySelector('[data-review-preview]'));
+  w.reviewUndo();
+  t('one Undo brings both back', markups(w).map(m => m.kind).sort().join() === 'arrow,cloud,pin');
+  loop([[0.65, 0.65], [0.9, 0.65], [0.9, 0.9], [0.65, 0.9]], 'mouse');
+  t('a loop that cuts through a markup deletes nothing', markups(w).length === 3);
+  // Finger / Pen switch
+  t('the toolbox has the Finger / Pen switch, Finger on by default', w.document.getElementById('reviewInputFinger').getAttribute('aria-pressed') === 'true' && w.document.getElementById('reviewInputPen').getAttribute('aria-pressed') === 'false');
+  w.reviewSetInput('pen');
+  t('Pen is kept on this device', w.localStorage.getItem('also.review.input') === 'pen' && w.document.getElementById('reviewInputPen').getAttribute('aria-pressed') === 'true');
+  const sc = w.document.getElementById('reviewPageScroll'); sc.scrollLeft = 100; sc.scrollTop = 100;
+  w.reviewSetTool('pen');
+  pt('pointerdown', 0.5, 0.5, 'touch', 5); pt('pointermove', 0.45, 0.42, 'touch', 5); pt('pointermove', 0.4, 0.35, 'touch', 5); pt('pointerup', 0.4, 0.35, 'touch', 5);
+  t('in Pen mode one finger draws nothing…', markups(w).length === 3);
+  t('…it moves the drawing instead', sc.scrollLeft > 100 && sc.scrollTop > 100, sc.scrollLeft + ',' + sc.scrollTop);
+  loop([[0.5, 0.1], [0.55, 0.12], [0.6, 0.15]], 'pen');
+  t('in Pen mode the stylus draws', markups(w).length === 4 && markups(w).at(-1).kind === 'pen');
+  t('…and the device is remembered as one that reports a stylus', w.localStorage.getItem('also.review.penSeen') === '1');
+  w.reviewSetTool('pin'); pt('pointerdown', 0.7, 0.2, 'touch', 6); pt('pointerup', 0.7, 0.2, 'touch', 6);
+  t('in Pen mode a finger tap places no pin', markups(w).length === 4);
+  const pinId = markups(w).find(m => m.kind === 'pin').id, pinNode = overlay(w).querySelector(`[data-markup-id="${pinId}"] circle`);
+  pt('pointerdown', 0.2, 0.2, 'touch', 7, pinNode); pt('pointerup', 0.2, 0.2, 'touch', 7, pinNode);
+  t('in Pen mode a finger tap on a markup opens it', w.eval('reviewEditor.selectedMarkupId') === pinId);
+  const keep = [sc.scrollLeft, sc.scrollTop];
+  w.reviewSetTool('pen'); pt('pointerdown', 0.3, 0.6, 'pen', 8); pt('pointermove', 0.32, 0.62, 'pen', 8);
+  pt('pointerdown', 0.8, 0.5, 'touch', 9); pt('pointermove', 0.7, 0.4, 'touch', 9);
+  pt('pointermove', 0.35, 0.65, 'pen', 8); pt('pointerup', 0.35, 0.65, 'pen', 8); pt('pointerup', 0.7, 0.4, 'touch', 9);
+  t('a resting palm does not move the drawing while the stylus draws', markups(w).length === 5 && sc.scrollLeft === keep[0] && sc.scrollTop === keep[1]);
+  w.reviewSetTool('lasso'); pt('pointerdown', 0.1, 0.1, 'touch', 10); pt('pointermove', 0.4, 0.1, 'touch', 10); pt('pointermove', 0.4, 0.4, 'touch', 10); pt('pointerup', 0.1, 0.4, 'touch', 10);
+  t('in Pen mode a finger cannot lasso (it moves the drawing)', markups(w).length === 5);
+  w.reviewSetInput('finger');
+  w.reviewSetTool('pen'); loop([[0.5, 0.8], [0.55, 0.82], [0.6, 0.85]], 'touch');
+  t('back in Finger mode a finger draws again', markups(w).length === 6 && w.localStorage.getItem('also.review.input') === 'finger');
+  // Favourite tool bar can carry both
+  t('Lasso and the Pen switch can be added to the favourite tools', w.eval("REVIEW_FAV_ALL.some(a=>a[0]==='lasso')&&REVIEW_FAV_ALL.some(a=>a[0]==='input')"));
+  w.eval('reviewEditor.isNew=false'); w.eval('closeModal()');
+  t('no page script errors in the lasso and pen session', errors.length === 0, errors.slice(0, 3).join(' | '));
 }
 
 // ---- Older build's data (markups inside the document record) moves to the review store ---------

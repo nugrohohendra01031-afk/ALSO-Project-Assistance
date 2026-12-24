@@ -150,6 +150,12 @@ await mk('hendra',stamp('approved','A1'));
 t('the Owner puts the Approved stamp',true);
 await A.elfaza.D.saveMarkup(P,'D-1',A.elfaza.u,{...stamp('reviewed','S4-AR'),authorUid:uid('ari'),comments:[{id:'c1',text:'ok',authorUid:uid('elfaza'),createdAt:'2026-12-24T15:00:00Z'}]});
 t('others may still reply on a stamp, as long as the stamp itself is not changed',true);
+await mk('ari',{...stamp('rejected',''),id:'MK-rej-a'});
+t('an Admin puts the Rejected stamp',true);
+await mk('hendra',{...stamp('rejected',''),id:'MK-rej-o'});
+t('the Owner puts the Rejected stamp',true);
+t('a Contributor cannot put the Rejected stamp',await denied(mk('citra',{...stamp('rejected',''),id:'MK-rej-c'})));
+t('a Member cannot put the Rejected stamp',await denied(mk('elfaza',{...stamp('rejected',''),id:'MK-rej-m'})));
 t('nobody changes a stamp afterwards',await denied(A.elfaza.D.saveMarkup(P,'D-1',A.elfaza.u,{...stamp('reviewed','S4-XX'),authorUid:uid('ari')})));
 
 // The Document Lifecycle Record (the Owner's Approved stamp)

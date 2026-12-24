@@ -77,5 +77,23 @@ const img = await buildApprovedPdf(lib, { source: { kind: 'image', png, width: 3
 const ib = await lib.PDFDocument.load(img.bytes);
 t('a picture becomes a one-page PDF of its own size, with the stamp', ib.getPageCount() === 1 && Math.round(ib.getPage(0).getWidth()) === 300);
 
+// ---- a stamp works like a rubber stamp (owner, 2026-12-25): the drawing under it still shows; Rejected is red ----
+{
+  const d = await lib.PDFDocument.create(), pg = d.addPage([595, 842]);
+  pg.drawRectangle({ x: 0, y: 842 - 400, width: 595, height: 400, color: lib.rgb(0, 0, 0) }); // black top half
+  const bytes = await d.save();
+  const rej = { pageIndex: 0, box: { x: 0.3, y: 0.1, w: 0.4, h: 0.1 }, type: 'rejected', lines: ['REJECTED', 'Hendra Nugroho (Owner)', '25 Dec 2026 03:10 WIB', 'ISO 19650 · ALSO Project Assistant'] };
+  const o = await buildApprovedPdf(lib, { source: { kind: 'pdf', bytes }, stamps: [rej] });
+  const doc = await pdfjs.getDocument({ data: new Uint8Array(o.bytes), standardFontDataUrl: PDFJS_DIR + 'standard_fonts/' }).promise;
+  const page = await doc.getPage(1), v = page.getViewport({ scale: 1 }), c = createCanvas(595, 842), ctx = c.getContext('2d');
+  ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, 595, 842); await page.render({ canvasContext: ctx, canvas: c, viewport: v }).promise;
+  const px = ctx.getImageData(Math.floor(595 * 0.3), Math.floor(842 * 0.1), Math.floor(595 * 0.4), Math.floor(842 * 0.1)).data;
+  let black = 0, red = 0, white = 0; for (let i = 0; i < px.length; i += 4) { if (px[i] + px[i + 1] + px[i + 2] < 60) black++; if (px[i] > px[i + 1] + 50 && px[i] > px[i + 2] + 50) red++; if (px[i] + px[i + 1] + px[i + 2] > 720) white++ }
+  const n = px.length / 4;
+  t('the stamp is see-through: the drawing under it still shows (no white box)', black > n * 0.6 && white < n * 0.02, `(${black} black, ${white} white of ${n})`);
+  t('the Rejected stamp is red', red > 200, `(${red} red pixels)`);
+  await doc.loadingTask.destroy();
+}
+
 console.log(`\n${pass} PASS, ${fail} FAIL`);
 process.exit(fail ? 1 : 0);

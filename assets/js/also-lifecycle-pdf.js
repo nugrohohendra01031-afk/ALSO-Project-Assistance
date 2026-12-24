@@ -59,26 +59,32 @@ export function displaySize(box, rotation = 0) {
   return r === 90 || r === 270 ? { width: box.height, height: box.width } : { width: box.width, height: box.height };
 }
 
-const COLORS = { reviewed: [0.10, 0.33, 0.72], approved: [0.04, 0.47, 0.20] };
+const COLORS = { reviewed: [0.10, 0.33, 0.72], approved: [0.04, 0.47, 0.20], rejected: [0.725, 0.294, 0.314] };
+// A stamp is drawn like a rubber stamp on the sheet (owner, 2026-12-25: "it works like a watermark"): double border, see-through, no white box.
+const STAMP_OPACITY = 0.85;
 
 // Draws one stamp into a page. stamp: {box: {x, y, w, h} (0..1 of the shown page), type: 'reviewed'|'approved', lines}
 export function drawStamp(lib, page, fonts, stamp) {
   const { rgb, degrees } = lib;
   const box = page.getCropBox(), rot = (page.getRotation() && page.getRotation().angle) || 0, shown = displaySize(box, rot);
   const b = stamp.box || {}, col = rgb(...(COLORS[stamp.type] || COLORS.reviewed));
-  const corners = [[b.x, b.y], [b.x + b.w, b.y], [b.x + b.w, b.y + b.h], [b.x, b.y + b.h]].map(([u, v]) => displayToPdf(u, v, box, rot));
-  const xs = corners.map(p => p.x), ys = corners.map(p => p.y);
-  const rect = { x: Math.min(...xs), y: Math.min(...ys), width: Math.max(...xs) - Math.min(...xs), height: Math.max(...ys) - Math.min(...ys) };
-  page.drawRectangle({ ...rect, color: rgb(1, 1, 1), opacity: 0.92, borderColor: col, borderWidth: 1.6 });
+  const rectOf = (x, y, w, h) => {
+    const corners = [[x, y], [x + w, y], [x + w, y + h], [x, y + h]].map(([u, v]) => displayToPdf(u, v, box, rot));
+    const xs = corners.map(p => p.x), ys = corners.map(p => p.y);
+    return { x: Math.min(...xs), y: Math.min(...ys), width: Math.max(...xs) - Math.min(...xs), height: Math.max(...ys) - Math.min(...ys) };
+  };
   const hPts = b.h * shown.height, wPts = b.w * shown.width, lines = (stamp.lines || []).map(cleanText);
-  const n = Math.max(1, lines.length), pad = Math.max(4, hPts * 0.08);
+  const line = Math.max(1, hPts * 0.035), ins = hPts * 0.07, iu = ins / shown.width, iv = ins / shown.height;
+  page.drawRectangle({ ...rectOf(b.x, b.y, b.w, b.h), borderColor: col, borderWidth: line, borderOpacity: STAMP_OPACITY });
+  page.drawRectangle({ ...rectOf(b.x + iu, b.y + iv, Math.max(0, b.w - 2 * iu), Math.max(0, b.h - 2 * iv)), borderColor: col, borderWidth: line * 0.5, borderOpacity: STAMP_OPACITY });
+  const n = Math.max(1, lines.length), pad = ins + Math.max(3, hPts * 0.05);
   const size = Math.max(TEXT_MIN, Math.min(14, (hPts - 2 * pad) / (n * 1.18)));
   lines.forEach((t, i) => {
     const big = i === 0, sz = big ? size * 1.15 : size, font = big ? fonts.bold : fonts.regular;
     let txt = t; while (txt.length > 1 && font.widthOfTextAtSize(txt, sz) > wPts - 2 * pad) txt = txt.slice(0, -1);
     const vy = (pad + size * 1.18 * (i + 1) - size * 0.25) / shown.height, ux = (pad / shown.width);
     const at = displayToPdf(b.x + ux, b.y + vy, box, rot);
-    page.drawText(txt, { x: at.x, y: at.y, size: sz, font, color: col, rotate: degrees(rot) });
+    page.drawText(txt, { x: at.x, y: at.y, size: sz, font, color: col, opacity: STAMP_OPACITY, rotate: degrees(rot) });
   });
 }
 
