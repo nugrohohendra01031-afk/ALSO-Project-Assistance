@@ -567,8 +567,8 @@ export function watchInbox(u,cb,onError){
 }
 // Members named as "@Name" in the text (names from the project's member list).
 export function mentionedIn(project,text,exceptUid){
-  const info=project?.memberInfo||{},raw=String(text||""),low=raw.toLowerCase(),everyone=/(^|[^\w])@everyone\b/i.test(raw);
-  return (project?.memberUids||[]).filter(uid=>{if(uid===exceptUid)return false;if(everyone)return true;const n=String(info[uid]?.name||"").trim().toLowerCase();return n.length>1&&low.includes("@"+n)});
+  const info=project?.memberInfo||{},raw=String(text||""),low=raw.toLowerCase(),all=/(^|[^\w])@all\b/i.test(raw);
+  return (project?.memberUids||[]).filter(uid=>{if(uid===exceptUid)return false;if(all)return true;const n=String(info[uid]?.name||"").trim().toLowerCase();return n.length>1&&low.includes("@"+n)});
 }
 export async function notifyProjectPost(project,u,name,{channel,text,link=""}){
   const pid=project?.id,others=(project?.memberUids||[]).filter(x=>x&&x!==u.uid);
