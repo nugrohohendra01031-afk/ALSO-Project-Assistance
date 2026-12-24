@@ -188,8 +188,9 @@ ms = markups(w);
 t('pen, cloud, arrow, highlight and text note all created', ms.map(m => m.kind).join() === 'pin,pen,cloud,arrow,highlight,text', ms.map(m => m.kind).join());
 t('every markup has its own empty discussion except the pin', ms.slice(1).every(m => Array.isArray(m.comments) && m.comments.length === 0) && new Set(ms.map(m => m.id)).size === ms.length);
 const svg = overlay(w);
-t('cloud is drawn as a scalloped revision cloud', /A[0-9.]+ [0-9.]+ 0 0 1/.test(svg.querySelector(`[data-markup-id="${ms[2].id}"] path`).getAttribute('d')));
-t('arrow has an arrowhead', svg.querySelectorAll(`[data-markup-id="${ms[3].id}"] line, [data-markup-id="${ms[3].id}"] path`).length === 2);
+t('cloud is drawn as a scalloped revision cloud', /A[0-9.]+ [0-9.]+ 0 0 1/.test(svg.querySelector(`[data-markup-id="${ms[2].id}"] path:not(.review-hitline)`).getAttribute('d')));
+t('arrow has an arrowhead', svg.querySelectorAll(`[data-markup-id="${ms[3].id}"] line:not(.review-hitline), [data-markup-id="${ms[3].id}"] path:not(.review-hitline)`).length === 2);
+t('each line also gets a wide see-through edge a finger can pick (not printed)', svg.querySelectorAll(`[data-markup-id="${ms[3].id}"] .review-hitline`).length === 2);
 t('text note is drawn with visible text', svg.querySelector(`[data-markup-id="${ms[5].id}"] text.review-text`)?.textContent === 'Column size to be verified');
 t('drawing tool takes the pointer, Select gives scrolling back to the finger (pinch zooms only the drawing)', (() => { const a = svg.style.touchAction; w.reviewSetTool('select'); return a === 'none' && svg.style.touchAction === 'pan-x pan-y' })());
 
@@ -313,6 +314,66 @@ t('no page script errors after reload', errors.length === 0, errors.slice(0, 3).
   w.document.dispatchEvent(new w.KeyboardEvent('keydown', { key: 'z', ctrlKey: true, bubbles: true }));
   t('Ctrl+Z undoes it', markups(w).length === 1);
 
+  // Placed markups (owner, 2026-12-25): tap to pick, drag to move, handles to resize, tap the text to type over it, delete from its box
+  {
+    const sv = overlay(w), near = (a, b) => Math.abs(a - b) < 1e-6;
+    const at = (type, fx, fy, target, pointerType = 'mouse') => { const r = sv.getBoundingClientRect(); sv['on' + type]({ type, currentTarget: sv, target: target || sv, clientX: r.left + fx * r.width, clientY: r.top + fy * r.height, button: 0, pointerId: 21, pointerType, preventDefault() {} }) };
+    const node = (id, q) => sv.querySelector(`[data-markup-id="${id}"] ${q}`), handle = k => sv.querySelector(`[data-sel-ui] [data-handle="${k}"]`);
+    w.reviewSetTool('cloud'); drag(w, [0.2, 0.5], [0.4, 0.7]);
+    const cloud = () => markups(w).find(m => m.kind === 'cloud');
+    w.reviewClosePop(); w.reviewSetTool('select'); w.reviewSelectMarkup(cloud().id, 'pop');
+    t('a picked cloud shows a frame, four corner handles and a size handle on its label', sv.querySelectorAll('[data-sel-ui] [data-handle]').length === 5 && !!sv.querySelector('[data-sel-ui] .review-sel-box'));
+    t('while something is picked one finger moves it, not the page', sv.style.touchAction === 'none');
+    t('its box offers Edit the text and Delete', !!w.document.querySelector('#reviewPop [data-pop-act="text"]') && !!w.document.querySelector('#reviewPop [data-pop-act="delete"]'));
+    let g0 = JSON.parse(JSON.stringify(cloud().geometry)), hist = w.eval('reviewEditor.history.length');
+    at('pointerdown', 0.3, 0.6, node(cloud().id, 'path')); at('pointermove', 0.35, 0.62); at('pointermove', 0.4, 0.65); at('pointerup', 0.4, 0.65);
+    t('dragging the picked cloud moves it, with its label', near(cloud().geometry.x, g0.x + 0.1) && near(cloud().geometry.y2, g0.y2 + 0.05) && near(cloud().geometry.cx, g0.cx + 0.1), JSON.stringify([g0, cloud().geometry]));
+    t('the move is one Undo step and is in the history', w.eval('reviewEditor.history.length') === hist + 1 && w.eval('reviewEditor.log').some(v => v.type === 'moved'));
+    g0 = JSON.parse(JSON.stringify(cloud().geometry));
+    at('pointerdown', g0.x2, g0.y2, handle('se')); at('pointermove', g0.x2 + 0.05, g0.y2 + 0.04); at('pointerup', g0.x2 + 0.05, g0.y2 + 0.04);
+    t('dragging a corner handle resizes it; the other corner stays', near(cloud().geometry.x2, g0.x2 + 0.05) && near(cloud().geometry.y2, g0.y2 + 0.04) && near(cloud().geometry.x, g0.x) && near(cloud().geometry.y, g0.y));
+    g0 = JSON.parse(JSON.stringify(cloud().geometry));
+    at('pointerdown', g0.cx, g0.cy, node(cloud().id, '.review-callout')); at('pointermove', g0.cx + 0.05, g0.cy - 0.02); at('pointerup', g0.cx + 0.05, g0.cy - 0.02);
+    t('dragging the label moves only the label (the arrow follows it)', near(cloud().geometry.cx, g0.cx + 0.05) && near(cloud().geometry.cy, g0.cy - 0.02) && near(cloud().geometry.x, g0.x));
+    at('pointerdown', 0.1, 0.1, node(cloud().id, '.review-callout-text')); at('pointerup', 0.1, 0.1);
+    const ed1 = w.document.getElementById('reviewTextEdit');
+    t('a tap on the picked label opens a box to type over it (empty while the label only shows the placeholder)', !!ed1 && ed1.value === '' && /label/i.test(ed1.placeholder));
+    ed1.value = 'Check the beam depth'; ed1.dispatchEvent(new w.KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+    t('Enter keeps the new words on the label, drawn on the page', cloud().geometry.label === 'Check the beam depth' && /Check the beam depth/.test(node(cloud().id, '.review-callout-text').textContent) && !w.document.getElementById('reviewTextEdit'));
+    w.reviewUndo();
+    t('Undo takes the words back', !cloud().geometry.label);
+    w.reviewUndo(); w.reviewUndo(); w.reviewUndo();
+    t('three more Undos take back the label move, the resize and the move', near(cloud().geometry.x, 0.2) && near(cloud().geometry.y2, 0.7));
+    w.reviewSelectMarkup(cloud().id, 'pop'); w.document.querySelector('#reviewPop [data-pop-act="delete"]').click();
+    t('Delete in its box takes the cloud off and closes the box', !cloud() && w.document.getElementById('reviewPop').hidden);
+    w.reviewUndo();
+    t('…and Undo brings it back', !!cloud());
+    // A text note: type over it, make it bigger
+    w.prompt = () => 'Rebar lap'; w.reviewSetTool('text'); pointer(w, 'pointerdown', 0.5, 0.2); pointer(w, 'pointerup', 0.5, 0.2);
+    const note = () => markups(w).find(m => m.kind === 'text');
+    w.reviewSetTool('select'); w.reviewSelectMarkup(note().id, 'pop');
+    at('pointerdown', 0.5, 0.2, node(note().id, '.review-text')); at('pointerup', 0.5, 0.2);
+    const ed2 = w.document.getElementById('reviewTextEdit');
+    t('a tap on a picked text note opens it for typing', !!ed2 && ed2.value === 'Rebar lap');
+    ed2.value = 'Rebar lap 40D'; ed2.dispatchEvent(new w.KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+    t('the note now reads the new words', note().geometry.text === 'Rebar lap 40D');
+    const hs = handle('ts'), hx = Number(hs.querySelector('circle').getAttribute('cx')) / w.eval('reviewEditor.pageWidth'), hy = Number(hs.querySelector('circle').getAttribute('cy')) / w.eval('reviewEditor.pageHeight');
+    at('pointerdown', hx, hy, hs); at('pointermove', hx + 0.1, hy); at('pointerup', hx + 0.1, hy);
+    t('its size handle makes the text bigger', note().geometry.ls > 1.2, String(note().geometry.ls));
+    // An arrow: move one end
+    w.reviewSetTool('arrow'); drag(w, [0.6, 0.6], [0.8, 0.7]);
+    const arrow = () => markups(w).filter(m => m.kind === 'arrow').pop();
+    w.reviewSetTool('select'); w.reviewSelectMarkup(arrow().id);
+    at('pointerdown', 0.8, 0.7, handle('p2')); at('pointermove', 0.85, 0.75); at('pointerup', 0.85, 0.75);
+    t('an arrow\'s end handle moves that end only', near(arrow().geometry.x2, 0.85) && near(arrow().geometry.y2, 0.75) && near(arrow().geometry.x, 0.6));
+    w.document.dispatchEvent(new w.KeyboardEvent('keydown', { key: 'Delete', bubbles: true }));
+    t('the Delete key takes the picked arrow off', !arrow() || arrow().geometry.x !== 0.6);
+    // A tap on an empty spot lets go of the markup
+    w.reviewSelectMarkup(note().id); w.eval('reviewEditor.editedAt=0'); sv.onclick({ target: sv });
+    t('a tap on an empty spot lets go (no handles, the page scrolls again)', !w.eval('reviewEditor.selectedMarkupId') && !sv.querySelector('[data-sel-ui]') && sv.style.touchAction === 'pan-x pan-y');
+    w.eval("reviewEditor.markups=reviewEditor.markups.filter(m=>m.kind==='pin');reviewAfterChange()");
+  }
+
   // Scale calibration and measurement (page 1 is A4: 595.28 × 841.89 pt)
   w.reviewSetTool('calibrate');
   w.prompt = () => '6 m';
@@ -351,7 +412,7 @@ t('no page script errors after reload', errors.length === 0, errors.slice(0, 3).
   cbox.value = 'Check stirrup spacing at support'; w.reviewAddComment();
   t('the callout shows the cloud comment', cg().querySelector('.review-callout-text')?.textContent === 'Check stirrup spacing at support');
   w.reviewSetCloudStyle('filled');
-  t('Cloud style Filled fills the selected cloud', markups(w).at(-1).style === 'filled' && /review-cloud-filled/.test(cg().querySelector('path').getAttribute('class')) && w.document.getElementById('reviewCloudFilled').getAttribute('aria-pressed') === 'true');
+  t('Cloud style Filled fills the selected cloud', markups(w).at(-1).style === 'filled' && /review-cloud-filled/.test(cg().querySelector('path:not(.review-hitline)').getAttribute('class')) && w.document.getElementById('reviewCloudFilled').getAttribute('aria-pressed') === 'true');
   w.reviewSetStatus('resolved');
 
   // Page order (original PDF untouched)

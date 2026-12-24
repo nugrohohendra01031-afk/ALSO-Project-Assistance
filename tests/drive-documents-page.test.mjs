@@ -314,7 +314,7 @@ w.close();
   w.eval('reviewEditor.page=2;reviewDrawMarkups()');
   t('the stamp is drawn on that page', !!w.document.querySelector('#reviewOverlay rect.review-stamp') && /REVIEWED/.test(w.document.querySelector('#reviewOverlay').textContent));
   w.reviewDeleteMarkup((markups.get(plan.id) || []).find(m => m.kind === 'stamp').id);
-  t('a stamp can\'t be deleted', w.reviewEditor.markups.some(m => m.kind === 'stamp') && /stays on the document/.test(toast(w)));
+  t('the REVIEWED stamp can\'t be deleted (it renamed and moved the file)', w.reviewEditor.markups.some(m => m.kind === 'stamp') && /renamed or published the file, so it stays/.test(toast(w)));
   t('after the stamp the Admin has no stamps left (the Owner decides now)', !$(w, '#reviewStampBtn'));
   w.reviewClose(); w.close();
   // The Owner: a comment from the review, then the Approved stamp
@@ -368,6 +368,16 @@ w.close();
   t('…drawn in red with REJECTED on it', !!w.document.querySelector('#reviewOverlay rect.review-stamp-rejected') && /REJECTED/.test(w.document.querySelector('#reviewOverlay').textContent));
   t('the file is not renamed or moved and the document is not passed on', register.get(pile.id).status === 'shared' && world.files.get(pile.driveFileId).name === pileName);
   t('after a Rejected stamp there is no stamp button any more', !$(w, '#reviewStampBtn'));
+  // A plain stamp comes off again (owner, 2026-12-25): pick it, move it, delete it, Undo
+  const rej = () => w.reviewEditor.markups.find(m => m.kind === 'stamp' && m.geometry.type === 'rejected');
+  w.reviewSetTool('select'); w.reviewSelectMarkup(rej().id, 'pop');
+  t('a picked plain stamp shows four corner handles', w.document.querySelectorAll('#reviewOverlay [data-sel-ui] [data-handle]').length === 4);
+  t('its box offers Delete', !!$(w, '#reviewPop [data-pop-act="delete"]'));
+  $(w, '#reviewPop [data-pop-act="delete"]').click();
+  t('Delete takes the Rejected stamp off, and it is removed from the review', !rej() && await until(() => !(markups.get(pile.id) || []).some(m => m.kind === 'stamp')));
+  t('…so the stamp button is back', !!$(w, '#reviewStampBtn'));
+  w.reviewUndo();
+  t('Undo puts the Rejected stamp back where it was', !!rej() && Math.abs(rej().geometry.x - 0.3) < 1e-9 && await until(() => (markups.get(pile.id) || []).some(m => m.kind === 'stamp' && m.geometry.type === 'rejected')) && !$(w, '#reviewStampBtn'));
   w.reviewClose(); w.close();
   // APPROVED AS NOTED (Owner) publishes the file as A1, as APPROVED does (owner, 2026-12-25: "Yes, publish as A1")
   P = loadPage(people[2], { connected: true }); await P.start(); w = P.w;

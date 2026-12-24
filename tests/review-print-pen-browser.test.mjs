@@ -189,6 +189,22 @@ for (const [label, width, height] of [['tablet landscape', 1280, 800], ['phone p
   await touch(cdp, 'touchStart', [at(f, 0.1, 0.8)]); for (let i = 1; i <= 8; i++) { await touch(cdp, 'touchMove', [at(f, 0.1 + i * 0.01, 0.8 + i * 0.005)]); await sleep(16) } await touch(cdp, 'touchEnd', []);
   await sleep(200);
   t(`${label}: back in Finger mode a finger draws`, await count(page) === 5);
+  // A placed cloud: a finger tap on its line picks it, one finger drags it (owner, 2026-12-25)
+  await page.evaluate(() => reviewSetTool('select'));
+  await settle(page);
+  const cl = () => page.evaluate(() => { const m = reviewEditor.markups.find(x => x.kind === 'cloud'); return m && { x: m.geometry.x, y: m.geometry.y, sel: reviewEditor.selectedMarkupId === m.id } });
+  const onCloud = () => page.evaluate(() => { const m = reviewEditor.markups.find(x => x.kind === 'cloud'), p = document.querySelector(`#reviewOverlay [data-markup-id="${m.id}"] path.review-shape`), q = p.getPointAtLength(p.getTotalLength() * 0.6), c = p.getScreenCTM(); return [c.a * q.x + c.c * q.y + c.e, c.b * q.x + c.d * q.y + c.f] });
+  const c0 = await cl(), tapAt = await onCloud();
+  await touch(cdp, 'touchStart', [tapAt]); await touch(cdp, 'touchEnd', []); await sleep(350);
+  t(`${label}: a finger tap on a cloud's line picks it and shows its handles`, (await cl()).sel && await page.evaluate(() => document.querySelectorAll('#reviewOverlay [data-sel-ui] [data-handle]').length === 5), JSON.stringify(tapAt));
+  f = await frame(page);
+  const dragAt = await onCloud();
+  await touch(cdp, 'touchStart', [dragAt]); for (let i = 1; i <= 10; i++) { await touch(cdp, 'touchMove', [[dragAt[0] - i * f.w * 0.008, dragAt[1] - i * f.h * 0.004]]); await sleep(16) } await touch(cdp, 'touchEnd', []);
+  await sleep(350);
+  const c2 = await cl(), f2 = await frame(page);
+  t(`${label}: one finger drags the picked cloud, and the page stays put`, Math.abs(c2.x - (c0.x - 0.08)) < 0.012 && Math.abs(c2.y - (c0.y - 0.04)) < 0.012 && f2.sl === f.sl && f2.st === f.st && Math.abs(f2.x - f.x) < 1 && Math.abs(f2.y - f.y) < 1, JSON.stringify({ c0, c2, f: [f.x, f.y, f.sl, f.st], f2: [f2.x, f2.y, f2.sl, f2.st] }));
+  await page.evaluate(() => { reviewUndo(); reviewClosePop(); reviewSetTool('pin'); reviewSetTool('select') });
+  t(`${label}: Undo puts the cloud back`, Math.abs((await cl()).x - c0.x) < 1e-9);
   // A stamp is placed where the finger taps
   await page.evaluate(() => { reviewSetTool('select'); reviewStampStart('approved') });
   await page.waitForSelector('#reviewStampPlace');
@@ -226,7 +242,7 @@ for (const [label, width, height] of [['tablet landscape', 1280, 800], ['phone p
   if (width < 760) t(`${label}: on a phone the panel takes about half the screen at most`, sp.panel.w <= sp.vw * 0.52 + 1, JSON.stringify([sp.panel.w, sp.vw]));
   const before = await page.evaluate(() => reviewPageCountNow());
   const hold = [sp.card.l + sp.card.w * 0.4, sp.card.t + 30];
-  await touch(cdp, 'touchStart', [hold]); await sleep(900); await touch(cdp, 'touchEnd', []); await sleep(200);
+  await touch(cdp, 'touchStart', [hold]); await sleep(900); await touch(cdp, 'touchEnd', []); await sleep(600);
   const pm = await page.evaluate(() => { const m = document.getElementById('reviewPageMenu'); if (!m) return null; const b = m.getBoundingClientRect(); return { acts: [...m.querySelectorAll('[data-page-act]')].map(x => x.dataset.pageAct), l: b.left, r: b.right, t: b.top, b: b.bottom, vw: innerWidth, vh: innerHeight, page: reviewEditor.page } });
   t(`${label}: holding a page about a second opens its menu, on screen, without opening the page`, pm && pm.acts.join() === 'dup,up,down,del' && pm.l >= 0 && pm.r <= pm.vw && pm.t >= 0 && pm.b <= pm.vh, JSON.stringify(pm));
   const dup = await page.evaluate(() => { const b = document.querySelector('#reviewPageMenu [data-page-act="dup"]'); if (!b) return null; const r = b.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2] });
