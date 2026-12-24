@@ -486,14 +486,16 @@ export const DISCUSSION_MAX_LENGTH=4000;
 const isoOf=v=>v&&typeof v.toDate==="function"?v.toDate().toISOString():(typeof v==="string"?v:"");
 export function watchDiscussion(pid,id,cb,onError){
   return onSnapshot(query(discussionOf(pid,id),orderBy("createdAt"),limit(2000)),snap=>cb(snap.docs.map(d=>{const v=d.data({serverTimestamps:"estimate"});
-    return {id:d.id,text:String(v.text||""),authorUid:v.uid||"",authorName:v.name||"",role:v.role||"",markupId:v.markupId||"",pageIndex:Number.isInteger(v.pageIndex)?v.pageIndex:-1,revision:v.revision||"",mentions:Array.isArray(v.mentions)?v.mentions:[],createdAt:isoOf(v.createdAt)||v.at||"",synced:true}})),onError);
+    return {id:d.id,text:String(v.text||""),authorUid:v.uid||"",authorName:v.name||"",role:v.role||"",markupId:v.markupId||"",pageIndex:Number.isInteger(v.pageIndex)?v.pageIndex:-1,revision:v.revision||"",mentions:Array.isArray(v.mentions)?v.mentions:[],createdAt:isoOf(v.createdAt)||v.at||"",synced:true,...(v.replyTo&&v.replyTo.id?{replyTo:{id:String(v.replyTo.id),authorName:String(v.replyTo.authorName||""),text:String(v.replyTo.text||"")}}:{})}})),onError);
 }
 export function postDiscussion(pid,id,u,name,role,m){
   const text=String(m.text||"").trim().slice(0,DISCUSSION_MAX_LENGTH);
   if(!text)return Promise.reject(new Error("Write a comment first."));
   return setDoc(doc(discussionOf(pid,id),m.id),{id:m.id,text,uid:u.uid,name:String(name||"").slice(0,120),role:String(role||"").slice(0,20),
     markupId:String(m.markupId||"").slice(0,80),pageIndex:Number.isInteger(m.pageIndex)?m.pageIndex:-1,revision:String(m.revision||"").slice(0,20),
-    mentions:(Array.isArray(m.mentions)?m.mentions:[]).slice(0,30).map(String),at:String(m.createdAt||"").slice(0,40),createdAt:serverTimestamp()});
+    mentions:(Array.isArray(m.mentions)?m.mentions:[]).slice(0,30).map(String),at:String(m.createdAt||"").slice(0,40),createdAt:serverTimestamp(),
+    // A reply quotes the message it answers (as in WhatsApp): its id, author and the first words.
+    ...(m.replyTo&&m.replyTo.id?{replyTo:{id:String(m.replyTo.id).slice(0,80),authorName:String(m.replyTo.authorName||"").slice(0,120),text:String(m.replyTo.text||"").slice(0,200)}}:{})});
 }
 export async function loadDocumentReview(pid,id){
   const [m,st]=await Promise.all([getDocs(markupsOf(pid,id)),getDoc(reviewStateOf(pid,id))]);

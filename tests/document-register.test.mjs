@@ -97,10 +97,13 @@ t('a viewer cannot change the shared scale',await denied(A.vina.D.saveReviewStat
   await A.hendra.D.postDiscussion(P,'D-1',A.hendra.u,'Hendra','owner',{id:'DC-1',text:'Rev. A: tolong cek elevasi pondasi',pageIndex:0,revision:'A',mentions:[uid('elfaza')],createdAt:'2026-12-24T09:00:00.000Z'});
   await A.elfaza.D.postDiscussion(P,'D-1',A.elfaza.u,'Elfaza','member',{id:'DC-2',text:'Siap, saya cek hari ini',pageIndex:0,revision:'A',createdAt:'2026-12-24T09:01:00.000Z'});
   const until=async f=>{for(let i=0;i<80;i++){if(f())return true;await new Promise(r=>setTimeout(r,50))}return false};
-  t('another member sees new document comments live, oldest first',await until(()=>seen.includes('DC-1,DC-2')),JSON.stringify(seen));
+  await A.elfaza.D.postDiscussion(P,'D-1',A.elfaza.u,'Elfaza','member',{id:'DC-3',text:'Elevasi sudah saya cek: -1.50',pageIndex:0,revision:'A',createdAt:'2026-12-24T09:02:00.000Z',replyTo:{id:'DC-1',authorName:'Hendra',text:'Rev. A: tolong cek elevasi pondasi'}});
+  t('another member sees new document comments live, oldest first',await until(()=>seen.includes('DC-1,DC-2,DC-3')),JSON.stringify(seen));
   stop();
-  let msgs=[];const stop2=A.vina.D.watchDiscussion(P,'D-1',l=>{msgs=l},()=>{});await until(()=>msgs.length===2);stop2();
-  t('a viewer reads the discussion with author, role and time',msgs.length===2&&msgs[0].authorName==='Hendra'&&msgs[0].role==='owner'&&/^2026|^20\d\d-/.test(msgs[0].createdAt)&&msgs[0].mentions[0]===uid('elfaza'));
+  let msgs=[];const stop2=A.vina.D.watchDiscussion(P,'D-1',l=>{msgs=l},()=>{});await until(()=>msgs.length===3);stop2();
+  t('a viewer reads the discussion with author, role and time',msgs.length===3&&msgs[0].authorName==='Hendra'&&msgs[0].role==='owner'&&/^2026|^20\d\d-/.test(msgs[0].createdAt)&&msgs[0].mentions[0]===uid('elfaza'));
+  t('a reply keeps the message it answers (id, author, first words)',msgs[2]&&msgs[2].replyTo&&msgs[2].replyTo.id==='DC-1'&&msgs[2].replyTo.authorName==='Hendra');
+  t('a reply quote with extra fields is refused',await denied(setDoc(doc(env.authenticatedContext(uid('elfaza')).firestore(),'projects',P,'documents','D-1','discussion','DC-Q'),{id:'DC-Q',text:'x',uid:uid('elfaza'),name:'Elfaza',role:'member',markupId:'',pageIndex:0,revision:'A',mentions:[],at:'',createdAt:serverTimestamp(),replyTo:{id:'DC-1',authorName:'Hendra',text:'x',uid:'someone'}})));
   t('a viewer cannot write in the discussion',await denied(A.vina.D.postDiscussion(P,'D-1',A.vina.u,'Vina','viewer',{id:'DC-V',text:'x'})));
   t('a member cannot write in the discussion of an entry they cannot see',await denied(A.elfaza.D.postDiscussion(P,'D-B',A.elfaza.u,'Elfaza','member',{id:'DC-E',text:'x'})));
   const fsE=env.authenticatedContext(uid('elfaza')).firestore();
