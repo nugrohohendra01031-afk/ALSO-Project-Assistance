@@ -144,6 +144,7 @@ P = loadPage(people[2]);
 await P.start(); w = P.w;
 t('a Contributor gets Upload from this device and Pick from the project folder', !!$(w, '#ocdaDriveFile') && !!$(w, '[data-drive-pick]'));
 t('a Contributor has no Folder health (Owner and Admin)', !$(w, '[data-drive-health]'));
+t('a Contributor never gets a Request access button either', !$(w, '[data-request-access]'));
 // Choosing a file is not a tap Google accepts for its window: without a Drive connection ALSO asks for one tap first
 t('the Contributor is not connected to Drive yet', !P.drive.connected());
 $(w, '#ocdaTitle').value = 'Grid layout';
@@ -218,6 +219,7 @@ w.close();
 const beam = [...register.values()].find(d => d.title === 'Beam schedule');
 P = loadPage(people[1]); await P.start(); w = P.w;
 await until(() => $(w, '[data-doc-review]'));
+t('the Admin never gets a Request access button (the Owner\'s second hand; access follows the role)', !$(w, '[data-request-access]') && /comes with your role|added by itself/.test(text(w, '.ocda-drive')) || !$(w, '[data-request-access]'));
 t('the Admin sees "Reviewed: pass to Owner", and no Approve or Return', !!$(w, '[data-doc-review]') && !$(w, '[data-doc-approve]') && !/Return/.test(text(w, 'table')));
 w.ocdaDriveReview(beam.id);
 t('the Admin passes it to the Owner', await until(() => register.get(beam.id).status === 'reviewed' && register.get(beam.id).reviewedBy === 'uA'));

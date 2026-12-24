@@ -192,10 +192,15 @@ const published = { ...entry, status: 'published', publishedFileId: ap.copy.id }
 // ---- a Member opens documents ----
 e.drive.expire();
 t('a Member cannot open a submission that is not published yet', await rejects(e.pd.getCopy(entry), 'not-published'));
-e.drive.next.pick = [ap.copy.id];
+const picksBefore = world.calls.filter(x => x[0] === 'pick').length;
 got = await e.pd.getCopy(published);
+t('a published document opens from the Owner\'s folder (Drive connects for her), with no Google picker window', world.calls.some(x => x[0] === 'connect' && x[1] === E.email) && world.calls.filter(x => x[0] === 'pick').length === picksBefore && got && new Uint8Array(got.bytes)[0] === 4);
+// A file ALSO can't see yet (added through Google Drive itself): Google's window comes up for just that file
+const outsideApp = world.addFile({ name: 'Added in Drive.pdf', parents: [publishedId], ownerEmail: H.email, byApp: false });
+e.drive.next.pick = [outsideApp];
+got = await e.pd.getCopy({ ...published, publishedFileId: outsideApp });
 const memberPick = world.calls.filter(x => x[0] === 'pick').slice(-1)[0][1];
-t('a published document opens from the Owner\'s folder (Drive connects for her, just that file)', world.calls.some(x => x[0] === 'connect' && x[1] === E.email) && JSON.stringify(memberPick.fileIds) === JSON.stringify([ap.copy.id]) && got && new Uint8Array(got.bytes)[0] === 4);
+t('only a file ALSO cannot see yet asks Google\'s window, for just that file', JSON.stringify(memberPick.fileIds) === JSON.stringify([outsideApp]) && !!got);
 a.drive.next.pick = [cg.file.id];
 t('an Admin can open the submission to review it', !!(await a.pd.getCopy(entry)));
 

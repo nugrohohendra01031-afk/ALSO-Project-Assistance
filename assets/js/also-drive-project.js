@@ -476,9 +476,16 @@ export function createProjectDrive({ drive, data, getProject, getUser, getRole, 
       const id = entry.publishedFileId || entry.reviewedFileId || entry.driveFileId;
       if (!entry.publishedFileId && !(canRegister() || entry.ownerUid === user().uid)) fail("not-published");
       await ensureConnected();
-      const picked = await drive.pick({ fileIds: [id], lang: lang(), title: entry.title || entry.fileName || "" });
-      if (!picked.length) return null;
-      const file = await drive.getFile(id);
+      // Files ALSO made are open to everyone they are shared with: read it straight away. Google's window comes up only
+      // for a file ALSO can't see yet (e.g. added through Google Drive itself), and only once.
+      let file;
+      try { file = await drive.getFile(id) }
+      catch (e) {
+        if (e.code !== "not-found") throw e;
+        const picked = await drive.pick({ fileIds: [id], lang: lang(), title: entry.title || entry.fileName || "" });
+        if (!picked.length) return null;
+        file = await drive.getFile(id);
+      }
       if (file.trashed) fail("trashed");
       const bytes = await drive.download(id);
       return { file, bytes };
