@@ -994,14 +994,14 @@ function startMeeting(){
 function openTask(){openModal('Create project task','<div class="reportform"><div class="field full"><label>TASK TITLE</label><input id="newTaskTitle" placeholder="Enter task description"></div><div class="field"><label>ASSIGNEE</label><select id="newTaskAssignee"><option>Project Lead</option><option>Coordinator</option><option>Team Member</option></select></div><div class="field"><label>DUE DATE</label><input id="newTaskDue" type="date"></div><div class="field"><label>PRIORITY</label><select id="newTaskPriority"><option>Normal</option><option>High</option><option>Critical</option><option>Low</option></select></div><div class="field full"><button class="btn primary" onclick="saveTask()">Create task</button></div></div>')}
 function saveTask(){var title=$('#newTaskTitle').value.trim();if(!title){toast('Enter a task title.');return}window.createdTasks=window.createdTasks||[];window.createdTasks.unshift([title,$('#newTaskAssignee').value,$('#newTaskDue').value||'No due date',$('#newTaskPriority').value]);closeModal();render();toast('Task added to this project session.')}
 function mentionSuggest(el){
- var pos=el.selectionStart,txt=el.value.slice(0,pos),m=txt.match(/@([\\w ]*)$/),box=$('#suggestbox');
+ var pos=el.selectionStart,txt=el.value.slice(0,pos),m=txt.match(/@([\w ]*)$/),box=$('#suggestbox');
  if(!m){box.classList.remove('show');return}
  var q=m[1].toLowerCase(),opts=window.alsoChat&&window.alsoChat.mentionOptions?window.alsoChat.mentionOptions():mentions.map(function(x){return {value:x,label:'@'+x}}),matches=opts.filter(function(x){return x.value.toLowerCase().includes(q)});
  box.innerHTML=matches.map(function(x){return '<button onclick="insertMention(\\''+x.value.replace(/'/g,"\\\\'")+'\\')">'+x.label+'</button>'}).join('')||'<span class="tiny muted">No project members found</span>';
  box.classList.add('show')
 }
 function insertMention(name){
- var el=$('#chatInput'),p=el.selectionStart,before=el.value.slice(0,p).replace(/@([\\w ]*)$/,''),token=name==='everyone'?'everyone':name.split(' · ')[0];
+ var el=$('#chatInput'),p=el.selectionStart,before=el.value.slice(0,p).replace(/@([\w ]*)$/,''),token=name==='everyone'?'everyone':name.split(' · ')[0];
  el.value=before+'@'+token+' '+el.value.slice(p);$('#suggestbox').classList.remove('show');el.focus()
 }
 
@@ -1186,7 +1186,7 @@ if(user){
     let h=esc(text).replace(/(https?:\/\/[^\s<]+)/g,u=>`<a href="${u}" target="_blank" rel="noopener noreferrer">${u}</a>`);
     const names=members().map(m=>m.name||"").filter(n=>n.length>1).sort((a,b)=>b.length-a.length).map(n=>esc(n).replace(/[.*+?^${}()|[\]\\]/g,"\\$&"));
     if(names.length)h=h.replace(new RegExp("@("+names.join("|")+")","gi"),'<span class="mention">@$1</span>');
-    h=h.replace(/@everyone\\b/gi,'<span class="mention">@everyone</span>');
+    h=h.replace(/@everyone\b/gi,'<span class="mention">@everyone</span>');
     return h};
   const canDelete=m=>m.uid===user.uid||D.canManage(myRole());
   const shown=c=>chat.msgs[c]?(chat.older[c]||[]).concat(chat.msgs[c]):null;
