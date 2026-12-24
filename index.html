@@ -592,11 +592,14 @@ $id("forgotPassword")?.addEventListener("click",async e=>{
 // the way back from Google (the "missing initial state" page; seen on 2026-12-24 with an Android browser), so the
 // pop-up comes first: it starts straight from the tap (nothing awaited before it, so the browser allows it) and
 // reports back to this page without that stored step. The "Remember me" choice is already applied when it changes.
+const standaloneApp=()=>{try{return matchMedia("(display-mode: standalone)").matches||matchMedia("(display-mode: fullscreen)").matches||navigator.standalone===true}catch(e){return false}};
 const POPUP_FALLBACK=new Set(["auth/popup-blocked","auth/operation-not-supported-in-this-environment","auth/web-storage-unsupported"]);
 async function social(button,provider){
   if(!notFromFile())return;
   const label=button.textContent;button.disabled=true;button.textContent=L("Connecting…","Menghubungkan…");auth.languageCode=lang();
   const reset=()=>{button.disabled=false;button.textContent=label;};
+  // The installed app has no browser tabs for a pop-up: it signs in in the same window, as before.
+  if(standaloneApp()){try{await applyRemember();await signInWithRedirect(auth,provider);}catch(e){showError(e);reset();}return;}
   try{await signInWithPopup(auth,provider);reset();}
   catch(error){
     if(POPUP_FALLBACK.has(error&&error.code)){

@@ -41,6 +41,12 @@ Shared record for every contributor (Claude, ChatGPT/Codex, people). **Read this
 
 ## Log
 
+### 2026-12-24 15:20 — Claude — PR #64 (installed app: Drive connect in the same window; Google window never opened after a wait)
+- Changed (app): first real phone test (Chrome, installed app): connecting Drive showed "pop-up blocked" and then Google's "Required parameter is missing: response_type" (Error 400). Causes: the workspace never pre-loaded Google's sign-in code, so the tap was used up by the wait and Chrome blocked the window (Chrome re-opens it without its details); and in the installed app Google's pop-up loses its way. Fixes: Google's code loads with the page; if it is still loading, or a window is blocked, or the step came from choosing a file, ALSO shows its own "Continue" button and opens Google from that tap, then carries on (chosen file kept). In the installed app ALSO goes to Google in the same window and comes back through the new `drive-return.html` (checks the request, keeps the 1-hour drive.file token for that window only, clears the address, returns to the project and carries on: folder setup, file list, folder health). Firebase sign-in in the installed app stays a same-window redirect; in a browser tab it is a pop-up first.
+- Owner step (once): Google Cloud > Clients > Web client (auto created by Google Service) > Authorized redirect URIs > add `https://also-project-assistance.web.app/drive-return.html` (docs/GOOGLE_DRIVE_SETUP.md 4d).
+- Tests: drive-client 36, new drive-return 10, drive-documents-page 50, signin-popup 11.
+- Open: confirm on Elfaza's phone in the installed app and in Huawei Browser.
+
 ### 2026-12-24 14:55 — Claude — PR (sign-in pop-up first)
 - Changed (app, sign-in page): Google and Microsoft sign-in now open a pop-up first; the same-tab redirect is only the fallback when a pop-up can't open. Reason: on 2026-12-24 a team account on an Android browser got Firebase's "Unable to process request due to a missing initial state" page after the redirect came back (the browser lost the redirect's sessionStorage step). authDomain was already the same site, so this is the browser losing storage, not a domain setting. The "missing initial state" error also gets a plain message.
 - Tests: new `tests/signin-popup.test.mjs` (10), added to the emulator workflow's no-emulator step.

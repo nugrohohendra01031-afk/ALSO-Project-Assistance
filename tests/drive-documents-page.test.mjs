@@ -144,6 +144,36 @@ P = loadPage(people[2]);
 await P.start(); w = P.w;
 t('a Contributor gets Upload from this device and Pick from the project folder', !!$(w, '#ocdaDriveFile') && !!$(w, '[data-drive-pick]'));
 t('a Contributor has no Folder health (Owner and Admin)', !$(w, '[data-drive-health]'));
+// Choosing a file is not a tap Google accepts for its window: without a Drive connection ALSO asks for one tap first
+t('the Contributor is not connected to Drive yet', !P.drive.connected());
+$(w, '#ocdaTitle').value = 'Grid layout';
+Object.defineProperty($(w, '#ocdaDriveFile'), 'files', { configurable: true, value: [fileOf(w, new Uint8Array([9, 8, 7]), 'Grid layout.dwg')] });
+w.ocdaDriveRegister('upload');
+t('uploading without a Drive connection asks for one tap on Continue (no blocked Google window)', await until(() => $(w, '#modal.show [data-drive-continue]')) && !P.drive.calls.some(c => c[0] === 'connect' && c[1] === P.drive.email));
+$(w, '#modal.show [data-drive-continue]').click();
+t('Continue opens Google\'s window from that tap, then the same file uploads and is submitted', await until(() => [...register.values()].some(d => d.title === 'Grid layout')) && P.drive.calls.some(c => c[0] === 'connect' && c[1] === P.drive.email));
+// A blocked Google window (any other step) also ends in the Continue button, and the step runs after it
+P.drive.expire();
+let blockedOnce = true; const realConnect = P.drive.connect;
+P.drive.connect = async (...a) => { if (blockedOnce) { blockedOnce = false; throw Object.assign(new Error('blocked'), { code: 'popup-blocked' }) } return realConnect(...a) };
+$(w, '[data-drive-pick]').click();
+t('a blocked Google window shows Continue instead of an error', await until(() => $(w, '#modal.show [data-drive-continue]')) && !/blocked/i.test(text(w, '#toast')));
+$(w, '#modal.show [data-drive-continue]').click();
+t('after Continue the file list loads', await until(() => /Grid layout\.dwg/.test(text(w, '#ocdaFileList'))));
+t('no page errors (contributor)', P.errors.length === 0, P.errors.join(' | ').slice(0, 300));
+w.close();
+
+// ---- 3c. Installed app: back from Google in the same window, the step the tap was for carries on ----
+P = loadPage(people[2], { connected: true }); w = P.w;
+w.sessionStorage.setItem('also.drive.returned', 'ok');
+w.localStorage.setItem('also.drive.resume', JSON.stringify({ what: 'files', pid: 'P1', at: Date.now() }));
+await P.start();
+t('back from Google, ALSO opens the file list the tap was for', await until(() => /Grid layout\.dwg/.test(text(w, '#ocdaFileList'))) && !w.sessionStorage.getItem('also.drive.returned') && !w.localStorage.getItem('also.drive.resume'));
+w.close();
+P = loadPage(people[2], { connected: true }); w = P.w;
+w.sessionStorage.setItem('also.drive.returned', 'not-granted');
+await P.start();
+t('pressing Cancel at Google gives a plain message, nothing breaks', /ALSO needs permission/.test(toast(w)) && P.errors.length === 0);
 w.close();
 
 // ---- 4. The owner's folder health: people, the request, files; Approve ----
@@ -164,6 +194,7 @@ const k2 = new Uint8Array([75, 50, 1, 2]);
 $(w, '#ocdaTitle').value = 'Beam schedule';
 Object.defineProperty($(w, '#ocdaDriveFile'), 'files', { configurable: true, value: [fileOf(w, k2, 'Beam schedule.dwg')] });
 w.ocdaDriveRegister('upload');
+if (!P.drive.connected()) { await until(() => $(w, '#modal.show [data-drive-continue]')); $(w, '#modal.show [data-drive-continue]').click() }
 t('the Contributor\'s submission stays in her own Drive', await until(() => [...register.values()].some(d => d.title === 'Beam schedule')) && world.files.get([...register.values()].find(d => d.title === 'Beam schedule').driveFileId).owners[0].emailAddress === 'citra@gmail.com');
 t('the Contributor has no Review or Approve button', !$(w, '[data-doc-review]') && !$(w, '[data-doc-approve]'));
 w.close();

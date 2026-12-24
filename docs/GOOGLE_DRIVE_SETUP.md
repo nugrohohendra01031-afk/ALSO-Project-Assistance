@@ -63,7 +63,7 @@ Do **not** tick any other Drive row (they need a paid Google security review).
 2. Under **Authorized JavaScript origins**, make sure both of these are listed. Add any that is missing with **+ Add URI**:
    - `https://also-project-assistance.web.app`
    - `https://also-project-assistance.firebaseapp.com`
-3. Do **not** change **Authorized redirect URIs** (Firebase sign-in uses them).
+3. Under **Authorized redirect URIs**, keep the Firebase entry and add (**+ Add URI**) the page the installed app returns to from Google: `https://also-project-assistance.web.app/drive-return.html` (added 2026-12-24; without it the installed app shows `redirect_uri_mismatch` when connecting Drive). Remove nothing.
 4. Click **Save**.
 5. At the top right of that page, copy the **Client ID** (ends with `.apps.googleusercontent.com`). Send it to me.
 

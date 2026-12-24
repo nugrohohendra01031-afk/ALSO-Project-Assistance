@@ -13,10 +13,42 @@
   var errText = function (e) { return (window.alsoDriveText && window.alsoDriveText(e)) || (e && e.message) || String(e) };
   var busy = false;
   function rerender() { if (typeof render === 'function' && current === 'documents' && !document.querySelector('#modal.show')) render() }
+  // A browser opens Google's window only straight from a tap. When it blocks it (the step came after a file was chosen,
+  // or after a wait), ALSO asks for one more tap on its own button, opens Google's window from that tap, and then
+  // carries on with the same step (the chosen file is kept). No browser setting to change.
+  var pending = null;
+  // Installed app: Google is opened in this same window and ALSO comes back afterwards (drive-return.html). Before
+  // leaving, ALSO notes what the tap was for, so the step carries on by itself after the return.
+  var RESUME = 'also.drive.resume';
+  var pidNow = function () { return (window.alsoCurrentProject && window.alsoCurrentProject.id) || '' };
+  function markResume(what) {
+    try { if (window.alsoDriveStandalone && window.alsoDriveStandalone() && D() && !D().connected()) localStorage.setItem(RESUME, JSON.stringify({ what: what, pid: pidNow(), at: Date.now() })) } catch (_) {}
+  }
+  function takeResume() {
+    try { var r = JSON.parse(localStorage.getItem(RESUME) || 'null'); localStorage.removeItem(RESUME); return r && r.pid === pidNow() && Date.now() - r.at < 15 * 60 * 1000 ? r.what : '' } catch (_) { return '' }
+  }
   function run(label, job) {
     if (busy) return Promise.resolve(); busy = true; if (label) toast(label);
-    return Promise.resolve().then(job).catch(function (e) { if (e && e.code) console.warn('ALSO Drive:', e.code); else console.error('ALSO Drive:', e); toast(errText(e)) }).then(function (x) { busy = false; return x });
+    return Promise.resolve().then(job).catch(function (e) {
+      if (e && e.code === 'popup-blocked') { pending = { label: label, job: job }; askForTap(); return }
+      if (e && e.code) console.warn('ALSO Drive:', e.code); else console.error('ALSO Drive:', e); toast(errText(e))
+    }).then(function (x) { busy = false; return x });
   }
+  function askForTap() {
+    openModal(T('Google Drive', 'Google Drive'), '<div class="ocda-drive-tap"><p style="line-height:1.6;margin:0 0 14px">' + T('Google needs your OK to continue. Tap Continue to open Google\'s window.', 'Google memerlukan persetujuan Anda untuk melanjutkan. Tekan Lanjutkan untuk membuka jendela Google.') + '</p>' +
+      '<div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn primary" data-drive-continue onclick="ocdaDriveContinue()">' + T('Continue', 'Lanjutkan') + '</button><button class="btn" onclick="ocdaDriveCancelTap()">' + T('Cancel', 'Batal') + '</button></div></div>');
+  }
+  window.ocdaDriveContinue = function () {
+    var p = pending; pending = null; if (!D()) return;
+    markResume('tap');
+    var c = D().connect(); // straight from this tap: the browser lets Google's window open
+    closeModal();
+    return Promise.resolve(c).then(function () { if (p) return run(p.label, p.job) }).catch(function (e) {
+      if (e && e.code === 'popup-blocked') { pending = p; askForTap(); return }
+      if (e && e.code) console.warn('ALSO Drive:', e.code); else console.error('ALSO Drive:', e); toast(errText(e));
+    });
+  };
+  window.ocdaDriveCancelTap = function () { pending = null; closeModal() };
   function folderName() { var f = D() && D().folder(); return (f && f.folderName) || ('ALSO - ' + ((window.alsoCurrentProject && window.alsoCurrentProject.name) || 'Project')) }
   function sharedSummary(r) {
     if (!r) return '';
@@ -121,7 +153,7 @@
       '<div class="field full"><label>' + T('SUBMIT THE FILE', 'AJUKAN FILE') + '</label><div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">' +
       '<label class="btn primary" style="cursor:pointer">' + T('Upload from this device', 'Unggah dari perangkat ini') + '<input id="ocdaDriveFile" type="file" accept=".pdf,image/*,.dwg,.dxf,.xlsx,.xls,.docx,.doc" style="display:none" onchange="ocdaDriveRegister(\'upload\')"></label>' +
       '<button class="btn" data-drive-pick onclick="ocdaDriveFiles(false)">' + T('Choose from your submissions folder', 'Pilih dari folder pengajuan Anda') + '</button></div>' +
-      '<div id="ocdaFileList" class="ocda-file-list"></div>' +
+      '<div id="ocdaFileList" class="ocda-file-list">' + listHtml + '</div>' +
       '<p class="tiny muted" style="margin:6px 0 0;line-height:1.5">' + T('Your file goes into your own Google Drive (My Drive › ALSO › ALSO PROJECT ASSISTANT › ' + esc(folderName()) + ' - SUBMISSIONS › 02 SHARED), view-only for the Owner and Admins. An Admin reviews it; the Owner\'s approval copies it into ' + esc(folderName()) + '. On a phone, Upload from this device can also take a file from Google Drive.', 'File Anda masuk ke Google Drive Anda sendiri (My Drive › ALSO › ALSO PROJECT ASSISTANT › ' + esc(folderName()) + ' - SUBMISSIONS › 02 SHARED), hanya dapat dilihat Owner dan Admin. Admin memeriksanya; persetujuan Owner menyalinnya ke ' + esc(folderName()) + '. Di ponsel, Unggah dari perangkat ini juga dapat mengambil file dari Google Drive.') + '</p></div></div>';
   };
 
@@ -134,9 +166,11 @@
   function parentOf(file) { var f = D().folder() || {}, sub = D().state.mySubmit || {}, ok = [f.folderId, sub.sharedId, sub.wipId, sub.folderId].concat(Object.keys(f.subfolders || {})); return (file.parents || []).find(function (p) { return ok.indexOf(p) >= 0 }) || (file.parents || [])[0] || f.folderId }
 
   /* ---------- ALSO's own list of the files in this person's submissions folder (Google's picker only as a fallback) ---------- */
+  var listHtml = ''; // the open list survives the page redrawing itself (e.g. when the register finishes loading)
   var KB = function (n) { n = Number(n) || 0; return n >= 1048576 ? (n / 1048576).toFixed(1) + ' MB' : Math.max(1, Math.round(n / 1024)) + ' KB' };
   window.ocdaDriveFiles = function (over) {
     var box = document.getElementById('ocdaFileList'), d = D(); if (!box || !d) return;
+    if (!over) markResume('files');
     var ov = over ? 'window.ocdaDriveOver' : 'null';
     var fallback = '<div class="ocda-file-foot"><span class="tiny muted">' + T('Don\'t see your file? Files you put in the folder through Google Drive appear after you find them once.', 'File tidak terlihat? File yang Anda taruh lewat Google Drive muncul setelah Anda menemukannya sekali.') + '</span> <button class="btn" data-drive-google onclick="ocdaDriveRegister(\'pick\',' + ov + ')">' + T('Find it in Google Drive', 'Cari di Google Drive') + '</button></div>';
     box.innerHTML = '<p class="tiny muted" style="margin:8px 0">' + T('Loading your files…', 'Memuat file Anda…') + '</p>';
@@ -148,7 +182,9 @@
           return '<div class="ocda-file-row"><div class="ocda-file-main"><b>' + esc(f.name) + '</b><span class="tiny muted">' + esc(f.stageLabel) + (when ? ' · ' + esc(when) : '') + (f.size ? ' · ' + KB(f.size) : '') + (reg ? ' · ' + T('submitted as ', 'diajukan sebagai ') + esc(reg.title) + ' Rev. ' + esc(reg.revision || '00') : '') + '</span></div>' +
             '<button class="btn' + (reg ? '' : ' primary') + '" data-drive-use="' + esc(f.id) + '" onclick="ocdaDriveRegister(\'file\',' + ov + ',\'' + esc(f.id) + '\')">' + T('Submit', 'Ajukan') + '</button></div>';
         }).join('');
-        box.innerHTML = (rows || '<p class="tiny muted" style="margin:8px 0">' + T('No files in your submissions folder yet. Use Upload from this device.', 'Belum ada file di folder pengajuan Anda. Gunakan Unggah dari perangkat ini.') + '</p>') + fallback;
+        var html = (rows || '<p class="tiny muted" style="margin:8px 0">' + T('No files in your submissions folder yet. Use Upload from this device.', 'Belum ada file di folder pengajuan Anda. Gunakan Unggah dari perangkat ini.') + '</p>') + fallback;
+        if (!over) listHtml = html;
+        box = document.getElementById('ocdaFileList') || box; box.innerHTML = html;
       });
     }).then(function () { if (box.innerHTML.indexOf('Loading') >= 0 || box.innerHTML.indexOf('Memuat') >= 0) box.innerHTML = fallback });
   };
@@ -159,7 +195,8 @@
     var d = D(); if (!d) return;
     var form = readForm(over), input = document.getElementById(over ? 'ocdaRevDriveFile' : 'ocdaDriveFile'), local = mode === 'upload' && input && input.files ? input.files[0] : null;
     if (mode === 'upload' && !local) return;
-    return run(mode === 'upload' ? T('Uploading to your submissions folder…', 'Mengunggah ke folder pengajuan Anda…') : '', function () {
+    var label = mode === 'upload' ? T('Uploading to your submissions folder…', 'Mengunggah ke folder pengajuan Anda…') : '';
+    var job = function () {
       return (mode === 'upload' ? d.uploadForRegister(local) : mode === 'file' ? d.useFile(fileId) : d.pickForRegister()).then(function (got) {
         if (input) input.value = '';
         if (!got) return;
@@ -175,7 +212,7 @@
           if (form.supersedes) rec.supersedes = form.supersedes;
           return window.alsoDocs.register({ id: rec.id, title: rec.title, fileName: rec.fileName, type: rec.type, size: rec.size, revision: rec.revision, sha256: sha, fileLink: rec.fileLink, visibleTo: rec.visibleTo,
             supersedes: rec.supersedes || '', driveFileId: rec.driveFileId, driveParentId: rec.driveParentId, driveOwnerEmail: rec.driveOwnerEmail })
-            .then(function () { rec.shared = true; rec.localOnly = false; if (typeof ocdaNotifyRegistered === 'function') ocdaNotifyRegistered(rec); return ocdaPutLocal(rec) })
+            .then(function () { listHtml = ''; rec.shared = true; rec.localOnly = false; if (typeof ocdaNotifyRegistered === 'function') ocdaNotifyRegistered(rec); return ocdaPutLocal(rec) })
             .then(function () { if (over) closeModal(); return ocdaLoad() })
             .then(function () {
               var r = ocdaDocs.find(function (x) { return x.id === rec.id }) || rec; r.blob = blob; r.localCopy = true;
@@ -185,7 +222,11 @@
             });
         });
       });
-    });
+    };
+    // Choosing a file is not a tap Google accepts for opening its window, so without a Drive connection ALSO asks for
+    // the one tap first (the chosen file is kept) instead of letting the browser block Google's window.
+    if (mode === 'upload' && !d.connected()) { if (input) input.value = ''; pending = { label: label, job: job }; askForTap(); return }
+    return run(label, job);
   };
 
   window.ocdaDriveRevision = function (id) {
@@ -219,6 +260,7 @@
 
   /* ---------- owner: one tap ---------- */
   window.ocdaDriveSetup = function () {
+    markResume('setup');
     return run(T('Connecting Google Drive…', 'Menghubungkan Google Drive…'), function () {
       return D().setupFolder().then(function (r) { closeModal(); rerender(); toast(T('Project folder ready in your Google Drive. ', 'Folder proyek siap di Google Drive Anda. ') + sharedSummary(r)) });
     }).then(rerender);
@@ -239,6 +281,16 @@
   window.ocdaDriveAfterLoad = function () {
     var d = D(); if (!d || !d.configured()) return;
     var q = new URLSearchParams(location.search), pid = (window.alsoCurrentProject && window.alsoCurrentProject.id) || '';
+    // Back from Google in the installed app: carry on with the step the tap was for.
+    var back = ''; try { back = sessionStorage.getItem('also.drive.returned') || ''; sessionStorage.removeItem('also.drive.returned') } catch (_) {}
+    if (back) {
+      var what = takeResume();
+      if (back !== 'ok' || !d.connected()) { toast(back === 'not-granted' ? T('ALSO needs permission to use its own files in your Google Drive. Try again and tick the Drive box before you press Continue.', 'ALSO memerlukan izin untuk file miliknya di Google Drive Anda. Coba lagi dan centang kotak Drive sebelum menekan Lanjutkan.') : T('Google Drive didn\'t connect. Tap the button again.', 'Google Drive tidak terhubung. Tekan tombolnya sekali lagi.')); rerender(); return }
+      if (what === 'setup' && isOwner() && !d.hasFolder()) { ocdaDriveSetup(); return }
+      if (what === 'files') { rerender(); setTimeout(function () { ocdaDriveFiles(false) }, 0); return }
+      if (what === 'health' && isMgr()) { rerender(); setTimeout(ocdaDriveHealth, 0); return }
+      toast(T('Google Drive is connected. Tap the button again to continue.', 'Google Drive terhubung. Tekan tombolnya sekali lagi untuk melanjutkan.'));
+    }
     if (isOwner() && !d.hasFolder()) {
       var fresh = q.get('setup') === 'folder';
       if (fresh) { var u = new URL(location.href); u.searchParams.delete('setup'); try { history.replaceState(null, '', u.toString()) } catch (_) {} }
@@ -327,7 +379,7 @@
       .catch(function (e) { console.error('ALSO folder health:', e); toast(errText(e)) })
       .then(function () { if (document.getElementById('modal').classList.contains('show')) openModal(T('Folder health', 'Kesehatan folder'), healthHTML()) });
   };
-  window.ocdaDriveHealthConnect = function () { return run('', function () { return D().connect().then(function () { return ocdaDriveHealth() }) }) };
+  window.ocdaDriveHealthConnect = function () { markResume('health'); return run('', function () { return D().connect().then(function () { return ocdaDriveHealth() }) }) };
   window.ocdaDriveCheck = function (all) {
     var docs = (ocdaDocs || []).filter(function (x) { return x.driveFileId && !x.localOnly });
     return run('', function () { return (all ? D().checkAll(docs) : (D().connected() ? D().checkFiles(docs) : D().connect().then(function () { return D().checkFiles(docs) }))).then(function () { return ocdaLoad() }).then(function () { ocdaDriveHealth() }) });
