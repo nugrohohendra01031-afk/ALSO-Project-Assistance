@@ -322,7 +322,7 @@ export function paintPresence(data,lang="en",root=document){
 }
 if(typeof document!=="undefined"&&!document.getElementById("alsoPresenceStyle")){
   const st=document.createElement("style");st.id="alsoPresenceStyle";
-  st.textContent=".pdot{display:inline-block;width:9px;height:9px;border-radius:50%;background:#4b5a66;flex:none;vertical-align:middle;margin-right:6px}.pdot.on{background:#28c993;box-shadow:0 0 0 3px #28c99326}.presence-line{color:var(--m,#8aa0b2);font-size:11px}";
+  st.textContent=".pdot{display:inline-block;width:9px;height:9px;border-radius:50%;background:#4b5a66;flex:none;vertical-align:middle;margin-right:6px}.pdot.on{background:#28c993;box-shadow:0 0 0 3px #28c99326}.presence-line{color:var(--m,#8aa0b2);font-size:var(--fs-meta,12px)}";
   document.head.appendChild(st);
 }
 

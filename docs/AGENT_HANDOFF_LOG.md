@@ -42,6 +42,15 @@ Shared record for every contributor (Claude, ChatGPT/Codex, people). **Read this
 
 ## Log
 
+### 2026-12-25 02:40 — Claude — PR (text sizes by role: readable descriptions, help notes, comments and chat)
+- Changed (app): one type scale for the whole app in `assets/css/also-type-scale.css`, linked by the start page, the project list and the workspace: reading text 13 px (chat messages, descriptions, help notes, empty states, comment text, notices, toasts, "No scale on this page"), names and small controls 12 px, timestamps/badges/uppercase labels 11 px, nothing visible below 11 px. About 300 hard-coded 8–12 px sizes in the three pages, `also-layout.css`, `also-mobile.css` and the styles written by `also-data.js`, `also-inbox.js` and `also-maintenance.js` now use `var(--fs-read|meta|label, fallback)`; sizes already above their role were left alone, and headings, 12 px+ buttons and the 15–16 px text boxes are unchanged. `p.tiny` help notes (the Drive upload note and the rest in `also-drive-ui.js`) read at 13 px.
+- Fixed on the way: on a tablet the comment status box showed "Oper" once the thread buttons grew; it now keeps at least 104 px and the row wraps.
+- Built on ChatGPT's work: started from main after #76/#77 (compact chat 12/11/10 px with bubbles, document discussion bubbles) and `review-tablet-typography` (e36cb71). Same proportions, each role one step up (owner: "chat gpt helps me to have a better the height proportion. but i ll be happy if we can increase it a verry little bit").
+- Changed (tests/CI/docs): `tests/type-scale-browser.test.mjs` (real Chromium, tablet landscape/portrait, phone, desktop; runs against main too and keeps both screenshot sets as the `type-scale-screenshots` artifact); standard section 5.1 "Text sizes by role"; tests README.
+- Live: after the owner's Merge. Maintenance pause unchanged.
+- Decided: owner: "the benchmark is the text height in regular chat"; small text is fine for labels, "but not for something that should be shown clearly like description, chat, etc."
+- Open: not done here, waits for the owner: stopping the browser's automatic translation (his screenshot showed "Pemilik"/"folder Inspeksi" for the app's "Owner"/"review"). Check on his tablet after merge.
+
 ### 2026-12-24 — ChatGPT — document markup discussion bubbles
 - Changed (app, document review): aligned document discussion messages with the approved project-chat visual language. Other members' comments remain left-aligned; the signed-in user's comments align right. Added compact 12px message text, distinct restrained bubble surfaces, compact author/time metadata, and light-theme equivalents. The existing document discussion, markup references, replies, mentions, activity, and persistence flow are preserved.
 - Live: nothing yet; isolated branch and pull request only. The soft-launch maintenance pause remains enabled.

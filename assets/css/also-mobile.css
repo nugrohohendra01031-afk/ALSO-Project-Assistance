@@ -58,15 +58,15 @@ select option{background:#07121c;color:#eef4f8}
 .chatlayout .bubble{
   display:block;width:fit-content;max-width:100%;margin-top:5px;padding:8px 11px;
   border:1px solid #2a4050;border-radius:4px 12px 12px 12px;
-  background:#122433;color:#d9e2e9;font-size:12px!important;line-height:1.5!important;
+  background:#122433;color:#d9e2e9;font-size:var(--fs-read,13px)!important;line-height:1.5!important;
   white-space:pre-wrap;overflow-wrap:anywhere
 }
-.chatlayout .msghead{font-size:11px!important;line-height:1.4}
-.chatlayout .msghead time,.chatlayout .cont-time{font-size:10px!important}
-.chatlayout .channels button{font-size:11px!important;line-height:1.35}
-.chatlayout .channels .navlabel,.chatlayout .attach,.chatlayout .chat-day,.chatlayout .composefoot .tiny{font-size:10px!important}
-.chatlayout .attach{font-size:11px!important;line-height:1.4}
-.chatlayout .chat-empty,.chatlayout .chat-readonly{font-size:12px!important;line-height:1.55}
+.chatlayout .msghead{font-size:var(--fs-meta,12px)!important;line-height:1.4}
+.chatlayout .msghead time,.chatlayout .cont-time{font-size:var(--fs-label,11px)!important}
+.chatlayout .channels button{font-size:var(--fs-meta,12px)!important;line-height:1.35}
+.chatlayout .channels .navlabel,.chatlayout .attach,.chatlayout .chat-day,.chatlayout .composefoot .tiny{font-size:var(--fs-label,11px)!important}
+.chatlayout .attach{font-size:var(--fs-meta,12px)!important;line-height:1.4}
+.chatlayout .chat-empty,.chatlayout .chat-readonly{font-size:var(--fs-read,13px)!important;line-height:1.55}
 .chatlayout .composer textarea{font-size:14px!important;line-height:1.45}
 
 /* Own messages: keep the bubble against the right edge; put the delete control on the left. */
@@ -90,7 +90,7 @@ select option{background:#07121c;color:#eef4f8}
 }
 @media(max-width:680px){
   .chatlayout .msgbody{max-width:88%}
-  .chatlayout .bubble{font-size:12px!important;line-height:1.5!important}
-  .chatlayout .msghead{font-size:11px!important}
-  .chatlayout .channels button{font-size:11px!important}
+  .chatlayout .bubble{font-size:var(--fs-read,13px)!important;line-height:1.5!important}
+  .chatlayout .msghead{font-size:var(--fs-meta,12px)!important}
+  .chatlayout .channels button{font-size:var(--fs-meta,12px)!important}
 }

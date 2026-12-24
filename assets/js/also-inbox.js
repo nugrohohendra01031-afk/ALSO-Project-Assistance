@@ -126,7 +126,7 @@ export const INBOX_CSS = `.inbox-head{display:flex;align-items:center;justify-co
 .inbox-text small{overflow:hidden;text-overflow:ellipsis;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
 .inbox-kind{flex:0 0 22px;height:22px;border-radius:6px;display:grid;place-items:center;font-weight:800;background:#176B9A;color:#fff}
 .inbox-kind.mention{background:#C6A76A;color:#1b1b1b}.inbox-kind.notice{background:#5b6b78}.inbox-kind.update{background:#2f7d5b}
-.inbox-filter{flex:1;min-width:0;max-width:220px;padding:5px 8px;border-radius:7px;border:1px solid var(--line,#253442);background:transparent;color:inherit;font:inherit;font-size:12px}.inbox-dot{flex:0 0 9px;height:9px;border-radius:50%;background:#e5484d;margin-top:5px}
+.inbox-filter{flex:1;min-width:0;max-width:220px;padding:5px 8px;border-radius:7px;border:1px solid var(--line,#253442);background:transparent;color:inherit;font:inherit;font-size:var(--fs-meta,12px)}.inbox-dot{flex:0 0 9px;height:9px;border-radius:50%;background:#e5484d;margin-top:5px}
 .notify-ask{display:flex;flex-direction:column;gap:8px;padding:10px;margin:8px 0;border:1px solid var(--line,#253442);border-radius:8px;font-size:13px}
 .notify-ask-actions{display:flex;gap:6px;flex-wrap:wrap}`;
 export function installInboxStyles() { if (document.getElementById("alsoInboxCss")) return; const s = document.createElement("style"); s.id = "alsoInboxCss"; s.textContent = INBOX_CSS; document.head.appendChild(s) }

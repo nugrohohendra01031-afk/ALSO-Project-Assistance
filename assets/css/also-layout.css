@@ -51,7 +51,7 @@ html{scroll-padding-top:calc(var(--also-head-h,var(--also-top-h)) + 10px)}
 .notif-bell{position:relative;display:inline-flex;align-items:center;justify-content:center;width:42px;height:42px;min-height:42px;padding:0!important}
 .notif-bell svg{width:20px;height:20px;display:block}
 .notif-bell.active,.notif-bell:hover{border-color:var(--c);color:var(--c)}
-.notif-badge{position:absolute;top:-7px;right:-7px;display:inline-flex;align-items:center;justify-content:center;min-width:19px;height:19px;padding:0 5px;border-radius:10px;background:#e5484d;color:#fff;font-size:10px;font-weight:800;line-height:1;border:2px solid var(--bg)}
+.notif-badge{position:absolute;top:-7px;right:-7px;display:inline-flex;align-items:center;justify-content:center;min-width:19px;height:19px;padding:0 5px;border-radius:10px;background:#e5484d;color:#fff;font-size:var(--fs-label,11px);font-weight:800;line-height:1;border:2px solid var(--bg)}
 .notif-panel{position:absolute;top:calc(100% + 10px);right:0;width:min(440px,calc(100vw - 24px));max-height:calc(100vh - var(--also-top-h,66px) - 24px);max-height:calc(100dvh - var(--also-top-h,66px) - 24px);overflow-y:auto;overscroll-behavior:contain;z-index:20;background:#0b1721;border:1px solid #2a3c4b;border-radius:12px;box-shadow:0 18px 40px #000b;text-align:left}
 .notif-panel>.card{border:0;background:transparent;margin:0;padding:14px}
 .notif-panel .sectiontop{gap:10px;align-items:flex-start}
@@ -65,12 +65,12 @@ html{scroll-padding-top:calc(var(--also-head-h,var(--also-top-h)) + 10px)}
 /* Bell panel rows on the projects page */
 .notif-panel>.notif-head{padding:14px 14px 4px}
 .notif-panel .notif-head h2{font-size:16px;margin:0}
-.notif-empty{color:var(--m,#9aa8b5);font-size:12px;line-height:1.5;margin:6px 14px 4px}
+.notif-empty{color:var(--m,#9aa8b5);font-size:var(--fs-read,13px);line-height:1.5;margin:6px 14px 4px}
 .notif-row{display:flex;align-items:center;gap:11px;margin:8px 14px;padding:10px 12px;border:1px solid var(--line,#253442);border-radius:9px;background:#0a141d}
 .notif-row:last-child{margin-bottom:14px}
-.notif-count{flex:0 0 auto;display:inline-flex;align-items:center;justify-content:center;min-width:24px;height:24px;padding:0 7px;border-radius:12px;background:#e5484d;color:#fff;font-size:11px;font-weight:800}
+.notif-count{flex:0 0 auto;display:inline-flex;align-items:center;justify-content:center;min-width:24px;height:24px;padding:0 7px;border-radius:12px;background:#e5484d;color:#fff;font-size:var(--fs-label,11px);font-weight:800}
 .notif-count.zero{background:#1b2a35;color:var(--m,#9aa8b5)}
-.notif-text{flex:1;min-width:0}.notif-text b{display:block;font-size:13px}.notif-text small{display:block;color:var(--m,#9aa8b5);font-size:11px;margin-top:2px;line-height:1.4}
+.notif-text{flex:1;min-width:0}.notif-text b{display:block;font-size:13px}.notif-text small{display:block;color:var(--m,#9aa8b5);font-size:var(--fs-read,13px);margin-top:2px;line-height:1.4}
 
 /* Top bar: the account name shortens with "…" instead of running under the buttons next to it. */
 .topright{min-width:0}
