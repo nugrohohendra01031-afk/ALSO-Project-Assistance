@@ -95,6 +95,8 @@ t('a reply is stored and displayed with its original message quote', await until
 const quote=[...w.document.querySelectorAll('#messages .chat-reply-quote')].pop();
 if(quote)await w.alsoChat.jumpToMessage(replyTargetId);
 t('tapping a reply quote locates and highlights the original message', !!w.document.querySelector('[data-chat-message="'+replyTargetId+'"].chat-msg-highlight'));
+const mentionOptions=w.alsoChat.mentionOptions();
+t('@everyone is offered alongside actual project-member mentions',mentionOptions.some(x=>x.value==='everyone'&&x.label.includes('all project members'))&&mentionOptions.some(x=>x.value==='Andi')&&mentionOptions.some(x=>x.value==='Budi'));
 $('#chatInput').value='@everyone Please review the revised structural drawing.';
 await w.alsoChat.send();
 t('@everyone message is posted to the project chat', await until(()=>msgs().some(x=>x.includes('@everyone Please review the revised structural drawing.'))));
