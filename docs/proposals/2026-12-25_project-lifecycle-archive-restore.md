@@ -45,16 +45,18 @@ Project categories remain organisational labels. They must not be reused as life
 
 ## 4. Archive behaviour — preserve first
 
-When an authorised project owner archives a project, ALSO should:
+Only the **Project Owner** may archive a project. Project Admins, contributors, and other members must not be able to initiate project archiving. When the Project Owner archives a project, ALSO should:
 
 1. Ask for the closure outcome: Successful or Unsuccessful.
 2. Record the closure date, reason, actor, and time.
 3. Mark the project Archived and remove it from the Active Projects portfolio.
 4. Preserve its Firestore project record and related application records, including document-register information, comments/discussions, activity history, membership history, and relevant workflow state, to the extent those records exist.
 5. Preserve the existing Google Drive project folder and its files.
-6. Present the project as read-only for ordinary project work while archived, except for authorised archive-management actions.
+6. Revoke project access for **every other project member**, including Admins, contributors, and viewers. The Project Owner is the sole person who may access the archived project and its contents until restoration.
+7. Remove former members' access both in ALSO's application authorisation and, where the Owner's Google Drive permissions allow, from the Owner-controlled project folder and its files. Hiding the project in the interface is not sufficient; application and Firestore access must also be denied.
+8. Keep the archived project visible to the Project Owner in the Archived Projects portfolio, with archive-management and restore actions available only to that Owner.
 
-**Safety rule:** Archiving must not delete, trash, move, overwrite, or revoke access to original Google Drive files or folders by default. Access changes are a separate, explicit owner-controlled operation.
+**Safety rule:** Archiving must not delete, trash, move, or overwrite original Google Drive files or folders. Access revocation is intentional and mandatory under this lifecycle rule, not an optional default. The Owner remains responsible for the Google Drive folder because it resides in the Owner's Drive.
 
 ## 5. Google Drive and archive package
 
@@ -78,7 +80,7 @@ The archive destination and the execution mechanism (browser-side, Apps Script, 
 
 ## 6. Restore behaviour
 
-An authorised owner should be able to select **Restore Project** from Archived Projects.
+Only the **Project Owner** should be able to select **Restore Project** from Archived Projects.
 
 The restore process should:
 
@@ -86,7 +88,7 @@ The restore process should:
 2. Recover or reconnect the original project files from their preserved Drive locations or, if necessary, from a verified archive package.
 3. Restore the same logical project record and its supported application history.
 4. Preserve the original project ID, document references, comments, activity history, and audit trail.
-5. Ask the owner to review current membership and Drive permissions before access is re-enabled. Do not silently restore access for former members.
+5. Keep all former members blocked by default. The Project Owner must explicitly choose which people, if any, to invite back and assign their roles; do not automatically reinstate previous memberships or Drive permissions.
 6. Return the project to Active only after required recovery checks pass.
 7. Record who restored it, when, and what recovery source was used.
 
@@ -98,7 +100,7 @@ If any required file or record cannot be recovered, show the limitation clearly 
 - Creating a ZIP is a preservation copy, not permission to delete the originals.
 - Deletion or cleanup may be considered only as a separate future feature, with explicit owner approval, a verified archive, a successful extraction/recovery test, and a documented retention policy.
 - The system must never automatically delete a project, its source files, or its historical records merely because the project is archived.
-- Access revocation is separate from archiving and must be visible, deliberate, and owner-controlled.
+- Access revocation is part of archiving: all members other than the Project Owner lose access. The Owner alone controls any later invitations and permission grants.
 
 ## 8. Phased implementation
 
@@ -130,12 +132,12 @@ These are implementation questions, not decisions the owner needs to make now:
 - Can the ZIP be generated reliably in the current browser-only architecture, or is an approved execution service required?
 - Where should the ZIP and manifest be stored, and who owns that storage?
 - Which file formats should Google Docs, Sheets, and Slides use when exported?
-- What retention period and access policy apply to archived project records?
+- What retention period applies to archived project records? The access policy is owner-only while archived.
 
 ## 11. Non-goals for the first release
 
 - No automatic deletion of original Drive files or folders.
-- No automatic revocation of all former members' Drive permissions.
+- No access for Admins, contributors, viewers, or other former members while archived; only the Project Owner may access the archived project.
 - No change to the existing document approval/revision lifecycle.
 - No migration to paid Firebase services, a new backend, or a third-party storage provider without a separate approved architecture decision.
 - No production UI or data changes as part of this documentation proposal.
@@ -144,4 +146,4 @@ These are implementation questions, not decisions the owner needs to make now:
 
 The owner controls project closure, restoration, and any later deletion. ALSO should make the safe action easy and the destructive action difficult.
 
-**Plain-language rule:** Archiving puts the project in a sealed box with its label and history intact. Restoring brings that same project back. Nothing is thrown away just because the project is closed.
+**Plain-language rule:** Archiving puts the project in a sealed box with its label and history intact. Only the Project Owner keeps the key. All Admins, contributors, and other members lose access until the Owner restores the project and explicitly grants access again. Nothing is thrown away just because the project is closed.
