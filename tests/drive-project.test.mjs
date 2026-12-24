@@ -4,7 +4,7 @@
 // without a Google account, requests for access, picking only from the folder, uploads into the folder,
 // getting a copy, folder health, and what happens without a Drive connection.
 // Run: node tests/drive-project.test.mjs
-import { createProjectDrive, pendingChanges, wantedDriveRole, wantedReviewRole, wantedUploadRole, folderNameFor, reviewFolderNameFor, projectDriveErrorText, SUBMIT_FOLDERS, baseName, initialsOf, codeName, pdfName } from '../assets/js/also-drive-project.js';
+import { createProjectDrive, pendingChanges, wantedDriveRole, wantedReviewRole, wantedUploadRole, folderNameFor, reviewFolderNameFor, projectDriveErrorText, SUBMIT_FOLDERS, baseName, initialsOf, codeName, pdfName, recordName } from '../assets/js/also-drive-project.js';
 import { createDriveWorld, createDriveData } from './fake-drive.mjs';
 
 let pass = 0, fail = 0;
@@ -209,9 +209,15 @@ t('a file without a stamp (e.g. DWG) is copied into 03 PUBLISHED as A1_<name>', 
 t('the Owner owns the official copy (the Owner\'s storage, not the submitter\'s)', official.owners[0].emailAddress === H.email && world.files.get(cg.file.id).owners[0].emailAddress === C.email);
 t('the copy is the same file, and the approval reports where it came from', official.bytes[0] === 4 && ap.from === 'reviewed');
 const stampedPdf = new Blob([new Uint8Array([37, 80, 68, 70])], { type: 'application/pdf' });
-const ap2 = await h.pd.approve({ ...entry, id: 'D-5', fileName: 'Site photo.jpg', driveFileId: got.file.id, reviewedFileId: '' }, { pdf: stampedPdf });
-const official2 = ap2 && world.files.get(ap2.copy.id);
-t('with the Approved stamp the stamped PDF (with the Document Lifecycle Record) is uploaded as A1_<name>.pdf', official2 && official2.parents[0] === publishedId && official2.name === 'A1_Site photo.pdf' && official2.bytes[0] === 37 && official2.owners[0].emailAddress === H.email);
+const recordPdf = new Blob([new Uint8Array([37, 80, 68, 70, 45])], { type: 'application/pdf' });
+t('the record file is named after the approved copy', recordName('S4-AA_Site photo.jpg') === 'A1_Site photo - Lifecycle Record.pdf');
+const photoEntry = { ...entry, id: 'D-5', fileName: 'Site photo.jpg', driveFileId: got.file.id, reviewedFileId: '' };
+const ap2 = await h.pd.approve(photoEntry, { pdf: stampedPdf, recordPdf });
+const official2 = ap2 && world.files.get(ap2.copy.id), rec2 = ap2 && ap2.record && world.files.get(ap2.record.id);
+t('with the Approved stamp the stamped PDF is uploaded as A1_<name>.pdf', official2 && official2.parents[0] === publishedId && official2.name === 'A1_Site photo.pdf' && official2.bytes[0] === 37 && official2.owners[0].emailAddress === H.email);
+t('the Document Lifecycle Record goes next to it as its own file, owned by the Owner', rec2 && rec2.parents[0] === publishedId && rec2.name === 'A1_Site photo - Lifecycle Record.pdf' && rec2.bytes.length === 5 && rec2.owners[0].emailAddress === H.email);
+await h.pd.archiveCopy({ ...photoEntry, publishedFileId: ap2.copy.id });
+t('when the revision is superseded, its record moves to 04 ARCHIVE with it', world.files.get(ap2.copy.id).parents[0] === store.config.stages.archive && world.files.get(ap2.record.id).parents[0] === store.config.stages.archive);
 const published = { ...entry, status: 'published', publishedFileId: ap.copy.id };
 
 // ---- a Member opens documents ----
