@@ -406,10 +406,13 @@ service cloud.firestore {
             return m.keys().hasOnly(['id','kind','pageIndex','geometry','comments','events','status','style','authorUid','authorName','createdAt','statusUpdatedAt','statusUpdatedBy','updatedBy','updatedAt'])
               && m.id == markupId
               && m.kind in ['pin','pen','cloud','arrow','highlight','text','measure','polyline','area','stamp']
-              // Stamps (owner's decisions, 2026-12-24 and 2026-12-25): the Admin's Reviewed stamp, the Owner's Approved stamp,
-              // and the Rejected stamp (Owner or Admin), each placed where the person chose on the drawing.
-              && (m.kind != 'stamp' || (m.geometry.get('type', '') == 'reviewed' && dRole() == 'admin') || (m.geometry.get('type', '') == 'approved' && dRole() == 'owner')
-                  || (m.geometry.get('type', '') == 'rejected' && dRole() in ['owner', 'admin'])
+              // Stamps (owner's decisions, 2026-12-24 and 2026-12-25), each placed where the person chose on the drawing:
+              // REVIEWED (Admin); APPROVED, APPROVED AS NOTED, FOR CONSTRUCTION (Owner); UNDER REVIEW, REVISE AND RESUBMIT,
+              // REJECTED, SUPERSEDED (Owner or Admin); DRAFT, FOR REVIEW (Owner, Admin or Contributor).
+              && (m.kind != 'stamp' || (m.geometry.get('type', '') == 'reviewed' && dRole() == 'admin')
+                  || (m.geometry.get('type', '') in ['approved', 'approved_as_noted', 'for_construction'] && dRole() == 'owner')
+                  || (m.geometry.get('type', '') in ['under_review', 'revise_resubmit', 'rejected', 'superseded'] && dRole() in ['owner', 'admin'])
+                  || (m.geometry.get('type', '') in ['draft', 'for_review'] && dRole() in ['owner', 'admin', 'contributor'])
                   || (request.method == 'update' && m.geometry == resource.data.geometry))
               && m.pageIndex is int && m.pageIndex >= 0 && m.pageIndex < 10000
               && m.geometry is map

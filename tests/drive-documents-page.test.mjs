@@ -48,7 +48,7 @@ function docsDb(me) {
       if (st === 'published') { d.approvedBy = me.uid; d.approvedAt = new Date().toISOString(); d.publishedFileId = o.publishedFileId; d.publishedLink = o.publishedLink; if (o.from === 'shared') d.reviewSkipped = true }
       if (st === 'archived') { d.archivedBy = me.uid; d.archivedAt = new Date().toISOString() } },
     share: async () => {}, remove: async id => register.delete(id), load: async () => ({ list: [], scales: {}, pageOrder: null, log: [] }),
-    saveMarkup: async (id, m) => { if (m.kind === 'stamp' && !((m.geometry.type === 'reviewed' && me.role === 'admin') || (m.geometry.type === 'approved' && me.role === 'owner') || (m.geometry.type === 'rejected' && ['owner', 'admin'].includes(me.role)))) throw deny(); const l = markups.get(id) || []; markups.set(id, l.filter(x => x.id !== m.id).concat([clone(m)])) },
+    saveMarkup: async (id, m) => { const st = m.geometry && m.geometry.type; if (m.kind === 'stamp' && !((st === 'reviewed' && me.role === 'admin') || (['approved', 'approved_as_noted', 'for_construction'].includes(st) && me.role === 'owner') || (['under_review', 'revise_resubmit', 'rejected', 'superseded'].includes(st) && ['owner', 'admin'].includes(me.role)) || (['draft', 'for_review'].includes(st) && ['owner', 'admin', 'contributor'].includes(me.role)))) throw deny(); const l = markups.get(id) || []; markups.set(id, l.filter(x => x.id !== m.id).concat([clone(m)])) },
     deleteMarkup: async (id, mid) => { markups.set(id, (markups.get(id) || []).filter(x => x.id !== mid)) }, saveState: async () => {},
     saveLifecycle: async (id, r) => { if (me.role !== 'owner' || !['shared', 'reviewed'].includes(register.get(id).status)) throw deny(); lifecycle.set(id, clone(r)) },
     clearReview: async id => { if (me.role !== 'owner') throw deny(); cleared.push(id); markups.delete(id) },
@@ -273,13 +273,16 @@ w.close();
   src.addPage([842, 595]).drawText('FOUNDATION PLAN', { x: 40, y: 40, size: 20, font: f }); src.addPage([842, 595]);
   const pdfBytes = new Uint8Array(await src.save());
   const fakePdf = { numPages: 2, getPage: async n => ({ getViewport: () => ({ width: 842, height: 595 }) }), getData: async () => pdfBytes.slice(), destroy() {}, loadingTask: { destroy() {} } };
+  // One stamp button (owner, 2026-12-25) opens the list of stamps this person may use on this document.
+  const menuTypes = w => { w.reviewStampMenu(true); const l = [...w.document.querySelectorAll('#reviewStampMenu [data-review-stamp]')].map(b => b.dataset.reviewStamp); w.reviewStampMenu(false); return l };
+  const pick = async (w, type) => { $(w, '#reviewStampBtn').click(); await until(() => $(w, '#reviewStampMenu')); $(w, `#reviewStampMenu [data-review-stamp="${type}"]`).click(); return until(() => w.reviewEditor.placing && w.reviewEditor.placing.type === type) };
   const openStamp = async (P, id) => { const w = P.w; await until(() => $(w, '[data-doc-stamp]')); w.ocdaOpenToStamp(id); await until(() => w.reviewEditor && w.reviewEditor.record && w.reviewEditor.record.id === id && $(w, '#reviewStampBar')); await sleep(50); w.reviewEditor.pdf = fakePdf; w.reviewRefreshStampBar() };
   P = loadPage(people[2], { connected: true }); await P.start(); w = P.w;
   $(w, '#ocdaTitle').value = 'Foundation plan';
   Object.defineProperty($(w, '#ocdaDriveFile'), 'files', { configurable: true, value: [fileOf(w, pdfBytes, 'Foundation plan.pdf', 'application/pdf')] });
   w.ocdaDriveRegister('upload');
   t('a PDF is submitted into the Owner\'s 01 UNREVIEWED with its own name', await until(() => [...register.values()].some(d => d.title === 'Foundation plan')) && world.files.get([...register.values()].find(d => d.title === 'Foundation plan').driveFileId).name === 'Foundation plan.pdf');
-  t('a Contributor gets no stamp buttons', await until(() => w.reviewEditor && w.reviewEditor.record) && (await sleep(200), !$(w, '[data-review-stamp]')));
+  t('a Contributor gets only DRAFT and FOR REVIEW, never a decision stamp', await until(() => w.reviewEditor && w.reviewEditor.record) && (await sleep(200), !$(w, '#reviewStampBtn') || menuTypes(w).join() === 'draft,for_review'), $(w, '#reviewStampBtn') ? menuTypes(w).join() : 'no stamp button');
   w.reviewClose(); await sleep(50); w.close();
   const plan = [...register.values()].find(d => d.title === 'Foundation plan');
   // The Admin
@@ -288,15 +291,20 @@ w.close();
   const actsA = w.ocdaStageActions(w.ocdaDocs.find(d => d.id === plan.id));
   t('for a PDF the Admin gets "Open to review" (the stamp is put on in the review workspace), not the plain button', /data-doc-stamp/.test(actsA) && /Open to review/.test(actsA) && !/data-doc-review/.test(actsA), actsA);
   await openStamp(P, plan.id);
-  t('the review workspace shows the Admin a Reviewed stamp button, and no Approved stamp', !!$(w, '[data-review-stamp="reviewed"]') && !$(w, '[data-review-stamp="approved"]'));
-  t('the Admin also gets the Rejected stamp', !!$(w, '[data-review-stamp="rejected"]'));
-  $(w, '[data-review-stamp="reviewed"]').click();
-  t('pressing the stamp asks where it goes: tap or drag it on the drawing, then Stamp here', await until(() => $(w, '#reviewStampPlace')) && /Tap or drag to place the Reviewed stamp/.test($(w, '#reviewStampPlace').textContent) && !!w.reviewEditor.placing);
+  t('the header has one stamp button, an icon, and no separate stamp buttons', !!$(w, '#reviewStampBtn svg.review-icon') && $(w, '#reviewStampBtn').textContent.trim() === '' && $(w, '#reviewStampBtn').getAttribute('aria-label') === 'Stamps' && !$(w, '#reviewStampBar [data-review-stamp]'));
+  const adminList = menuTypes(w);
+  t('the Admin\'s list: DRAFT, FOR REVIEW, UNDER REVIEW, REVIEWED, REVISE AND RESUBMIT, REJECTED, SUPERSEDED (no Owner stamps)', adminList.join() === 'draft,for_review,under_review,reviewed,revise_resubmit,rejected,superseded', adminList.join());
+  $(w, '#reviewStampBtn').click(); await until(() => $(w, '#reviewStampMenu'));
+  t('each stamp in the list shows its name in capitals and what it does', /REVISE AND RESUBMIT/.test($(w, '#reviewStampMenu').textContent) && /Moves the file to 02 REVIEWED/.test($(w, '#reviewStampMenu').textContent));
+  w.document.dispatchEvent(new w.KeyboardEvent('keydown', { key: 'Escape' }));
+  t('Escape closes the list', !$(w, '#reviewStampMenu'));
+  await pick(w, 'reviewed');
+  t('pressing the stamp asks where it goes: tap or drag it on the drawing, then Stamp here', await until(() => $(w, '#reviewStampPlace')) && /Tap or drag to place the REVIEWED stamp/.test($(w, '#reviewStampPlace').textContent) && !!w.reviewEditor.placing);
   t('…and nothing is stamped or moved yet', !(markups.get(plan.id) || []).some(m => m.kind === 'stamp') && register.get(plan.id).status === 'shared');
   t('the stamp being placed shows on the drawing, see-through, with a frame to drag', !!w.document.querySelector('#reviewOverlay [data-review-placing] rect.review-stamp-handle') && !!w.document.querySelector('#reviewOverlay [data-review-placing] rect.review-stamp'));
   w.reviewStampCancel();
   t('Cancel puts nothing on the document', !$(w, '#reviewStampPlace') && !w.reviewEditor.placing && !w.document.querySelector('#reviewOverlay [data-review-placing]'));
-  $(w, '[data-review-stamp="reviewed"]').click(); await until(() => w.reviewEditor.placing);
+  await pick(w, 'reviewed');
   Object.assign(w.reviewEditor.placing, { pageIndex: 1, x: 0.08, y: 0.55 }); // as if dragged to the lower left of sheet 2
   $(w, '#reviewStampPlace [data-stamp-confirm]').click();
   t('the Reviewed stamp passes it to the Owner', await until(() => register.get(plan.id).status === 'reviewed' && register.get(plan.id).reviewedBy === 'uA'));
@@ -307,7 +315,7 @@ w.close();
   t('the stamp is drawn on that page', !!w.document.querySelector('#reviewOverlay rect.review-stamp') && /REVIEWED/.test(w.document.querySelector('#reviewOverlay').textContent));
   w.reviewDeleteMarkup((markups.get(plan.id) || []).find(m => m.kind === 'stamp').id);
   t('a stamp can\'t be deleted', w.reviewEditor.markups.some(m => m.kind === 'stamp') && /stays on the document/.test(toast(w)));
-  t('after the stamp the Reviewed button is gone', !$(w, '[data-review-stamp]'));
+  t('after the stamp the Admin has no stamps left (the Owner decides now)', !$(w, '#reviewStampBtn'));
   w.reviewClose(); w.close();
   // The Owner: a comment from the review, then the Approved stamp
   P = loadPage(people[0], { connected: true }); await P.start(); w = P.w;
@@ -317,12 +325,12 @@ w.close();
   await openStamp(P, plan.id);
   w.reviewEditor.markups.push(...clone(markups.get(plan.id) || []));
   w.reviewEditor.markups.push({ id: 'MK-1', kind: 'cloud', pageIndex: 0, geometry: { x: .1, y: .1, x2: .3, y2: .3 }, comments: [{ id: 'C1', text: 'Check the pile cap reinforcement at grid B', authorUid: 'uA', authorName: 'Ari Admin', createdAt: '2026-12-24T14:30:00Z' }], events: [], status: 'resolved', authorUid: 'uA', authorName: 'Ari Admin', createdAt: '2026-12-24T14:29:00Z' });
-  t('the Owner sees the Approved stamp button', !!$(w, '[data-review-stamp="approved"]') && !$(w, '[data-review-stamp="reviewed"]'));
-  t('the Owner also gets the Rejected stamp', !!$(w, '[data-review-stamp="rejected"]'));
+  const ownerList = menuTypes(w);
+  t('the Owner\'s list once the Admin has reviewed it: every decision stamp (no REVIEWED, no DRAFT or FOR REVIEW after review)', ownerList.join() === 'under_review,approved,approved_as_noted,revise_resubmit,rejected,for_construction,superseded', ownerList.join());
   let asked = '', written = null;
   w.confirm = q => { asked = q; return true };
   w.alsoLifecyclePdf = { ...LifecyclePdf, buildApprovedPdf: (lib, o) => { written = o.stamps; return LifecyclePdf.buildApprovedPdf(lib, o) } };
-  $(w, '[data-review-stamp="approved"]').click(); await until(() => w.reviewEditor.placing);
+  await pick(w, 'approved');
   Object.assign(w.reviewEditor.placing, { pageIndex: 0, x: 0.4, y: 0.7 });
   $(w, '#reviewStampPlace [data-stamp-confirm]').click();
   t('the Owner is asked first: final, can\'t be undone, stamps where they were placed, comments go into the record file next to the A1 copy', /final step and can't be undone/.test(asked) && /stamps are drawn where they were placed/.test(asked) && /Document Lifecycle Record, its own file next to it: A1_Foundation plan - Lifecycle Record\.pdf/.test(asked) && /A1_Foundation plan\.pdf/.test(asked) && !/printed blank/.test(asked));
@@ -351,16 +359,36 @@ w.close();
   P = loadPage(people[1], { connected: true }); await P.start(); w = P.w;
   await openStamp(P, pile.id);
   let askedR = ''; w.confirm = q => { askedR = q; return true };
-  $(w, '[data-review-stamp="rejected"]').click(); await until(() => w.reviewEditor.placing);
-  t('the Rejected stamp is placed the same way', /Tap or drag to place the Rejected stamp/.test($(w, '#reviewStampPlace').textContent));
+  await pick(w, 'rejected');
+  t('the Rejected stamp is placed the same way', /Tap or drag to place the REJECTED stamp/.test($(w, '#reviewStampPlace').textContent));
   Object.assign(w.reviewEditor.placing, { pageIndex: 0, x: 0.3, y: 0.3 });
   $(w, '#reviewStampPlace [data-stamp-confirm]').click();
   t('the Admin is told it only marks the document', /keeps its name and stays where it is/.test(askedR));
   t('the Rejected stamp is saved where it was placed', await until(() => (markups.get(pile.id) || []).some(m => m.kind === 'stamp' && m.geometry.type === 'rejected' && m.geometry.code === '' && m.geometry.name === 'Ari Admin' && Math.abs(m.geometry.x - 0.3) < 1e-9)));
   t('…drawn in red with REJECTED on it', !!w.document.querySelector('#reviewOverlay rect.review-stamp-rejected') && /REJECTED/.test(w.document.querySelector('#reviewOverlay').textContent));
   t('the file is not renamed or moved and the document is not passed on', register.get(pile.id).status === 'shared' && world.files.get(pile.driveFileId).name === pileName);
-  t('after a Rejected stamp there are no more stamp buttons', !$(w, '[data-review-stamp]'));
+  t('after a Rejected stamp there is no stamp button any more', !$(w, '#reviewStampBtn'));
   w.reviewClose(); w.close();
+  // APPROVED AS NOTED (Owner) publishes the file as A1, as APPROVED does (owner, 2026-12-25: "Yes, publish as A1")
+  P = loadPage(people[2], { connected: true }); await P.start(); w = P.w;
+  $(w, '#ocdaTitle').value = 'Column schedule';
+  Object.defineProperty($(w, '#ocdaDriveFile'), 'files', { configurable: true, value: [fileOf(w, pdfBytes, 'Column schedule.pdf', 'application/pdf')] });
+  w.ocdaDriveRegister('upload');
+  await until(() => [...register.values()].some(d => d.title === 'Column schedule'));
+  await until(() => w.reviewEditor && w.reviewEditor.record); w.reviewClose(); await sleep(50); w.close();
+  const beamS = [...register.values()].find(d => d.title === 'Column schedule');
+  P = loadPage(people[0], { connected: true }); await P.start(); w = P.w;
+  await openStamp(P, beamS.id);
+  let askedN = '', writtenN = null; w.confirm = q => { askedN = q; return true };
+  w.alsoLifecyclePdf = { ...LifecyclePdf, buildApprovedPdf: (lib, o) => { writtenN = o.stamps; return LifecyclePdf.buildApprovedPdf(lib, o) } };
+  await pick(w, 'approved_as_noted');
+  Object.assign(w.reviewEditor.placing, { pageIndex: 0, x: 0.5, y: 0.1 });
+  $(w, '#reviewStampPlace [data-stamp-confirm]').click();
+  t('APPROVED AS NOTED asks the same final question as APPROVED', /Put your APPROVED AS NOTED stamp/.test(askedN) && /final step and can't be undone/.test(askedN));
+  t('APPROVED AS NOTED publishes the document as A1', await until(() => register.get(beamS.id).status === 'published', 15000) && world.files.get(register.get(beamS.id).publishedFileId).name === 'A1_Column schedule.pdf', toast(w));
+  t('…with the APPROVED AS NOTED stamp, A1, in green where it was placed', writtenN && writtenN.length === 1 && writtenN[0].type === 'approved_as_noted' && writtenN[0].color === 'green' && writtenN[0].lines[0] === 'APPROVED AS NOTED  A1' && Math.abs(writtenN[0].box.x - 0.5) < 1e-9, JSON.stringify(writtenN && writtenN[0]));
+  t('the record names the APPROVED AS NOTED stamp', /APPROVED AS NOTED stamp A1 · Hendra Nugroho/.test((lifecycle.get(beamS.id) || {}).text || ''), ((lifecycle.get(beamS.id) || {}).text || '').split('\n').slice(0, 4).join(' | '));
+  w.close();
 }
 
 // ---- 5. Waiting sharing changes: an Admin's app applies them ----
