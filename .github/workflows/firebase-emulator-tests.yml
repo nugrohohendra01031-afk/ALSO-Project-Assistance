@@ -36,6 +36,9 @@ jobs:
       - name: Test the Google Drive client (requests, errors, picker) and project folder logic
         run: node tests/drive-client.test.mjs && node tests/drive-project.test.mjs && node tests/signin-popup.test.mjs && node tests/drive-return.test.mjs
 
+      - name: Test notifications when ALSO is closed (Apps Script sender, device side, sw.js)
+        run: node tests/push-sender.test.mjs && node tests/push-client.test.mjs
+
       - name: Set up Java for Firebase emulators
         uses: actions/setup-java@v4
         with:
@@ -74,6 +77,9 @@ jobs:
 
       - name: Test the project folder records, access requests and document life cycle (rules)
         run: npx firebase emulators:exec --config tests/firebase.emulators.json --only firestore,auth --project demo-also "node tests/drive-rules.test.mjs"
+
+      - name: Test the notification device records (rules)
+        run: npx firebase emulators:exec --config tests/firebase.emulators.json --only firestore --project demo-also-push "node tests/push-rules.test.mjs"
 
   document-review-workflow:
     # The real review workspace with real multi-page PDFs (PDF.js 6.5.438 needs Node 22+).

@@ -58,7 +58,10 @@ export async function requireUser(){
 }
 // Other modules add clean-up steps here (also-data.js deletes this device's copy of the database).
 export const signOutHooks=[];
+// Steps that still need the signed-in account (also-push.js removes this device's notification address).
+export const beforeSignOutHooks=[];
 export async function signOutToLogin(){
+  for(const f of beforeSignOutHooks){try{await f()}catch(e){}}
   await signOut(auth);
   forgetTeamAccess();
   for(const f of signOutHooks){try{await f()}catch(e){}}

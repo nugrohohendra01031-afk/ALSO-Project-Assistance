@@ -10,6 +10,7 @@
 //   projects/{id}/documents/{docId}/markups/{markupId}   one shared markup with its comments
 //   projects/{id}/documents/{docId}/state/review         page scales, page order, recent activity
 //   inbox/{uid}/items/{itemId}            that person's notifications, written by the sender's app when posting
+//   pushDevices/{uid}/devices/{deviceId}  that person's devices for notifications when ALSO is closed (assets/js/also-push.js)
 //   projects/{id}/drive/config, .../drive/access   the project folder in the owner's Google Drive and who it is shared with (ADR-0002)
 //   projects/{id}/accessRequests/{uid}    a person's request for view or edit access to the project folder
 import * as F from "./also-firebase.js";
@@ -506,6 +507,10 @@ export function saveReviewState(pid,id,u,{scales,pageOrder,log}){
 // Each person's bell watches only their own newest INBOX_KEEP items.
 export const INBOX_KEEP=30;
 const inboxOf=uid=>collection(db,"inbox",uid,"items");
+// After items are written, each hook gets (user, [{uid,itemId}]) — also-push.js tells the notification sender
+// (closed-app notifications). Hooks never block or fail the post.
+export const inboxWriteHooks=[];
+function afterInboxWrite(u,refs){if(!refs.length)return;for(const f of inboxWriteHooks){try{Promise.resolve(f(u,refs)).catch(()=>{})}catch(e){}}}
 const msOf=v=>v&&typeof v.toMillis==="function"?v.toMillis():(typeof v==="number"?v:0);
 export function watchInbox(u,cb,onError){
   return onSnapshot(query(inboxOf(u.uid),orderBy("at","desc"),limit(INBOX_KEEP)),
@@ -523,12 +528,12 @@ export async function notifyProjectPost(project,u,name,{channel,text,link=""}){
   const base={projectId:pid,projectName:String(project.name||"").slice(0,120),channel:String(channel).slice(0,40),fromUid:u.uid,
     fromName:String(name||"").slice(0,120),text:String(text||"").replace(/\s+/g," ").trim().slice(0,240),link:cleanFileLink(link),read:false,at:serverTimestamp()};
   for(let i=0;i<others.length;i+=200){
-    const b=writeBatch(db);
+    const b=writeBatch(db),refs=[];
     others.slice(i,i+200).forEach(uid=>{
-      if(mentioned.includes(uid))b.set(doc(inboxOf(uid)),{...base,kind:"mention"});
-      else b.set(doc(inboxOf(uid),pid+"_"+base.channel),{...base,kind:"chat"});
+      const ref=mentioned.includes(uid)?doc(inboxOf(uid)):doc(inboxOf(uid),pid+"_"+base.channel);
+      b.set(ref,{...base,kind:mentioned.includes(uid)?"mention":"chat"});refs.push({uid,itemId:ref.id});
     });
-    await b.commit();
+    await b.commit();afterInboxWrite(u,refs);
   }
   return {sent:others.length,mentioned};
 }
@@ -536,9 +541,9 @@ export async function notifyProjectPost(project,u,name,{channel,text,link=""}){
 // The app never grants Drive access; the owner does that in Drive.
 export function requestDriveAccess(project,u,name,{text,link=""}){
   if(!project||!project.ownerUid||project.ownerUid===u.uid)return Promise.resolve(false);
-  const clean=String(link||"");
-  return setDoc(doc(collection(db,"inbox",project.ownerUid,"items")),{kind:"request",projectId:project.id,projectName:String(project.name||"").slice(0,120),channel:"documents",
-    fromUid:u.uid,fromName:String(name||"").slice(0,120),text:String(text||"").slice(0,300),link:/^https:\/\/\S+$/.test(clean)?clean.slice(0,1000):"",read:false,at:serverTimestamp()}).then(()=>true);
+  const clean=String(link||""),ref=doc(collection(db,"inbox",project.ownerUid,"items"));
+  return setDoc(ref,{kind:"request",projectId:project.id,projectName:String(project.name||"").slice(0,120),channel:"documents",
+    fromUid:u.uid,fromName:String(name||"").slice(0,120),text:String(text||"").slice(0,300),link:/^https:\/\/\S+$/.test(clean)?clean.slice(0,1000):"",read:false,at:serverTimestamp()}).then(()=>{afterInboxWrite(u,[{uid:project.ownerUid,itemId:ref.id}]);return true});
 }
 export function markInboxRead(u,ids){
   ids=[...new Set(ids||[])].filter(Boolean);if(!ids.length)return Promise.resolve();
@@ -555,7 +560,7 @@ export async function notifyDocumentUpdate(project,u,name,{docId,visibleTo=[],ow
     text:String(text||"").replace(/\s+/g," ").trim().slice(0,240),link:cleanFileLink(link),read:false,at:serverTimestamp()};
   const id=(pid+"_doc_"+docId).slice(0,200),b=writeBatch(db);
   to.slice(0,400).forEach(uid=>b.set(doc(inboxOf(uid),id),item));
-  await b.commit();return {sent:to.length};
+  await b.commit();afterInboxWrite(u,to.slice(0,400).map(uid=>({uid,itemId:id})));return {sent:to.length};
 }
 
 // ---------- the project folder in the owner's Google Drive (ADR-0002) ----------

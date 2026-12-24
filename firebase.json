@@ -19,6 +19,7 @@
       "README.md",
       "functions/**",
       "website/**",
+      "apps-script/**",
       "AGENTS.md",
       "CLAUDE.md",
       "PRIORITY_ROADMAP_PROFESSIONAL_DOMAIN_RELEASE.md"

@@ -22,6 +22,7 @@ Shared record for every contributor (Claude, ChatGPT/Codex, people). **Read this
 - **Colour standard:** `docs/BRAND_IDENTITY_AND_UI_DESIGN_STANDARD.md`: 80% neutral, 15% ALSO blue `#176B9A`, up to 5% champagne gold `#C6A76A`. New colours go into the standard first.
 - **Merging:** a merge to `main` deploys live (app and website). Merge only after the owner's explicit yes.
 - **Hosting/backend:** Firebase only (Auth, Firestore, Hosting). Free Spark plan, so no Cloud Functions or Storage. No Supabase, Vercel or Netlify.
+- **Notifications when the app is closed:** Firebase Cloud Messaging + a Google Apps Script web app under the owner's Google account (`apps-script/push-sender`), owner's choice 2026-12-24 ("Build with Apps Script"; Google only, no Blaze, no outside providers). Dormant until the owner pastes the two values in `assets/js/also-push-config.js` (setup: `docs/PUSH_NOTIFICATIONS_SETUP.md`). Never put the service account key in the repository.
 - **Preview links:** the app's Hosting workflow (`firebase-hosting.yml`) no longer creates Firebase preview channels for pull requests once PR #54 is merged; PRs only run checks, and only a merge to `main` deploys to https://also-project-assistance.web.app. Do not add preview URLs or other hostnames (owner rule).
 - **Architecture:** `docs/architecture/ADR-0001-COMPUTATIONAL-TECHNOLOGY-STRATEGY.md` (TypeScript primary; Rust→WASM preferred for new performance-critical modules; C++ where a mature library justifies it; Python for scripts). Measure before moving any feature off JavaScript.
 
@@ -40,6 +41,16 @@ Shared record for every contributor (Claude, ChatGPT/Codex, people). **Read this
 ---
 
 ## Log
+
+### 2026-12-24 17:40 — Claude — PR (notifications when ALSO is closed, via Google Apps Script)
+- Changed (app): new `assets/js/also-push.js` + `assets/js/also-push-config.js` (empty). After a tap on the bell's "Turn on notifications", the device gets its Firebase Cloud Messaging address (VAPID key, ALSO's own `sw.js`) and is recorded in `pushDevices/{uid}/devices/{deviceId}`; the bell then offers "Send a test" and "Turn off"; signing out removes the device first (`beforeSignOutHooks` in `also-firebase.js`). `also-data.js` hands every inbox write (chat, @mention, document update, access request) to `inboxWriteHooks`; also-push tells the sender which items (ids only) with the sender's ID token. `sw.js` shows the notification and opens only ALSO pages on a tap (still caches nothing). The open tab skips its own pop-up when closed-app notifications are on.
+- Changed (sender): `apps-script/push-sender/Code.gs` + `appsscript.json`: verifies the Firebase ID token itself (RS256, Google's securetoken keys, aud/iss/exp), reads each named inbox item with a service account and sends only items written by that caller in the last 10 minutes, unread, not sent before; FCM HTTP v1 to the recipient's newest 10 devices, title in the device's language, link kept inside the app; 30 calls/min per person. Service account key only in Script Properties.
+- Changed (rules): `pushDevices/{uid}/devices/{deviceId}`: only the owner reads/writes; fields token, lang, platform, updatedAt (server time); maintenance pause applies.
+- Changed (hosting): `apps-script/**` not served.
+- Tests: new push-sender 47, push-client 41, push-rules 17 (emulator); inbox 28 (+4 hook checks); workspace-chat-page 31 (stub for the new import); firestore-rules 71, maintenance 16, chat-rules 34, drive-rules 55, document-register 36, inbox-ui-pwa 35, drive-documents-page 50, document-review-workflow 97, document-shared-workflow 54, maintenance-notice 13, drive-client 36, drive-project 76, signin-popup 11, drive-return 10: all pass locally.
+- Live after merge: rules for device records; the app code is dormant (settings empty), so nothing changes for users until the owner's setup.
+- Owner steps (once): `docs/PUSH_NOTIFICATIONS_SETUP.md` (VAPID key, service account with Firebase Cloud Messaging API Admin + Cloud Datastore Viewer, Apps Script project + Script Property, deploy as web app, paste both values).
+- Open: real-device test on the tablet and Elfaza's phone after setup; PR #67's document discussion gets closed-app notifications automatically if it writes inbox items through `notifyDocumentUpdate`/`notifyProjectPost`.
 
 ### 2026-12-24 15:10 — Claude — PR (third team account for review during the pause)
 - Changed (rules): the maintenance team list in `firestore.rules` gets a third account (the owner's teammate who reviews the app), listed by SHA-256 like the others. The owner added the same address as a Google OAuth test user.

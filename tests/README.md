@@ -24,6 +24,13 @@ npx firebase emulators:exec --config tests/firebase.emulators.json --only firest
   next 30 with no gaps, the page has only the Chat, Documents and Overview menus, and each step stays within its read budget (25 checks).
   `counting-firestore.mjs` counts reads the way Firestore bills them.
 
+## Notifications when ALSO is closed (docs/PUSH_NOTIFICATIONS_SETUP.md)
+
+- `push-sender.test.mjs`: the Apps Script sender (`apps-script/push-sender/Code.gs`) in Node with stand-ins for the Apps Script services and a fake Firestore/FCM: real RS256 sign-in tokens (wrong key, project, issuer, expiry, changed content all refused), only real recent unread items written by the caller are sent, never twice, link kept inside the app, both languages, test notification, limits, no key in the code (47 checks). No emulator, no installs.
+- `push-client.test.mjs`: `assets/js/also-push.js` (nothing runs while the settings are empty, turn on after a tap, device record, telling the sender, Send a test, Turn off, sign-out, permission taken back), the bell's offer in `also-inbox.js` and `sw.js` (shows the notification, opens only ALSO pages, brings an open ALSO forward) (41 checks). No emulator, no installs.
+- `push-rules.test.mjs` (emulator): only you read and write your own device records, exact fields, server time, maintenance pause (17 checks).
+- `inbox.test.mjs` also checks that every inbox write is handed to the notification hook with the real item ids.
+
 ## Google Drive project folders (ADR-0002)
 
 - `drive-return.test.mjs`: `drive-return.html`, where Google comes back in the installed app: keeps the token only for this window's own request, clears the address, never goes to another site. No emulator.
