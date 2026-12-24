@@ -89,7 +89,7 @@ jobs:
           node-version: "22"
 
       - name: Install test dependencies
-        run: npm install --no-save --no-package-lock jsdom@26 fake-indexeddb@6 pdf-lib@1.17.1 pdfjs-dist@6.5.438 @napi-rs/canvas@1
+        run: npm install --no-save --no-package-lock jsdom@26 fake-indexeddb@6 pdf-lib@1.17.1 pdfjs-dist@6.5.438 @napi-rs/canvas@1 playwright@1
 
       - name: Test the document review workflow with real PDFs
         run: node tests/document-review-workflow.test.mjs
@@ -108,6 +108,5 @@ jobs:
 
       - name: Test pinch zoom and panels on a tablet touch screen (real Chromium)
         run: |
-          npm install --no-save --no-package-lock playwright@1
           npx playwright install --with-deps chromium
           node tests/review-touch-browser.test.mjs
