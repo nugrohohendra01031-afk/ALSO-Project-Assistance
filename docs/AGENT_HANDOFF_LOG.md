@@ -42,6 +42,12 @@ Shared record for every contributor (Claude, ChatGPT/Codex, people). **Read this
 
 ## Log
 
+### 2026-12-25 03:21 — ChatGPT — PR #81
+- Changed (docs): refined `docs/proposals/2026-12-25_project-lifecycle-archive-restore.md` to make archiving an Owner-only action. On archive, all other project members—including Admins, contributors, and viewers—lose access to the project and its contents. Only the Project Owner can view, manage, and restore the archived project. Former members are not automatically reinstated on restore; the Owner explicitly chooses whom to invite back. The rule covers ALSO application/Firestore authorisation and revocation from the Owner-controlled Google Drive folder/files where Drive permissions permit it. Original files and records remain preserved.
+- Live: nothing; documentation-only change on the existing PR branch. No application code, Firestore rules, Drive permissions, production data, merge, or deployment changed.
+- Decided: owner clarified that only the Project Owner can archive because the project folder is in the Owner's Google Drive; every other project member, including Admins and contributors, must lose access while archived.
+- Open: verify technical enforcement against current Firestore rules and Google Drive permission model during implementation; ZIP generation feasibility remains open.
+
 ### 2026-12-25 03:41 — ChatGPT — PR (project lifecycle archive and restore proposal)
 - Changed (docs): added `docs/proposals/2026-12-25_project-lifecycle-archive-restore.md`. Defines project-level Archived Projects with Successful/Unsuccessful closure outcomes, reversible restoration, preservation-first Google Drive handling, a phased ZIP/record-snapshot proposal, and explicit separation from the existing document revision lifecycle.
 - Live: nothing; documentation-only pull request, no production or application changes.
