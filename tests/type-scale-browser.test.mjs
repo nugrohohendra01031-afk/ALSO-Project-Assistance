@@ -51,7 +51,11 @@ await new Promise(r => server.once('listening', r));
 const BASE = `http://127.0.0.1:${server.address().port}`;
 const browser = await chromium.launch({ executablePath: process.env.CHROME || undefined, args: ['--disable-gpu'] });
 
-const shot = async (page, name) => { if (SHOTS) { await mkdir(SHOTS, { recursive: true }); await page.screenshot({ path: join(SHOTS, name + '.png') }) } };
+const PRINT = (process.env.PRINT_SHOTS || '').split(',').filter(Boolean);
+const shot = async (page, name) => {
+  if (SHOTS) { await mkdir(SHOTS, { recursive: true }); await page.screenshot({ path: join(SHOTS, name + '.png') }) }
+  if (PRINT.includes(name)) { const b = await page.screenshot({ type: 'jpeg', quality: 45, scale: 'css' }); console.log(`SHOT ${LABEL} ${name} ${b.toString('base64')}`) }
+};
 
 // Every visible element that holds text: its size, and whether its text is cut off.
 const measure = () => {
@@ -119,7 +123,13 @@ for (const [tag, width, height, touch] of SIZES) {
   const go = view => page.evaluate(v => { eval('current=' + JSON.stringify(v) + ';activeProject={id:"P1",name:"Rusun",description:"Flat Imigrasi Kuala Tungkal, 5 storeys",memberUids:["uH"]};projects=[activeProject];ocdaRole="owner"'); render() }, view);
 
   await go('chat'); await sleep(300);
-  await page.evaluate(html => { const m = document.querySelector('.chatlayout .messages') || document.querySelector('.chatlayout'); if (m) m.insertAdjacentHTML('afterbegin', html) }, CHAT_SAMPLE);
+  // Without Firebase the chat has no messages (and may not draw its layout), so two sample messages are added
+  // with the chat's own markup and classes.
+  await page.evaluate(html => {
+    let m = document.querySelector('.chatlayout .messages');
+    if (!m) { const w = document.querySelector('.wrap') || document.body; w.insertAdjacentHTML('beforeend', '<div class="chatlayout" id="tsChat"><div class="channels"><div class="navlabel">CHANNELS</div><button class="active"># general</button></div><div class="chatmain"><div class="messages"></div></div></div>'); m = document.querySelector('#tsChat .messages') }
+    m.insertAdjacentHTML('afterbegin', html); (document.getElementById('tsChat') || m).scrollIntoView();
+  }, CHAT_SAMPLE);
   const bubble = await sizeOf(page, '.chatlayout .bubble'), head = await sizeOf(page, '.chatlayout .msghead'), time = await sizeOf(page, '.chatlayout .msghead time');
   t(`${tag} chat: message text ${READ}px, name ${META}px, time ${FLOOR}px`, bubble.length && bubble.every(v => v === READ) && head.every(v => v === META) && time.every(v => v === FLOOR), JSON.stringify({ bubble, head, time }));
   await report(page, `${tag} chat`); await shot(page, `${tag}-chat`);
