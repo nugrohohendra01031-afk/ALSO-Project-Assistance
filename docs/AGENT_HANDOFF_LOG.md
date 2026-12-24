@@ -41,6 +41,12 @@ Shared record for every contributor (Claude, ChatGPT/Codex, people). **Read this
 
 ## Log
 
+### 2026-12-24 14:55 — Claude — PR (sign-in pop-up first)
+- Changed (app, sign-in page): Google and Microsoft sign-in now open a pop-up first; the same-tab redirect is only the fallback when a pop-up can't open. Reason: on 2026-12-24 a team account on an Android browser got Firebase's "Unable to process request due to a missing initial state" page after the redirect came back (the browser lost the redirect's sessionStorage step). authDomain was already the same site, so this is the browser losing storage, not a domain setting. The "missing initial state" error also gets a plain message.
+- Tests: new `tests/signin-popup.test.mjs` (10), added to the emulator workflow's no-emulator step.
+- Live after merge: sign-in for team accounts (pause still on). No Google Cloud change needed (same /__/auth/handler).
+- Open: confirm on Elfaza's phone; if her browser also blocks pop-ups the old redirect still runs.
+
 ### 2026-12-24 14:10 — Claude — PR #63 (Drive folders under ALSO / ALSO PROJECT ASSISTANT, ALSO's own file list, Picker test fix)
 - Changed (app): every ALSO Drive folder now lives in My Drive / ALSO / ALSO PROJECT ASSISTANT (owner's project folder and each person's submissions folder); folders the first build left loose move in by themselves when Drive is next connected. "Choose from your submissions folder" shows ALSO's own list (Submit on a 01 WIP file moves it to 02 SHARED); Google's picker is only the fallback "Find it in Google Drive", grid view, sized to the screen, no Upload tab. ADR-0002 B8, B9.
 - Changed (tests): `drive-client` no longer assumes an empty Picker key (the owner pasted it on main, 7af3f39); new checks in drive-client (31), drive-project (76), drive-documents-page (42).

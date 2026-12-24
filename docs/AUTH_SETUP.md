@@ -20,10 +20,11 @@ Live site: `https://also-project-assistance.web.app` (Firebase Hosting, the only
 1. **Sign-in method** tab > **Add new provider** > **Google** > turn on **Enable**.
 2. **Project support email**: pick your Gmail address > **Save**.
 
-## 3b. Google sign-in in the same tab (once)
+## 3b. Google sign-in return address (once)
 
-The Google and Microsoft buttons open the sign-in page in the same tab and come back to
-`https://also-project-assistance.web.app/__/auth/handler`. Google must know that address:
+The Google and Microsoft buttons open Google's (or Microsoft's) sign-in as a pop-up; only when a pop-up can't open
+does the tab go there and come back (same-tab redirect). Both use
+`https://also-project-assistance.web.app/__/auth/handler`, so nothing new is needed for the pop-up. Google must know that address:
 
 1. https://console.cloud.google.com > pick project **also-project-assistance**.
 2. **APIs & Services > Credentials** > under **OAuth 2.0 Client IDs** open
