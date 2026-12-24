@@ -193,16 +193,18 @@ for (const [label, width, height] of [['tablet landscape', 1280, 800], ['phone p
   await page.evaluate(() => reviewSetTool('select'));
   await settle(page);
   const cl = () => page.evaluate(() => { const m = reviewEditor.markups.find(x => x.kind === 'cloud'); return m && { x: m.geometry.x, y: m.geometry.y, sel: reviewEditor.selectedMarkupId === m.id } });
-  const onCloud = () => page.evaluate(() => { const m = reviewEditor.markups.find(x => x.kind === 'cloud'), p = document.querySelector(`#reviewOverlay [data-markup-id="${m.id}"] path.review-shape`), q = p.getPointAtLength(p.getTotalLength() * 0.6), c = p.getScreenCTM(); return [c.a * q.x + c.c * q.y + c.e, c.b * q.x + c.d * q.y + c.f] });
+  // A point on the cloud's line in the middle of its top edge, away from the corner handles.
+  const onCloud = () => page.evaluate(() => { const m = reviewEditor.markups.find(x => x.kind === 'cloud'), p = document.querySelector(`#reviewOverlay [data-markup-id="${m.id}"] path.review-shape`), L = p.getTotalLength(), g = m.geometry, tx = (g.x + g.x2) / 2 * reviewEditor.pageWidth, ty = Math.min(g.y, g.y2) * reviewEditor.pageHeight; let best = null; for (let i = 0; i <= 400; i++) { const q = p.getPointAtLength(L * i / 400), d = Math.hypot(q.x - tx, q.y - ty); if (!best || d < best.d) best = { d, q } } const q = best.q, c = p.getScreenCTM(); return [c.a * q.x + c.c * q.y + c.e, c.b * q.x + c.d * q.y + c.f] });
   const c0 = await cl(), tapAt = await onCloud();
   await touch(cdp, 'touchStart', [tapAt]); await touch(cdp, 'touchEnd', []); await sleep(350);
   t(`${label}: a finger tap on a cloud's line picks it and shows its handles`, (await cl()).sel && await page.evaluate(() => document.querySelectorAll('#reviewOverlay [data-sel-ui] [data-handle]').length === 5), JSON.stringify(tapAt));
   f = await frame(page);
   const dragAt = await onCloud();
+  const hitDesc = await page.evaluate(([x, y]) => { const e = document.elementFromPoint(x, y); if (!e) return 'none'; const a = e.closest('[id]'); return e.tagName + '.' + (e.getAttribute('class') || '') + ' in #' + (a && a.id) + ' touchAction=' + document.getElementById('reviewOverlay').style.touchAction }, dragAt);
   await touch(cdp, 'touchStart', [dragAt]); for (let i = 1; i <= 10; i++) { await touch(cdp, 'touchMove', [[dragAt[0] - i * f.w * 0.008, dragAt[1] - i * f.h * 0.004]]); await sleep(16) } await touch(cdp, 'touchEnd', []);
   await sleep(350);
   const c2 = await cl(), f2 = await frame(page);
-  t(`${label}: one finger drags the picked cloud, and the page stays put`, Math.abs(c2.x - (c0.x - 0.08)) < 0.012 && Math.abs(c2.y - (c0.y - 0.04)) < 0.012 && f2.sl === f.sl && f2.st === f.st && Math.abs(f2.x - f.x) < 1 && Math.abs(f2.y - f.y) < 1, JSON.stringify({ c0, c2, f: [f.x, f.y, f.sl, f.st], f2: [f2.x, f2.y, f2.sl, f2.st] }));
+  t(`${label}: one finger drags the picked cloud, and the page stays put`, Math.abs(c2.x - (c0.x - 0.08)) < 0.012 && Math.abs(c2.y - (c0.y - 0.04)) < 0.012 && f2.sl === f.sl && f2.st === f.st && Math.abs(f2.x - f.x) < 1 && Math.abs(f2.y - f.y) < 1, JSON.stringify({ c0, c2, hitDesc, dragAt, f: [f.x, f.y, f.sl, f.st], f2: [f2.x, f2.y, f2.sl, f2.st] }));
   await page.evaluate(() => { reviewUndo(); reviewClosePop(); reviewSetTool('pin'); reviewSetTool('select') });
   t(`${label}: Undo puts the cloud back`, Math.abs((await cl()).x - c0.x) < 1e-9);
   // A stamp is placed where the finger taps
