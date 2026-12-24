@@ -52,20 +52,56 @@ select option{background:#07121c;color:#eef4f8}
   .disclaimer-actions button{width:100%}
 }
 
+/* PROJECT CHAT — restore compact typography and separate every message visually. */
+.chatlayout .bubble{
+  display:block;
+  width:fit-content;
+  max-width:min(100%,760px);
+  margin-top:5px;
+  padding:9px 12px;
+  border:1px solid #2a4050;
+  border-radius:4px 12px 12px 12px;
+  background:#122433;
+  color:#d9e2e9;
+  font-size:12px!important;
+  line-height:1.55!important;
+  white-space:pre-wrap;
+  overflow-wrap:anywhere;
+}
+.chatlayout .msgbody{min-width:0;max-width:min(88%,760px)}
+.chatlayout .msghead{font-size:11px!important;line-height:1.4}
+.chatlayout .msghead time,.chatlayout .cont-time{font-size:10px!important}
+.chatlayout .channels button{font-size:11px!important;line-height:1.35}
+.chatlayout .channels .navlabel{font-size:10px!important}
+.chatlayout .attach{font-size:11px!important;line-height:1.4}
+.chatlayout .chat-day{font-size:11px!important}
+.chatlayout .chat-empty,.chatlayout .chat-readonly{font-size:12px!important;line-height:1.55}
+.chatlayout .composer textarea{font-size:14px!important;line-height:1.45}
+.chatlayout .composefoot .tiny{font-size:11px!important;line-height:1.4}
 
-/* CHAT READABILITY — message content must remain comfortably readable on every device. */
-.chatlayout .bubble{font-size:16px!important;line-height:1.65!important}
-.chatlayout .msghead{font-size:14px!important;line-height:1.4}
-.chatlayout .msghead time,.chatlayout .cont-time{font-size:12px!important}
-.chatlayout .channels button{font-size:13px!important;line-height:1.35}
-.chatlayout .channels .navlabel{font-size:11px!important}
-.chatlayout .attach{font-size:13px!important;line-height:1.4}
-.chatlayout .chat-day{font-size:12px!important}
-.chatlayout .chat-empty,.chatlayout .chat-readonly{font-size:14px!important;line-height:1.6}
-.chatlayout .composer textarea{font-size:16px!important;line-height:1.5}
-.chatlayout .composefoot .tiny{font-size:12px!important;line-height:1.4}
+/* Messages sent by the current user sit on the right with a distinct, restrained blue bubble. */
+.chatlayout .msg.mine{flex-direction:row-reverse}
+.chatlayout .msg.mine .msgbody{display:flex;flex-direction:column;align-items:flex-end}
+.chatlayout .msg.mine .msghead{text-align:right}
+.chatlayout .msg.mine .bubble{
+  margin-left:auto;
+  border-color:#245b79;
+  border-radius:12px 4px 12px 12px;
+  background:#12364d;
+  color:#e4f2fa;
+}
+.chatlayout .msg.mine .cont-time{right:auto;left:26px}
+
+/* Keep the two bubble treatments legible when the light theme is active. */
+:root[data-also-theme="light"] .chatlayout .msg:not(.mine) .bubble{
+  background:#eef3f7!important;border-color:#d4e0e8!important;color:#344b5a!important;
+}
+:root[data-also-theme="light"] .chatlayout .msg.mine .bubble{
+  background:#dcecf7!important;border-color:#b9d5e8!important;color:#173f59!important;
+}
 @media(max-width:680px){
-  .chatlayout .bubble{font-size:16px!important;line-height:1.65!important}
-  .chatlayout .msghead{font-size:14px!important}
-  .chatlayout .channels button{font-size:13px!important}
+  .chatlayout .bubble{font-size:12px!important;line-height:1.55!important}
+  .chatlayout .msghead{font-size:11px!important}
+  .chatlayout .channels button{font-size:11px!important}
+  .chatlayout .msgbody{max-width:88%}
 }
