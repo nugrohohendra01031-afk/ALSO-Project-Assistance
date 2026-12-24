@@ -1,17 +1,12 @@
-// ALSO Project Assistant: the approved copy of a document (the Owner's Approved stamp, owner's decision 2026-12-24
-// 22:06 Jakarta). Pure logic; `lib` is pdf-lib (https://pdf-lib.js.org), loaded by the page from the CDN, or from
-// node_modules in the tests.
+// ALSO Project Assistant: the files the Owner's Approved stamp writes (owner's decisions, 2026-12-24 22:06 and 01:32
+// Jakarta). Pure logic; `lib` is pdf-lib (https://pdf-lib.js.org), loaded by the page from the CDN, or from node_modules
+// in the tests.
 //
-//   1. The stamps (the Admin's Reviewed stamp, the Owner's Approved stamp) are drawn into the page itself (vector, part
-//      of the page; they print).
-//   2. The Document Lifecycle Record (every markup and comment of the review, transcribed) is added at the end, at most
-//      two pages. It shows on screen and prints blank: the record pages have no printable content of their own; the
-//      record is an annotation whose appearance is the record, with the PDF "print" flag off, and it also sits in
-//      an optional content layer ("Document Lifecycle Record") that is set to show on screen and hide on print.
-//
-// Limit (said to the owner): a PDF can't really encrypt single pages against printing. Viewers that follow the PDF
-// standard (Adobe Acrobat and Reader, Chrome and Edge, Firefox) leave the record out of a print, but any PDF editor can
-// delete the annotation or turn printing on, and a screenshot copies it. The full record is also kept in ALSO.
+//   1. The approved copy, A1_<name>.pdf: the document with the stamps (the Admin's Reviewed stamp, the Owner's Approved
+//      stamp) drawn into the page itself (vector, part of the page). Nothing else is added to it.
+//   2. The Document Lifecycle Record, a separate PDF next to it ("A1_<name> - Lifecycle Record.pdf"): every markup and
+//      comment of the review, transcribed, at most two pages (owner: "we need to treat the document revision notes as
+//      separated files from the reviewed document"). It is an ordinary PDF; it stays off paper because it is its own file.
 
 export const RECORD_PAGES_MAX = 2;
 export const A4 = [595.28, 841.89];
@@ -107,29 +102,10 @@ export function layoutRecord(fonts, { title, subtitle = "", items = [], more = n
   return { pages: res.slice(0, pages), shown, total: items.length, truncated, lead, margin };
 }
 
-// The optional content layer for the record: on screen ON, print OFF. Merged into a PDF that already has layers.
-function recordLayer(lib, doc) {
-  const { PDFName, PDFString, PDFArray, PDFDict } = lib, ctx = doc.context;
-  const ocg = ctx.register(ctx.obj({ Type: "OCG", Name: PDFString.of("Document Lifecycle Record"),
-    Usage: { Print: { PrintState: "OFF" }, View: { ViewState: "ON" } } }));
-  const cat = doc.catalog, OCP = PDFName.of("OCProperties");
-  let props = cat.lookup(OCP);
-  if (!(props instanceof PDFDict)) { props = ctx.obj({ OCGs: [], D: { Order: [], ON: [] } }); cat.set(OCP, props) }
-  const arr = (dict, key) => { let a = dict.lookup(PDFName.of(key)); if (!(a instanceof PDFArray)) { a = ctx.obj([]); dict.set(PDFName.of(key), a) } return a };
-  arr(props, "OCGs").push(ocg);
-  let d = props.lookup(PDFName.of("D")); if (!(d instanceof PDFDict)) { d = ctx.obj({}); props.set(PDFName.of("D"), d) }
-  arr(d, "ON").push(ocg); arr(d, "Order").push(ocg);
-  const as = arr(d, "AS");
-  as.push(ctx.obj({ Event: "Print", OCGs: [ocg], Category: ["Print"] }));
-  as.push(ctx.obj({ Event: "View", OCGs: [ocg], Category: ["View"] }));
-  return ocg;
-}
-
-// source: {kind: 'pdf', bytes} or {kind: 'image', png (bytes), width, height (points)}
-// stamps: [{pageIndex, box, type, lines}]; record: {title, subtitle, items, more}
-// Returns {bytes, recordPages, shown, total, truncated}.
-export async function buildApprovedPdf(lib, { source, stamps = [], record }) {
-  const { PDFDocument, StandardFonts, PDFName, PDFString, PDFHexString } = lib;
+// source: {kind: 'pdf', bytes} or {kind: 'image', png (bytes), width, height (points)}; stamps: [{pageIndex, box, type, lines}]
+// Returns {bytes}: the approved copy with the stamps drawn in, nothing appended.
+export async function buildApprovedPdf(lib, { source, stamps = [] }) {
+  const { PDFDocument, StandardFonts } = lib;
   let doc;
   if (source.kind === "pdf") doc = await PDFDocument.load(source.bytes, { updateMetadata: false });
   else {
@@ -140,24 +116,21 @@ export async function buildApprovedPdf(lib, { source, stamps = [], record }) {
   const fonts = { regular: await doc.embedFont(StandardFonts.Helvetica), bold: await doc.embedFont(StandardFonts.HelveticaBold) };
   const count = doc.getPageCount();
   for (const s of stamps) drawStamp(lib, doc.getPage(Math.min(Math.max(0, s.pageIndex | 0), count - 1)), fonts, s);
+  return { bytes: await doc.save() };
+}
 
-  // The record, drawn in its own small PDF, then used as the look of a non-printing annotation on blank A4 pages.
+// The Document Lifecycle Record as its own PDF, A4, at most RECORD_PAGES_MAX pages (the rest is counted).
+// record: {title, subtitle, items, more, docTitle}. Returns {bytes, pages, shown, total, truncated}.
+export async function buildRecordPdf(lib, record) {
+  const { PDFDocument, StandardFonts } = lib;
   const rec = await PDFDocument.create(), rf = { regular: await rec.embedFont(StandardFonts.Helvetica), bold: await rec.embedFont(StandardFonts.HelveticaBold) };
+  rec.setTitle(cleanText(record.docTitle ? record.title + " · " + record.docTitle : record.title));
+  rec.setProducer("ALSO Project Assistant"); rec.setCreator("ALSO Project Assistant");
   const lay = layoutRecord(rf, record);
   lay.pages.forEach((lines, pi) => {
     const p = rec.addPage(A4);
     lines.forEach((l, i) => p.drawText(l.text, { x: lay.margin, y: A4[1] - lay.margin - lay.lead * (i + 1) + (lay.lead - l.size), size: l.size, font: l.bold ? rf.bold : rf.regular }));
     p.drawText(cleanText(`Document Lifecycle Record · page ${pi + 1} of ${lay.pages.length}`), { x: lay.margin, y: lay.margin / 2, size: TEXT_MIN, font: rf.regular });
   });
-  const looks = await doc.embedPdf(await rec.save(), lay.pages.map((_, i) => i));
-  const layer = recordLayer(lib, doc), ctx = doc.context;
-  looks.forEach((look, i) => {
-    const page = doc.addPage(A4);
-    // Flags 64 ReadOnly + 128 Locked + 512 LockedContents; 4 (Print) is off on purpose.
-    const annot = ctx.register(ctx.obj({ Type: "Annot", Subtype: "Stamp", Rect: [0, 0, A4[0], A4[1]], F: 704, OC: layer,
-      AP: { N: look.ref }, NM: PDFString.of("ALSO-lifecycle-record-" + (i + 1)), Contents: PDFHexString.fromText("Document Lifecycle Record (shown on screen, not printed)") }));
-    page.node.set(PDFName.of("Annots"), ctx.obj([annot]));
-  });
-  const bytes = await doc.save();
-  return { bytes, recordPages: looks.length, shown: lay.shown, total: lay.total, truncated: lay.truncated };
+  return { bytes: await rec.save(), pages: lay.pages.length, shown: lay.shown, total: lay.total, truncated: lay.truncated };
 }

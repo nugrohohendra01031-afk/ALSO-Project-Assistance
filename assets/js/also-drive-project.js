@@ -53,6 +53,9 @@ export const codeName = (code, name, initials = "") => (code + (initials ? "-" +
 export const GOOGLE_NATIVE = /^application\/vnd\.google-apps\./;
 // The approved copy is a PDF (the stamps and the Document Lifecycle Record are written into it).
 export const pdfName = n => String(n || "Document").replace(/\.[A-Za-z0-9]{1,5}$/, "") + ".pdf";
+// The Document Lifecycle Record is its own file next to the approved copy (owner's decision, 2026-12-25 01:32 Jakarta):
+// "A1_<name> - Lifecycle Record.pdf".
+export const recordName = n => codeName("A1", String(n || "Document").replace(/\.[A-Za-z0-9]{1,5}$/, "")).slice(0, 220) + " - Lifecycle Record.pdf";
 
 // The Owner's project folder holds only approved (published) documents: Admins edit it (they keep sharing up to date);
 // Contributors, Members and Viewers view it. An approved edit request lifts someone to Editor.
@@ -480,18 +483,20 @@ export function createProjectDrive({ drive, data, getProject, getUser, getRole, 
     // The Owner approves: the submission is copied into 03 PUBLISHED of the Owner's project folder (the Owner owns the
     // official copy, on the Owner's storage). Returns {copy, from} for the register update. Approving straight from
     // Shared is the Owner's own risk and is recorded as such by the caller.
-    // With `pdf` (the Approved stamp: the document with its stamps and the Document Lifecycle Record), that PDF is
-    // uploaded as A1_<name>.pdf instead of copying the file.
-    async approve(entry, { pdf = null } = {}) {
+    // With `pdf` (the Approved stamp: the document with its stamps drawn in), that PDF is uploaded as A1_<name>.pdf
+    // instead of copying the file; `recordPdf` (the Document Lifecycle Record) goes next to it as its own file,
+    // "A1_<name> - Lifecycle Record.pdf". Returns {copy, record, from}.
+    async approve(entry, { pdf = null, recordPdf = null } = {}) {
       if (!isOwner()) fail("not-reviewed-yet");
       if (!S.config) fail("no-folder");
       if (!entry || !entry.driveFileId) fail("no-folder");
       await ensureConnected();
       const to = (S.config.stages && S.config.stages.published) || S.config.folderId;
+      const asBlob = b => typeof Blob !== "undefined" && b instanceof Blob ? b : new Blob([b], { type: "application/pdf" });
       if (pdf) {
-        const blob = typeof Blob !== "undefined" && pdf instanceof Blob ? pdf : new Blob([pdf], { type: "application/pdf" });
-        const copy = await drive.upload(blob, to, codeName("A1", pdfName(entry.fileName || entry.title || "Document")));
-        return { copy, from: entry.status || "shared" };
+        const copy = await drive.upload(asBlob(pdf), to, codeName("A1", pdfName(entry.fileName || entry.title || "Document")));
+        const record = recordPdf ? await drive.upload(asBlob(recordPdf), to, recordName(entry.fileName || entry.title || "Document")) : null;
+        return { copy, record, from: entry.status || "shared" };
       }
       // The Admin's reviewed file (S4) when there is one, otherwise the submission itself (review skipped).
       const src = entry.reviewedFileId || entry.driveFileId, name = codeName("A1", entry.fileName || entry.title || "Document");
@@ -545,6 +550,13 @@ export function createProjectDrive({ drive, data, getProject, getUser, getRole, 
       const f = await drive.getFile(id);
       const from = (f.parents || [])[0] || "";
       if (from !== to) await drive.moveFile(id, to, from);
+      // Its Document Lifecycle Record goes with it.
+      if (from && from !== to && drive.listFolder) {
+        try {
+          const want = recordName(entry.fileName || entry.title || "Document"), rec = (await drive.listFolder(from)).find(x => x.name === want);
+          if (rec) await drive.moveFile(rec.id, to, from);
+        } catch (e) { if (e.code === "auth") throw e }
+      }
       return true;
     },
 

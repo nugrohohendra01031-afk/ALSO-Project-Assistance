@@ -102,6 +102,11 @@ Shared record for every contributor (Claude, ChatGPT/Codex, people). **Read this
 - Open: owner to try on his tablet. The bar with ✕ and the address at the top of his installed-app screenshot is Chrome's own; "Drawing only" hides it with full screen.
 
 
+### 2026-12-25 01:45 — Claude — PR (Document Lifecycle Record as its own file)
+- Changed (app): the owner's decision (ADR-0002 B15, "Yes, replace"): the Approved stamp writes the Document Lifecycle Record as a separate PDF next to the approved copy in 03 PUBLISHED, `A1_<name> - Lifecycle Record.pdf`, at most two pages. `A1_<name>.pdf` now carries only the document and the stamps: no appended pages, no non-printing annotation, no print-OFF layer. The record text is still kept in ALSO (`state/lifecycle`). Superseding moves the record to 04 ARCHIVE with the A1 file. Confirm text, toast and legend updated.
+- Tests: lifecycle-pdf 17 (A1 has nothing appended; the record is its own printable PDF; two-page cap), drive-project 111 (record upload and archive), drive-documents-page 77 (full stamp flow writes both files).
+- Open: real-device test (Owner, Admin, Contributor).
+
 ### 2026-12-25 00:50 — Claude — PR #72 (same PR: submissions in the Owner's Drive; Reviewed and Approved stamps; Document Lifecycle Record)
 - Changed (app): the owner's decision of 2026-12-24 22:06 replaces "a submission stays in the submitter's own Drive" (ADR-0002 B13). The Owner's app makes `ALSO - <project> - REVIEW` (01 UNREVIEWED, 02 REVIEWED) next to the project folder, on the first connect (nothing to set up). Admins edit it, Contributors view it and add to 01 UNREVIEWED; Members and Viewers get nothing. Two more access records, `drive/reviewAccess` and `drive/uploadAccess`, applied by the Owner's or an Admin's app. Submissions go there with their own name (no S3 on submit); until the review folder is shared with a person, their submission goes to their own SUBMISSIONS folder as before.
 - Changed (app, same PR): stamps in the review workspace (B14): the Admin's "Reviewed stamp" (S4-<initials>, file moved to 02 REVIEWED) and the Owner's "Approved stamp" (A1, final), drawn on the first page top right; stamps can't be deleted or undone. For PDF and pictures the register shows "Open to review" / "Open to approve"; other files keep the plain buttons.
