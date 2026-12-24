@@ -78,7 +78,7 @@ jobs:
   document-review-workflow:
     # The real review workspace with real multi-page PDFs (PDF.js 6.5.438 needs Node 22+).
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 15
     steps:
       - name: Check out repository
         uses: actions/checkout@v4
@@ -105,3 +105,9 @@ jobs:
 
       - name: Test Documents with the project's Google Drive folder (real page)
         run: node tests/drive-documents-page.test.mjs
+
+      - name: Test pinch zoom and panels on a tablet touch screen (real Chromium)
+        run: |
+          npm install --no-save --no-package-lock playwright@1
+          npx playwright install --with-deps chromium
+          node tests/review-touch-browser.test.mjs

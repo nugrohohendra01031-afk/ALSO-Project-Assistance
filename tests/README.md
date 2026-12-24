@@ -24,6 +24,10 @@ npx firebase emulators:exec --config tests/firebase.emulators.json --only firest
   next 30 with no gaps, the page has only the Chat, Documents and Overview menus, and each step stays within its read budget (25 checks).
   `counting-firestore.mjs` counts reads the way Firestore bills them.
 
+## Document review on a touch screen (real browser)
+
+- `review-touch-browser.test.mjs`: the real review workspace in Chromium with a touch screen (tablet landscape in a browser tab, tablet portrait as the installed app, phone), real two-finger pinch and drag through the browser's input pipeline, and a multi-page A1/A3/A4 PDF: pinch zooms the drawing only (the screen stays at scale 1), centred between the fingers; two-finger pan; tool rail and header keep their size; pins stay on their spot at every zoom; sharp re-render with a capped canvas and a detail layer; a pinch with a markup tool draws nothing while one finger still draws; panels show/hide, pin/unpin, "Drawing only", remembered on the device. Needs `npm i --no-save playwright@1 pdf-lib@1.17.1 pdfjs-dist@6.5.438` and `npx playwright install chromium` (or `CHROME=/path/to/chrome`). `SHOTS=folder` saves screenshots.
+
 ## Google Drive project folders (ADR-0002)
 
 - `drive-return.test.mjs`: `drive-return.html`, where Google comes back in the installed app: keeps the token only for this window's own request, clears the address, never goes to another site. No emulator.

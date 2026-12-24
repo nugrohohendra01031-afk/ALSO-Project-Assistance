@@ -191,7 +191,7 @@ const svg = overlay(w);
 t('cloud is drawn as a scalloped revision cloud', /A[0-9.]+ [0-9.]+ 0 0 1/.test(svg.querySelector(`[data-markup-id="${ms[2].id}"] path`).getAttribute('d')));
 t('arrow has an arrowhead', svg.querySelectorAll(`[data-markup-id="${ms[3].id}"] line, [data-markup-id="${ms[3].id}"] path`).length === 2);
 t('text note is drawn with visible text', svg.querySelector(`[data-markup-id="${ms[5].id}"] text.review-text`)?.textContent === 'Column size to be verified');
-t('drawing tool takes the pointer, Select gives scrolling back to the finger', (() => { const a = svg.style.touchAction; w.reviewSetTool('select'); return a === 'none' && svg.style.touchAction === 'pan-x pan-y pinch-zoom' })());
+t('drawing tool takes the pointer, Select gives scrolling back to the finger (pinch zooms only the drawing)', (() => { const a = svg.style.touchAction; w.reviewSetTool('select'); return a === 'none' && svg.style.touchAction === 'pan-x pan-y' })());
 
 // Select an annotation by tapping it and see its own thread
 const arrowG = svg.querySelector(`[data-markup-id="${ms[3].id}"]`);
