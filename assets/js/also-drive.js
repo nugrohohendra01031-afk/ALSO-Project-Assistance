@@ -25,6 +25,10 @@ const env = {
   // its way (it reaches Google without its details: "Required parameter is missing: response_type"), so ALSO goes to
   // Google in the same window and comes back through drive-return.html instead.
   standalone: () => { try { return !!(globalThis.matchMedia && (globalThis.matchMedia("(display-mode: standalone)").matches || globalThis.matchMedia("(display-mode: fullscreen)").matches)) || globalThis.navigator?.standalone === true } catch (e) { return false } },
+  // Phones and tablets: an installed app there has no separate windows, so Google's pop-up loses its way. On a computer
+  // (Windows, Mac, Linux) an installed app opens Google's pop-up as a normal window, which works and needs no extra
+  // return address in Google Cloud (owner's report 2026-12-24: redirect_uri_mismatch in the installed app on Windows).
+  mobile: () => { try { const n = globalThis.navigator || {}; return n.userAgentData && typeof n.userAgentData.mobile === "boolean" ? n.userAgentData.mobile : /Android|iPhone|iPad|iPod|Mobile/i.test(n.userAgent || "") || (/Macintosh/.test(n.userAgent || "") && (n.maxTouchPoints || 0) > 1) } catch (e) { return false } },
   navigate: url => { globalThis.location.assign(url) },
   origin: () => globalThis.location ? globalThis.location.origin : "",
   here: () => globalThis.location ? globalThis.location.href : "",
@@ -46,7 +50,9 @@ const driveError = (code, message, status) => new DriveError(code, message, stat
 export const configured = () => !!env.config.clientId;
 export const pickerConfigured = () => !!(env.config.pickerKey && env.config.appId);
 export const uploadTabOn = () => !!env.config.uploadTab;
-export const isStandalone = () => env.standalone();
+// True when Drive connects in the same window: the installed app on a phone or tablet (needs drive-return.html as a
+// return address in Google Cloud). The installed app on a computer and every browser tab use Google's pop-up.
+export const isStandalone = () => env.standalone() && env.mobile();
 export const REDIRECT_PAGE = "/drive-return.html";
 const REDIRECT_KEY = "also.drive.redirect";
 
@@ -69,7 +75,7 @@ export const preload = () => configured() ? loadGis().catch(() => {}) : Promise.
 // After the first Allow, Google normally returns a new token without asking again.
 export async function connect({ hint = "" } = {}) {
   if (!configured()) throw driveError("not-configured");
-  if (env.standalone()) return connectInSameWindow(hint);
+  if (isStandalone()) return connectInSameWindow(hint);
   // Google's window opens only straight from a tap. If Google's sign-in code still had to load, the tap is used up by the
   // wait and the browser would block the window (and a window it re-opens later reaches Google without its details:
   // "Required parameter is missing: response_type"). So load it, then ask for one more tap ("popup-blocked").
