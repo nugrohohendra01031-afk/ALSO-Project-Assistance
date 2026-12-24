@@ -73,6 +73,11 @@ Shared record for every contributor (Claude, ChatGPT/Codex, people). **Read this
 - Open: owner to try on his tablet. The bar with ✕ and the address at the top of his installed-app screenshot is Chrome's own; "Drawing only" hides it with full screen.
 
 
+### 2026-12-24 19:30 — Claude — PR (installed app on a computer: Drive uses Google's pop-up)
+- Changed (app): the owner's teammate got Google's "Error 400: redirect_uri_mismatch" connecting Drive in the installed app on Windows. Since PR #64 every installed app connected Drive in the same window through `drive-return.html`, which is not yet a return address on the OAuth client. Now only the installed app on a phone or tablet does that; on a computer the installed app (and every browser tab) uses Google's pop-up, which needs no return address. Firebase sign-in was not the cause (it returns to the already listed `/__/auth/handler`).
+- Owner step still needed for phones only: Google Cloud > Clients > Web client (auto created by Google Service) > Authorized redirect URIs > add `https://also-project-assistance.web.app/drive-return.html`.
+- Tests: drive-client 38.
+
 ### 2026-12-24 15:10 — Claude — PR (third team account for review during the pause)
 - Changed (rules): the maintenance team list in `firestore.rules` gets a third account (the owner's teammate who reviews the app), listed by SHA-256 like the others. The owner added the same address as a Google OAuth test user.
 - Live after merge: that account can sign in and use the app during the pause; everyone else still sees the notice.
