@@ -199,6 +199,7 @@ for (const theme of ['light', 'dark']) {
   await fingerTap(page, ...(await headB())); await sleep(200);
   const peek = await box(page, '.review-right'), panelP = await box(page, '.review-canvas-panel'), compP = await box(page, '#reviewCommentInput');
   const parts = await page.evaluate(() => [...document.querySelectorAll('.review-right *')].filter(e => e.getBoundingClientRect().height > 0 && e.children.length < 4).slice(0, 14).map(e => (e.id || e.className.baseVal === undefined && e.className || e.tagName) + ':' + Math.round(e.getBoundingClientRect().height)).join(' '));
+  t(`${L}: tapping the sheet's top bar never presses what slides under the finger (no stray Reply)`, await page.evaluate(() => !window.__replies.length && document.getElementById('reviewReplyChip').hidden), JSON.stringify(await page.evaluate(() => window.__replies)));
   t(`${L}: another tap folds it to the text box only (peek)`, await page.evaluate(() => reviewEditor.sheet === 'peek') && peek.h < 140 && compP.shown && panelP.h > 844 * 0.7, JSON.stringify({ peek, panelP, compP, parts, replies: await page.evaluate(() => window.__replies) }));
   await shot(page, `phone-${theme}-5-sheet-peek`);
   const hb = await headB();
