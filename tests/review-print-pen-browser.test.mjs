@@ -219,8 +219,8 @@ for (const [label, width, height] of [['tablet landscape', 1280, 800], ['phone p
   await page.evaluate(() => reviewTogglePanel('left', true));
   await sleep(500);
   const sp = await page.evaluate(() => { const r = e => { const b = (typeof e === 'string' ? document.querySelector(e) : e).getBoundingClientRect(); return { l: b.left, r: b.right, t: b.top, b: b.bottom, w: b.width } };
-    const th = document.querySelector('#reviewThumbs .review-thumb'); return { panel: r('#reviewSheetsPanel'), sel: r('#reviewDocSelect'), card: th && r(th), img: th && r(th.querySelector('canvas,.review-thumb-blank')), more: th && r(th.querySelector('[data-page-menu]')), vw: innerWidth } });
-  t(`${label}: the document name box stays inside the sheet panel`, sp.sel.r <= sp.panel.r + 0.5 && sp.sel.l >= sp.panel.l - 0.5, JSON.stringify([sp.sel, sp.panel]));
+    const th = document.querySelector('#reviewThumbs .review-thumb'); const cs = getComputedStyle(document.getElementById('reviewDocSelect')); return { css: [cs.width, cs.maxWidth, cs.minWidth, cs.boxSizing].join(' '), panel: r('#reviewSheetsPanel'), sel: r('#reviewDocSelect'), wrap: r('.review-docwrap'), card: th && r(th), img: th && r(th.querySelector('canvas,.review-thumb-blank')), more: th && r(th.querySelector('[data-page-menu]')), vw: innerWidth } });
+  t(`${label}: the document name box stays inside the sheet panel`, sp.sel.r <= sp.panel.r + 0.5 && sp.sel.l >= sp.panel.l - 0.5, JSON.stringify([sp.sel, sp.wrap, sp.panel, sp.css]));
   t(`${label}: the page thumbnail uses the card's width (no empty strip beside it)`, sp.img && sp.img.w >= sp.card.w * 0.85, JSON.stringify([sp.img, sp.card]));
   t(`${label}: each page card has one ⋮ button`, sp.more && sp.more.w >= 24 && sp.more.w <= 32);
   if (width < 760) t(`${label}: on a phone the panel takes about half the screen at most`, sp.panel.w <= sp.vw * 0.52 + 1, JSON.stringify([sp.panel.w, sp.vw]));
