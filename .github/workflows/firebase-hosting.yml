@@ -60,6 +60,20 @@ jobs:
           projectId: also-project-assistance
           channelId: live
 
-      - name: Confirm no separate Hosting preview is created for pull requests
+      - name: Deploy pull request to a temporary Firebase Hosting preview
         if: github.event_name == 'pull_request'
-        run: echo "Pull request checks only. Hosting remains on the existing production address; no preview URL is created."
+        id: preview
+        uses: FirebaseExtended/action-hosting-deploy@v0
+        with:
+          repoToken: ${{ secrets.GITHUB_TOKEN }}
+          firebaseServiceAccount: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+          projectId: also-project-assistance
+          channelId: pr-${{ github.event.pull_request.number }}
+          expires: 7d
+      - name: Publish preview address
+        if: github.event_name == 'pull_request'
+        env:
+          PREVIEW_URL: ${{ steps.preview.outputs.details_url }}
+        run: |
+          echo "## Tablet review preview" >> "$GITHUB_STEP_SUMMARY"
+          echo "$PREVIEW_URL" >> "$GITHUB_STEP_SUMMARY"
