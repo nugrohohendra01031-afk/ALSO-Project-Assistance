@@ -31,6 +31,20 @@
 
 Applied to the current work: the Stage A document markup workspace stays in JavaScript. Candidates to measure later are hit-testing and spatial indexing of many markups on very large sheets, length/area measurement with scale calibration on dense vector drawings, and PDF vector extraction for snapping.
 
+### Measurement, 2026-12-24: PDF page drawing (C++ in WebAssembly vs PDF.js)
+
+Owner asked whether Rust or C++ would make document viewing smooth. Measured on a synthetic CAD-like A1 sheet (~20 000 drawing operations: grid, rooms, hatching, arcs, 1 800 labels), same machine, one page:
+
+| Page size drawn | PDF.js 6.5.438 (browser canvas engine, Skia) | PDFium (C++) in WebAssembly, `@embedpdf/pdfium` 2.15.1 (MIT; PDFium BSD/Apache) |
+|---|---|---|
+| Fit width, 1800 × 1271 px, first time | 271 ms | 522 ms |
+| Same page again | 88 ms | 308 ms |
+| Thumbnail 110 px (other pages) | 160–210 ms | 130–160 ms |
+| Zoom 1.5×, 2700 × 1907 px | 83 ms | 689 ms |
+| Zoom 3×, 4121 × 2911 px | 67 ms | 1 081 ms |
+
+PDF.js already hands the pixel work to the browser's own C++ graphics engine; a WebAssembly renderer draws every pixel itself on one CPU core and is 2 to 16 times slower at screen and zoom sizes (it also adds ~4.6 MB of download). MuPDF in WebAssembly is AGPL (the whole app would have to be published, or a paid licence bought). hayro (Rust) is at version 0.10 and not yet mature. Decision: keep PDF.js. The measured cause of the lag was where and how often pages were drawn (on the screen's own thread, every thumbnail at open, nothing kept), fixed in JavaScript: PDF.js's renderer worker (OffscreenCanvas), one shared engine worker, thumbnails only when on screen, page pictures kept in the browser. Revisit if a page still takes over 1 s to draw on the owner's tablet after these changes, or if a Rust renderer reaches 1.0 and beats PDF.js on the same test.
+
 ## 4. Layers and boundaries
 
 ```

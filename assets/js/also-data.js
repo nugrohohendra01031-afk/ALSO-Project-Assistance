@@ -9,6 +9,7 @@
 //   projects/{id}/documents/{docId}       shared document register entry (metadata only, ~1 KB; the file stays on devices)
 //   projects/{id}/documents/{docId}/markups/{markupId}   one shared markup with its comments
 //   projects/{id}/documents/{docId}/state/review         page scales, page order, recent activity
+//   projects/{id}/documents/{docId}/discussion/{msgId}   document discussion: one message per document (kept; never edited)
 //   inbox/{uid}/items/{itemId}            that person's notifications, written by the sender's app when posting
 //   projects/{id}/drive/config, .../drive/access   the project folder in the owner's Google Drive and who it is shared with (ADR-0002)
 //   projects/{id}/accessRequests/{uid}    a person's request for view or edit access to the project folder
@@ -405,6 +406,7 @@ export const DOC_LOG_KEEP=400;
 const docsOf=pid=>collection(db,"projects",pid,"documents");
 const markupsOf=(pid,id)=>collection(db,"projects",pid,"documents",id,"markups");
 const reviewStateOf=(pid,id)=>doc(db,"projects",pid,"documents",id,"state","review");
+const discussionOf=(pid,id)=>collection(db,"projects",pid,"documents",id,"discussion");
 const iso=v=>v&&typeof v.toMillis==="function"?new Date(v.toMillis()).toISOString():(typeof v==="string"?v:null);
 const plain=v=>JSON.parse(JSON.stringify(v??null));
 export const cleanFileLink=v=>{v=String(v||"").trim();return /^https:\/\/[^\s]{4,990}$/.test(v)?v:""};
@@ -466,9 +468,34 @@ export function setDocumentStatus(pid,u,id,status,o={}){
   return updateDoc(doc(docsOf(pid),id),f);
 }
 export async function removeDocument(pid,id){
-  const s=await getDocs(markupsOf(pid,id)),b=writeBatch(db);
+  const [s,dis]=await Promise.all([getDocs(markupsOf(pid,id)),getDocs(discussionOf(pid,id)).catch(()=>({docs:[]}))]);
+  // Batches hold at most 500 writes: the discussion goes first in its own batches, then markups and the entry together.
+  const refs=dis.docs.map(d=>d.ref);for(let i=0;i<refs.length;i+=450){const b=writeBatch(db);refs.slice(i,i+450).forEach(r=>b.delete(r));await b.commit()}
+  const b=writeBatch(db);
   s.docs.forEach(d=>b.delete(d.ref));b.delete(reviewStateOf(pid,id));b.delete(doc(docsOf(pid),id));
   await b.commit();
+}
+// Live markups of an open document (comments others write appear without reopening). cb(list) on every change.
+export function watchMarkups(pid,id,cb,onError){
+  // fromCache: the list came from this device's copy, not yet from the project (removals are only trusted when false).
+  return onSnapshot(markupsOf(pid,id),{includeMetadataChanges:false},snap=>cb(snap.docs.map(d=>{const v=d.data({serverTimestamps:"estimate"});delete v.updatedAt;delete v.updatedBy;return v}),!!(snap.metadata&&snap.metadata.fromCache)),onError);
+}
+// Document discussion: messages about the whole document, oldest first, live. Each message is its own record, so two
+// people writing at the same time never overwrite each other, and nothing is edited afterwards (the revision record).
+export const DISCUSSION_MAX_LENGTH=4000;
+const isoOf=v=>v&&typeof v.toDate==="function"?v.toDate().toISOString():(typeof v==="string"?v:"");
+export function watchDiscussion(pid,id,cb,onError){
+  return onSnapshot(query(discussionOf(pid,id),orderBy("createdAt"),limit(2000)),snap=>cb(snap.docs.map(d=>{const v=d.data({serverTimestamps:"estimate"});
+    return {id:d.id,text:String(v.text||""),authorUid:v.uid||"",authorName:v.name||"",role:v.role||"",markupId:v.markupId||"",pageIndex:Number.isInteger(v.pageIndex)?v.pageIndex:-1,revision:v.revision||"",mentions:Array.isArray(v.mentions)?v.mentions:[],createdAt:isoOf(v.createdAt)||v.at||"",synced:true,...(v.replyTo&&v.replyTo.id?{replyTo:{id:String(v.replyTo.id),authorName:String(v.replyTo.authorName||""),text:String(v.replyTo.text||"")}}:{})}})),onError);
+}
+export function postDiscussion(pid,id,u,name,role,m){
+  const text=String(m.text||"").trim().slice(0,DISCUSSION_MAX_LENGTH);
+  if(!text)return Promise.reject(new Error("Write a comment first."));
+  return setDoc(doc(discussionOf(pid,id),m.id),{id:m.id,text,uid:u.uid,name:String(name||"").slice(0,120),role:String(role||"").slice(0,20),
+    markupId:String(m.markupId||"").slice(0,80),pageIndex:Number.isInteger(m.pageIndex)?m.pageIndex:-1,revision:String(m.revision||"").slice(0,20),
+    mentions:(Array.isArray(m.mentions)?m.mentions:[]).slice(0,30).map(String),at:String(m.createdAt||"").slice(0,40),createdAt:serverTimestamp(),
+    // A reply quotes the message it answers (as in WhatsApp): its id, author and the first words.
+    ...(m.replyTo&&m.replyTo.id?{replyTo:{id:String(m.replyTo.id).slice(0,80),authorName:String(m.replyTo.authorName||"").slice(0,120),text:String(m.replyTo.text||"").slice(0,200)}}:{})});
 }
 export async function loadDocumentReview(pid,id){
   const [m,st]=await Promise.all([getDocs(markupsOf(pid,id)),getDoc(reviewStateOf(pid,id))]);
