@@ -124,8 +124,8 @@ jobs:
 
       - name: Text sizes by role on tablet, phone and desktop (real Chromium) - this PR, then main for comparison
         run: |
-          git fetch --depth=1 origin main && mkdir -p _main && git archive FETCH_HEAD | tar -x -C _main && ROOT=_main LABEL=main REPORT_ONLY=1 SHOTS=type-scale-shots/main PRINT_SHOTS=tablet-landscape-review-comment,tablet-portrait-chat node tests/type-scale-browser.test.mjs || echo "main comparison did not finish"
-          SHOTS=type-scale-shots/pr PRINT_SHOTS=tablet-landscape-review-comment,tablet-portrait-chat,tablet-portrait-documents,phone-review-comment,tablet-landscape-project-management,phone-chat node tests/type-scale-browser.test.mjs
+          git fetch --depth=1 origin main && mkdir -p _main && git archive FETCH_HEAD | tar -x -C _main && ROOT=_main LABEL=main REPORT_ONLY=1 SHOTS=type-scale-shots/main node tests/type-scale-browser.test.mjs || echo "main comparison did not finish"
+          SHOTS=type-scale-shots/pr PRINT_SHOTS=tablet-landscape-review-comment,tablet-portrait-review-comment,tablet-portrait-documents node tests/type-scale-browser.test.mjs
 
       - name: Keep the text-size screenshots
         if: always()

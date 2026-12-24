@@ -134,6 +134,7 @@ for (const [tag, width, height, touch] of SIZES) {
   t(`${tag} chat: message text ${READ}px, name ${META}px, time ${FLOOR}px`, bubble.length && bubble.every(v => v === READ) && head.every(v => v === META) && time.every(v => v === FLOOR), JSON.stringify({ bubble, head, time }));
   await report(page, `${tag} chat`); await shot(page, `${tag}-chat`);
 
+  await page.evaluate(() => { const c = document.getElementById('tsChat'); if (c) c.remove() });
   await go('documents'); await sleep(300);
   await page.evaluate(() => { const w = document.querySelector('.wrap') || document.body; w.insertAdjacentHTML('beforeend', '<p class="tiny muted" id="tsHelp" style="margin:6px 0 0;line-height:1.5">Help note sample: your file goes into the Owner\'s Google Drive and is shared with the Owner, Admin and Contributor.</p>') });
   const help = await sizeOf(page, '#tsHelp');
