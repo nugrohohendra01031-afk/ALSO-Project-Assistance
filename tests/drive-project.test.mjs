@@ -4,7 +4,7 @@
 // without a Google account, requests for access, picking only from the folder, uploads into the folder,
 // getting a copy, folder health, and what happens without a Drive connection.
 // Run: node tests/drive-project.test.mjs
-import { createProjectDrive, pendingChanges, wantedDriveRole, folderNameFor, projectDriveErrorText } from '../assets/js/also-drive-project.js';
+import { createProjectDrive, pendingChanges, wantedDriveRole, folderNameFor, projectDriveErrorText, SUBMIT_FOLDERS } from '../assets/js/also-drive-project.js';
 import { createDriveWorld, createDriveData } from './fake-drive.mjs';
 
 let pass = 0, fail = 0;
@@ -45,6 +45,9 @@ t('Admin gets Editor, Member and Viewer get Viewer, automatically', perm(A.email
 t('a person without a Google account is recorded, not retried forever', store.access.people.uV.state === 'needs-google-account' && !perm(V.email));
 t('setup reports what was done', setup.done === 2 && setup.failed === 1, JSON.stringify(setup));
 t('nothing is waiting after setup', h.pd.pending().length === 0, JSON.stringify(h.pd.pending()));
+const tagged = (tag, em) => [...world.files.values()].filter(f => f.tag === tag && f.owners[0].emailAddress === em);
+const homeH = tagged('home', H.email), projH = tagged('projects', H.email);
+t('nothing loose in My Drive: the project folder sits in My Drive / ALSO / PROJECTS', homeH.length === 1 && homeH[0].name === 'ALSO' && homeH[0].parents[0] === 'root_' + H.email && projH.length === 1 && projH[0].name === 'PROJECTS' && projH[0].parents[0] === homeH[0].id && folder.parents[0] === projH[0].id);
 t('a second setup tap does not create a second folder', (await h.pd.setupFolder(), [...world.files.values()].filter(f => f.name === 'ALSO - Rusun Kuala Tungkal').length === 1));
 
 // ---- role changes, joins, removals: waiting changes applied by the owner's app ----
@@ -117,6 +120,8 @@ const cg = await c.pd.uploadForRegister(drawing);
 const sub = store.submit.uC, subRoot = sub && world.files.get(sub.folderId), cfile = cg && world.files.get(cg.file.id);
 t('her first submission makes "ALSO - <project> - SUBMISSIONS" in her own Drive with 01 WIP and 02 SHARED', subRoot && /^ALSO - Rusun Kuala Tungkal - SUBMISSIONS/.test(subRoot.name) && subRoot.owners[0].emailAddress === C.email && world.files.get(sub.wipId).name === '01 WIP' && world.files.get(sub.sharedId).name === '02 SHARED');
 t('the drawing goes into her 02 SHARED, owned by her', cfile && cfile.parents[0] === sub.sharedId && cfile.owners[0].emailAddress === C.email);
+const projC = tagged('projects', C.email);
+t('her submissions folder sits in her own My Drive / ALSO / PROJECTS', projC.length === 1 && subRoot.parents[0] === projC[0].id && world.files.get(projC[0].parents[0]).name === 'ALSO');
 const subPerm = em => (world.perms.get(sub.sharedId) || []).find(p => p.emailAddress === em);
 t('her 02 SHARED is view-only for the Owner and the Admins (not for Members)', subPerm(H.email)?.role === 'reader' && subPerm(A.email)?.role === 'reader' && !subPerm(V.email) && sub.sharedWith.includes(H.email));
 t('the bytes kept for review are the device file', new Uint8Array(cg.bytes)[0] === 4);
@@ -195,6 +200,58 @@ const before = JSON.stringify(store.access);
 const h2 = session(H); await h2.pd.load();
 h2.drive.connect = async () => { throw Object.assign(new Error('closed'), { code: 'popup-closed' }) };
 t('if the owner closes Google\'s window, nothing changes and the change keeps waiting', await rejects(h2.pd.applyPending({ interactive: true }), 'popup-closed') && JSON.stringify(store.access) === before && h2.pd.pending().length === 1);
+
+// ---- a second project reuses the same ALSO / PROJECTS ----
+{
+  const w2 = createDriveWorld(), st2 = {};
+  let pj = { id: 'P2', name: 'Gedung KANIM', ownerUid: H.uid, roles: { uH: 'owner' }, memberInfo: { uH: { name: H.name, email: H.email } } };
+  const mk = (proj) => { const drive = w2.account(H.email); const data = createDriveData(st2, H, () => proj); return { drive, pd: createProjectDrive({ drive, data, getProject: () => proj, getUser: () => H, getRole: () => 'owner' }) } };
+  const a = mk(pj); await a.pd.load(); await a.pd.setupFolder();
+  const firstFolder = st2.config.folderId; st2.config = null;
+  const pj3 = { ...pj, id: 'P3', name: 'Sekolah Rakyat' }; const b = mk(pj3); await b.pd.load(); await b.pd.setupFolder();
+  const homes = [...w2.files.values()].filter(f => f.tag === 'home'), projs = [...w2.files.values()].filter(f => f.tag === 'projects');
+  t('a second project goes into the same ALSO / PROJECTS (no second ALSO folder)', homes.length === 1 && projs.length === 1 && w2.files.get(firstFolder).parents[0] === projs[0].id && w2.files.get(st2.config.folderId).parents[0] === projs[0].id);
+  // A folder called "ALSO" that the person made themselves is never taken over (ALSO only finds its own, by tag)
+  const w3 = createDriveWorld(), st3 = {}; w3.addFile({ id: 'myOwnAlso', name: 'ALSO', mimeType: 'application/vnd.google-apps.folder', parents: ['root_' + H.email], ownerEmail: H.email });
+  const d3 = w3.account(H.email); const p3 = createProjectDrive({ drive: d3, data: createDriveData(st3, H, () => pj), getProject: () => pj, getUser: () => H, getRole: () => 'owner' });
+  await p3.load(); await p3.setupFolder();
+  t('the person\'s own "ALSO" folder is left alone; ALSO makes its own', w3.files.get(st3.config.folderId).parents[0] !== 'myOwnAlso' && [...w3.files.values()].filter(f => f.tag === 'home').length === 1);
+}
+
+// ---- folders made loose in My Drive before this fix move in by themselves ----
+{
+  const w4 = createDriveWorld(), st4 = {};
+  const pj = { id: 'P4', name: 'Project Beta', ownerUid: H.uid, roles: { uH: 'owner' }, memberInfo: { uH: { name: H.name, email: H.email } } };
+  const d4 = w4.account(H.email, { connected: true });
+  // what the first build made: loose at the root of My Drive
+  const looseP = (await d4.createFolder('ALSO - Project Beta')).id, looseS = (await d4.createFolder('ALSO - Project Beta - SUBMISSIONS (Hendra)')).id;
+  const wip = (await d4.createFolder('01 WIP', looseS)).id, shared = (await d4.createFolder('02 SHARED', looseS)).id;
+  st4.config = { folderId: looseP, folderLink: 'x', folderName: 'ALSO - Project Beta', ownerUid: H.uid, ownerEmail: H.email, stages: {}, subfolders: {} };
+  st4.submit = { uH: { folderId: looseS, wipId: wip, sharedId: shared, sharedWith: [] } };
+  const p4 = createProjectDrive({ drive: d4, data: createDriveData(st4, H, () => pj), getProject: () => pj, getUser: () => H, getRole: () => 'owner' });
+  await p4.load();
+  const r = await p4.tidyFolders();
+  const proj = [...w4.files.values()].find(f => f.tag === 'projects');
+  t('the loose project folder and submissions folder move into ALSO / PROJECTS', r.moved === 2 && w4.files.get(looseP).parents[0] === proj.id && w4.files.get(looseS).parents[0] === proj.id, JSON.stringify(r));
+  t('moving keeps the same folders (same links, same sharing)', st4.config.folderId === looseP && st4.submit.uH.folderId === looseS);
+  t('running it again moves nothing', (await p4.tidyFolders()).moved === 0);
+  // A folder the person moved somewhere else themselves stays there
+  const elsewhere = (await d4.createFolder('My projects')).id; w4.files.get(looseP).parents = [elsewhere];
+  t('a folder the person moved elsewhere is left where they put it', (await p4.tidyFolders()).moved === 0 && w4.files.get(looseP).parents[0] === elsewhere);
+
+  // ---- ALSO's own list of the person's submission files ----
+  const inShared = w4.addFile({ name: 'Plan.pdf', parents: [shared], ownerEmail: H.email, byApp: true, modifiedTime: '2026-12-24T01:00:00Z' });
+  const inWip = w4.addFile({ name: 'Draft section.pdf', parents: [wip], ownerEmail: H.email, byApp: true, modifiedTime: '2026-12-24T02:00:00Z' });
+  w4.addFile({ name: 'Added in Drive app.pdf', parents: [wip], ownerEmail: H.email });
+  const list = await p4.mySubmissionFiles();
+  t('ALSO lists the files it can see in 01 WIP and 02 SHARED, newest first, with their stage', list.map(f => f.name + ':' + f.stage).join() === 'Draft section.pdf:wip,Plan.pdf:shared', JSON.stringify(list.map(f => f.name)));
+  t('a file added only through Google Drive stays hidden until picked once in Google\'s window', !list.some(f => f.name === 'Added in Drive app.pdf'));
+  const used = await p4.useFile(inWip);
+  t('submitting a file from 01 WIP moves it to 02 SHARED (ISO 19650: a submission is shared)', w4.files.get(inWip).parents[0] === shared && used.file.parents.includes(shared) && new Uint8Array(used.bytes).length === 3);
+  const used2 = await p4.useFile(inShared);
+  t('a file already in 02 SHARED is submitted where it is', w4.files.get(inShared).parents[0] === shared && used2.file.id === inShared);
+  t('a file outside the submissions folders is refused', await rejects(p4.useFile(w4.addFile({ name: 'Elsewhere.pdf', parents: [elsewhere], ownerEmail: H.email, byApp: true })), 'outside-folder'));
+}
 
 console.log(`${pass} PASS, ${fail} FAIL`);
 process.exit(fail ? 1 : 0);

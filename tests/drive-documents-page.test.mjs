@@ -90,7 +90,7 @@ const perm = em => (world.perms.get(folderId) || []).find(p => p.emailAddress ==
 t('the team is shared automatically: Admin edits, Contributor and Member view', perm('ari@gmail.com')?.role === 'writer' && perm('citra@gmail.com')?.role === 'reader' && perm('elfaza@gmail.com')?.role === 'reader');
 w.eval('render()'); await sleep(30);
 t('the folder bar shows the folder, Open in Google Drive and Folder health', /ALSO - Rusun Kuala Tungkal/.test(text(w, '.ocda-drive')) && /Open in Google Drive/.test(text(w, '.ocda-drive')) && !!$(w, '[data-drive-health]'));
-t('the register form offers Upload from this device and Pick from your submissions folder only', !!$(w, '#ocdaDriveFile') && !!$(w, '[data-drive-pick]') && !$(w, '#ocdaFile') && !$(w, '#ocdaLink'));
+t('the register form offers Upload from this device and Choose from your submissions folder only', !!$(w, '#ocdaDriveFile') && !!$(w, '[data-drive-pick]') && !$(w, '#ocdaFile') && !$(w, '#ocdaLink'));
 
 // ---- 2. Upload a drawing from the device: it goes into the submitter's own 02 SHARED and is submitted ----
 const dwg = new Uint8Array([68, 87, 71, 1, 2, 3, 4]);
@@ -101,6 +101,18 @@ t('the upload lands in 02 SHARED of the submitter\'s own submissions folder in G
 t('it is submitted with its Drive file, fingerprint and link', await until(() => [...register.values()].some(d => d.title === 'Column detail' && d.driveFileId && d.driveParentId === store.submit.uH.sharedId && d.sha256 === sha(dwg) && /^https:\/\/drive\.google\.com\/file\//.test(d.fileLink))));
 w.eval('render()'); await sleep(30);
 t('the register row shows its life-cycle stage and who submitted it', /Shared · awaiting review/.test(text(w, 'table')) && /Submitted by Hendra Nugroho/.test(text(w, '.ocda-history')));
+t('the owner\'s folder and the submissions folder sit in My Drive / ALSO / PROJECTS, nothing loose', (() => { const pf = [...world.files.values()].find(f => f.tag === 'projects' && f.owners[0].emailAddress === 'hendra@gmail.com'); return pf && world.files.get(folderId).parents[0] === pf.id && world.files.get(store.submit.uH.folderId).parents[0] === pf.id && world.files.get(pf.parents[0]).name === 'ALSO' })());
+// ALSO's own list of the submissions folder (Google's picker only as a fallback)
+$(w, '[data-drive-pick]').click();
+t('Choose from your submissions folder shows ALSO\'s own list, with what was already submitted', await until(() => /K2 column detail\.dwg/.test(text(w, '#ocdaFileList'))) && /02 SHARED/.test(text(w, '#ocdaFileList')) && /submitted as Column detail Rev\. 00/.test(text(w, '#ocdaFileList')));
+t('Google\'s picker is only a fallback button under the list', !!$(w, '#ocdaFileList [data-drive-google]') && /Find it in Google Drive/.test(text(w, '#ocdaFileList')) && !P.drive.calls.some(c => c[0] === 'pick'));
+const draft = world.addFile({ name: 'B1 beam draft.dwg', mimeType: 'application/acad', parents: [store.submit.uH.wipId], ownerEmail: 'hendra@gmail.com', byApp: true, modifiedTime: '2026-12-24T03:00:00Z' });
+$(w, '#ocdaTitle').value = 'Beam B1';
+$(w, '[data-drive-pick]').click();
+await until(() => $(w, '[data-drive-use="' + draft + '"]'));
+t('a file still in 01 WIP is listed as 01 WIP', /B1 beam draft\.dwg/.test(text(w, '#ocdaFileList')) && /01 WIP/.test(text(w, '#ocdaFileList')));
+$(w, '[data-drive-use="' + draft + '"]').click();
+t('Submit from the list registers it and moves it from 01 WIP to 02 SHARED', await until(() => [...register.values()].some(d => d.title === 'Beam B1' && d.driveFileId === draft)) && world.files.get(draft).parents[0] === store.submit.uH.sharedId);
 // Pick a file outside the folder: refused
 const outside = world.addFile({ name: 'Private.pdf', parents: ['root_hendra@gmail.com'], ownerEmail: 'hendra@gmail.com' });
 P.drive.next.pick = [outside];

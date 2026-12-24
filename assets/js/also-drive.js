@@ -111,10 +111,28 @@ export function mapError(status, j) {
 
 // The project folder: created in the connected person's own Drive. Editors (Admins) may share it, so an Admin's ALSO
 // can add new project members when the owner is not around (owner's decision, ADR-0002).
-export const createFolder = (name, parentId = "") => call("/files", {
+// tag: an ALSO-only label (appProperties, not shown to people) so ALSO can find its own "ALSO" and "PROJECTS" folders again.
+export const createFolder = (name, parentId = "", tag = "") => call("/files", {
   method: "POST", query: { fields: "id,name,webViewLink,parents" },
-  body: { name: String(name).slice(0, 200), mimeType: FOLDER_MIME, writersCanShare: true, ...(parentId ? { parents: [parentId] } : {}) }
+  body: { name: String(name).slice(0, 200), mimeType: FOLDER_MIME, writersCanShare: true, ...(parentId ? { parents: [parentId] } : {}), ...(tag ? { appProperties: { also: tag } } : {}) }
 });
+// Finds a folder ALSO made earlier with this tag (optionally inside parentId). drive.file only ever lists ALSO's own
+// files, so a person's own folder that happens to be called "ALSO" is never taken over. Returns the folder or null.
+export async function findTaggedFolder(tag, parentId = "") {
+  const safe = v => String(v).replace(/[\\']/g, "");
+  const q = `mimeType='${FOLDER_MIME}' and trashed=false and appProperties has { key='also' and value='${safe(tag)}' }` + (parentId ? ` and '${safe(parentId)}' in parents` : "");
+  const r = await call("/files", { query: { q, spaces: "drive", pageSize: "10", orderBy: "createdTime", fields: "files(id,name,parents,webViewLink)" } });
+  return (r && r.files && r.files[0]) || null;
+}
+// The files ALSO can see in one folder: files ALSO uploaded or created there, and files the person picked once in
+// Google's picker (drive.file). Newest first.
+export async function listFolder(folderId) {
+  const q = `'${String(folderId).replace(/[\\']/g, "")}' in parents and trashed=false and mimeType!='${FOLDER_MIME}'`;
+  const r = await call("/files", { query: { q, spaces: "drive", pageSize: "100", orderBy: "modifiedTime desc", fields: "files(id,name,mimeType,parents,modifiedTime,size,webViewLink)" } });
+  return (r && r.files) || [];
+}
+// The id of the connected person's "My Drive" (to tell whether an older ALSO folder still sits loose there).
+export const rootFolderId = () => call("/files/root", { query: { fields: "id" } }).then(r => (r && r.id) || "");
 export const getFile = id => call("/files/" + encodeURIComponent(id), { query: { fields: FILE_FIELDS } });
 export const listPermissions = id => call("/files/" + encodeURIComponent(id) + "/permissions", { query: { fields: "permissions(id,type,role,emailAddress,displayName,deleted)" } }).then(r => (r && r.permissions) || []);
 export const addPermission = (id, email, role, message = "") => call("/files/" + encodeURIComponent(id) + "/permissions", {
@@ -174,7 +192,7 @@ export async function pick({ folderId = "", fileIds = [], multi = false, title =
   const P = env.google()?.picker;
   if (!P) throw driveError("network", "Google Picker did not load.");
   return new Promise(resolve => {
-    let view = new P.DocsView(P.ViewId.DOCS).setIncludeFolders(true).setSelectFolderEnabled(!!selectFolder).setMode(P.DocsViewMode.LIST);
+    let view = new P.DocsView(P.ViewId.DOCS).setIncludeFolders(true).setSelectFolderEnabled(!!selectFolder).setMode(selectFolder ? P.DocsViewMode.LIST : (P.DocsViewMode.GRID || P.DocsViewMode.LIST));
     if (fileIds.length) view = view.setFileIds(fileIds.join(",")); else if (folderId) view = view.setParent(folderId);
     let b = new P.PickerBuilder().addView(view).setOAuthToken(token.value).setDeveloperKey(env.config.pickerKey).setAppId(env.config.appId)
       .setLocale(lang === "id" ? "id" : "en")
@@ -184,6 +202,8 @@ export async function pick({ folderId = "", fileIds = [], multi = false, title =
         else if (action === P.Action.CANCEL) resolve([]);
       });
     try { if (typeof location !== "undefined") b = b.setOrigin(location.protocol + "//" + location.host) } catch (e) {}
+    // Fit Google's window inside the screen where Google allows it (on narrow phones Google still uses the full screen).
+    try { if (typeof window !== "undefined" && window.innerWidth && typeof b.setSize === "function") b = b.setSize(Math.max(320, Math.min(1051, window.innerWidth - 24)), Math.max(320, Math.min(650, window.innerHeight - 48))) } catch (e) {}
     // With the navigation pane hidden a person sees only the first view (the project folder). The Upload tab needs it shown.
     if (upload && uploadTabOn() && folderId && !fileIds.length) b = b.addView(new P.DocsUploadView().setParent(folderId));
     else b = b.enableFeature(P.Feature.NAV_HIDDEN);
