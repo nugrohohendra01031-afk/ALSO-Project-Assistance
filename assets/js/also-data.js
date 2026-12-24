@@ -460,7 +460,9 @@ export function setDocumentStatus(pid,u,id,status,o={}){
   const note=o.note||"",from=o.from||"";
   if(!DOC_STATUS.includes(status)||status==="shared")return Promise.reject(new Error("Unknown document status."));
   const f={status,updatedAt:serverTimestamp()};
-  if(status==="reviewed"){f.reviewedBy=u.uid;f.reviewedAt=serverTimestamp()}
+  if(status==="reviewed"){f.reviewedBy=u.uid;f.reviewedAt=serverTimestamp();
+    // The Admin's reviewed file (S4-<initials>_<name>) in the Owner's 02 REVIEWED.
+    if(DRIVE_ID.test(String(o.reviewedFileId||""))){f.reviewedFileId=String(o.reviewedFileId);f.reviewedLink=/^https:\/\/drive\.google\.com\/\S{1,900}$/.test(String(o.reviewedLink||""))?String(o.reviewedLink):"https://drive.google.com/file/d/"+f.reviewedFileId+"/view"}}
   if(status==="published"){f.approvedBy=u.uid;f.approvedAt=serverTimestamp();if(from==="shared")f.reviewSkipped=true;
     if(!DRIVE_ID.test(String(o.publishedFileId||"")))return Promise.reject(new Error("The published copy in Google Drive is missing."));
     f.publishedFileId=String(o.publishedFileId);f.publishedLink=/^https:\/\/drive\.google\.com\/\S{1,900}$/.test(String(o.publishedLink||""))?String(o.publishedLink):"https://drive.google.com/file/d/"+f.publishedFileId+"/view"}

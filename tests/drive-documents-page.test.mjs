@@ -39,7 +39,7 @@ function docsDb(me) {
     setStatus: async (id, st, o = {}) => { const d = register.get(id), from = d.status || 'shared';
       const ok = (st === 'reviewed' && from === 'shared' && me.role === 'admin') || (st === 'published' && ['shared', 'reviewed'].includes(from) && me.role === 'owner' && o.publishedFileId && (from === 'shared') === (o.from === 'shared')) || (st === 'archived' && from === 'published' && mgr);
       if (!ok) throw deny(); d.status = st;
-      if (st === 'reviewed') { d.reviewedBy = me.uid; d.reviewedAt = new Date().toISOString() }
+      if (st === 'reviewed') { d.reviewedBy = me.uid; d.reviewedAt = new Date().toISOString(); if (o.reviewedFileId) { d.reviewedFileId = o.reviewedFileId; d.reviewedLink = o.reviewedLink } }
       if (st === 'published') { d.approvedBy = me.uid; d.approvedAt = new Date().toISOString(); d.publishedFileId = o.publishedFileId; d.publishedLink = o.publishedLink; if (o.from === 'shared') d.reviewSkipped = true }
       if (st === 'archived') { d.archivedBy = me.uid; d.archivedAt = new Date().toISOString() } },
     share: async () => {}, remove: async id => register.delete(id), load: async () => ({ list: [], scales: {}, pageOrder: null, log: [] }),
@@ -97,7 +97,7 @@ const dwg = new Uint8Array([68, 87, 71, 1, 2, 3, 4]);
 $(w, '#ocdaTitle').value = 'Column detail';
 Object.defineProperty($(w, '#ocdaDriveFile'), 'files', { configurable: true, value: [fileOf(w, dwg, 'K2 column detail.dwg')] });
 w.ocdaDriveRegister('upload');
-t('the upload lands in 02 SHARED of the submitter\'s own submissions folder in Google Drive', await until(() => store.submit && store.submit.uH && [...world.files.values()].some(f => f.name === 'K2 column detail.dwg' && f.parents[0] === store.submit.uH.sharedId)));
+t('the upload lands in 02 SHARED of the submitter\'s own submissions folder in Google Drive', await until(() => store.submit && store.submit.uH && [...world.files.values()].some(f => f.name === 'S3_K2 column detail.dwg' && f.parents[0] === store.submit.uH.sharedId)));
 t('it is submitted with its Drive file, fingerprint and link', await until(() => [...register.values()].some(d => d.title === 'Column detail' && d.driveFileId && d.driveParentId === store.submit.uH.sharedId && d.sha256 === sha(dwg) && /^https:\/\/drive\.google\.com\/file\//.test(d.fileLink))));
 w.eval('render()'); await sleep(30);
 t('the register row shows its life-cycle stage and who submitted it', /Shared · awaiting review/.test(text(w, 'table')) && /Submitted by Hendra Nugroho/.test(text(w, '.ocda-history')));
@@ -221,13 +221,15 @@ await until(() => $(w, '[data-doc-review]'));
 t('the Admin sees "Reviewed: pass to Owner", and no Approve or Return', !!$(w, '[data-doc-review]') && !$(w, '[data-doc-approve]') && !/Return/.test(text(w, 'table')));
 w.ocdaDriveReview(beam.id);
 t('the Admin passes it to the Owner', await until(() => register.get(beam.id).status === 'reviewed' && register.get(beam.id).reviewedBy === 'uA'));
+t('the reviewed file is in the Owner\'s 02 REVIEWED as S4-AA_<name> (ISO 19650 status code with the Admin\'s initials)', (() => { const f = world.files.get(register.get(beam.id).reviewedFileId), dir = f && world.files.get(f.parents[0]); return f && f.name === 'S4-AA_Beam schedule.dwg' && dir && dir.name === '02 REVIEWED' && dir.parents[0] === folderId })());
+t('Documents explains the codes: S3, S4 with initials, A1 (UK National Annex)', /ISO 19650 status codes \(UK National Annex\)/.test(text(w, '.ocda-codes')) && /S3/.test(text(w, '.ocda-codes')) && /S4-HN/.test(text(w, '.ocda-codes')) && /A1/.test(text(w, '.ocda-codes')));
 w.close();
 P = loadPage(people[0], { connected: true }); await P.start(); w = P.w;
 await until(() => $(w, '[data-doc-approve]'));
 t('the Owner sees Approve and the trail so far', !!$(w, '[data-doc-approve]') && /Reviewed by Ari Admin/.test(text(w, 'table')));
 w.ocdaDriveApprove(beam.id);
 const off = () => register.get(beam.id).publishedFileId && world.files.get(register.get(beam.id).publishedFileId);
-t('Approve copies it into 03 PUBLISHED in the Owner\'s Drive; the Owner owns the official copy', await until(() => off() && /Approved/.test(toast(w))) && off().parents[0] === publishedId && off().owners[0].emailAddress === 'hendra@gmail.com');
+t('Approve copies it into 03 PUBLISHED in the Owner\'s Drive; the Owner owns the official copy', await until(() => off() && /Approved/.test(toast(w))) && off().parents[0] === publishedId && off().owners[0].emailAddress === 'hendra@gmail.com' && off().name === 'A1_Beam schedule.dwg');
 w.eval('render()'); await sleep(30);
 t('the row shows Published and the full trail: submitted, reviewed, approved', /Published · approved by Owner/.test(text(w, 'table')) && /Submitted by Citra Drafter[\s\S]*Reviewed by Ari Admin[\s\S]*Approved by Hendra Nugroho/.test(text(w, 'table')));
 // The Owner's own upload (still Shared) can be approved without the Admin, recorded as such

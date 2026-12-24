@@ -112,7 +112,8 @@
   window.ocdaIsoNote = function () {
     return '<div class="ocda-iso" style="border-left:2px solid var(--b);padding:8px 12px;margin:0 0 12px;line-height:1.55"><b class="tiny">' + T('ISO 19650 DOCUMENT LIFE CYCLE', 'SIKLUS HIDUP DOKUMEN ISO 19650') + '</b><div class="tiny" style="margin-top:3px">' +
       T('Every project document follows ISO 19650: <b>WIP</b> (the author\'s own work) → <b>Shared</b> (submitted by a Contributor for checking) → <b>Reviewed</b> (checked by an Admin) → <b>Published</b> (approved by the Owner; only the Owner\'s approval makes a revision official) → <b>Archived</b> (superseded). Documents that are not Published are not for construction.',
-        'Setiap dokumen proyek mengikuti ISO 19650: <b>WIP</b> (pekerjaan penyusun) → <b>Shared</b> (diajukan Contributor untuk diperiksa) → <b>Reviewed</b> (diperiksa Admin) → <b>Published</b> (disetujui Owner; hanya persetujuan Owner yang membuat revisi resmi) → <b>Archived</b> (digantikan). Dokumen yang belum Published bukan untuk pelaksanaan.') + '</div></div>';
+        'Setiap dokumen proyek mengikuti ISO 19650: <b>WIP</b> (pekerjaan penyusun) → <b>Shared</b> (diajukan Contributor untuk diperiksa) → <b>Reviewed</b> (diperiksa Admin) → <b>Published</b> (disetujui Owner; hanya persetujuan Owner yang membuat revisi resmi) → <b>Archived</b> (digantikan). Dokumen yang belum Published bukan untuk pelaksanaan.') + '</div>' +
+      '<div class="tiny ocda-codes" style="margin-top:6px"><b>' + T('ISO 19650 status codes (UK National Annex)', 'ISO 19650 status codes (UK National Annex)') + '</b> ' + T('in the file name:', 'di nama file:') + ' <b>S3</b> = ' + T('shared for review (submitted, in the submitter\'s 02 SHARED)', 'shared for review (diajukan, di 02 SHARED milik pengaju)') + ' · <b>S4-HN</b> = ' + T('reviewed by the Admin with those initials, awaiting Owner approval (02 REVIEWED)', 'reviewed oleh Admin dengan inisial itu, menunggu persetujuan Owner (02 REVIEWED)') + ' · <b>A1</b> = ' + T('approved by the Owner, final (03 PUBLISHED)', 'disetujui Owner, final (03 PUBLISHED)') + '</div></div>';
   };
   var STAGE = { shared: ['Shared · awaiting review', 'Shared · menunggu pemeriksaan', 'amber'], reviewed: ['Reviewed · awaiting Owner approval', 'Reviewed · menunggu persetujuan Owner', 'amber'], returned: ['Returned for changes', 'Dikembalikan untuk diperbaiki', 'red'], published: ['Published · approved by Owner', 'Published · disetujui Owner', 'blue'], archived: ['Archived', 'Archived', ''] };
   window.ocdaStageBadge = function (d) { if (!d || d.localOnly || !d.status || !STAGE[d.status]) return ''; var x = STAGE[d.status]; return ' ' + badge(T(x[0], x[1]), x[2]) + (d.status === 'published' && d.reviewSkipped ? ' ' + badge(T('Admin review skipped by Owner', 'Pemeriksaan Admin dilewati Owner'), 'amber') : '') };
@@ -140,9 +141,13 @@
   function notify(d, text) { try { if (window.alsoInbox) window.alsoInbox.notifyDocument(d, text, docLink(d)) } catch (e) {} }
   window.ocdaDriveReview = function (id) {
     var d = ocdaDocs.find(function (x) { return x.id === id }); if (!d) return;
-    return run('', function () {
-      return window.alsoDocs.setStatus(id, 'reviewed').then(function () { notify(d, T('Reviewed and passed to the Owner: ', 'Diperiksa dan diteruskan ke Owner: ') + d.title + ' · Rev. ' + (d.revision || '00')); return ocdaLoad() })
-        .then(function () { if (typeof render === 'function') render(); toast(T('Passed to the Owner for approval.', 'Diteruskan ke Owner untuk disetujui.')) });
+    return run(T('Moving the file to 02 REVIEWED…', 'Memindahkan file ke 02 REVIEWED…'), function () {
+      // The file goes to the Owner's 02 REVIEWED as S4-<your initials>_<name> (ISO 19650 status code), then the register.
+      return D().review(d).then(function (got) {
+        if (!got) return;
+        return window.alsoDocs.setStatus(id, 'reviewed', { reviewedFileId: got.file.id, reviewedLink: got.file.webViewLink || '' }).then(function () { notify(d, T('Reviewed and passed to the Owner: ', 'Diperiksa dan diteruskan ke Owner: ') + d.title + ' · Rev. ' + (d.revision || '00')); return ocdaLoad() })
+          .then(function () { if (typeof render === 'function') render(); toast(T('Passed to the Owner for approval. The file is in 02 REVIEWED as ', 'Diteruskan ke Owner untuk disetujui. File ada di 02 REVIEWED sebagai ') + (got.file.name || '')) });
+      });
     });
   };
   window.ocdaDriveApprove = function (id) {

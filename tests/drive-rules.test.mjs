@@ -103,9 +103,11 @@ t('nobody can register an entry that is already Published',await denied(setDoc(d
 t('the Contributor cannot review her own submission',await denied(A.citra.D.setDocumentStatus(P,A.citra.u,'D-C','reviewed')));
 t('a Member cannot review',await denied(A.elfaza.D.setDocumentStatus(P,A.elfaza.u,'D-C','reviewed')));
 t('an Admin cannot approve (publish)',await denied(A.ari.D.setDocumentStatus(P,A.ari.u,'D-C','published',{publishedFileId:'O1234567890abcdef',publishedLink:'https://drive.google.com/file/d/O1234567890abcdef/view'})));
-await A.ari.D.setDocumentStatus(P,A.ari.u,'D-C','reviewed');
+t('nobody names a reviewed (S4) file without the review itself',await denied(updateDoc(doc(env.authenticatedContext(uid('ari')).firestore(),'projects',P,'documents','D-C'),{reviewedFileId:'R1234567890abcdef',updatedAt:serverTimestamp()})));
+await A.ari.D.setDocumentStatus(P,A.ari.u,'D-C','reviewed',{reviewedFileId:'R1234567890abcdef',reviewedLink:'https://drive.google.com/file/d/R1234567890abcdef/view'});
 let x=await st('D-C');
 t('an Admin reviews it (passes it to the Owner)',x.status==='reviewed'&&x.reviewedBy===uid('ari'));
+t('the review records the reviewed file (S4 in 02 REVIEWED)',x.reviewedFileId==='R1234567890abcdef'&&/R1234567890abcdef/.test(x.reviewedLink));
 t('the Owner does not do the Admin review',await denied(A.hendra.D.setDocumentStatus(P,A.hendra.u,'D-2','reviewed')));
 t('an Admin cannot return a submission (review passes it on)',await denied(A.ari.D.setDocumentStatus(P,A.ari.u,'D-2','returned',{note:'x'})));
 t('an approval must name the official copy in the Owner\'s folder',await A.hendra.D.setDocumentStatus(P,A.hendra.u,'D-C','published',{}).then(()=>false,()=>true)&&await denied(updateDoc(doc(env.authenticatedContext(uid('hendra')).firestore(),'projects',P,'documents','D-C'),{status:'published',approvedBy:uid('hendra'),approvedAt:serverTimestamp(),updatedAt:serverTimestamp()})));

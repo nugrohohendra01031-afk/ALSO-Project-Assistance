@@ -4,7 +4,7 @@
 // without a Google account, requests for access, picking only from the folder, uploads into the folder,
 // getting a copy, folder health, and what happens without a Drive connection.
 // Run: node tests/drive-project.test.mjs
-import { createProjectDrive, pendingChanges, wantedDriveRole, folderNameFor, projectDriveErrorText, SUBMIT_FOLDERS } from '../assets/js/also-drive-project.js';
+import { createProjectDrive, pendingChanges, wantedDriveRole, folderNameFor, projectDriveErrorText, SUBMIT_FOLDERS, baseName, initialsOf, codeName } from '../assets/js/also-drive-project.js';
 import { createDriveWorld, createDriveData } from './fake-drive.mjs';
 
 let pass = 0, fail = 0;
@@ -123,7 +123,8 @@ t('the drawing goes into her 02 SHARED, owned by her', cfile && cfile.parents[0]
 const projC = tagged('project-assistant', C.email);
 t('her submissions folder sits in her own My Drive / ALSO / ALSO PROJECT ASSISTANT', projC.length === 1 && subRoot.parents[0] === projC[0].id && world.files.get(projC[0].parents[0]).name === 'ALSO');
 const subPerm = em => (world.perms.get(sub.sharedId) || []).find(p => p.emailAddress === em);
-t('her 02 SHARED is view-only for the Owner and the Admins (not for Members)', subPerm(H.email)?.role === 'reader' && subPerm(A.email)?.role === 'reader' && !subPerm(V.email) && sub.sharedWith.includes(H.email));
+t('her 02 SHARED: the Owner and the Admins may edit (the Admin\'s review renames and moves the file), not Members', subPerm(H.email)?.role === 'writer' && subPerm(A.email)?.role === 'writer' && !subPerm(V.email) && sub.sharedWith.includes(H.email + '#writer'));
+t('her file is named with the ISO 19650 code S3 (shared for review)', world.files.get(cg.file.id).name === 'S3_Column detail.dwg');
 t('the bytes kept for review are the device file', new Uint8Array(cg.bytes)[0] === 4);
 const cg2 = await c.pd.uploadForRegister({ ...drawing, name: 'Beam detail.dwg' });
 t('her next submission uses the same folder (no second folder)', [...world.files.values()].filter(f => /SUBMISSIONS/.test(f.name || '') && f.owners[0].emailAddress === C.email).length === 1 && world.files.get(cg2.file.id).parents[0] === sub.sharedId);
@@ -131,7 +132,7 @@ t('her next submission uses the same folder (no second folder)', [...world.files
 const A2 = { uid: 'uA2', name: 'Dedi Site Manager', email: 'dedi@gmail.com' };
 project = { ...project, roles: { ...project.roles, uA2: 'admin' }, memberInfo: { ...project.memberInfo, uA2: { name: A2.name, email: A2.email } } };
 await c.pd.uploadForRegister({ ...drawing, name: 'Slab detail.dwg' });
-t('a new Admin gets view access to her submissions with her next submission', subPerm(A2.email)?.role === 'reader');
+t('a new Admin gets access to her submissions with her next submission', subPerm(A2.email)?.role === 'writer');
 // Owner's rule: Owner, Admins and Contributors all see submissions, without anyone sharing by hand
 const C2 = { uid: 'uC2', name: 'Dodi Engineer', email: 'dodi@gmail.com' };
 project = { ...project, roles: { ...project.roles, uC2: 'contributor' }, memberInfo: { ...project.memberInfo, uC2: { name: C2.name, email: C2.email } } };
@@ -158,13 +159,32 @@ const local = { name: 'Site photo.jpg', type: 'image/jpeg', size: 4, arrayBuffer
 got = await a.pd.uploadForRegister(local);
 t('an Admin\'s upload goes into the Admin\'s own submissions folder', got && world.files.get(got.file.id).parents[0] === store.submit.uA.sharedId && world.files.get(got.file.id).owners[0].emailAddress === A.email);
 
-// ---- the Owner approves: the official copy is made in the Owner's 03 PUBLISHED ----
-const entry = { id: 'D-1', title: 'Column detail', fileName: 'Column detail.dwg', driveFileId: cg.file.id, driveParentId: sub.sharedId, ownerUid: C.uid, status: 'reviewed' };
+// ---- ISO 19650 status codes in the file name (UK National Annex): S3 -> S4-<initials> -> A1 ----
+t('initials come from the person\'s name (Hendra Nugroho = HN)', initialsOf('Hendra Nugroho') === 'HN' && initialsOf('Elfaza Athika') === 'EA' && initialsOf('', 'ari@gmail.com') === 'AR');
+t('a code replaces an earlier one, the original name stays', codeName('S4', 'S3_Foundation Details.pdf', 'HN') === 'S4-HN_Foundation Details.pdf' && codeName('A1', 'S4-HN_Foundation Details.pdf') === 'A1_Foundation Details.pdf' && baseName('S3_x.pdf') === 'x.pdf');
+// ---- the Admin reviews: the file moves to the Owner's 02 REVIEWED as S4-<initials> ----
+const shared = { id: 'D-1', title: 'Column detail', fileName: 'Column detail.dwg', driveFileId: cg.file.id, driveParentId: sub.sharedId, ownerUid: C.uid, status: 'shared' };
+t('the Owner cannot do the Admin\'s review', await rejects(h.pd.review(shared), 'not-admin'));
+t('a Contributor cannot review', await rejects(c.pd.review(shared), 'not-admin'));
+const rv = await a.pd.review(shared);
+const reviewedDir = [...world.files.values()].find(f => f.tag === 'reviewed');
+t('the Admin\'s review moves the file into 02 REVIEWED inside the Owner\'s project folder', rv && rv.moved && reviewedDir && reviewedDir.name === '02 REVIEWED' && reviewedDir.parents[0] === folderId && world.files.get(cg.file.id).parents[0] === reviewedDir.id);
+t('and renames it S4-<the Admin\'s initials>_<name> (Ari Admin = AA)', world.files.get(cg.file.id).name === 'S4-AA_Column detail.dwg' && rv.file.id === cg.file.id);
+t('it is still the submitter\'s file (nothing copied)', world.files.get(cg.file.id).owners[0].emailAddress === C.email && [...world.files.values()].filter(f => /Column detail/.test(f.name || '')).length === 1);
+// If Google refuses to move another person's file, a copy with the S4 name goes to 02 REVIEWED instead
+world.onlyOwnerMoves = true;
+const beam = { id: 'D-2', title: 'Beam detail', fileName: 'Beam detail.dwg', driveFileId: cg2.file.id, driveParentId: sub.sharedId, ownerUid: C.uid, status: 'shared' };
+const rv2 = await a.pd.review(beam);
+world.onlyOwnerMoves = false;
+t('when Google refuses the move, ALSO puts an S4 copy in 02 REVIEWED and the submission stays', rv2 && !rv2.moved && world.files.get(rv2.file.id).parents[0] === reviewedDir.id && world.files.get(rv2.file.id).name === 'S4-AA_Beam detail.dwg' && world.files.get(cg2.file.id).parents[0] === sub.sharedId);
+
+// ---- the Owner approves: the official copy is made in the Owner's 03 PUBLISHED, named A1 ----
+const entry = { id: 'D-1', title: 'Column detail', fileName: 'Column detail.dwg', driveFileId: cg.file.id, driveParentId: sub.sharedId, ownerUid: C.uid, status: 'reviewed', reviewedFileId: cg.file.id };
 t('an Admin cannot approve', await rejects(a.pd.approve(entry)));
 t('a Contributor cannot approve', await rejects(c.pd.approve(entry)));
 const ap = await h.pd.approve(entry);
 const official = ap && world.files.get(ap.copy.id);
-t('Approve copies the submission into 03 PUBLISHED of the Owner\'s folder', official && official.parents[0] === publishedId && official.name === 'Column detail.dwg');
+t('Approve copies the submission into 03 PUBLISHED of the Owner\'s folder', official && official.parents[0] === publishedId && official.name === 'A1_Column detail.dwg');
 t('the Owner owns the official copy (the Owner\'s storage, not the submitter\'s)', official.owners[0].emailAddress === H.email && world.files.get(cg.file.id).owners[0].emailAddress === C.email);
 t('the copy is the same file, and the approval reports where it came from', official.bytes[0] === 4 && ap.from === 'reviewed');
 const published = { ...entry, status: 'published', publishedFileId: ap.copy.id };

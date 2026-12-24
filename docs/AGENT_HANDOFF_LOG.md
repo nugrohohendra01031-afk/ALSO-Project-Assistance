@@ -81,9 +81,10 @@ Shared record for every contributor (Claude, ChatGPT/Codex, people). **Read this
 - Open: owner to try on his tablet. The bar with ✕ and the address at the top of his installed-app screenshot is Chrome's own; "Drawing only" hides it with full screen.
 
 
-### 2026-12-24 21:40 — Claude — PR (submissions visible to Owner, Admins and Contributors)
+### 2026-12-24 21:40 — Claude — PR #72 (submissions visible to Owner, Admins and Contributors; ISO 19650 status codes in file names)
 - Changed (app): a real test showed an Admin getting "No documents" in Google's window when opening a submission. Submissions' 02 SHARED is now shared view-only with the Owner, Admins and Contributors (ADR-0002 B10), re-checked whenever the submitter opens ALSO with Drive connected; Contributors may open others' submissions before publishing; Drive connected with a different Google account than the ALSO account is refused with a switch-account card (files are shared with the ALSO email, so another account sees nothing).
-- Tests: drive-project 83, drive-documents-page 52, drive-client 40.
+- Changed (app, same PR): ISO 19650 status codes in file names (ADR-0002 B11): S3_ on submit, S4-<Admin initials>_ when an Admin reviews (moved to the Owner's new 02 REVIEWED), A1_ on the Owner's approval (03 PUBLISHED); legend in Documents. Rules: `reviewedFileId`/`reviewedLink`, written only by the Admin's review.
+- Tests: drive-project 92, drive-documents-page 54, drive-client 40, drive-rules 57.
 - Open: the exact cause on Elfaza's laptop is not confirmed (likely the Drive account differs from her ALSO account, or the sharing to her had not happened yet); both are covered. Submissions still stay in the submitter's Drive (B7); the owner asked about the Owner's "unreviewed" folder.
 
 ### 2026-12-24 15:10 — Claude — PR (third team account for review during the pause)

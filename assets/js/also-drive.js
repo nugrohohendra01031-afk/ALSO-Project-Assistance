@@ -205,6 +205,8 @@ export const copyFile = (id, parentId, name = "") => call("/files/" + encodeURIC
 });
 // Moves a file from one folder to another (the ISO 19650 stage folders).
 export const moveFile = (id, toFolder, fromFolder) => call("/files/" + encodeURIComponent(id), { method: "PATCH", query: { addParents: toFolder, ...(fromFolder ? { removeParents: fromFolder } : {}), fields: "id,parents" }, body: {} });
+// Renames a file (ISO 19650 status code prefix: S3 on submit, S4-<initials> on review). Needs edit access to the file.
+export const renameFile = (id, name) => call("/files/" + encodeURIComponent(id), { method: "PATCH", query: { fields: FILE_FIELDS }, body: { name: String(name).slice(0, 250) } });
 export const download = id => call("/files/" + encodeURIComponent(id), { query: { alt: "media" }, raw: true });
 
 // ---------- Google Picker ----------

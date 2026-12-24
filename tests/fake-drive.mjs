@@ -16,6 +16,7 @@ export function createDriveWorld({ noGoogle = [] } = {}) {
       const need = () => { if (!token) throw new FakeDriveError('auth') };
       // drive.file: files this person's ALSO picked, or files ALSO itself created that this person can open in Drive.
       const canOpen = id => { for (let f = files.get(id), n = 0; f && n < 20; f = files.get(f.parents[0]), n++) if ((perms.get(f.id) || []).some(p => p.emailAddress === email)) return true; return false };
+      const canEdit = id => { for (let f = files.get(id), n = 0; f && n < 20; f = files.get(f.parents[0]), n++) if (f.owners[0].emailAddress === email || (perms.get(f.id) || []).some(p => p.emailAddress === email && ['owner', 'writer'].includes(p.role))) return true; return false };
       const see = id => { const f = files.get(id); if (!f || !(seen.has(id) || (f.byApp && canOpen(id)))) throw new FakeDriveError('not-found'); return f };
       const api = {
         email, seen, next, calls,
@@ -57,7 +58,9 @@ export function createDriveWorld({ noGoogle = [] } = {}) {
           const nidc = world.addFile({ name: name || f.name, parents: [parentId], mimeType: f.mimeType, bytes: f.bytes, ownerEmail: email, byApp: world.appCreatesVisible }); seen.add(nidc);
           return api.getFile(nidc);
         },
-        async moveFile(id, to, from) { need(); const f = see(id); see(to); calls.push(['moveFile', id, to, from]); f.parents = f.parents.filter(p => p !== from).concat([to]); return { id, parents: f.parents } },
+        // Edit access: the file's owner, or a writer on the file or a folder above it.
+        async renameFile(id, name) { need(); const f = see(id); if (!canEdit(id)) throw new FakeDriveError('no-access'); calls.push(['renameFile', id, name]); f.name = name; return api.getFile(id) },
+        async moveFile(id, to, from) { need(); const f = see(id); see(to); if (!canEdit(id) || (world.onlyOwnerMoves && f.owners[0].emailAddress !== email)) throw new FakeDriveError('no-access'); calls.push(['moveFile', id, to, from]); f.parents = f.parents.filter(p => p !== from).concat([to]); return { id, parents: f.parents } },
         async download(id) { need(); const f = see(id); return f.bytes.buffer ? f.bytes.buffer.slice(0) : f.bytes },
         async upload(file, folderId, name) {
           need(); see(folderId); const bytes = new Uint8Array(await file.arrayBuffer());

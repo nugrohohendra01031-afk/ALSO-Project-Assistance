@@ -330,7 +330,7 @@ service cloud.firestore {
         function canSee(d) { return dRole() in ['owner', 'admin'] || (dRole() in ['member', 'viewer'] && (dRole() in d.visibleTo || d.ownerUid == me())) || (dRole() == 'contributor' && ('member' in d.visibleTo || d.ownerUid == me())); }
         function validDoc(d) {
           return d.keys().hasOnly(['title','fileName','type','size','revision','sha256','fileLink','visibleTo','ownerUid','ownerName','createdAt','updatedAt','supersedes','driveFileId','driveParentId','driveStatus','driveCheckedAt','driveOwnerEmail',
-            'status','reviewedBy','reviewedAt','approvedBy','approvedAt','reviewSkipped','publishedFileId','publishedLink','returnedBy','returnedAt','returnNote','archivedBy','archivedAt'])
+            'status','reviewedBy','reviewedAt','reviewedFileId','reviewedLink','approvedBy','approvedAt','reviewSkipped','publishedFileId','publishedLink','returnedBy','returnedAt','returnNote','archivedBy','archivedAt'])
             && d.keys().hasAll(['title','fileName','type','size','revision','sha256','fileLink','visibleTo','ownerUid','ownerName','createdAt','updatedAt'])
             && d.title is string && d.title.size() >= 1 && d.title.size() <= 200
             && d.fileName is string && d.fileName.size() <= 255
@@ -354,7 +354,9 @@ service cloud.firestore {
             && (!('returnNote' in d) || (d.returnNote is string && d.returnNote.size() <= 500))
             // The official copy the Owner's approval made in 03 PUBLISHED of the Owner's project folder.
             && (!('publishedFileId' in d) || (d.publishedFileId is string && d.publishedFileId.matches('^[A-Za-z0-9_-]{10,200}$')))
-            && (!('publishedLink' in d) || (d.publishedLink is string && d.publishedLink.size() <= 1000 && d.publishedLink.matches('^https://drive[.]google[.]com/[^ ]+$')));
+            && (!('publishedLink' in d) || (d.publishedLink is string && d.publishedLink.size() <= 1000 && d.publishedLink.matches('^https://drive[.]google[.]com/[^ ]+$')))
+            && (!('reviewedFileId' in d) || (d.reviewedFileId is string && d.reviewedFileId.matches('^[A-Za-z0-9_-]{10,200}$')))
+            && (!('reviewedLink' in d) || (d.reviewedLink is string && d.reviewedLink.size() <= 1000 && d.reviewedLink.matches('^https://drive[.]google[.]com/[^ ]+$')));
         }
         // Who may move a document along the life cycle (owner's rule: "Submit by the project contributors. Review by the
         // project administrators and approve it by the project owners."): every submission goes to an Admin's review, no
@@ -364,8 +366,10 @@ service cloud.firestore {
         function statusChange(before, after) {
           let from = before.get('status', 'shared');
           let keys = after.diff(before).affectedKeys();
-          return keys.hasOnly(['status', 'reviewedBy', 'reviewedAt', 'approvedBy', 'approvedAt', 'reviewSkipped', 'publishedFileId', 'publishedLink', 'returnedBy', 'returnedAt', 'returnNote', 'archivedBy', 'archivedAt', 'updatedAt'])
+          return keys.hasOnly(['status', 'reviewedBy', 'reviewedAt', 'reviewedFileId', 'reviewedLink', 'approvedBy', 'approvedAt', 'reviewSkipped', 'publishedFileId', 'publishedLink', 'returnedBy', 'returnedAt', 'returnNote', 'archivedBy', 'archivedAt', 'updatedAt'])
             && after.updatedAt == request.time
+            // The reviewed file (S4) may be named only by the Admin's review itself.
+            && (!keys.hasAny(['reviewedFileId', 'reviewedLink']) || after.status == 'reviewed')
             && ((after.status == 'reviewed' && from == 'shared' && dRole() == 'admin' && after.reviewedBy == me() && after.reviewedAt == request.time)
               || (after.status == 'published' && from in ['shared', 'reviewed'] && dRole() == 'owner' && after.approvedBy == me() && after.approvedAt == request.time
                   // Approving without the Admin review is recorded on the document ("per project owner risk and consequences").
@@ -378,7 +382,7 @@ service cloud.firestore {
           && validDoc(request.resource.data)
           && (!exists(/databases/$(database)/documents/projects/$(pid)/drive/config) || 'driveFileId' in request.resource.data)
           && request.resource.data.get('status', 'shared') == 'shared'
-          && !request.resource.data.keys().hasAny(['reviewedBy', 'approvedBy', 'reviewSkipped', 'publishedFileId', 'publishedLink', 'returnedBy', 'archivedBy'])
+          && !request.resource.data.keys().hasAny(['reviewedBy', 'reviewedFileId', 'reviewedLink', 'approvedBy', 'reviewSkipped', 'publishedFileId', 'publishedLink', 'returnedBy', 'archivedBy'])
           && request.resource.data.ownerUid == me()
           && request.resource.data.createdAt == request.time && request.resource.data.updatedAt == request.time);
         allow update: if serviceOpen() && (signedIn() && dRole() != '' && validDoc(request.resource.data) && statusChange(resource.data, request.resource.data));
