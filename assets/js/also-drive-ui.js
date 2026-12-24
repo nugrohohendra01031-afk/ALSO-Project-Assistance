@@ -31,9 +31,28 @@
     if (busy) return Promise.resolve(); busy = true; if (label) toast(label);
     return Promise.resolve().then(job).catch(function (e) {
       if (e && e.code === 'popup-blocked') { pending = { label: label, job: job }; askForTap(); return }
+      if (e && e.code === 'wrong-google-account') { pending = { label: label, job: job }; askSwitch(); return }
       if (e && e.code) console.warn('ALSO Drive:', e.code); else console.error('ALSO Drive:', e); toast(errText(e))
     }).then(function (x) { busy = false; return x });
   }
+  // Drive connected with another Google account than the ALSO account: the project's files are shared with the ALSO
+  // account's email, so with the other account Google shows "No documents". One tap switches, then the step carries on.
+  function askSwitch() {
+    var d = D(), mine = ((window.alsoCurrentUser || {}).email || '').toLowerCase(), other = (d && d.connectedEmail()) || '';
+    openModal(T('Use your ALSO Google account', 'Gunakan akun Google ALSO Anda'), '<div class="ocda-drive-switch"><p style="line-height:1.6;margin:0 0 10px">' +
+      T('Google Drive is connected as <b>' + esc(other) + '</b>, but you are signed in to ALSO as <b>' + esc(mine) + '</b>. The project\'s documents are shared with ' + esc(mine) + ', so the other account sees no documents.', 'Google Drive terhubung sebagai <b>' + esc(other) + '</b>, tetapi Anda masuk ke ALSO sebagai <b>' + esc(mine) + '</b>. Dokumen proyek dibagikan ke ' + esc(mine) + ', jadi akun lain tidak melihat dokumen apa pun.') + '</p>' +
+      '<div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn primary" data-drive-switch onclick="ocdaDriveSwitch()">' + T('Use ', 'Gunakan ') + esc(mine) + '</button><button class="btn" onclick="ocdaDriveCancelTap()">' + T('Cancel', 'Batal') + '</button></div></div>');
+  }
+  window.ocdaDriveSwitch = function () {
+    var p = pending; pending = null; if (!D()) return;
+    markResume('tap');
+    var c = D().switchAccount(); // straight from this tap
+    closeModal();
+    return Promise.resolve(c).then(function () { if (p) return run(p.label, p.job) }).catch(function (e) {
+      if (e && e.code === 'popup-blocked') { pending = p; askForTap(); return }
+      if (e && e.code) console.warn('ALSO Drive:', e.code); else console.error('ALSO Drive:', e); toast(errText(e));
+    });
+  };
   function askForTap() {
     openModal(T('Google Drive', 'Google Drive'), '<div class="ocda-drive-tap"><p style="line-height:1.6;margin:0 0 14px">' + T('Google needs your OK to continue. Tap Continue to open Google\'s window.', 'Google memerlukan persetujuan Anda untuk melanjutkan. Tekan Lanjutkan untuk membuka jendela Google.') + '</p>' +
       '<div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn primary" data-drive-continue onclick="ocdaDriveContinue()">' + T('Continue', 'Lanjutkan') + '</button><button class="btn" onclick="ocdaDriveCancelTap()">' + T('Cancel', 'Batal') + '</button></div></div>');
@@ -72,9 +91,12 @@
       return html + '</div>';
     }
     html += '<b class="tiny">' + esc(f.folderName || folderName()) + '</b><a class="btn" href="' + esc(f.folderLink) + '" target="_blank" rel="noopener noreferrer">' + T('Open in Google Drive', 'Buka di Google Drive') + ' ↗</a>';
+    // The review folder (01 UNREVIEWED, 02 REVIEWED): Owner, Admins and Contributors only.
+    var rv = d.reviewFolder && d.reviewFolder();
+    if (rv && rv.folderLink && (isMgr() || role() === 'contributor')) html += '<a class="btn" data-drive-review-folder href="' + esc(rv.folderLink) + '" target="_blank" rel="noopener noreferrer">' + T('Review folder', 'Folder review') + ' ↗</a>';
     if (isMgr()) html += '<button class="btn" data-drive-health onclick="ocdaDriveHealth()">' + T('Folder health', 'Kesehatan folder') + '</button>';
     if (isMgr()) {
-      var n = d.pending().length, reqs = d.requests().filter(function (r) { return r.state === 'pending' }).length;
+      var n = (d.pendingAll ? d.pendingAll() : d.pending()).length, reqs = d.requests().filter(function (r) { return r.state === 'pending' }).length;
       if (n) html += '<span class="tiny" style="color:var(--amber)">' + (n === 1 ? T('1 sharing change is waiting', '1 perubahan berbagi menunggu') : T(n + ' sharing changes are waiting', n + ' perubahan berbagi menunggu')) + '</span><button class="btn primary" data-drive-apply onclick="ocdaDriveApply()">' + T('Apply now', 'Terapkan sekarang') + '</button>';
       if (reqs) html += '<button class="btn" style="border-color:var(--amber)" onclick="ocdaDriveHealth()">' + (reqs === 1 ? T('1 access request', '1 permintaan akses') : T(reqs + ' access requests', reqs + ' permintaan akses')) + '</button>';
     }
@@ -82,9 +104,13 @@
       var me = d.myAccess(), rq = d.myRequest(), line;
       if (me && me.state === 'shared') line = me.role === 'writer' ? T('You can edit this folder in Google Drive.', 'Anda dapat mengedit folder ini di Google Drive.') : T('You can view this folder in Google Drive.', 'Anda dapat melihat folder ini di Google Drive.');
       else if (me && me.state === 'needs-google-account') line = T('Google Drive could not share with your ALSO email because it has no Google account. Ask for access with the Google address you use.', 'Google Drive tidak dapat berbagi ke email ALSO Anda karena tidak memiliki akun Google. Minta akses dengan alamat Google yang Anda gunakan.');
-      else line = T('Waiting for the project owner to open ALSO; your access is added then.', 'Menunggu pemilik proyek membuka ALSO; akses Anda ditambahkan saat itu.');
+      else line = isMgr() || role() === 'contributor'
+        ? T('Your access to this folder comes with your role. It is added by itself the next time the Owner or an Admin has ALSO open.', 'Akses Anda ke folder ini mengikuti peran Anda. Akses ditambahkan otomatis saat Owner atau Admin berikutnya membuka ALSO.')
+        : T('Waiting for the project owner to open ALSO; your access is added then.', 'Menunggu pemilik proyek membuka ALSO; akses Anda ditambahkan saat itu.');
       html += '<span class="tiny muted" style="flex:1 1 220px">' + line + (rq && rq.state === 'pending' ? ' ' + T('Your access request is waiting for the owner.', 'Permintaan akses Anda menunggu pemilik.') : '') + '</span>';
-      if (!(rq && rq.state === 'pending')) html += '<button class="btn" data-request-access onclick="ocdaDriveRequest()">' + T('Request access', 'Minta akses') + '</button>';
+      // Owner's rule: the Admin is the Owner's second hand and never asks the Owner for access; Contributors neither.
+      // Access follows the role. Members and Viewers may still ask for edit access.
+      if (!isMgr() && role() !== 'contributor' && !(rq && rq.state === 'pending')) html += '<button class="btn" data-request-access onclick="ocdaDriveRequest()">' + T('Request access', 'Minta akses') + '</button>';
     }
     return html + '</div>';
   };
@@ -93,7 +119,8 @@
   window.ocdaIsoNote = function () {
     return '<div class="ocda-iso" style="border-left:2px solid var(--b);padding:8px 12px;margin:0 0 12px;line-height:1.55"><b class="tiny">' + T('ISO 19650 DOCUMENT LIFE CYCLE', 'SIKLUS HIDUP DOKUMEN ISO 19650') + '</b><div class="tiny" style="margin-top:3px">' +
       T('Every project document follows ISO 19650: <b>WIP</b> (the author\'s own work) → <b>Shared</b> (submitted by a Contributor for checking) → <b>Reviewed</b> (checked by an Admin) → <b>Published</b> (approved by the Owner; only the Owner\'s approval makes a revision official) → <b>Archived</b> (superseded). Documents that are not Published are not for construction.',
-        'Setiap dokumen proyek mengikuti ISO 19650: <b>WIP</b> (pekerjaan penyusun) → <b>Shared</b> (diajukan Contributor untuk diperiksa) → <b>Reviewed</b> (diperiksa Admin) → <b>Published</b> (disetujui Owner; hanya persetujuan Owner yang membuat revisi resmi) → <b>Archived</b> (digantikan). Dokumen yang belum Published bukan untuk pelaksanaan.') + '</div></div>';
+        'Setiap dokumen proyek mengikuti ISO 19650: <b>WIP</b> (pekerjaan penyusun) → <b>Shared</b> (diajukan Contributor untuk diperiksa) → <b>Reviewed</b> (diperiksa Admin) → <b>Published</b> (disetujui Owner; hanya persetujuan Owner yang membuat revisi resmi) → <b>Archived</b> (digantikan). Dokumen yang belum Published bukan untuk pelaksanaan.') + '</div>' +
+      '<div class="tiny ocda-codes" style="margin-top:6px"><b>' + T('ISO 19650 status codes (UK National Annex)', 'ISO 19650 status codes (UK National Annex)') + '</b> ' + T('in the file name:', 'di nama file:') + ' ' + T('a submission keeps its own name in <b>01 UNREVIEWED</b> until it is stamped', 'pengajuan tetap memakai namanya sendiri di <b>01 UNREVIEWED</b> sampai diberi stempel') + ' · <b>S4-HN</b> = ' + T('the Reviewed stamp of the Admin with those initials, awaiting the Owner\'s approval (02 REVIEWED)', 'stempel Reviewed dari Admin dengan inisial itu, menunggu persetujuan Owner (02 REVIEWED)') + ' · <b>A1</b> = ' + T('the Owner\'s Approved stamp, final, with the Document Lifecycle Record at the end (03 PUBLISHED)', 'stempel Approved dari Owner, final, dengan Document Lifecycle Record di akhir (03 PUBLISHED)') + '</div></div>';
   };
   var STAGE = { shared: ['Shared · awaiting review', 'Shared · menunggu pemeriksaan', 'amber'], reviewed: ['Reviewed · awaiting Owner approval', 'Reviewed · menunggu persetujuan Owner', 'amber'], returned: ['Returned for changes', 'Dikembalikan untuk diperbaiki', 'red'], published: ['Published · approved by Owner', 'Published · disetujui Owner', 'blue'], archived: ['Archived', 'Archived', ''] };
   window.ocdaStageBadge = function (d) { if (!d || d.localOnly || !d.status || !STAGE[d.status]) return ''; var x = STAGE[d.status]; return ' ' + badge(T(x[0], x[1]), x[2]) + (d.status === 'published' && d.reviewSkipped ? ' ' + badge(T('Admin review skipped by Owner', 'Pemeriksaan Admin dilewati Owner'), 'amber') : '') };
@@ -113,31 +140,62 @@
   window.ocdaStageActions = function (d) {
     if (!d || d.localOnly || !d.driveFileId || !d.status) return '';
     var q = "'" + d.id + "'", r = role(), html = '';
+    // PDF and pictures are stamped in the review workspace (the stamp is drawn on the document); other files (DWG, Excel …)
+    // can't show a stamp, so they keep the plain buttons.
+    var stampable = typeof reviewCanPreview === 'function' && reviewCanPreview(d);
+    var mayStamp = (r === 'admin' && d.status === 'shared') || (r === 'owner' && (d.status === 'shared' || d.status === 'reviewed'));
+    if (mayStamp && stampable) return '<button class="btn primary" data-doc-stamp onclick="ocdaOpenToStamp(' + q + ')">' + (r === 'owner' ? T('Open to approve', 'Buka untuk menyetujui') : T('Open to review', 'Buka untuk memeriksa')) + '</button> ';
     if (r === 'admin' && d.status === 'shared') html += '<button class="btn primary" data-doc-review onclick="ocdaDriveReview(' + q + ')">' + T('Reviewed: pass to Owner', 'Sudah diperiksa: teruskan ke Owner') + '</button> ';
     if (r === 'owner' && (d.status === 'shared' || d.status === 'reviewed')) html += '<button class="btn primary" data-doc-approve onclick="ocdaDriveApprove(' + q + ')">' + T('Approve', 'Setujui') + '</button> ';
     return html;
   };
   function docLink(d) { return typeof ocdaDocLink === 'function' ? ocdaDocLink(d) : '' }
   function notify(d, text) { try { if (window.alsoInbox) window.alsoInbox.notifyDocument(d, text, docLink(d)) } catch (e) {} }
-  window.ocdaDriveReview = function (id) {
+  // Opens the document in the review workspace, where the Reviewed or Approved stamp is put on it. A document whose file
+  // is not on this device yet is fetched from Google Drive first.
+  window.ocdaOpenToStamp = function (id) {
     var d = ocdaDocs.find(function (x) { return x.id === id }); if (!d) return;
-    return run('', function () {
-      return window.alsoDocs.setStatus(id, 'reviewed').then(function () { notify(d, T('Reviewed and passed to the Owner: ', 'Diperiksa dan diteruskan ke Owner: ') + d.title + ' · Rev. ' + (d.revision || '00')); return ocdaLoad() })
-        .then(function () { if (typeof render === 'function') render(); toast(T('Passed to the Owner for approval.', 'Diteruskan ke Owner untuk disetujui.')) });
+    if (d.blob) return openDocumentReview(d, false);
+    return window.ocdaDriveCopy(id, function (doc) { return openDocumentReview(doc, false) });
+  };
+  // opts.after: runs once the register says "reviewed" (the review workspace draws the Reviewed stamp then).
+  window.ocdaDriveReview = function (id, opts) {
+    opts = opts || {};
+    var d = ocdaDocs.find(function (x) { return x.id === id }); if (!d) return;
+    return run(T('Moving the file to 02 REVIEWED…', 'Memindahkan file ke 02 REVIEWED…'), function () {
+      // The file goes to the Owner's 02 REVIEWED as S4-<your initials>_<name> (ISO 19650 status code), then the register.
+      return D().review(d).then(function (got) {
+        if (!got) return;
+        return window.alsoDocs.setStatus(id, 'reviewed', { reviewedFileId: got.file.id, reviewedLink: got.file.webViewLink || '' }).then(function () { return opts.after ? Promise.resolve(opts.after(got)).catch(function (e) { console.error('ALSO stamp:', e); toast(T('Reviewed, but the stamp could not be saved: ', 'Sudah diperiksa, tetapi stempel tidak dapat disimpan: ') + errText(e)) }) : null })
+          .then(function () { notify(d, T('Reviewed and passed to the Owner: ', 'Diperiksa dan diteruskan ke Owner: ') + d.title + ' · Rev. ' + (d.revision || '00')); return ocdaLoad() })
+          .then(function () { if (typeof render === 'function') render(); toast(T('Passed to the Owner for approval. The file is in 02 REVIEWED as ', 'Diteruskan ke Owner untuk disetujui. File ada di 02 REVIEWED sebagai ') + (got.file.name || '')) });
+      });
     });
   };
-  window.ocdaDriveApprove = function (id) {
+  // opts.build: the Approved stamp's final PDF and Document Lifecycle Record ({pdf, record}); opts.after(got): runs when
+  // everything is done; opts.asked: the person already confirmed (the review workspace asks its own question).
+  window.ocdaDriveApprove = function (id, opts) {
+    opts = opts || {};
     var d = ocdaDocs.find(function (x) { return x.id === id }); if (!d) return;
     var skip = d.status === 'shared';
-    if (skip && !window.confirm(T('An Admin has not reviewed this document yet. Approve it anyway? The document history will show "Admin review skipped" with your name and the time.', 'Admin belum memeriksa dokumen ini. Tetap setujui? Riwayat dokumen akan menampilkan "pemeriksaan Admin dilewati" dengan nama Anda dan waktunya.'))) return;
-    return run(T('Copying the approved document into your project folder…', 'Menyalin dokumen yang disetujui ke folder proyek Anda…'), function () {
-      return D().approve(d).then(function (got) {
+    if (skip && !opts.asked && !window.confirm(T('An Admin has not reviewed this document yet. Approve it anyway? The document history will show "Admin review skipped" with your name and the time.', 'Admin belum memeriksa dokumen ini. Tetap setujui? Riwayat dokumen akan menampilkan "pemeriksaan Admin dilewati" dengan nama Anda dan waktunya.'))) return;
+    var built = null;
+    return run(opts.build ? T('Writing the stamps and the Document Lifecycle Record into the approved copy…', 'Menulis stempel dan Document Lifecycle Record ke salinan resmi…') : T('Copying the approved document into your project folder…', 'Menyalin dokumen yang disetujui ke folder proyek Anda…'), function () {
+      // Google's window (if Drive is not connected yet) opens first, straight from the tap.
+      return Promise.resolve(opts.build && !D().connected() ? D().connect() : null).then(function () {
+        return built || (opts.build ? Promise.resolve(opts.build()).then(function (b) { built = b; return b }) : null);
+      }).then(function (b) { return D().approve(d, b ? { pdf: b.pdf } : {}) }).then(function (got) {
         if (!got) return;
-        return window.alsoDocs.setStatus(id, 'published', { from: got.from, publishedFileId: got.copy.id, publishedLink: got.copy.webViewLink || '' }).then(function () {
+        // The record is kept in ALSO before the review's markups and comments are removed.
+        return Promise.resolve(built ? window.alsoDocs.saveLifecycle(id, built.record) : null).then(function () {
+          return window.alsoDocs.setStatus(id, 'published', { from: got.from, publishedFileId: got.copy.id, publishedLink: got.copy.webViewLink || '' });
+        }).then(function () {
+          if (built) return window.alsoDocs.clearReview(id).catch(function (e) { console.error('ALSO clear review:', e); toast(T('Approved, but some comments could not be removed from the review: ', 'Disetujui, tetapi beberapa komentar tidak dapat dihapus dari pemeriksaan: ') + errText(e)) });
+        }).then(function () {
           var old = d.supersedes && ocdaDocs.find(function (x) { return x.id === d.supersedes });
           if (old && old.status === 'published') return D().archiveCopy(old).catch(function (e) { console.warn('ALSO archive copy:', e && e.code || e) }).then(function () { return window.alsoDocs.setStatus(old.id, 'archived') }).catch(function (e) { console.warn('ALSO archive:', e && e.code || e) });
         }).then(function () { notify(d, T('Approved and published: ', 'Disetujui dan diterbitkan: ') + d.title + ' · Rev. ' + (d.revision || '00')); return ocdaLoad() })
-          .then(function () { if (typeof render === 'function') render(); toast(T('Approved. The official copy is in 03 PUBLISHED in your Google Drive.', 'Disetujui. Salinan resmi ada di 03 PUBLISHED di Google Drive Anda.')) });
+          .then(function () { if (opts.after) opts.after(got); if (typeof render === 'function') render(); toast(built ? T('Approved. ', 'Disetujui. ') + (got.copy.name || '') + T(' is in 03 PUBLISHED in your Google Drive, with the stamps and the Document Lifecycle Record.', ' ada di 03 PUBLISHED di Google Drive Anda, dengan stempel dan Document Lifecycle Record.') + (built.truncated ? T(' The record was longer than two pages; the rest is kept in ALSO.', ' Catatannya lebih dari dua halaman; sisanya tersimpan di ALSO.') : '') : T('Approved. The official copy is in 03 PUBLISHED in your Google Drive.', 'Disetujui. Salinan resmi ada di 03 PUBLISHED di Google Drive Anda.')) });
       });
     });
   };
@@ -154,7 +212,7 @@
       '<label class="btn primary" style="cursor:pointer">' + T('Upload from this device', 'Unggah dari perangkat ini') + '<input id="ocdaDriveFile" type="file" accept=".pdf,image/*,.dwg,.dxf,.xlsx,.xls,.docx,.doc" style="display:none" onchange="ocdaDriveRegister(\'upload\')"></label>' +
       '<button class="btn" data-drive-pick onclick="ocdaDriveFiles(false)">' + T('Choose from your submissions folder', 'Pilih dari folder pengajuan Anda') + '</button></div>' +
       '<div id="ocdaFileList" class="ocda-file-list">' + listHtml + '</div>' +
-      '<p class="tiny muted" style="margin:6px 0 0;line-height:1.5">' + T('Your file goes into your own Google Drive (My Drive › ALSO › ALSO PROJECT ASSISTANT › ' + esc(folderName()) + ' - SUBMISSIONS › 02 SHARED), view-only for the Owner and Admins. An Admin reviews it; the Owner\'s approval copies it into ' + esc(folderName()) + '. On a phone, Upload from this device can also take a file from Google Drive.', 'File Anda masuk ke Google Drive Anda sendiri (My Drive › ALSO › ALSO PROJECT ASSISTANT › ' + esc(folderName()) + ' - SUBMISSIONS › 02 SHARED), hanya dapat dilihat Owner dan Admin. Admin memeriksanya; persetujuan Owner menyalinnya ke ' + esc(folderName()) + '. Di ponsel, Unggah dari perangkat ini juga dapat mengambil file dari Google Drive.') + '</p></div></div>';
+      '<p class="tiny muted" style="margin:6px 0 0;line-height:1.5">' + (d.reviewReady && d.reviewReady() ? T('Your file goes into the Owner\'s Google Drive (' + esc(folderName()) + ' - REVIEW › 01 UNREVIEWED) with its own name. The Owner, the Admins and the Contributors can open it. An Admin\'s Reviewed stamp moves it to 02 REVIEWED; the Owner\'s Approved stamp publishes it. On a phone, Upload from this device can also take a file from Google Drive.', 'File Anda masuk ke Google Drive Owner (' + esc(folderName()) + ' - REVIEW › 01 UNREVIEWED) dengan namanya sendiri. Owner, Admin, dan Contributor dapat membukanya. Stempel Reviewed dari Admin memindahkannya ke 02 REVIEWED; stempel Approved dari Owner menerbitkannya. Di ponsel, Unggah dari perangkat ini juga dapat mengambil file dari Google Drive.') : T('Your file goes into your own Google Drive (' + esc(folderName()) + ' - SUBMISSIONS › 02 SHARED) for now, shared with the Owner, the Admins and the Contributors: the Owner\'s review folder is shared with you the next time the Owner or an Admin opens ALSO. On a phone, Upload from this device can also take a file from Google Drive.', 'Untuk sementara file Anda masuk ke Google Drive Anda sendiri (' + esc(folderName()) + ' - SUBMISSIONS › 02 SHARED), dibagikan ke Owner, Admin, dan Contributor: folder review milik Owner dibagikan ke Anda saat Owner atau Admin membuka ALSO berikutnya. Di ponsel, Unggah dari perangkat ini juga dapat mengambil file dari Google Drive.')) + '</p></div></div>';
   };
 
   function readForm(over) {
@@ -163,7 +221,7 @@
     var vis = document.getElementById('ocdaVisible') ? ocdaReadVis('ocdaVisible') : ['member'];
     return { title: title, revision: rev, visibleTo: vis, supersedes: '' };
   }
-  function parentOf(file) { var f = D().folder() || {}, sub = D().state.mySubmit || {}, ok = [f.folderId, sub.sharedId, sub.wipId, sub.folderId].concat(Object.keys(f.subfolders || {})); return (file.parents || []).find(function (p) { return ok.indexOf(p) >= 0 }) || (file.parents || [])[0] || f.folderId }
+  function parentOf(file) { var f = D().folder() || {}, sub = D().state.mySubmit || {}, rv = f.review || {}, ok = [rv.unreviewedId, rv.reviewedId, f.folderId, sub.sharedId, sub.wipId, sub.folderId].filter(Boolean).concat(Object.keys(f.subfolders || {})); return (file.parents || []).find(function (p) { return ok.indexOf(p) >= 0 }) || (file.parents || [])[0] || f.folderId }
 
   /* ---------- ALSO's own list of the files in this person's submissions folder (Google's picker only as a fallback) ---------- */
   var listHtml = ''; // the open list survives the page redrawing itself (e.g. when the register finishes loading)
@@ -249,7 +307,8 @@
         if (!got) return;
         var blob = new Blob([got.bytes], { type: got.file.mimeType || '' });
         return ocdaHash(blob).then(function (sha) {
-          if (doc.sha256 && sha !== doc.sha256) { toast(T('The file in Drive has changed since it was registered. Ask the owner to register it as a new revision.', 'File di Drive berubah sejak didaftarkan. Minta pemilik mendaftarkannya sebagai revisi baru.')); return }
+          // The published copy of a stamped document carries the stamps and the record, so it is not the submitted file.
+          if (doc.sha256 && sha !== doc.sha256 && !doc.publishedFileId) { toast(T('The file in Drive has changed since it was registered. Ask the owner to register it as a new revision.', 'File di Drive berubah sejak didaftarkan. Minta pemilik mendaftarkannya sebagai revisi baru.')); return }
           var rec = { id: doc.id, projectId: doc.projectId || '', title: doc.title, fileName: doc.fileName, type: doc.type, size: doc.size, revision: doc.revision, owner: doc.ownerName || '', ownerName: doc.ownerName || '', ownerUid: doc.ownerUid || '',
             createdAt: doc.createdAt || new Date().toISOString(), sha256: sha, shared: true, visibleTo: doc.visibleTo || [], fileLink: doc.fileLink || '', driveFileId: doc.driveFileId, blob: blob };
           return ocdaPutLocal(rec).then(function () { doc.blob = blob; doc.localCopy = true; rerender(); toast(T('Got your copy. Opening the document.', 'Salinan didapat. Membuka dokumen.')); if (then) return then(doc) });
@@ -299,8 +358,9 @@
       if (!document.querySelector('#modal.show')) ocdaDriveSetupModal();
       return;
     }
+    if (d.connected() && d.syncSubmissionSharing) d.syncSubmissionSharing().catch(function (e) { console.warn('ALSO Drive sharing:', e && e.code || e) });
     if (d.connected() && d.tidyFolders) d.tidyFolders().then(function (r) { if (r && r.moved) toast(T('Your ALSO folders are now in My Drive › ALSO › ALSO PROJECT ASSISTANT.', 'Folder ALSO Anda kini ada di My Drive › ALSO › ALSO PROJECT ASSISTANT.')) }).catch(function (e) { console.warn('ALSO Drive tidy:', e && e.code || e) });
-    if (isMgr() && d.connected() && d.pending().length) { d.applyPending().then(function (r) { if (r && r.done) toast(sharedSummary(r)); rerender() }).catch(function (e) { console.warn('ALSO Drive sharing:', e && e.code || e); rerender() }); return }
+    if (isMgr() && d.connected() && (d.pendingAll ? d.pendingAll() : d.pending()).length) { d.applyPending().then(function (r) { if (r && r.done) toast(sharedSummary(r)); rerender() }).catch(function (e) { console.warn('ALSO Drive sharing:', e && e.code || e); rerender() }); return }
     rerender();
   };
 

@@ -111,6 +111,8 @@ jobs:
 
       - name: Test Documents with the project's Google Drive folder (real page)
         run: node tests/drive-documents-page.test.mjs
+      - name: Approved copy (stamps + Document Lifecycle Record, prints blank)
+        run: node tests/lifecycle-pdf.test.mjs
 
       - name: Test pinch zoom and panels on a tablet touch screen (real Chromium)
         run: |

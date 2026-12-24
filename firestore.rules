@@ -267,7 +267,7 @@ service cloud.firestore {
       match /drive/{driveId} {
         function pd() { return projectData(pid); }
         function validConfig(d) {
-          return d.keys().hasOnly(['folderId','folderLink','folderName','ownerUid','ownerEmail','subfolders','stages','updatedAt'])
+          return d.keys().hasOnly(['folderId','folderLink','folderName','ownerUid','ownerEmail','subfolders','stages','review','updatedAt'])
             && d.folderId is string && d.folderId.matches('^[A-Za-z0-9_-]{10,200}$')
             && d.folderLink is string && d.folderLink.size() <= 1000 && d.folderLink.matches('^https://drive[.]google[.]com/[^ ]+$')
             && d.folderName is string && d.folderName.size() <= 200
@@ -275,6 +275,11 @@ service cloud.firestore {
             && d.ownerEmail is string && d.ownerEmail.size() <= 200
             && d.subfolders is map && d.subfolders.size() <= 50
             && (!('stages' in d) || (d.stages is map && d.stages.keys().hasOnly(['wip', 'shared', 'published', 'archive'])))
+            // The Owner's review folder next to the project folder (01 UNREVIEWED, 02 REVIEWED).
+            && (!('review' in d) || (d.review is map && d.review.keys().hasOnly(['folderId', 'folderLink', 'unreviewedId', 'reviewedId'])
+                && d.review.folderId.matches('^[A-Za-z0-9_-]{10,200}$') && d.review.unreviewedId.matches('^[A-Za-z0-9_-]{10,200}$')
+                && d.review.reviewedId.matches('^[A-Za-z0-9_-]{10,200}$')
+                && d.review.folderLink is string && d.review.folderLink.matches('^https://drive[.]google[.]com/[^ ]+$')))
             && d.updatedAt == request.time;
         }
         function validAccess(d) {
@@ -283,7 +288,7 @@ service cloud.firestore {
         allow read: if serviceOpen() && (signedIn() && roleOf(pd(), me()) != '');
         allow create, update: if serviceOpen() && (signedIn()
           && ((driveId == 'config' && pd().ownerUid == me() && validConfig(request.resource.data))
-              || (driveId == 'access' && roleOf(pd(), me()) in ['owner', 'admin'] && validAccess(request.resource.data))));
+              || (driveId in ['access', 'reviewAccess', 'uploadAccess'] && roleOf(pd(), me()) in ['owner', 'admin'] && validAccess(request.resource.data))));
         allow delete: if serviceOpen() && (signedIn() && pd().ownerUid == me());
       }
       // A person's submissions folder in their own Google Drive (ADR-0002): 01 WIP and 02 SHARED. Only they write it.
@@ -326,11 +331,11 @@ service cloud.firestore {
       // Once the project has a Google Drive folder, every new entry must name its file in that folder (driveFileId).
       match /documents/{docId} {
         function dRole() { return roleOf(projectData(pid), me()); }
-        // A Contributor sees what Members see, plus their own entries.
-        function canSee(d) { return dRole() in ['owner', 'admin'] || (dRole() in ['member', 'viewer'] && (dRole() in d.visibleTo || d.ownerUid == me())) || (dRole() == 'contributor' && ('member' in d.visibleTo || d.ownerUid == me())); }
+        // Owner's rule (2026-12-24): the Owner, the Admins and the Contributors all see every submitted document.
+        function canSee(d) { return dRole() in ['owner', 'admin', 'contributor'] || (dRole() in ['member', 'viewer'] && (dRole() in d.visibleTo || d.ownerUid == me())); }
         function validDoc(d) {
           return d.keys().hasOnly(['title','fileName','type','size','revision','sha256','fileLink','visibleTo','ownerUid','ownerName','createdAt','updatedAt','supersedes','driveFileId','driveParentId','driveStatus','driveCheckedAt','driveOwnerEmail',
-            'status','reviewedBy','reviewedAt','approvedBy','approvedAt','reviewSkipped','publishedFileId','publishedLink','returnedBy','returnedAt','returnNote','archivedBy','archivedAt'])
+            'status','reviewedBy','reviewedAt','reviewedFileId','reviewedLink','approvedBy','approvedAt','reviewSkipped','publishedFileId','publishedLink','returnedBy','returnedAt','returnNote','archivedBy','archivedAt'])
             && d.keys().hasAll(['title','fileName','type','size','revision','sha256','fileLink','visibleTo','ownerUid','ownerName','createdAt','updatedAt'])
             && d.title is string && d.title.size() >= 1 && d.title.size() <= 200
             && d.fileName is string && d.fileName.size() <= 255
@@ -354,7 +359,9 @@ service cloud.firestore {
             && (!('returnNote' in d) || (d.returnNote is string && d.returnNote.size() <= 500))
             // The official copy the Owner's approval made in 03 PUBLISHED of the Owner's project folder.
             && (!('publishedFileId' in d) || (d.publishedFileId is string && d.publishedFileId.matches('^[A-Za-z0-9_-]{10,200}$')))
-            && (!('publishedLink' in d) || (d.publishedLink is string && d.publishedLink.size() <= 1000 && d.publishedLink.matches('^https://drive[.]google[.]com/[^ ]+$')));
+            && (!('publishedLink' in d) || (d.publishedLink is string && d.publishedLink.size() <= 1000 && d.publishedLink.matches('^https://drive[.]google[.]com/[^ ]+$')))
+            && (!('reviewedFileId' in d) || (d.reviewedFileId is string && d.reviewedFileId.matches('^[A-Za-z0-9_-]{10,200}$')))
+            && (!('reviewedLink' in d) || (d.reviewedLink is string && d.reviewedLink.size() <= 1000 && d.reviewedLink.matches('^https://drive[.]google[.]com/[^ ]+$')));
         }
         // Who may move a document along the life cycle (owner's rule: "Submit by the project contributors. Review by the
         // project administrators and approve it by the project owners."): every submission goes to an Admin's review, no
@@ -364,8 +371,10 @@ service cloud.firestore {
         function statusChange(before, after) {
           let from = before.get('status', 'shared');
           let keys = after.diff(before).affectedKeys();
-          return keys.hasOnly(['status', 'reviewedBy', 'reviewedAt', 'approvedBy', 'approvedAt', 'reviewSkipped', 'publishedFileId', 'publishedLink', 'returnedBy', 'returnedAt', 'returnNote', 'archivedBy', 'archivedAt', 'updatedAt'])
+          return keys.hasOnly(['status', 'reviewedBy', 'reviewedAt', 'reviewedFileId', 'reviewedLink', 'approvedBy', 'approvedAt', 'reviewSkipped', 'publishedFileId', 'publishedLink', 'returnedBy', 'returnedAt', 'returnNote', 'archivedBy', 'archivedAt', 'updatedAt'])
             && after.updatedAt == request.time
+            // The reviewed file (S4) may be named only by the Admin's review itself.
+            && (!keys.hasAny(['reviewedFileId', 'reviewedLink']) || after.status == 'reviewed')
             && ((after.status == 'reviewed' && from == 'shared' && dRole() == 'admin' && after.reviewedBy == me() && after.reviewedAt == request.time)
               || (after.status == 'published' && from in ['shared', 'reviewed'] && dRole() == 'owner' && after.approvedBy == me() && after.approvedAt == request.time
                   // Approving without the Admin review is recorded on the document ("per project owner risk and consequences").
@@ -378,7 +387,7 @@ service cloud.firestore {
           && validDoc(request.resource.data)
           && (!exists(/databases/$(database)/documents/projects/$(pid)/drive/config) || 'driveFileId' in request.resource.data)
           && request.resource.data.get('status', 'shared') == 'shared'
-          && !request.resource.data.keys().hasAny(['reviewedBy', 'approvedBy', 'reviewSkipped', 'publishedFileId', 'publishedLink', 'returnedBy', 'archivedBy'])
+          && !request.resource.data.keys().hasAny(['reviewedBy', 'reviewedFileId', 'reviewedLink', 'approvedBy', 'reviewSkipped', 'publishedFileId', 'publishedLink', 'returnedBy', 'archivedBy'])
           && request.resource.data.ownerUid == me()
           && request.resource.data.createdAt == request.time && request.resource.data.updatedAt == request.time);
         allow update: if serviceOpen() && (signedIn() && dRole() != '' && validDoc(request.resource.data) && statusChange(resource.data, request.resource.data));
@@ -396,7 +405,10 @@ service cloud.firestore {
           function validMarkup(m) {
             return m.keys().hasOnly(['id','kind','pageIndex','geometry','comments','events','status','style','authorUid','authorName','createdAt','statusUpdatedAt','statusUpdatedBy','updatedBy','updatedAt'])
               && m.id == markupId
-              && m.kind in ['pin','pen','cloud','arrow','highlight','text','measure','polyline','area']
+              && m.kind in ['pin','pen','cloud','arrow','highlight','text','measure','polyline','area','stamp']
+              // Stamps (owner's decision, 2026-12-24): the Admin's Reviewed stamp and the Owner's Approved stamp.
+              && (m.kind != 'stamp' || (m.geometry.get('type', '') == 'reviewed' && dRole() == 'admin') || (m.geometry.get('type', '') == 'approved' && dRole() == 'owner')
+                  || (request.method == 'update' && m.geometry == resource.data.geometry))
               && m.pageIndex is int && m.pageIndex >= 0 && m.pageIndex < 10000
               && m.geometry is map
               && m.comments is list && m.comments.size() <= 300
@@ -439,6 +451,14 @@ service cloud.firestore {
         }
         match /state/{stateId} {
           allow read: if serviceOpen() && (signedIn() && canSee(parentDoc()));
+          // The Document Lifecycle Record (the Owner's Approved stamp): every markup and comment, transcribed, kept after
+          // the review is cleared. Only the Owner writes it, and only until the document is published.
+          allow create, update: if serviceOpen() && (signedIn() && stateId == 'lifecycle' && dRole() == 'owner'
+            && parentDoc().get('status', 'shared') in ['shared', 'reviewed']
+            && request.resource.data.keys().hasOnly(['text', 'count', 'truncated', 'createdBy', 'createdAt'])
+            && request.resource.data.text is string && request.resource.data.text.size() <= 200000
+            && request.resource.data.count is int && request.resource.data.truncated is bool
+            && request.resource.data.createdBy == me() && request.resource.data.createdAt == request.time);
           allow create, update: if serviceOpen() && (signedIn() && stateId == 'review' && canWriteMarkups()
             && request.resource.data.keys().hasOnly(['scales', 'pageOrder', 'log', 'updatedBy', 'updatedAt'])
             && request.resource.data.scales is map

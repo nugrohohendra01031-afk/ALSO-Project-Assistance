@@ -59,7 +59,7 @@ export async function runDriveReturn(e) {
   if (!fresh) { forget(); return stop("Nothing to connect here. Go back to ALSO and tap Connect Google Drive again.") }
   if (saved.started) { forget(); return done("closed") }
   try { e.local.setItem(KEY, JSON.stringify({ ...saved, started: true })) } catch (x) {}
-  try { await e.startRedirect(saved.hint || "") }
+  try { await e.startRedirect(saved.hint || "", !!saved.choose) }
   catch (x) { forget(); return done("auth") }
   return "started";
 }

@@ -87,7 +87,9 @@ t('an Admin registers too',(await A.hendra.D.listDocuments(P,'owner',uid('hendra
 t('the project role list accepts Contributor',true);
 await A.citra.D.registerDocument(P,A.citra.u,'Citra',rec('D-C',{driveFileId:'C1234567890abcdef',driveParentId:FOLDER,driveOwnerEmail:'citra@gmail.com'}));
 t('a Contributor (drafter) registers a file from the project folder',(await A.hendra.D.listDocuments(P,'owner',uid('hendra'))).some(d=>d.id==='D-C'&&d.ownerUid===uid('citra')));
-t('a Contributor sees what Members see and her own entries',(await A.citra.D.listDocuments(P,'contributor',uid('citra'))).map(d=>d.id).sort().join()==='D-1,D-2,D-C');
+await A.hendra.D.registerDocument(P,A.hendra.u,'Hendra',rec('D-H',{visibleTo:[],driveFileId:'V1234567890abcdef',driveParentId:FOLDER}));
+t('a Contributor sees every submitted document, even one not shown to Members (owner\'s rule)',(await A.citra.D.listDocuments(P,'contributor',uid('citra'))).map(d=>d.id).sort().join()==='D-1,D-2,D-C,D-H');
+t('a Member still sees only what is shown to Members',!(await A.elfaza.D.listDocuments(P,'member',uid('elfaza'))).some(d=>d.id==='D-H'));
 t('a Contributor cannot mark a file\'s Drive state (folder health is for Owner and Admin)',await denied(A.citra.D.updateDocumentDrive(P,'D-C',{driveStatus:'ok'})));
 t('a member cannot register, even with a Drive file',await denied(A.elfaza.D.registerDocument(P,A.elfaza.u,'Elfaza',rec('D-3',{driveFileId:'Z1234567890abcdef',driveParentId:FOLDER}))));
 t('the app refuses a malformed Drive reference',await A.hendra.D.registerDocument(P,A.hendra.u,'H',rec('D-4',{driveFileId:'../x',driveParentId:FOLDER})).then(()=>false,()=>true));
@@ -103,9 +105,11 @@ t('nobody can register an entry that is already Published',await denied(setDoc(d
 t('the Contributor cannot review her own submission',await denied(A.citra.D.setDocumentStatus(P,A.citra.u,'D-C','reviewed')));
 t('a Member cannot review',await denied(A.elfaza.D.setDocumentStatus(P,A.elfaza.u,'D-C','reviewed')));
 t('an Admin cannot approve (publish)',await denied(A.ari.D.setDocumentStatus(P,A.ari.u,'D-C','published',{publishedFileId:'O1234567890abcdef',publishedLink:'https://drive.google.com/file/d/O1234567890abcdef/view'})));
-await A.ari.D.setDocumentStatus(P,A.ari.u,'D-C','reviewed');
+t('nobody names a reviewed (S4) file without the review itself',await denied(updateDoc(doc(env.authenticatedContext(uid('ari')).firestore(),'projects',P,'documents','D-C'),{reviewedFileId:'R1234567890abcdef',updatedAt:serverTimestamp()})));
+await A.ari.D.setDocumentStatus(P,A.ari.u,'D-C','reviewed',{reviewedFileId:'R1234567890abcdef',reviewedLink:'https://drive.google.com/file/d/R1234567890abcdef/view'});
 let x=await st('D-C');
 t('an Admin reviews it (passes it to the Owner)',x.status==='reviewed'&&x.reviewedBy===uid('ari'));
+t('the review records the reviewed file (S4 in 02 REVIEWED)',x.reviewedFileId==='R1234567890abcdef'&&/R1234567890abcdef/.test(x.reviewedLink));
 t('the Owner does not do the Admin review',await denied(A.hendra.D.setDocumentStatus(P,A.hendra.u,'D-2','reviewed')));
 t('an Admin cannot return a submission (review passes it on)',await denied(A.ari.D.setDocumentStatus(P,A.ari.u,'D-2','returned',{note:'x'})));
 t('an approval must name the official copy in the Owner\'s folder',await A.hendra.D.setDocumentStatus(P,A.hendra.u,'D-C','published',{}).then(()=>false,()=>true)&&await denied(updateDoc(doc(env.authenticatedContext(uid('hendra')).firestore(),'projects',P,'documents','D-C'),{status:'published',approvedBy:uid('hendra'),approvedAt:serverTimestamp(),updatedAt:serverTimestamp()})));
@@ -121,6 +125,40 @@ await A.hendra.D.setDocumentStatus(P,A.hendra.u,'D-2','published',{from:'shared'
 x=await st('D-2');
 t('the Owner may approve without the Admin review; the document records "Admin review skipped" with who and when',x.status==='published'&&x.reviewSkipped===true&&x.approvedBy===uid('hendra')&&!!x.approvedAt);
 t('a normal approval (after review) is not marked as skipped',(await st('D-C')).reviewSkipped!==true);
+
+// The Owner's review folder (01 UNREVIEWED, 02 REVIEWED) and its access records
+const RV={folderId:'G1234567890abcdef',unreviewedId:'U1234567890abcdef',reviewedId:'R1234567890abcdef',folderLink:'https://drive.google.com/drive/folders/G1234567890abcdef'};
+await A.hendra.D.saveDriveConfig(P,A.hendra.u,{...cfg,review:RV});
+t('the owner records the review folder with the project folder; every member reads it',(await A.vina.D.getDriveConfig(P))?.review?.unreviewedId==='U1234567890abcdef');
+t('a review folder record with a bad id is refused',await denied(setDoc(raw('hendra'),{...cfg,review:{...RV,unreviewedId:'../x'},ownerUid:uid('hendra'),updatedAt:serverTimestamp()})));
+await A.ari.D.saveDriveAccess(P,{[uid('ari')]:{email:'ari@gmail.com',role:'writer',permissionId:'r1',state:'shared'},[uid('citra')]:{email:'citra@gmail.com',role:'reader',permissionId:'r2',state:'shared'}},'reviewAccess');
+await A.hendra.D.saveDriveAccess(P,{[uid('citra')]:{email:'citra@gmail.com',role:'writer',permissionId:'u1',state:'shared'}},'uploadAccess');
+t('the Owner\'s or an Admin\'s app records the review folder\'s sharing; a Contributor reads hers',(await A.citra.D.getDriveAccess(P,'reviewAccess')).people[uid('citra')]?.role==='reader'&&(await A.citra.D.getDriveAccess(P,'uploadAccess')).people[uid('citra')]?.role==='writer');
+t('a Contributor cannot change the review folder\'s access records',await denied(A.citra.D.saveDriveAccess(P,{},'uploadAccess')));
+t('the project folder\'s own access record is untouched by them',(await A.hendra.D.getDriveAccess(P)).people[uid('elfaza')]?.state==='shared');
+
+// Stamps: the Admin's Reviewed stamp, the Owner's Approved stamp
+const stamp=(type,code)=>({id:'MK-'+type,kind:'stamp',pageIndex:0,geometry:{x:.6,y:.03,w:.35,h:.09,type,code,name:'x',role:'x',at:'2026-12-24T14:40:00Z'},comments:[],events:[],status:'resolved',authorUid:'',authorName:'x',createdAt:'2026-12-24T14:40:00Z'});
+const mk=(n,m)=>A[n].D.saveMarkup(P,'D-1',A[n].u,{...m,authorUid:uid(n)});
+t('a Member cannot put a stamp on a document',await denied(mk('elfaza',stamp('reviewed','S4-EL'))));
+t('a Contributor cannot put a stamp on a document',await denied(mk('citra',stamp('reviewed','S4-CI'))));
+t('an Admin cannot put the Approved stamp',await denied(mk('ari',stamp('approved','A1'))));
+await mk('ari',stamp('reviewed','S4-AR'));
+t('an Admin puts the Reviewed stamp',true);
+t('the Owner does not put the Admin\'s Reviewed stamp',await denied(mk('hendra',{...stamp('reviewed','S4-HE'),id:'MK-r2'})));
+await mk('hendra',stamp('approved','A1'));
+t('the Owner puts the Approved stamp',true);
+await A.elfaza.D.saveMarkup(P,'D-1',A.elfaza.u,{...stamp('reviewed','S4-AR'),authorUid:uid('ari'),comments:[{id:'c1',text:'ok',authorUid:uid('elfaza'),createdAt:'2026-12-24T15:00:00Z'}]});
+t('others may still reply on a stamp, as long as the stamp itself is not changed',true);
+t('nobody changes a stamp afterwards',await denied(A.elfaza.D.saveMarkup(P,'D-1',A.elfaza.u,{...stamp('reviewed','S4-XX'),authorUid:uid('ari')})));
+
+// The Document Lifecycle Record (the Owner's Approved stamp)
+t('an Admin cannot write the Document Lifecycle Record',await denied(A.ari.D.saveLifecycleRecord(P,'D-1',A.ari.u,{text:'x',count:1})));
+await A.hendra.D.saveLifecycleRecord(P,'D-1',A.hendra.u,{text:'Cloud 1 · page 1: check the rebar',count:1,truncated:false});
+t('the Owner keeps the record before approving; members who see the document read it',(await A.ari.D.getLifecycleRecord(P,'D-1'))?.text.includes('check the rebar'));
+t('no record can be written once the document is published',await denied(A.hendra.D.saveLifecycleRecord(P,'D-2',A.hendra.u,{text:'x',count:0})));
+const removed=await A.hendra.D.clearDocumentReview(P,'D-1');
+t('the Owner removes the review\'s markups and comments; the record stays',removed>=2&&(await A.hendra.D.getLifecycleRecord(P,'D-1'))?.count===1);
 
 // Submissions folders in each submitter's own Drive
 const sub={folderId:'S1234567890abcdef',wipId:'W1234567890abcdef',sharedId:'H1234567890abcdef',folderLink:'https://drive.google.com/drive/folders/S1234567890abcdef',ownerEmail:'citra@gmail.com',sharedWith:['hendra@gmail.com','ari@gmail.com']};

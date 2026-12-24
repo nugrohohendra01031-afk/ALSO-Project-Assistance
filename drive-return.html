@@ -26,10 +26,10 @@ runDriveReturn({
   replace: url => location.replace(url),
   show: text => { msg.textContent = text; back.hidden = false },
   getResult: () => getRedirectResult(auth),
-  startRedirect: hint => {
+  startRedirect: (hint, choose) => {
     const p = new GoogleAuthProvider();
     p.addScope(SCOPE);
-    p.setCustomParameters(hint ? { login_hint: hint, include_granted_scopes: "true" } : { include_granted_scopes: "true" });
+    p.setCustomParameters({ include_granted_scopes: "true", ...(hint ? { login_hint: hint } : {}), ...(choose ? { prompt: "select_account" } : {}) });
     return signInWithRedirect(auth, p);
   },
   accessToken: result => (GoogleAuthProvider.credentialFromResult(result) || {}).accessToken || "",
