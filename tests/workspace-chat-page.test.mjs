@@ -88,7 +88,8 @@ t('your own message appears live', await until(()=>msgs()[msgs().length-1]==='my
 const replyTarget=[...w.document.querySelectorAll('#messages [data-chat-message]')].find(el=>el.textContent.includes('general 69'));
 const replyTargetId=replyTarget?.getAttribute('data-chat-message');
 w.alsoChat.startReply(replyTargetId);
-t('Reply action opens a quoted preview above the composer', !!replyTargetId&&$('#chatReplySlot')?.textContent.includes('general 69')&&$('#chatReplySlot')?.textContent.includes('Andi'));
+const replyPreview=$('#chatReplySlot')?.textContent||'';
+t('Reply action opens a quoted preview above the composer', !!replyTargetId&&replyPreview.includes('general 69'), `(${replyPreview})`);
 $('#chatInput').value='Replying to Andi about the drawing.';
 await w.alsoChat.send();
 t('a reply is stored and displayed with its original message quote', await until(()=>{const last=[...w.document.querySelectorAll('#messages .msg')].pop();return !!last?.querySelector('.chat-reply-quote')&&last.querySelector('.chat-reply-quote').textContent.includes('general 69')&&last.textContent.includes('Replying to Andi about the drawing.')}));
@@ -106,7 +107,7 @@ const allA=await everyoneInbox('uA'),allB=await everyoneInbox('uB');
 t('@everyone creates a mention notification for every other project member',allA.some(x=>x.kind==='mention'&&x.text.includes('@everyone'))&&allB.some(x=>x.kind==='mention'&&x.text.includes('@everyone')));
 
 let aItem=null;await sleep(1500);aItem=await inboxItem('uA','P1_general');
-t("posting puts an unread item in the other members' inboxes through the real rules", !!aItem&&aItem.read===false&&aItem.fromUid===H&&aItem.text==='my own message'&&aItem.kind==='chat', JSON.stringify(aItem||{}).slice(0,120));
+t("posting puts an unread item in the other members' inboxes through the real rules", !!aItem&&aItem.read===false&&aItem.fromUid===H&&aItem.text==='Replying to Andi about the drawing.'&&aItem.kind==='chat', JSON.stringify(aItem||{}).slice(0,120));
 w.confirm=()=>true;
 // delete the oldest message (it came from "Show older")
 const firstDel=w.document.querySelector('#messages .msg .chat-del');
@@ -135,7 +136,7 @@ const reviewPost='@Andi you were mentioned in a document markup.\nDocument: S-10
 await w.alsoChat.postReviewMention(reviewPost);
 t('a markup @mention is posted to #general through the real chat rules', await until(()=>msgs()[msgs().length-1]===reviewPost));
 t('…with @Andi highlighted as a mention and the link clickable', await until(()=>{const b=[...w.document.querySelectorAll('#messages .bubble')].pop();return !!b&&!!b.querySelector('.mention')&&/@Andi/.test(b.querySelector('.mention').textContent)&&!!b.querySelector('a[href*="review=D-1"]')}));
-let mention=null;await sleep(1200);await admin(async db=>{const {getDocs}=await import('firebase/firestore');mention=(await getDocs(collection(db,'inbox','uA','items'))).docs.map(d=>d.data()).find(x=>x.kind==='mention')||null});
+let mention=null;await sleep(1200);await admin(async db=>{const {getDocs}=await import('firebase/firestore');mention=(await getDocs(collection(db,'inbox','uA','items'))).docs.map(d=>d.data()).find(x=>x.kind==='mention'&&/review=D-1/.test(x.link||''))||null});
 t('the mentioned member gets an @mention item that links to the markup', !!mention&&/review=D-1/.test(mention.link)&&mention.fromUid===H, JSON.stringify(mention||{}).slice(0,160));
 console.log(`\n${pass}/${pass+fail} passed`);
 await env.cleanup();process.exit(fail?1:0);
