@@ -156,6 +156,17 @@ await mk('hendra',{...stamp('rejected',''),id:'MK-rej-o'});
 t('the Owner puts the Rejected stamp',true);
 t('a Contributor cannot put the Rejected stamp',await denied(mk('citra',{...stamp('rejected',''),id:'MK-rej-c'})));
 t('a Member cannot put the Rejected stamp',await denied(mk('elfaza',{...stamp('rejected',''),id:'MK-rej-m'})));
+// The full stamp list (owner, 2026-12-25): who may put which stamp
+await mk('citra',{...stamp('draft',''),id:'MK-dr-c'});await mk('citra',{...stamp('for_review',''),id:'MK-fr-c'});
+t('a Contributor puts DRAFT and FOR REVIEW',true);
+t('a Contributor cannot put UNDER REVIEW or APPROVED AS NOTED',await denied(mk('citra',{...stamp('under_review',''),id:'MK-ur-c'}))&&await denied(mk('citra',{...stamp('approved_as_noted','A1'),id:'MK-an-c'})));
+await mk('ari',{...stamp('under_review',''),id:'MK-ur-a'});await mk('ari',{...stamp('revise_resubmit',''),id:'MK-rr-a'});await mk('ari',{...stamp('superseded',''),id:'MK-su-a'});
+t('an Admin puts UNDER REVIEW, REVISE AND RESUBMIT and SUPERSEDED',true);
+t('an Admin cannot put APPROVED AS NOTED or FOR CONSTRUCTION',await denied(mk('ari',{...stamp('approved_as_noted','A1'),id:'MK-an-a'}))&&await denied(mk('ari',{...stamp('for_construction',''),id:'MK-fc-a'})));
+await mk('hendra',{...stamp('approved_as_noted','A1'),id:'MK-an-o'});await mk('hendra',{...stamp('for_construction',''),id:'MK-fc-o'});
+t('the Owner puts APPROVED AS NOTED and FOR CONSTRUCTION',true);
+t('a Member cannot put any stamp, DRAFT included',await denied(mk('elfaza',{...stamp('draft',''),id:'MK-dr-m'})));
+t('an unknown stamp is refused',await denied(mk('hendra',{...stamp('void',''),id:'MK-x-o'})));
 t('nobody changes a stamp afterwards',await denied(A.elfaza.D.saveMarkup(P,'D-1',A.elfaza.u,{...stamp('reviewed','S4-XX'),authorUid:uid('ari')})));
 
 // The Document Lifecycle Record (the Owner's Approved stamp)

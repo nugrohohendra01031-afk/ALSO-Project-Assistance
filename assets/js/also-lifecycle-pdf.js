@@ -59,7 +59,8 @@ export function displaySize(box, rotation = 0) {
   return r === 90 || r === 270 ? { width: box.height, height: box.width } : { width: box.width, height: box.height };
 }
 
-const COLORS = { reviewed: [0.10, 0.33, 0.72], approved: [0.04, 0.47, 0.20], rejected: [0.725, 0.294, 0.314] };
+const COLORS = { reviewed: [0.10, 0.33, 0.72], approved: [0.04, 0.47, 0.20], rejected: [0.725, 0.294, 0.314],
+  blue: [0.10, 0.33, 0.72], green: [0.04, 0.47, 0.20], red: [0.725, 0.294, 0.314], grey: [0.38, 0.443, 0.49] };
 // A stamp is drawn like a rubber stamp on the sheet (owner, 2026-12-25: "it works like a watermark"): double border, see-through, no white box.
 const STAMP_OPACITY = 0.85;
 
@@ -67,7 +68,7 @@ const STAMP_OPACITY = 0.85;
 export function drawStamp(lib, page, fonts, stamp) {
   const { rgb, degrees } = lib;
   const box = page.getCropBox(), rot = (page.getRotation() && page.getRotation().angle) || 0, shown = displaySize(box, rot);
-  const b = stamp.box || {}, col = rgb(...(COLORS[stamp.type] || COLORS.reviewed));
+  const b = stamp.box || {}, col = rgb(...(COLORS[stamp.color] || COLORS[stamp.type] || COLORS.reviewed));
   const rectOf = (x, y, w, h) => {
     const corners = [[x, y], [x + w, y], [x + w, y + h], [x, y + h]].map(([u, v]) => displayToPdf(u, v, box, rot));
     const xs = corners.map(p => p.x), ys = corners.map(p => p.y);

@@ -5,6 +5,7 @@
 // - Lasso: a loop drawn with a real finger deletes the markups inside it; one Undo brings them back.
 // - Finger / Pen switch: in Pen mode a real stylus (CDP pointerType "pen") draws and one real finger moves the drawing.
 // - A stamp is placed where the finger taps (like a rubber stamp), then confirmed or cancelled.
+// - One stamp button (an icon) opens the list of stamps, on screen and big enough to tap.
 // At tablet landscape and phone portrait sizes.
 // Needs: npm i --no-save playwright-core@1 pdf-lib@1.17.1 pdfjs-dist@6.5.438 @napi-rs/canvas
 // and a Chromium: CHROME=/path/to/chrome node tests/review-print-pen-browser.test.mjs
@@ -198,6 +199,21 @@ for (const [label, width, height] of [['tablet landscape', 1280, 800], ['phone p
   t(`${label}: the place bar is on screen`, await page.evaluate(() => { const b = document.getElementById('reviewStampPlace').getBoundingClientRect(); return b.width > 100 && b.bottom <= innerHeight && b.top >= 0 }));
   await page.evaluate(() => reviewStampCancel());
   t(`${label}: Cancel puts no stamp on the document`, await page.evaluate(() => !reviewEditor.placing && !reviewEditor.markups.some(m => m.kind === 'stamp')));
+  // One stamp button with the list of stamps (owner, 2026-12-25), opened with a real finger tap
+  await page.evaluate(() => { window.__realDocs = window.alsoDocs; window.alsoDocs = { role: () => 'owner' }; Object.assign(reviewEditor.record, { shared: true, driveFileId: 'F-TEST', status: 'shared', ownerUid: 'uC' }); reviewRefreshStampBar() });
+  const sb = await page.evaluate(() => { const b = document.getElementById('reviewStampBtn'); if (!b) return null; const r = b.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2, w: r.width, text: b.textContent.trim(), other: document.querySelectorAll('#reviewStampBar button').length } });
+  t(`${label}: one stamp button, an icon only, in the header`, sb && sb.w > 20 && sb.w <= 48 && sb.text === '' && sb.other === 1, JSON.stringify(sb));
+  if (sb) { await touch(cdp, 'touchStart', [[sb.x, sb.y]]); await touch(cdp, 'touchEnd', []) }
+  await sleep(250);
+  const menu = await page.evaluate(() => { const m = document.getElementById('reviewStampMenu'); if (!m) return null; const r = m.getBoundingClientRect(); return { left: r.left, right: r.right, top: r.top, bottom: r.bottom, items: [...m.querySelectorAll('[data-review-stamp]')].map(b => b.dataset.reviewStamp), vw: innerWidth, vh: innerHeight } });
+  t(`${label}: a tap opens the list of stamps, fully on screen`, menu && menu.left >= 0 && menu.right <= menu.vw && menu.top >= 0 && menu.bottom <= menu.vh, JSON.stringify(menu));
+  t(`${label}: the Owner's list has the nine stamps that are not the Admin's REVIEWED`, menu && menu.items.join() === 'draft,for_review,under_review,approved,approved_as_noted,revise_resubmit,rejected,for_construction,superseded', menu && menu.items.join());
+  const item = await page.evaluate(() => { const b = document.querySelector('#reviewStampMenu [data-review-stamp="for_construction"]'); if (!b) return null; b.scrollIntoView({ block: 'nearest' }); const r = b.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2, h: r.height } });
+  t(`${label}: each stamp in the list is big enough to tap (40 px or more)`, item && item.h >= 40, JSON.stringify(item));
+  if (item) { await touch(cdp, 'touchStart', [[item.x, item.y]]); await touch(cdp, 'touchEnd', []) }
+  await sleep(250);
+  t(`${label}: tapping FOR CONSTRUCTION closes the list and starts placing that stamp`, await page.evaluate(() => !document.getElementById('reviewStampMenu') && reviewEditor.placing && reviewEditor.placing.type === 'for_construction' && /FOR CONSTRUCTION/.test(document.getElementById('reviewStampPlace').textContent)));
+  await page.evaluate(() => { reviewStampCancel(); window.alsoDocs = window.__realDocs; Object.assign(reviewEditor.record, { shared: false }); reviewRefreshStampBar() });
   t(`${label}: no page script errors`, errors.length === 0, errors.slice(0, 3).join(' | '));
   await ctx.close();
 }
