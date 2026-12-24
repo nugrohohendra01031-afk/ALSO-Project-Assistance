@@ -73,12 +73,12 @@ background:radial-gradient(1200px 600px at 20% 10%,#0d2a3f 0%,#071018 60%);color
 #maintenance .mbox{width:min(560px,100%);background:#0a141d;border:1px solid #253442;border-radius:14px;padding:30px 28px;box-shadow:0 20px 60px #0008}
 #maintenance .mbrand{display:flex;align-items:center;gap:12px;margin-bottom:24px}#maintenance .mword{font-size:28px;font-weight:900;letter-spacing:2px}
 #maintenance .mbar{width:2px;height:32px;background:#00d7f2}#maintenance .mname{font-size:14px;font-weight:700;line-height:1.15}
-#maintenance .mbadge{display:inline-block;font-size:11px;letter-spacing:1.4px;font-weight:800;color:#f0bd70;background:#3b2b18;border-radius:20px;padding:5px 11px;margin-bottom:14px}
+#maintenance .mbadge{display:inline-block;font-size:var(--fs-label,11px);letter-spacing:1.4px;font-weight:800;color:#f0bd70;background:#3b2b18;border-radius:20px;padding:5px 11px;margin-bottom:14px}
 #maintenance h1{font-size:28px;margin:0 0 12px;line-height:1.2}#maintenance p{margin:0 0 12px;color:#c6d2dc;line-height:1.6}
 #maintenance .mdenied{color:#f18d91;background:#3c2024;border-radius:8px;padding:10px 12px}
 #maintenance .mdenied b{color:#f4f7fa;word-break:break-all}#maintenance .mother{background:#00d7f2;color:#071018;border:0;border-radius:8px;padding:9px 14px;font:inherit;font-weight:700;cursor:pointer;margin:0 0 12px}
-#maintenance a{color:#00d7f2}#maintenance .mfoot{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px;margin-top:22px;padding-top:16px;border-top:1px solid #1b3040;font-size:12px}
-#maintenance .mlang{display:flex;gap:6px}#maintenance .mlang button,#maintenance .mteam{background:none;border:1px solid #2a3c4b;color:#9aa8b5;border-radius:7px;padding:6px 10px;font:inherit;font-size:12px;cursor:pointer}
+#maintenance a{color:#00d7f2}#maintenance .mfoot{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px;margin-top:22px;padding-top:16px;border-top:1px solid #1b3040;font-size:var(--fs-read,13px)}
+#maintenance .mlang{display:flex;gap:6px}#maintenance .mlang button,#maintenance .mteam{background:none;border:1px solid #2a3c4b;color:#9aa8b5;border-radius:7px;padding:6px 10px;font:inherit;font-size:var(--fs-meta,12px);cursor:pointer}
 #maintenance .mlang button.on{border-color:#00d7f2;color:#f4f7fa}#maintenance .mteam{border:0;padding:6px 0;text-decoration:underline}
 @media(max-width:520px){#maintenance .mbox{padding:24px 18px}#maintenance h1{font-size:23px}}`;
     document.head.appendChild(style);

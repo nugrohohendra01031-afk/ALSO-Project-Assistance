@@ -122,6 +122,20 @@ jobs:
       - name: Test the phone review screen by finger (comment sheet, favourite tools bar, comment box on the drawing; real Chromium)
         run: node tests/review-phone-browser.test.mjs
 
+      - name: Text sizes by role on tablet, phone and desktop (real Chromium) - this PR, then main for comparison
+        run: |
+          SHOTS=type-scale-shots/pr node tests/type-scale-browser.test.mjs
+          git fetch --depth=1 origin main && mkdir -p _main && git archive FETCH_HEAD | tar -x -C _main && ROOT=_main LABEL=main REPORT_ONLY=1 SHOTS=type-scale-shots/main node tests/type-scale-browser.test.mjs || echo "main comparison did not finish"
+
+      - name: Keep the text-size screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: type-scale-screenshots
+          path: type-scale-shots/
+          if-no-files-found: ignore
+          retention-days: 7
+
       - name: Test the unread number (or dot) on the installed app's icon
         run: node tests/app-badge.test.mjs
 

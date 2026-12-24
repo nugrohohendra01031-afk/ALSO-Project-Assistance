@@ -117,6 +117,24 @@ Both themes are first-class supported modes.
 - Avoid unnecessary gradients, glow effects, neon colours, visual clutter, and decorative animation.
 - Responsive layouts must preserve the same visual hierarchy and usability on desktop, tablet, and mobile.
 
+### 5.1 Text sizes by role (ALSO Project Assistant)
+
+The benchmark is the project chat message (owner, 2026-12-25: "the benchmark is the text height in regular chat"). Every role keeps the chat's proportions (message, sender name, time) and was raised one small step for tablet legibility. The values live in `assets/css/also-type-scale.css` as `--fs-read`, `--fs-meta` and `--fs-label`; page styles use those variables. Change a size there, never in a single page.
+
+| Role | Size | Use for |
+|---|---|---|
+| Reading text (`--fs-read`) | 13 px, line height 1.5 | Chat messages, descriptions, help notes, empty states ("No comments yet"), comment text, notices, toasts, "No scale on this page" |
+| Names and controls (`--fs-meta`) | 12 px | Sender and author names, list item titles, small buttons, tabs, field labels, chips, file name and revision lines |
+| Labels and badges (`--fs-label`) | 11 px, the floor | Timestamps, badges, counters, uppercase section labels, dense table headers |
+
+Rules:
+
+- No visible text below 11 px. Larger sizes (headings, buttons at 12 px or more, the 15–16 px text boxes on tablets and phones) stay as they are.
+- Anything a person has to read to understand or decide is reading text, even when it sits in a small panel. Small sizes are only for short labels, badges and dense data tables.
+- `p.tiny` paragraphs are help notes and use the reading size.
+- References: Apple Human Interface Guidelines, Typography (iOS and iPadOS default 17 pt, minimum 11 pt; Caption 2 is 11 pt at the default setting); Material Design 3 type scale (Body small 12, Label small 11, Body medium 14); WCAG 2.2 SC 1.4.4 Resize Text (text must still work at 200 % zoom; WCAG sets no minimum size). ALSO sits between the Material body sizes because the app is a dense engineering tool used mostly on tablets.
+- `tests/type-scale-browser.test.mjs` checks these sizes in a real browser at tablet, phone and desktop widths.
+
 ## 6. Accessibility and engineering quality
 
 Visual identity never overrides usability.

@@ -1,0 +1,12 @@
+/* ALSO Project Assistant: text size by role (see docs/BRAND_IDENTITY_AND_UI_DESIGN_STANDARD.md, section 5.1).
+   Benchmark: the project chat message. Every role keeps the proportions of the chat
+   (message, sender name, time) and was raised one small step on 2026-12-25 for tablet legibility.
+   Change a size here, not in the page styles. */
+:root{
+  --fs-read:13px;   /* reading text: chat messages, descriptions, help notes, empty states, comments, notices */
+  --lh-read:1.5;
+  --fs-meta:12px;   /* names, list item titles, small buttons, tabs, field labels, chips */
+  --fs-label:11px;  /* timestamps, badges, counters, uppercase section labels, dense table headers (floor) */
+}
+/* Help paragraphs written with the small "tiny" class read as reading text. */
+p.tiny{font-size:var(--fs-read);line-height:var(--lh-read)}
