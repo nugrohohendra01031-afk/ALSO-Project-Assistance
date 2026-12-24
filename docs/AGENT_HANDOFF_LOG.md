@@ -42,6 +42,12 @@ Shared record for every contributor (Claude, ChatGPT/Codex, people). **Read this
 
 ## Log
 
+### 2026-12-25 03:41 — ChatGPT — PR (project lifecycle archive and restore proposal)
+- Changed (docs): added `docs/proposals/2026-12-25_project-lifecycle-archive-restore.md`. Defines project-level Archived Projects with Successful/Unsuccessful closure outcomes, reversible restoration, preservation-first Google Drive handling, a phased ZIP/record-snapshot proposal, and explicit separation from the existing document revision lifecycle.
+- Live: nothing; documentation-only pull request, no production or application changes.
+- Decided: owner agreed to write the proposal under this filename and described archiving as a way to preserve completed or abandoned projects that may later be restored.
+- Open: owner review; technical feasibility of ZIP generation under the current `drive.file`, browser-side, Firebase Spark architecture remains to be assessed before implementation.
+
 ### 2026-12-25 03:40 — Claude — PR (print as submitted, lasso delete, Finger / Pen switch, stamps placed like a rubber stamp, Rejected stamp)
 - Changed (app, print): the printed revision notes ("Catatan Revisi" pages) are gone, and Print gives the document exactly as submitted: every page in the file's own order, each on its own paper size (an `@page` rule per page size, in points, from the PDF; margin 0), no border, no footer, no "#n" labels, not a single added word; only the markups, drawn as on screen (a cloud with no comment keeps its leader but not the app's "Cloud · Open" placeholder label). Pages are rendered as PNG at up to 300 dpi within 16 M px (8 M px on devices that report under 4 GB). A picture (JPG/PNG) has no paper size, so it fits the printer's paper with no margin. Still a picture of each page, not the PDF's vectors: Chrome on Android cannot print a PDF from a page.
 - Changed (app, lasso): new Lasso tool (toolbox and favourite tools): draw a loop; every markup whose points all lie inside it is deleted, in one Undo step; stamps stay.
