@@ -110,6 +110,7 @@ let savedFav = null, savedLayout = null;
 for (const theme of ['light', 'dark']) {
   const { ctx, page, cdp, errors } = await openReview({ width: 390, height: 844, theme });
   const L = `phone portrait (${theme})`;
+  await page.evaluate(() => { const o = window.reviewStartReply; window.__replies = []; window.reviewStartReply = function (id) { window.__replies.push((window.event ? window.event.type + '@' + (window.event.target && (window.event.target.className || window.event.target.tagName)) : 'no event') + ' ' + String(new Error().stack).split('\n').slice(1, 4).join(' / ')); return o.apply(this, arguments) } });
   const sw = await page.evaluate(() => Math.max(document.documentElement.scrollWidth, document.body.scrollWidth));
   t(`${L}: nothing wider than the screen`, sw <= 391, `(${sw} px)`);
 
@@ -198,7 +199,7 @@ for (const theme of ['light', 'dark']) {
   await fingerTap(page, ...(await headB())); await sleep(200);
   const peek = await box(page, '.review-right'), panelP = await box(page, '.review-canvas-panel'), compP = await box(page, '#reviewCommentInput');
   const parts = await page.evaluate(() => [...document.querySelectorAll('.review-right *')].filter(e => e.getBoundingClientRect().height > 0 && e.children.length < 4).slice(0, 14).map(e => (e.id || e.className.baseVal === undefined && e.className || e.tagName) + ':' + Math.round(e.getBoundingClientRect().height)).join(' '));
-  t(`${L}: another tap folds it to the text box only (peek)`, await page.evaluate(() => reviewEditor.sheet === 'peek') && peek.h < 140 && compP.shown && panelP.h > 844 * 0.7, JSON.stringify({ peek, panelP, compP, parts }));
+  t(`${L}: another tap folds it to the text box only (peek)`, await page.evaluate(() => reviewEditor.sheet === 'peek') && peek.h < 140 && compP.shown && panelP.h > 844 * 0.7, JSON.stringify({ peek, panelP, compP, parts, replies: await page.evaluate(() => window.__replies) }));
   await shot(page, `phone-${theme}-5-sheet-peek`);
   const hb = await headB();
   await fingerDrag(cdp, hb, [hb[0], 844 * 0.45]);
