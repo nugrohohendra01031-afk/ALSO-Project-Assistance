@@ -20,8 +20,21 @@ self.addEventListener("push", e => {
   const tag = d.tag ? "also-" + String(d.tag).slice(0, 150) : "";
   const opts = { body: String(d.body || "").slice(0, 200), icon: "/assets/icons/icon-192.png", badge: "/assets/icons/favicon-32.png", data: { link: appLink(d.link) } };
   if (tag) { opts.tag = tag; opts.renotify = true }
-  e.waitUntil(self.registration.showNotification(String(d.title || "ALSO Project Assistant").slice(0, 120), opts));
+  const shown = self.registration.showNotification(String(d.title || "ALSO Project Assistant").slice(0, 120), opts);
+  e.waitUntil(d.kind === "test" ? shown : Promise.all([shown, bumpBadge().catch(() => {})]));
 });
+// The number on the app icon (Windows, macOS, iPhone/iPad home-screen app): one more for each notification that
+// arrives while ALSO is closed. The open page sets the exact unread count (assets/js/also-badge.js, same database).
+// Android has no number: it shows a dot on the icon by itself while the notification is in the shade.
+const badgeDb = () => new Promise(res => { try { const q = indexedDB.open("also-badge", 1); q.onupgradeneeded = () => { try { q.result.createObjectStore("kv") } catch (err) {} }; q.onsuccess = () => res(q.result); q.onerror = () => res(null) } catch (err) { res(null) } });
+async function bumpBadge() {
+  const db = await badgeDb();
+  let n = 1;
+  if (db) n = await new Promise(res => { try { const tx = db.transaction("kv", "readwrite"), st = tx.objectStore("kv"), g = st.get("count"); let v = 1; g.onsuccess = () => { v = Math.max(0, Number(g.result) || 0) + 1; st.put(v, "count") }; tx.oncomplete = () => { db.close(); res(v) }; tx.onerror = () => { db.close(); res(v) } } catch (err) { db.close(); res(1) } });
+  const nav = self.navigator;
+  if (nav && typeof nav.setAppBadge === "function") await nav.setAppBadge(n);
+  return n;
+}
 self.addEventListener("notificationclick", e => {
   e.notification.close();
   const link = appLink(e.notification.data && e.notification.data.link);

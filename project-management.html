@@ -252,6 +252,7 @@ setTimeout(function(){var g=document.getElementById('projectGrid');if(g&&/Loadin
 import { requireUser, showSignedInUser, displayName } from "./assets/js/also-firebase.js";
 import * as D from "./assets/js/also-data.js";
 import * as I from "./assets/js/also-inbox.js";
+import * as B from "./assets/js/also-badge.js";
 import * as P from "./assets/js/also-push.js";
 import * as G from "./assets/js/also-drive.js";
 import { sendEmailVerification } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-auth.js";
@@ -307,6 +308,8 @@ function renderCounts(){
   if(b){b.hidden=!all;b.textContent=all>99?"99+":String(all)}
   if(bell){const label=t("Notifications","Notifikasi")+(all?` (${all})`:"");bell.title=label;bell.setAttribute("aria-label",label)}
   paintTopBell();
+  // Number on the installed app's icon (dot on Android): the inbox's unread count, once the inbox has loaded.
+  B.syncAppBadge(inboxAll(),{uid:user?user.uid:"",loaded:!!inbox.loaded});
 }
 
 // Bell panel: what is waiting for you, each with a way to open it.
@@ -552,7 +555,7 @@ if(user){
   I.installInboxStyles();
   const popups=I.inboxPopups({lang:()=>uiLanguage,onClick:x=>window.alsoOpenInboxItem(x.id),quiet:()=>P.pushOnHere(user)});
   P.refreshPush(user,uiLanguage);
-  D.watchInbox(user,items=>{inbox.items=items;popups(items);renderCounts()},e=>console.warn("ALSO inbox:",e?.code||e));
+  D.watchInbox(user,items=>{inbox.items=items;inbox.loaded=true;popups(items);renderCounts()},e=>console.warn("ALSO inbox:",e?.code||e));
   I.loadNotices().then(n=>{inbox.notices=n;renderCounts()});
   setView(location.hash==="#contacts"?"contacts":"projects");
   try{const f=sessionStorage.getItem("also.flash");if(f){sessionStorage.removeItem("also.flash");toast(f)}}catch(e){}

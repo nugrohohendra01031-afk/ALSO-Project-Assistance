@@ -254,7 +254,11 @@ for (const [label, width, height, standalone, theme] of [['tablet landscape, bro
   const s0 = await state(page);
   const sw = await page.evaluate(() => Math.max(document.documentElement.scrollWidth, document.body.scrollWidth));
   t('phone: nothing wider than the screen', sw <= 391, `(${sw} px)`);
-  t('phone: tool rail sits below the drawing', s0.tools && s0.tools.y >= s0.panel.y + s0.panel.h - 1, JSON.stringify([s0.tools, s0.panel]));
+  t('phone: the full tool row starts hidden (the favourite tools bar is there instead)', (!s0.tools || s0.tools.h === 0) && await page.evaluate(() => { const b = document.getElementById('reviewFav').getBoundingClientRect(); return b.width > 0 && b.height > 0 }), JSON.stringify(s0.tools));
+  await page.evaluate(() => reviewTogglePanel('tools', true)); await sleep(150);
+  const sT = await state(page);
+  t('phone: the header button brings the tool row back, below the drawing', sT.tools && sT.tools.h > 0 && sT.tools.y >= sT.panel.y + sT.panel.h - 1, JSON.stringify([sT.tools, sT.panel]));
+  await page.evaluate(() => reviewTogglePanel('tools', false)); await sleep(150);
   await pinch(cdp, s0.frame.x + s0.frame.w * 0.5, s0.frame.y + s0.frame.h * 0.5, 60, 180);
   await settle(page);
   const s1 = await state(page);
