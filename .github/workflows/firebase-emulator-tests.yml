@@ -84,7 +84,7 @@ jobs:
   document-review-workflow:
     # The real review workspace with real multi-page PDFs (PDF.js 6.5.438 needs Node 22+).
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 30
     steps:
       - name: Check out repository
         uses: actions/checkout@v4
@@ -95,7 +95,7 @@ jobs:
           node-version: "22"
 
       - name: Install test dependencies
-        run: npm install --no-save --no-package-lock jsdom@26 fake-indexeddb@6 pdf-lib@1.17.1 pdfjs-dist@6.5.438 @napi-rs/canvas@1
+        run: npm install --no-save --no-package-lock jsdom@26 fake-indexeddb@6 pdf-lib@1.17.1 pdfjs-dist@6.5.438 @napi-rs/canvas@1 playwright@1
 
       - name: Test the document review workflow with real PDFs
         run: node tests/document-review-workflow.test.mjs
@@ -111,3 +111,13 @@ jobs:
 
       - name: Test Documents with the project's Google Drive folder (real page)
         run: node tests/drive-documents-page.test.mjs
+
+      - name: Test pinch zoom and panels on a tablet touch screen (real Chromium)
+        run: |
+          npx playwright install --with-deps chromium
+          node tests/review-touch-browser.test.mjs
+
+      - name: Measure document review speed on a heavy drawing set (real Chromium, tablet, CPU 4x slower) - this PR, then main for comparison
+        run: |
+          node tests/review-performance-browser.test.mjs
+          git fetch --depth=1 origin main && git show FETCH_HEAD:project-workspace-prototype.html > _bench_main.html && PAGE=_bench_main.html LABEL=main node tests/review-performance-browser.test.mjs || echo "main comparison did not finish"

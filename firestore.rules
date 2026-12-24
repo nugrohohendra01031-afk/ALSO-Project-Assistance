@@ -413,6 +413,30 @@ service cloud.firestore {
           allow delete: if serviceOpen() && (signedIn() && canWriteMarkups()
             && (resource.data.authorUid == me() || dRole() in ['owner', 'admin'] || parentDoc().ownerUid == me()));
         }
+        // Document discussion (the revision record): one message per record, written as yourself, never edited.
+        // Owner/Admin or the person who registered the document can delete (used when the document itself is removed).
+        match /discussion/{msgId} {
+          allow read: if serviceOpen() && (signedIn() && canSee(parentDoc()));
+          allow create: if serviceOpen() && (signedIn() && canWriteMarkups()
+            && request.resource.data.keys().hasOnly(['id','text','uid','name','role','markupId','pageIndex','revision','mentions','at','createdAt','replyTo'])
+            && request.resource.data.id == msgId
+            && request.resource.data.text is string && request.resource.data.text.size() > 0 && request.resource.data.text.size() <= 4000
+            && request.resource.data.uid == me()
+            && request.resource.data.name is string && request.resource.data.name.size() <= 120
+            && request.resource.data.role is string && request.resource.data.role.size() <= 20
+            && request.resource.data.markupId is string && request.resource.data.markupId.size() <= 80
+            && request.resource.data.pageIndex is int && request.resource.data.pageIndex >= -1 && request.resource.data.pageIndex < 10000
+            && request.resource.data.revision is string && request.resource.data.revision.size() <= 20
+            && request.resource.data.mentions is list && request.resource.data.mentions.size() <= 30
+            && request.resource.data.at is string && request.resource.data.at.size() <= 40
+            && (!('replyTo' in request.resource.data) || (request.resource.data.replyTo is map
+              && request.resource.data.replyTo.keys().hasOnly(['id','authorName','text'])
+              && request.resource.data.replyTo.id is string && request.resource.data.replyTo.id.size() <= 80
+              && request.resource.data.replyTo.authorName is string && request.resource.data.replyTo.authorName.size() <= 120
+              && request.resource.data.replyTo.text is string && request.resource.data.replyTo.text.size() <= 200))
+            && request.resource.data.createdAt == request.time);
+          allow delete: if serviceOpen() && (signedIn() && dRole() != '' && (dRole() in ['owner', 'admin'] || parentDoc().ownerUid == me()));
+        }
         match /state/{stateId} {
           allow read: if serviceOpen() && (signedIn() && canSee(parentDoc()));
           allow create, update: if serviceOpen() && (signedIn() && stateId == 'review' && canWriteMarkups()

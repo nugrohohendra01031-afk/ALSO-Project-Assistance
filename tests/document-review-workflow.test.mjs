@@ -191,12 +191,12 @@ const svg = overlay(w);
 t('cloud is drawn as a scalloped revision cloud', /A[0-9.]+ [0-9.]+ 0 0 1/.test(svg.querySelector(`[data-markup-id="${ms[2].id}"] path`).getAttribute('d')));
 t('arrow has an arrowhead', svg.querySelectorAll(`[data-markup-id="${ms[3].id}"] line, [data-markup-id="${ms[3].id}"] path`).length === 2);
 t('text note is drawn with visible text', svg.querySelector(`[data-markup-id="${ms[5].id}"] text.review-text`)?.textContent === 'Column size to be verified');
-t('drawing tool takes the pointer, Select gives scrolling back to the finger', (() => { const a = svg.style.touchAction; w.reviewSetTool('select'); return a === 'none' && svg.style.touchAction === 'pan-x pan-y pinch-zoom' })());
+t('drawing tool takes the pointer, Select gives scrolling back to the finger (pinch zooms only the drawing)', (() => { const a = svg.style.touchAction; w.reviewSetTool('select'); return a === 'none' && svg.style.touchAction === 'pan-x pan-y' })());
 
 // Select an annotation by tapping it and see its own thread
 const arrowG = svg.querySelector(`[data-markup-id="${ms[3].id}"]`);
 svg.onclick({ target: arrowG.firstChild });
-t('tapping a markup opens its own thread', w.eval('reviewEditor.selectedMarkupId') === ms[3].id && /Arrow/.test(w.document.getElementById('reviewThreadHead').textContent) && /No comments yet/.test(w.document.getElementById('reviewThreadList').textContent));
+t('tapping a markup selects it: new comments go to it, and the whole discussion stays in the panel', w.eval('reviewEditor.selectedMarkupId') === ms[3].id && /Arrow/.test(w.document.getElementById('reviewThreadHead').textContent) && /Check rebar lap/.test(w.document.getElementById('reviewThreadList').textContent) && /Comment on Arrow/.test(w.document.getElementById('reviewCommentInput').placeholder));
 
 // Zoom and fit keep annotations on the same spot of the drawing
 const pinPx = () => { const c = svg.querySelector(`[data-markup-id="${ms[0].id}"] circle`); return { x: +c.getAttribute('cx'), y: +c.getAttribute('cy') } };
@@ -404,6 +404,77 @@ t('no page script errors after reload', errors.length === 0, errors.slice(0, 3).
     w.eval('closeModal()');
     t(`${label}: no page script errors`, errors.length === 0, errors.slice(0, 3).join(' | '));
   }
+}
+
+// ---- Document discussion stays on screen, is kept, and is printed as revision notes ------------
+{
+  ({ w, errors } = loadPage({ width: 1280 }));
+  w.print = () => { w.__printed = (w.__printed || 0) + 1 };
+  w.eval('ocdaRole="owner"'); w.eval('render()');
+  await until(() => w.eval('ocdaDocs.length') >= 2);
+  w.eval('ocdaDocs').forEach(d => withBytes(d.blob, d.id === docId ? pdfBytes : pdf2));
+  w.openRegisteredDocument(docId);
+  await until(() => ready(w, docId));
+  w.eval('reviewShowAllDiscussion()');
+  const head = () => w.document.getElementById('reviewThreadHead').textContent, items = () => [...w.document.querySelectorAll('#reviewThreadList .review-comment')];
+  const box = w.document.getElementById('reviewCommentInput');
+  t('with no markup selected, the Discussion tab shows the whole document discussion (never an empty "select a markup")', /Document discussion/.test(head()) && !box.disabled && items().length >= 2, head() + ' / ' + items().length);
+  const before = items().length;
+  t('…including every markup comment with its markup reference', items().some(a => /Pin 1 · page 1/.test(a.textContent)));
+  box.value = 'Rev. A reviewed: foundation levels to be confirmed by the architect.'; w.reviewAddComment();
+  t('a comment with no markup selected goes to the document discussion', w.eval('reviewEditor.discussion.length') === 1 && items().length === before + 1 && items().at(-1).textContent.includes('foundation levels'));
+  t('the comment shows date and time in WIB', / WIB/.test(items().at(-1).querySelector('time').textContent), items().at(-1).querySelector('time').textContent);
+  w.reviewUndo();
+  t('Undo never removes a discussion comment (it is the revision record)', w.eval('reviewEditor.discussion.length') === 1);
+  w.reviewGoPage(2);
+  t('changing page keeps the discussion on screen', /Document discussion/.test(head()) && items().length === before + 1);
+  const pinId = markups(w)[0].id; w.reviewSelectMarkup(pinId);
+  t('selecting a markup keeps every message in the panel (its own are marked)', !/Document discussion/.test(head()) && items().length === before + 1 && w.document.querySelectorAll('#reviewThreadList .review-comment-here').length >= 1 && !!w.document.querySelector('.review-all-discussion'));
+  w.document.querySelector('.review-all-discussion').click();
+  t('"Comment on the document" clears the markup; still the whole discussion', /Document discussion/.test(head()) && items().length === before + 1);
+  // Reply to one message (as in WhatsApp): Reply button on a markup comment, then a swipe to the left on a document comment.
+  const pinMsg = items().find(a => /Check rebar lap/.test(a.textContent));
+  pinMsg.querySelector('.review-reply-btn').click();
+  const chip = w.document.getElementById('reviewReplyChip');
+  t('Reply shows the quoted message above the text box', !chip.hidden && /Replying to Hendra/.test(chip.textContent) && /Check rebar lap/.test(chip.textContent) && /Comment on Pin 1/.test(box.placeholder));
+  box.value = 'Lap length checked: 40d is fine.'; w.reviewAddComment();
+  const pinNow = markups(w).find(m => m.id === pinId), lastPin = pinNow.comments.at(-1);
+  t('the reply goes to the same markup as the message it answers, with the quote', lastPin.text.startsWith('Lap length') && lastPin.replyTo && lastPin.replyTo.id === pinNow.comments[0].id && lastPin.replyTo.authorName === 'Hendra' && chip.hidden);
+  const replyCard = items().find(a => /Lap length checked/.test(a.textContent));
+  t('the reply card shows the quoted message', !!replyCard && /Check rebar lap/.test(replyCard.querySelector('.review-quote').textContent));
+  replyCard.querySelector('.review-quote').click();
+  t('tapping the quote goes to the original message', items().find(a => /Check rebar lap/.test(a.textContent) && !a.querySelector('.review-quote')).classList.contains('review-comment-flash'));
+  const docMsg = items().find(a => /foundation levels/.test(a.textContent)), list = w.document.getElementById('reviewThreadList');
+  const fire = (type, x, y) => { const ev = new w.Event(type, { bubbles: true }); Object.assign(ev, { clientX: x, clientY: y, pointerId: 7, pointerType: 'touch' }); docMsg.dispatchEvent(ev) };
+  fire('pointerdown', 300, 200); fire('pointermove', 280, 201); fire('pointermove', 230, 202); fire('pointerup', 220, 202);
+  t('swiping a message to the left starts a reply to it', !chip.hidden && /foundation levels/.test(chip.textContent) && /Comment on the document/.test(box.placeholder));
+  box.value = 'Architect confirmed by phone: +0.45.'; w.reviewAddComment();
+  t('a reply to a document comment stays in the document discussion, with the quote', w.eval('reviewEditor.discussion.length') === 2 && w.eval('reviewEditor.discussion[1].replyTo.id') === w.eval('reviewEditor.discussion[0].id'));
+  const swipeBack = (() => { w.reviewStartReply(w.eval('reviewEditor.discussion[0].id')); w.reviewCancelReply(); return chip.hidden })();
+  t('a reply can be cancelled', swipeBack);
+  await w.reviewSave(); await sleep(200);
+  const rec = await dbGet('reviews', docId);
+  t('the document discussion is kept on this device with the review', rec && Array.isArray(rec.discussion) && rec.discussion.length === 2 && !!rec.discussion[1].replyTo && rec.discussion[0].text.includes('foundation levels') && !('posting' in rec.discussion[0]));
+  t('the header has Print with revision notes', !!w.document.getElementById('reviewPrintBtn') && w.document.getElementById('reviewPrintBtn').getAttribute('aria-label') === 'Print with revision notes');
+  await w.reviewPrint();
+  const sheet = w.document.getElementById('reviewPrintSheet');
+  t('Print prepares every page with its markups, then the revision notes', sheet && sheet.querySelectorAll('.rp-page').length === 3 && sheet.querySelectorAll('.rp-page svg').length === 3 && !!sheet.querySelector('.rp-notes'), sheet ? sheet.querySelectorAll('.rp-page').length + ' pages' : 'no sheet');
+  const rows = sheet ? [...sheet.querySelectorAll('.rp-notes .rp-table')[0].querySelectorAll('tbody tr')] : [];
+  t('REVISION NOTES list the whole discussion, oldest first, with time (WIB), author and reference', sheet && /REVISION NOTES/.test(sheet.querySelector('.rp-notes h1').textContent) && rows.length === before + 3 && / WIB/.test(rows[0].children[1].textContent) && /Pin 1 · page 1/.test(rows[0].textContent) && /Document/.test(rows.at(-1).children[3].textContent), rows.length + ' rows');
+  t('…and a reply names the message it answers', rows.some(r => /Reply to No\. 1 \(Hendra\): Check rebar lap/.test(r.textContent)), rows.map(r => r.children[4].textContent.slice(0, 60)).join(' | '));
+  t('…and the markup list', sheet && sheet.querySelectorAll('.rp-notes .rp-table')[1].querySelectorAll('tbody tr').length === markups(w).length);
+  t('the browser print opens', await until(() => w.__printed === 1));
+  t('the print is recorded in Activity', w.eval('reviewEditor.log.some(x=>x.type==="print")'));
+  w.eval('closeModal()');
+  ({ w, errors } = loadPage({ width: 1280 }));
+  w.eval('ocdaRole="owner"'); w.eval('render()');
+  await until(() => w.eval('ocdaDocs.length') >= 2);
+  w.eval('ocdaDocs').forEach(d => withBytes(d.blob, d.id === docId ? pdfBytes : pdf2));
+  w.openRegisteredDocument(docId);
+  await until(() => ready(w, docId));
+  t('after a reload the document discussion is still there', w.eval('reviewEditor.discussion.length') === 2 && [...w.document.querySelectorAll('#reviewThreadList .review-comment')].some(a => a.textContent.includes('foundation levels')));
+  w.eval('closeModal()');
+  t('no page script errors in the discussion session', errors.length === 0, errors.slice(0, 3).join(' | '));
 }
 
 // ---- Older build's data (markups inside the document record) moves to the review store ---------
