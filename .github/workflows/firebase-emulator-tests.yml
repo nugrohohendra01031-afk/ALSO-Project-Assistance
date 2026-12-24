@@ -117,6 +117,12 @@ jobs:
           npx playwright install --with-deps chromium
           node tests/review-touch-browser.test.mjs
 
+      - name: Test the phone review screen by finger (comment sheet, favourite tools bar, comment box on the drawing; real Chromium)
+        run: node tests/review-phone-browser.test.mjs
+
+      - name: Test the unread number (or dot) on the installed app's icon
+        run: node tests/app-badge.test.mjs
+
       - name: Measure document review speed on a heavy drawing set (real Chromium, tablet, CPU 4x slower) - this PR, then main for comparison
         run: |
           node tests/review-performance-browser.test.mjs
