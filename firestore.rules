@@ -30,7 +30,8 @@ service cloud.firestore {
     function maintenanceTeam() {
       return [
         'ee6572bab2e9659849780f365aa04543a1253e45790f168b2977a077b0b3b5c9',
-        '14d2097f7461fcc02e6349384a491752f82ec7c904c4cd814f4edd2e3a6dfe08'
+        '14d2097f7461fcc02e6349384a491752f82ec7c904c4cd814f4edd2e3a6dfe08',
+        '42a3e678a374feaa40ef2b7a6ba3f39a863eda6cb51ea227bc19e0c1c0a9fe13'
       ];
     }
     function onTeam() {

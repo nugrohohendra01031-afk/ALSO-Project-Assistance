@@ -41,6 +41,11 @@ Shared record for every contributor (Claude, ChatGPT/Codex, people). **Read this
 
 ## Log
 
+### 2026-12-24 15:10 — Claude — PR (third team account for review during the pause)
+- Changed (rules): the maintenance team list in `firestore.rules` gets a third account (the owner's teammate who reviews the app), listed by SHA-256 like the others. The owner added the same address as a Google OAuth test user.
+- Live after merge: that account can sign in and use the app during the pause; everyone else still sees the notice.
+- Open: nothing.
+
 ### 2026-12-24 15:20 — Claude — PR #64 (installed app: Drive connect in the same window; Google window never opened after a wait)
 - Changed (app): first real phone test (Chrome, installed app): connecting Drive showed "pop-up blocked" and then Google's "Required parameter is missing: response_type" (Error 400). Causes: the workspace never pre-loaded Google's sign-in code, so the tap was used up by the wait and Chrome blocked the window (Chrome re-opens it without its details); and in the installed app Google's pop-up loses its way. Fixes: Google's code loads with the page; if it is still loading, or a window is blocked, or the step came from choosing a file, ALSO shows its own "Continue" button and opens Google from that tap, then carries on (chosen file kept). In the installed app ALSO goes to Google in the same window and comes back through the new `drive-return.html` (checks the request, keeps the 1-hour drive.file token for that window only, clears the address, returns to the project and carries on: folder setup, file list, folder health). Firebase sign-in in the installed app stays a same-window redirect; in a browser tab it is a pop-up first.
 - Owner step (once): Google Cloud > Clients > Web client (auto created by Google Service) > Authorized redirect URIs > add `https://also-project-assistance.web.app/drive-return.html` (docs/GOOGLE_DRIVE_SETUP.md 4d).
