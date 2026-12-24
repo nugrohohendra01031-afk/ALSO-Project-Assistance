@@ -42,6 +42,12 @@ Shared record for every contributor (Claude, ChatGPT/Codex, people). **Read this
 
 ## Log
 
+### 2026-12-24 — ChatGPT — document markup discussion bubbles
+- Changed (app, document review): aligned document discussion messages with the approved project-chat visual language. Other members' comments remain left-aligned; the signed-in user's comments align right. Added compact 12px message text, distinct restrained bubble surfaces, compact author/time metadata, and light-theme equivalents. The existing document discussion, markup references, replies, mentions, activity, and persistence flow are preserved.
+- Live: nothing yet; isolated branch and pull request only. The soft-launch maintenance pause remains enabled.
+- Decided: owner asked to use the format just built for the main project chat in the document markup/comment panel.
+- Open: run document-review and mobile browser checks; review the real phone layout after an owner-authorised merge. No deployment or maintenance change is included.
+ 
 ### 2026-12-24 — ChatGPT — chat alignment and compact message bubbles
 - Changed (app, project chat): corrected the message layout so messages from the signed-in user sit at the right edge and other members remain on the left; own-message delete controls move to the left to avoid covering the bubble. Restored compact 12px message text, compact sender/time labels, distinct neutral/blue bubble backgrounds, and light-theme equivalents. Kept the existing UID-based message ownership check and message data flow unchanged.
 - Live: nothing yet; this is a proposed branch change. The app maintenance pause remains enabled.
