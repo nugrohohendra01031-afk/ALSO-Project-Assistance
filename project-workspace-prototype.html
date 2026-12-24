@@ -413,7 +413,46 @@ btn.onclick=function(){var u=new URL(location.href);u.searchParams.set("v",nb);l
 .chat-header-actions .chat-action{display:inline-flex;flex-direction:row;align-items:center;justify-content:center;gap:7px;width:auto;min-width:0;max-width:none;height:42px;min-height:42px;padding:8px 14px;font-size:12px;white-space:nowrap}
 .chat-header-actions .chat-action-icon{width:18px;height:18px;flex:0 0 18px}
 @media(max-width:680px){.head-actions{width:auto;max-width:100%;gap:6px}.chat-header-actions .chat-actions{gap:6px}.chat-header-actions .chat-action{height:36px;min-height:36px;padding:6px 9px;font-size:11px}}
-</style><link rel="stylesheet" href="assets/css/also-app-theme.css"></head><body><div class="app">
+</style><link rel="stylesheet" href="assets/css/also-app-theme.css"><style id="review-tablet-typography">
+/* FIXED 2026-12-24: readable document-review comments on landscape and portrait tablets. */
+@media (min-width:761px) and (max-width:1100px) {
+  .review-right{flex:0 0 clamp(340px,36vw,380px);font-size:13px}
+  .review-shell.float-right .review-right{width:clamp(340px,36vw,380px)}
+  .review-right .review-panel-head{min-height:46px;padding:7px 9px;gap:8px;font-size:12px;letter-spacing:.65px}
+  .review-panel-btns{gap:4px}
+  .review-panel-btns .review-ibtn{width:38px;height:38px;min-width:38px}
+  .review-panel-btns .review-icon{width:19px;height:19px}
+  .review-tabs button{min-height:44px;padding:10px 6px;font-size:13px}
+  .review-info{padding:10px 13px;font-size:12px;line-height:1.6}
+  .review-pane-sub{padding:9px 13px 3px;font-size:11px}
+  .review-right-head{padding:12px 13px}
+  .review-right-head strong{font-size:13px;line-height:1.4}
+  .review-right-head small{font-size:11px;line-height:1.45;margin-top:5px}
+  .review-thread-tools{gap:7px;margin-top:10px;align-items:stretch}
+  .review-status{min-height:40px;padding:8px 9px;font-size:12px}
+  .review-thread-tools .btn,.review-all-discussion{min-height:40px;padding:8px 10px;font-size:11px}
+  .review-thread-list{padding:11px 13px}
+  .review-thread-empty{margin:16px 3px;font-size:12px;line-height:1.65}
+  .review-comment{padding:11px 0}
+  .review-comment-head{gap:8px;font-size:11.5px;line-height:1.45}
+  .review-comment-head time{font-size:10.5px}
+  .review-comment-body{margin-top:6px;font-size:13px;line-height:1.6}
+  .review-comment-role{font-size:10.5px}
+  .review-comment-ref{margin-top:6px;padding:4px 8px;font-size:11px}
+  .review-chat-posted{margin-top:6px;font-size:10.5px}
+  .review-quote{margin:7px 0 3px;padding:7px 10px;font-size:11px;line-height:1.5}
+  .review-reply-btn{min-height:34px;margin-top:6px;padding:5px 8px;font-size:11.5px}
+  .review-reply-btn .review-icon{width:15px;height:15px}
+  .review-markup-list{padding:8px}
+  .review-markup-list button{min-height:42px;padding:10px;font-size:12px}
+  .review-history-item{padding:10px 4px}
+  .review-composer{padding:10px 12px}
+  .review-composer textarea,.review-pop-compose textarea{min-height:44px;height:44px;padding:10px 12px;font-size:15px;line-height:1.45}
+  .review-send{width:44px!important;height:44px!important;min-width:44px!important}
+  .review-mention-suggestions{left:12px;right:12px}
+  .review-mention-suggestions button{min-height:40px;padding:9px 10px;font-size:12px}
+}
+</style></head><body><div class="app">
 <aside class="side"><div class="brand"><div class="word">ALSO</div><div class="brand-divider"></div><div class="brand-name">Project<br>Assistant</div></div>
 </section>
 <div class="navlabel">PROJECT WORKSPACE</div><div id="projectWorkspaceNav"><nav class="nav" id="nav">
