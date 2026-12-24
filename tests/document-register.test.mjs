@@ -91,6 +91,26 @@ t('a viewer reads the shared scale and page order',R.scales['1']?.length===6&&JS
 t('activity from both people is merged, oldest first',R.log.length===2&&R.log[0].byUid===uid('hendra')&&R.log[1].byUid===uid('elfaza'));
 t('a viewer cannot change the shared scale',await denied(A.vina.D.saveReviewState(P,'D-1',A.vina.u,{scales:{},pageOrder:null,log:[]})));
 
+// 3a. Document discussion (the revision record): one record per message, live, never edited
+{
+  const seen=[];const stop=A.elfaza.D.watchDiscussion(P,'D-1',list=>seen.push(list.map(x=>x.id).join()),e=>seen.push('error:'+(e.code||e)));
+  await A.hendra.D.postDiscussion(P,'D-1',A.hendra.u,'Hendra','owner',{id:'DC-1',text:'Rev. A: tolong cek elevasi pondasi',pageIndex:0,revision:'A',mentions:[uid('elfaza')],createdAt:'2026-12-24T09:00:00.000Z'});
+  await A.elfaza.D.postDiscussion(P,'D-1',A.elfaza.u,'Elfaza','member',{id:'DC-2',text:'Siap, saya cek hari ini',pageIndex:0,revision:'A',createdAt:'2026-12-24T09:01:00.000Z'});
+  const until=async f=>{for(let i=0;i<80;i++){if(f())return true;await new Promise(r=>setTimeout(r,50))}return false};
+  t('another member sees new document comments live, oldest first',await until(()=>seen.includes('DC-1,DC-2')),JSON.stringify(seen));
+  stop();
+  let msgs=[];const stop2=A.vina.D.watchDiscussion(P,'D-1',l=>{msgs=l},()=>{});await until(()=>msgs.length===2);stop2();
+  t('a viewer reads the discussion with author, role and time',msgs.length===2&&msgs[0].authorName==='Hendra'&&msgs[0].role==='owner'&&/^2026|^20\d\d-/.test(msgs[0].createdAt)&&msgs[0].mentions[0]===uid('elfaza'));
+  t('a viewer cannot write in the discussion',await denied(A.vina.D.postDiscussion(P,'D-1',A.vina.u,'Vina','viewer',{id:'DC-V',text:'x'})));
+  t('a member cannot write in the discussion of an entry they cannot see',await denied(A.elfaza.D.postDiscussion(P,'D-B',A.elfaza.u,'Elfaza','member',{id:'DC-E',text:'x'})));
+  const fsE=env.authenticatedContext(uid('elfaza')).firestore();
+  t('nobody can write a comment as someone else',await denied(setDoc(doc(fsE,'projects',P,'documents','D-1','discussion','DC-F'),{id:'DC-F',text:'x',uid:uid('hendra'),name:'Hendra',role:'owner',markupId:'',pageIndex:0,revision:'A',mentions:[],at:'',createdAt:serverTimestamp()})));
+  t('a comment cannot carry a made-up time',await denied(setDoc(doc(fsE,'projects',P,'documents','D-1','discussion','DC-G'),{id:'DC-G',text:'x',uid:uid('elfaza'),name:'Elfaza',role:'member',markupId:'',pageIndex:0,revision:'A',mentions:[],at:'',createdAt:new Date(2020,0,1)})));
+  t('a comment cannot be edited afterwards, even by its author',await denied(setDoc(doc(fsE,'projects',P,'documents','D-1','discussion','DC-2'),{id:'DC-2',text:'changed',uid:uid('elfaza'),name:'Elfaza',role:'member',markupId:'',pageIndex:0,revision:'A',mentions:[],at:'',createdAt:serverTimestamp()})));
+  const {deleteDoc}=await import('firebase/firestore');
+  t('a member cannot delete a comment, even their own (the record stays)',await denied(deleteDoc(doc(fsE,'projects',P,'documents','D-1','discussion','DC-2'))));
+}
+
 // 3b. New revision and the project folder link
 t('a member cannot register a new revision (Owner and Admin only)',await denied(A.elfaza.D.registerDocument(P,A.elfaza.u,'Elfaza Athika',rec('D-2E',{revision:'01',sha256:'c'.repeat(64),supersedes:'D-1'}))));
 await A.hendra.D.registerDocument(P,A.hendra.u,'Hendra Nugroho',rec('D-2',{revision:'01',sha256:'c'.repeat(64),fileLink:'https://drive.google.com/file/d/hendra-rev01/view',supersedes:'D-1'}));
@@ -108,6 +128,8 @@ await A.hendra.D.removeDocument(P,'D-2');
 // 4. Remove
 t("a member cannot remove the owner's entry",await denied(A.elfaza.D.removeDocument(P,'D-1')));
 await A.hendra.D.removeDocument(P,'D-1');
+{ let left=-1;await env.withSecurityRulesDisabled(async ctx=>{const {getDocs,collection}=await import('firebase/firestore');left=(await getDocs(collection(ctx.firestore(),'projects',P,'documents','D-1','discussion'))).size});
+  t('removing the document also removes its discussion',left===0,'('+left+' left)'); }
 let gone=[];await env.withSecurityRulesDisabled(async ctx=>{const f=ctx.firestore();gone=[(await getDoc(doc(f,'projects',P,'documents','D-1'))).exists(),(await getDoc(doc(f,'projects',P,'documents','D-1','markups','MK-1'))).exists(),(await getDoc(doc(f,'projects',P,'documents','D-1','state','review'))).exists()]});
 t('the owner removes the entry with its markups and state',gone.every(x=>x===false),JSON.stringify(gone));
 await A.budi.D.removeDocument(P,'D-B');

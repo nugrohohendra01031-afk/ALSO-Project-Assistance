@@ -40,8 +40,11 @@ for (const text of [
 
 assert.match(page, /pdfjs-dist@6\.5\.438\/legacy\/build\/pdf\.min\.mjs/, "PDF.js uses a pinned release (legacy build, works on older tablet browsers)");
 assert.match(page, /pdfjs-dist@6\.5\.438\/legacy\/build\/pdf\.worker\.min\.mjs/, "PDF.js worker is pinned to the same release");
-assert.match(page, /getDocument\(\{data:new Uint8Array\(await r\.blob\.arrayBuffer\(\)\),/, "PDF bytes are rendered from the local record");
-assert.ok(page.includes("p.render({canvasContext:c.getContext('2d',{alpha:false}),viewport:v,transform:[k,0,0,k,0,0]})"), "PDF page is rendered to a canvas (canvas transforms take six numbers; k = device pixels per page pixel, capped for memory)");
+assert.match(page, /bytesP=ocdaBytes\(r\.blob\)/, "PDF bytes are read from the local record");
+assert.match(page, /getDocument\(\{data:new Uint8Array\(await bytesP\),worker:reviewPdfWorker\(lib\)\|\|undefined,/, "PDF bytes go to one shared PDF.js engine worker");
+assert.match(page, /pdfjs-dist@6\.5\.438\/legacy\/build\/pdf\.renderer\.min\.mjs/, "pages are drawn in PDF.js's renderer worker (same pinned release)");
+assert.match(page, /indexedDB\.open\(REVIEW_CACHE_DB,1\)/, "page pictures are kept in their own browser database, apart from the documents");
+assert.ok(page.includes("p.render({canvas:c,viewport:v,transform:[k,0,0,k,0,0]})"), "PDF page is rendered to a canvas (canvas transforms take six numbers; k = device pixels per page pixel, capped for memory)");
 assert.ok(page.includes("ed.renderTask.cancel()"), "a new zoom or page cancels the render still drawing on the same canvas");
 assert.match(page, /localOnly:true/, "new records are marked as local-only");
 assert.match(page, /Original file is not modified/i, "source-file preservation is communicated");

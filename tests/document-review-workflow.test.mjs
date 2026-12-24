@@ -406,6 +406,56 @@ t('no page script errors after reload', errors.length === 0, errors.slice(0, 3).
   }
 }
 
+// ---- Document discussion stays on screen, is kept, and is printed as revision notes ------------
+{
+  ({ w, errors } = loadPage({ width: 1280 }));
+  w.print = () => { w.__printed = (w.__printed || 0) + 1 };
+  w.eval('ocdaRole="owner"'); w.eval('render()');
+  await until(() => w.eval('ocdaDocs.length') >= 2);
+  w.eval('ocdaDocs').forEach(d => withBytes(d.blob, d.id === docId ? pdfBytes : pdf2));
+  w.openRegisteredDocument(docId);
+  await until(() => ready(w, docId));
+  w.eval('reviewShowAllDiscussion()');
+  const head = () => w.document.getElementById('reviewThreadHead').textContent, items = () => [...w.document.querySelectorAll('#reviewThreadList .review-comment')];
+  const box = w.document.getElementById('reviewCommentInput');
+  t('with no markup selected, the Discussion tab shows the whole document discussion (never an empty "select a markup")', /Document discussion/.test(head()) && !box.disabled && items().length >= 2, head() + ' / ' + items().length);
+  const before = items().length;
+  t('…including every markup comment with its markup reference', items().some(a => /Pin 1 · page 1/.test(a.textContent)));
+  box.value = 'Rev. A reviewed: foundation levels to be confirmed by the architect.'; w.reviewAddComment();
+  t('a comment with no markup selected goes to the document discussion', w.eval('reviewEditor.discussion.length') === 1 && items().length === before + 1 && items().at(-1).textContent.includes('foundation levels'));
+  t('the comment shows date and time in WIB', / WIB/.test(items().at(-1).querySelector('time').textContent), items().at(-1).querySelector('time').textContent);
+  w.reviewUndo();
+  t('Undo never removes a discussion comment (it is the revision record)', w.eval('reviewEditor.discussion.length') === 1);
+  w.reviewGoPage(2);
+  t('changing page keeps the discussion on screen', /Document discussion/.test(head()) && items().length === before + 1);
+  const pinId = markups(w)[0].id; w.reviewSelectMarkup(pinId);
+  t('selecting a markup narrows to its thread, with an "All discussion" button back', !/Document discussion/.test(head()) && !!w.document.querySelector('.review-all-discussion'));
+  w.document.querySelector('.review-all-discussion').click();
+  t('"All discussion" goes back to the whole discussion', /Document discussion/.test(head()) && items().length === before + 1);
+  await w.reviewSave(); await sleep(200);
+  const rec = await dbGet('reviews', docId);
+  t('the document discussion is kept on this device with the review', rec && Array.isArray(rec.discussion) && rec.discussion.length === 1 && rec.discussion[0].text.includes('foundation levels') && !('posting' in rec.discussion[0]));
+  t('the header has Print with revision notes', !!w.document.getElementById('reviewPrintBtn') && w.document.getElementById('reviewPrintBtn').getAttribute('aria-label') === 'Print with revision notes');
+  await w.reviewPrint();
+  const sheet = w.document.getElementById('reviewPrintSheet');
+  t('Print prepares every page with its markups, then the revision notes', sheet && sheet.querySelectorAll('.rp-page').length === 3 && sheet.querySelectorAll('.rp-page svg').length === 3 && !!sheet.querySelector('.rp-notes'), sheet ? sheet.querySelectorAll('.rp-page').length + ' pages' : 'no sheet');
+  const rows = sheet ? [...sheet.querySelectorAll('.rp-notes .rp-table')[0].querySelectorAll('tbody tr')] : [];
+  t('REVISION NOTES list the whole discussion, oldest first, with time (WIB), author and reference', sheet && /REVISION NOTES/.test(sheet.querySelector('.rp-notes h1').textContent) && rows.length === before + 1 && / WIB/.test(rows[0].children[1].textContent) && /Pin 1 · page 1/.test(rows[0].textContent) && /Document/.test(rows.at(-1).children[3].textContent), rows.length + ' rows');
+  t('…and the markup list', sheet && sheet.querySelectorAll('.rp-notes .rp-table')[1].querySelectorAll('tbody tr').length === markups(w).length);
+  t('the browser print opens', await until(() => w.__printed === 1));
+  t('the print is recorded in Activity', w.eval('reviewEditor.log.some(x=>x.type==="print")'));
+  w.eval('closeModal()');
+  ({ w, errors } = loadPage({ width: 1280 }));
+  w.eval('ocdaRole="owner"'); w.eval('render()');
+  await until(() => w.eval('ocdaDocs.length') >= 2);
+  w.eval('ocdaDocs').forEach(d => withBytes(d.blob, d.id === docId ? pdfBytes : pdf2));
+  w.openRegisteredDocument(docId);
+  await until(() => ready(w, docId));
+  t('after a reload the document discussion is still there', w.eval('reviewEditor.discussion.length') === 1 && [...w.document.querySelectorAll('#reviewThreadList .review-comment')].some(a => a.textContent.includes('foundation levels')));
+  w.eval('closeModal()');
+  t('no page script errors in the discussion session', errors.length === 0, errors.slice(0, 3).join(' | '));
+}
+
 // ---- Older build's data (markups inside the document record) moves to the review store ---------
 ({ w, errors } = loadPage({ width: 1280 }));
 const legacyId = 'D-legacy';
