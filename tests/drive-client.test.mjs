@@ -73,7 +73,9 @@ const up2 = await G.upload(big, 'F12345678901', 'DED.pdf');
 t('a big file uses Google\'s resumable upload', /uploadType=resumable/.test(reqs.slice(-2)[0].url) && reqs.slice(-1)[0].method === 'PUT' && reqs.slice(-1)[0].url.includes('upload_id=abc') && up2.id === 'U22345678901');
 
 // Picker
-t('the Picker key is empty in this commit (pasted later by the owner)', PICKER_API_KEY === '' && !G.pickerConfigured());
+t('the picker is switched on exactly when the config file has a Picker key', G.pickerConfigured() === !!PICKER_API_KEY);
+G.__setEnvironment({ config: { clientId: GOOGLE_CLIENT_ID, appId: '553775068834', pickerKey: '', uploadTab: false } });
+t('with no Picker key the picker counts as not switched on', !G.pickerConfigured());
 err = await G.pick({ folderId: 'F12345678901' }).catch(e => e);
 t('with no Picker key, picking shows a plain "not switched on yet" message', err.code === 'picker-not-configured' && /isn't switched on/.test(G.driveErrorText(err)));
 const built = { views: [], features: [] };
