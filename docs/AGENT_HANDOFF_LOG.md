@@ -42,6 +42,15 @@ Shared record for every contributor (Claude, ChatGPT/Codex, people). **Read this
 
 ## Log
 
+### 2026-12-25 03:21 — ChatGPT — PR #82 (project chat replies and @all)
+- Changed (app, chat): added a Reply action to normal project messages, a quoted composer preview, reply context on sent messages, and navigation to the original message (including a direct lookup when it is outside the loaded page).
+- Changed (app, mentions, notifications): added `@all` to the mention suggestions, highlighted it in chat, and routed it through the existing per-member inbox flow so every other project member receives a mention notification. Existing individual member mentions remain supported.
+- Changed (rules, tests): added bounded optional `replyTo` metadata to chat messages and Firestore validation; added rule and workspace integration coverage for replies, quote navigation, the mention picker, and project-wide notifications.
+- Live: nothing; draft PR only. No merge, deployment, or maintenance-mode change.
+- Decided: owner confirmed that general chat currently has reactions but no personal reply to a specific message, and requested an all-members mention for important project and document discussions.
+- Verified: GitHub Actions Firebase emulator regression and Firebase Hosting pull-request checks passed on commit `dacbf5e56f629df1cdda7005ac825eabfa007b93`. The Hosting deploy step was skipped; the Firestore rules dry-run passed.
+- Open: owner device testing on Android/tablet/desktop; verify direct mentions, @all inbox alerts, reply quoting/navigation, Viewer read-only behaviour, and both themes. Merge only after the owner's explicit yes.
+
 ### 2026-12-25 03:40 — Claude — PR (print as submitted, lasso delete, Finger / Pen switch, stamps placed like a rubber stamp, Rejected stamp)
 - Changed (app, print): the printed revision notes ("Catatan Revisi" pages) are gone, and Print gives the document exactly as submitted: every page in the file's own order, each on its own paper size (an `@page` rule per page size, in points, from the PDF; margin 0), no border, no footer, no "#n" labels, not a single added word; only the markups, drawn as on screen (a cloud with no comment keeps its leader but not the app's "Cloud · Open" placeholder label). Pages are rendered as PNG at up to 300 dpi within 16 M px (8 M px on devices that report under 4 GB). A picture (JPG/PNG) has no paper size, so it fits the printer's paper with no margin. Still a picture of each page, not the PDF's vectors: Chrome on Android cannot print a PDF from a page.
 - Changed (app, lasso): new Lasso tool (toolbox and favourite tools): draw a loop; every markup whose points all lie inside it is deleted, in one Undo step; stamps stay.

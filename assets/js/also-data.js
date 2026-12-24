@@ -332,7 +332,7 @@ export const CHAT_CHANNELS=["general","announcements","updates","questions","ide
 export const CHAT_MAX_LENGTH=4000;
 export const canPostInChat=role=>role==="owner"||role==="admin"||role==="contributor"||role==="member";
 const messageOf=d=>{const x=d.data({serverTimestamps:"estimate"});
-  return {id:d.id,text:String(x.text||""),uid:x.uid||"",name:x.name||"",kind:x.kind||"message",reportId:x.reportId||"",reportType:x.reportType||"",reportTitle:x.reportTitle||"",reportDate:x.reportDate||"",reportSummary:x.reportSummary||"",at:x.createdAt?.toMillis?x.createdAt.toMillis():Date.now(),pending:d.metadata.hasPendingWrites}};
+  return {id:d.id,text:String(x.text||""),uid:x.uid||"",name:x.name||"",kind:x.kind||"message",reportId:x.reportId||"",reportType:x.reportType||"",reportTitle:x.reportTitle||"",reportDate:x.reportDate||"",reportSummary:x.reportSummary||"",...(x.replyTo&&x.replyTo.id?{replyTo:{id:String(x.replyTo.id),authorName:String(x.replyTo.authorName||""),text:String(x.replyTo.text||"")}}:{}),at:x.createdAt?.toMillis?x.createdAt.toMillis():Date.now(),pending:d.metadata.hasPendingWrites}};
 const messagesOf=(pid,ch)=>collection(db,"projects",pid,"channels",ch,"messages");
 // Live list of the newest `count` messages of one channel. cb(messages, maybeMore).
 export function watchChannel(pid,ch,count,cb,onError){
@@ -352,12 +352,15 @@ export async function loadOlderMessages(pid,ch,beforeMs,count){
   const s=await getDocs(query(messagesOf(pid,ch),where("createdAt","<",Timestamp.fromMillis(beforeMs)),orderBy("createdAt","desc"),limit(count)));
   return {list:s.docs.map(messageOf).reverse(),more:s.size>=count};
 }
-export function sendChatMessage(pid,ch,u,name,text){
+export function sendChatMessage(pid,ch,u,name,text,replyTo=null){
   text=String(text||"").trim();
   if(!text)return Promise.reject(new Error("Write a message first."));
   if(text.length>CHAT_MAX_LENGTH)return Promise.reject(new Error(`A message can have at most ${CHAT_MAX_LENGTH} characters.`));
-  return addDoc(collection(db,"projects",pid,"channels",ch,"messages"),{text,uid:u.uid,name:String(name||"").slice(0,120),createdAt:serverTimestamp()});
+  const data={text,uid:u.uid,name:String(name||"").slice(0,120),createdAt:serverTimestamp()};
+  if(replyTo&&replyTo.id)data.replyTo={id:String(replyTo.id).slice(0,80),authorName:String(replyTo.authorName||"").slice(0,120),text:String(replyTo.text||"").slice(0,200)};
+  return addDoc(collection(db,"projects",pid,"channels",ch,"messages"),data);
 }
+export async function getChatMessage(pid,ch,id){const s=await getDoc(doc(db,"projects",pid,"channels",ch,"messages",id));return s.exists()?messageOf(s):null}
 export const deleteChatMessage=(pid,ch,id)=>deleteDoc(doc(db,"projects",pid,"channels",ch,"messages",id));
 
 export async function saveProjectReport(pid,u,authorName,report){
@@ -564,8 +567,8 @@ export function watchInbox(u,cb,onError){
 }
 // Members named as "@Name" in the text (names from the project's member list).
 export function mentionedIn(project,text,exceptUid){
-  const info=project?.memberInfo||{},low=String(text||"").toLowerCase();
-  return (project?.memberUids||[]).filter(uid=>{if(uid===exceptUid)return false;const n=String(info[uid]?.name||"").trim().toLowerCase();return n.length>1&&low.includes("@"+n)});
+  const info=project?.memberInfo||{},raw=String(text||""),low=raw.toLowerCase(),all=/(^|[^\w])@all\b/i.test(raw);
+  return (project?.memberUids||[]).filter(uid=>{if(uid===exceptUid)return false;if(all)return true;const n=String(info[uid]?.name||"").trim().toLowerCase();return n.length>1&&low.includes("@"+n)});
 }
 export async function notifyProjectPost(project,u,name,{channel,text,link=""}){
   const pid=project?.id,others=(project?.memberUids||[]).filter(x=>x&&x!==u.uid);
