@@ -6,6 +6,7 @@
 // - Finger / Pen switch: in Pen mode a real stylus (CDP pointerType "pen") draws and one real finger moves the drawing.
 // - A stamp is placed where the finger taps (like a rubber stamp), then confirmed or cancelled.
 // - One stamp button (an icon) opens the list of stamps, on screen and big enough to tap.
+// - Sheet panel: the document name stays inside it, thumbnails use the width, holding a page opens Duplicate etc.
 // At tablet landscape and phone portrait sizes.
 // Needs: npm i --no-save playwright-core@1 pdf-lib@1.17.1 pdfjs-dist@6.5.438 @napi-rs/canvas
 // and a Chromium: CHROME=/path/to/chrome node tests/review-print-pen-browser.test.mjs
@@ -214,6 +215,25 @@ for (const [label, width, height] of [['tablet landscape', 1280, 800], ['phone p
   await sleep(250);
   t(`${label}: tapping FOR CONSTRUCTION closes the list and starts placing that stamp`, await page.evaluate(() => !document.getElementById('reviewStampMenu') && reviewEditor.placing && reviewEditor.placing.type === 'for_construction' && /FOR CONSTRUCTION/.test(document.getElementById('reviewStampPlace').textContent)));
   await page.evaluate(() => { reviewStampCancel(); window.alsoDocs = window.__realDocs; Object.assign(reviewEditor.record, { shared: false, localOnly: true }); reviewRefreshStampBar() });
+  // Sheet panel (owner, 2026-12-25): the document name stays inside, the thumbnail uses the width, a long press opens the page menu
+  await page.evaluate(() => reviewTogglePanel('left', true));
+  await sleep(500);
+  const sp = await page.evaluate(() => { const r = e => { const b = (typeof e === 'string' ? document.querySelector(e) : e).getBoundingClientRect(); return { l: b.left, r: b.right, t: b.top, b: b.bottom, w: b.width } };
+    const th = document.querySelector('#reviewThumbs .review-thumb'); return { panel: r('#reviewSheetsPanel'), sel: r('#reviewDocSelect'), card: th && r(th), img: th && r(th.querySelector('canvas,.review-thumb-blank')), more: th && r(th.querySelector('[data-page-menu]')), vw: innerWidth } });
+  t(`${label}: the document name box stays inside the sheet panel`, sp.sel.r <= sp.panel.r + 0.5 && sp.sel.l >= sp.panel.l - 0.5, JSON.stringify([sp.sel, sp.panel]));
+  t(`${label}: the page thumbnail uses the card's width (no empty strip beside it)`, sp.img && sp.img.w >= sp.card.w * 0.85, JSON.stringify([sp.img, sp.card]));
+  t(`${label}: each page card has one ⋮ button`, sp.more && sp.more.w >= 24 && sp.more.w <= 32);
+  if (width < 760) t(`${label}: on a phone the panel takes about half the screen at most`, sp.panel.w <= sp.vw * 0.52 + 1, JSON.stringify([sp.panel.w, sp.vw]));
+  const before = await page.evaluate(() => reviewPageCountNow());
+  const hold = [sp.card.l + sp.card.w * 0.4, sp.card.t + 30];
+  await touch(cdp, 'touchStart', [hold]); await sleep(900); await touch(cdp, 'touchEnd', []); await sleep(200);
+  const pm = await page.evaluate(() => { const m = document.getElementById('reviewPageMenu'); if (!m) return null; const b = m.getBoundingClientRect(); return { acts: [...m.querySelectorAll('[data-page-act]')].map(x => x.dataset.pageAct), l: b.left, r: b.right, t: b.top, b: b.bottom, vw: innerWidth, vh: innerHeight, page: reviewEditor.page } });
+  t(`${label}: holding a page about a second opens its menu, on screen, without opening the page`, pm && pm.acts.join() === 'dup,up,down,del' && pm.l >= 0 && pm.r <= pm.vw && pm.t >= 0 && pm.b <= pm.vh, JSON.stringify(pm));
+  const dup = await page.evaluate(() => { const b = document.querySelector('#reviewPageMenu [data-page-act="dup"]'); if (!b) return null; const r = b.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2] });
+  if (dup) { await touch(cdp, 'touchStart', [dup]); await touch(cdp, 'touchEnd', []) }
+  await sleep(400);
+  t(`${label}: Duplicate adds a copy of the sheet`, await page.evaluate(() => reviewPageCountNow()) === before + 1 && await page.evaluate(() => !!document.querySelector('#reviewThumbs .review-thumb-copy')));
+  await page.evaluate(() => { reviewUndo(); reviewTogglePanel('left', false) });
   t(`${label}: no page script errors`, errors.length === 0, errors.slice(0, 3).join(' | '));
   await ctx.close();
 }

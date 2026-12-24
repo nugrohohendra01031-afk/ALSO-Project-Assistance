@@ -554,6 +554,59 @@ t('no page script errors after reload', errors.length === 0, errors.slice(0, 3).
   t('no page script errors in the lasso and pen session', errors.length === 0, errors.slice(0, 3).join(' | '));
 }
 
+// ---- Sheet panel: name inside the panel, page menu, copies of sheets (owner, 2026-12-25) --------------------------------
+{
+  ({ w, errors } = loadPage({ width: 390 }));
+  const pdfS = await makePdf();
+  await register(w, pdfS, 'S-104 Sheets.pdf', 'S-104 Sheets');
+  await until(() => ready(w) && w.document.getElementById('reviewPageCount').textContent === '/ 3');
+  const $ = q => w.document.querySelector(q), thumbs = () => [...w.document.querySelectorAll('#reviewThumbs .review-thumb')];
+  const count = () => w.document.getElementById('reviewPageCount').textContent;
+  t('the document name has no label row of its own and the box fits the panel', $('label[for="reviewDocSelect"]').classList.contains('review-sr') && $('#reviewDocSelect').classList.contains('review-docselect'));
+  t('each page card has one ⋮ button and no up/down arrows', thumbs().length === 3 && thumbs().every(b => b.querySelector('.review-thumb-more[data-page-menu]') && !b.querySelector('[data-move]')));
+  thumbs()[1].querySelector('[data-page-menu]').click();
+  const menu = () => $('#reviewPageMenu'), acts = () => [...w.document.querySelectorAll('#reviewPageMenu [data-page-act]')];
+  t('⋮ opens the page menu: Duplicate, Move up, Move down, Delete', !!menu() && acts().map(b => b.dataset.pageAct).join() === 'dup,up,down,del');
+  t('Delete is only for copies (the submitted sheet stays)', acts().find(b => b.dataset.pageAct === 'del').disabled && /Only copies/.test(menu().textContent));
+  acts().find(b => b.dataset.pageAct === 'dup').click();
+  t('Duplicate adds a copy of page 2 right after it and opens it', count() === '/ 4' && thumbs().map(b => b.dataset.page).join() === '1,2,4,3' && w.eval('reviewEditor.page') === 4 && !menu());
+  t('the copy is named after its page', thumbs()[2].querySelector('.review-thumb-num').textContent === '2 copy' && thumbs()[2].classList.contains('review-thumb-copy'));
+  await until(() => w.eval('reviewEditor.pageWidth') > 0);
+  w.reviewSetTool('pin'); pointer(w, 'pointerdown', 0.4, 0.4);
+  const pinC = markups(w).at(-1);
+  t('a markup on the copy belongs to the copy', pinC && pinC.pageIndex === 3 && /page 2 copy/.test(w.reviewMarkupRef(pinC, w.reviewEditor)));
+  w.eval('reviewClosePop&&reviewClosePop()');
+  const ev = new w.KeyboardEvent('keydown', { key: 'd', ctrlKey: true, bubbles: true, cancelable: true }); w.document.dispatchEvent(ev);
+  t('Ctrl+D duplicates the page on screen (and the browser does not bookmark)', count() === '/ 5' && thumbs().map(b => b.dataset.page).join() === '1,2,4,5,3' && ev.defaultPrevented);
+  t('a second copy of the same page is numbered', thumbs()[3].querySelector('.review-thumb-num').textContent === '2 copy 2');
+  const cm = new w.MouseEvent('contextmenu', { bubbles: true, cancelable: true }); thumbs()[0].dispatchEvent(cm);
+  t('a long press (the browser\'s hold menu) opens the page menu instead', !!menu() && cm.defaultPrevented && /PAGE 1/.test(menu().textContent));
+  w.reviewPageMenu(null);
+  w.reviewDeleteCopy(3);
+  t('Delete removes a copy and its markups; the next copy moves up', count() === '/ 4' && !markups(w).some(m => m.id === pinC.id) && thumbs().map(b => b.querySelector('.review-thumb-num').textContent).join() === '1,2,2 copy,3', count() + ' | ' + thumbs().map(b => b.querySelector('.review-thumb-num').textContent).join() + ' | ' + markups(w).map(m => m.pageIndex).join());
+  w.reviewUndo();
+  t('Undo brings the copy and its markup back', count() === '/ 5' && markups(w).some(m => m.id === pinC.id && m.pageIndex === 3) && thumbs().map(b => b.dataset.page).join() === '1,2,4,5,3');
+  w.HTMLCanvasElement.prototype.toBlob = function (cb) { cb(new w.Blob(['png'], { type: 'image/png' })) };
+  w.print = () => { w.__printedS = (w.__printedS || 0) + 1 };
+  await w.reviewPrint();
+  t('Print gives the file\'s pages, each copy right after its page', [...w.document.querySelectorAll('#reviewPrintSheet .rp-page')].map(p => p.dataset.page).join() === '1,2,2 copy,2 copy 2,3');
+  w.dispatchEvent(new w.Event('afterprint')); await sleep(600);
+  const idS = w.eval('reviewEditor.record.id');
+  await w.reviewSave(); await sleep(200);
+  const recS = await dbGet('reviews', idS);
+  t('the copies are kept with the review on this device', recS && JSON.stringify(recS.pageCopies) === '[1,1]');
+  w.eval('closeModal()');
+  ({ w, errors } = loadPage({ width: 1280 }));
+  w.eval('ocdaRole="owner"'); w.eval('render()');
+  await until(() => w.eval('ocdaDocs').some(d => d.id === idS));
+  w.eval('ocdaDocs').forEach(d => { if (d.id === idS) withBytes(d.blob, pdfS) });
+  w.openRegisteredDocument(idS);
+  await until(() => ready(w, idS) && w.document.getElementById('reviewPageCount').textContent === '/ 5');
+  t('after a reload the copies are still there, in their place', [...w.document.querySelectorAll('#reviewThumbs .review-thumb')].map(b => b.dataset.page).join() === '1,2,4,5,3');
+  w.eval('closeModal()');
+  t('no page script errors in the sheet panel session', errors.length === 0, errors.slice(0, 3).join(' | '));
+}
+
 // ---- Older build's data (markups inside the document record) moves to the review store ---------
 ({ w, errors } = loadPage({ width: 1280 }));
 const legacyId = 'D-legacy';

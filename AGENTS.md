@@ -8,6 +8,7 @@ Claude, ChatGPT/Codex and any other contributor work on this repo in turns. Befo
 2. Run `git log --oneline -20 origin/main` and look at the open pull requests, so you know what the other agent did since your last session.
 3. Work on a branch and open a PR. Do not push straight to `main`: a merge to `main` deploys live, and it waits for the owner's explicit yes.
 4. In the same PR as your change, add an entry at the top of the Log in `docs/AGENT_HANDOFF_LOG.md` and update its "Current state" section if anything there changed.
+5. If users will notice the change in the app, add a What's new entry at the top of `announcements.json` in the same PR (owner, 2026-12-25: every upgrade is explained to all users). Plain words, English technical terms, `items` and `items_id` as short lines.
 
 ## Commit messages
 

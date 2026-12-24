@@ -465,9 +465,11 @@ service cloud.firestore {
             && request.resource.data.count is int && request.resource.data.truncated is bool
             && request.resource.data.createdBy == me() && request.resource.data.createdAt == request.time);
           allow create, update: if serviceOpen() && (signedIn() && stateId == 'review' && canWriteMarkups()
-            && request.resource.data.keys().hasOnly(['scales', 'pageOrder', 'log', 'updatedBy', 'updatedAt'])
+            && request.resource.data.keys().hasOnly(['scales', 'pageOrder', 'pageCopies', 'log', 'updatedBy', 'updatedAt'])
             && request.resource.data.scales is map
             && (request.resource.data.pageOrder == null || request.resource.data.pageOrder is list)
+            // Copies of sheets made in the review (owner, 2026-12-25): a short list of file page numbers.
+            && (!('pageCopies' in request.resource.data) || (request.resource.data.pageCopies is list && request.resource.data.pageCopies.size() <= 200))
             && request.resource.data.log is list && request.resource.data.log.size() <= 400
             && request.resource.data.updatedBy == me() && request.resource.data.updatedAt == request.time);
           allow delete: if serviceOpen() && (signedIn() && dRole() != '' && (dRole() in ['owner', 'admin'] || parentDoc().ownerUid == me()));
