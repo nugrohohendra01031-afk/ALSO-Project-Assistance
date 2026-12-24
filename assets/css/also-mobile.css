@@ -51,3 +51,21 @@ select option{background:#07121c;color:#eef4f8}
   .disclaimer-actions{flex:0 0 auto;flex-direction:column-reverse;gap:8px;margin:0 -16px;padding:12px 16px calc(12px + env(safe-area-inset-bottom));background:#08121b;border-top:1px solid #1d3242}
   .disclaimer-actions button{width:100%}
 }
+
+
+/* CHAT READABILITY — message content must remain comfortably readable on every device. */
+.chatlayout .bubble{font-size:16px!important;line-height:1.65!important}
+.chatlayout .msghead{font-size:14px!important;line-height:1.4}
+.chatlayout .msghead time,.chatlayout .cont-time{font-size:12px!important}
+.chatlayout .channels button{font-size:13px!important;line-height:1.35}
+.chatlayout .channels .navlabel{font-size:11px!important}
+.chatlayout .attach{font-size:13px!important;line-height:1.4}
+.chatlayout .chat-day{font-size:12px!important}
+.chatlayout .chat-empty,.chatlayout .chat-readonly{font-size:14px!important;line-height:1.6}
+.chatlayout .composer textarea{font-size:16px!important;line-height:1.5}
+.chatlayout .composefoot .tiny{font-size:12px!important;line-height:1.4}
+@media(max-width:680px){
+  .chatlayout .bubble{font-size:16px!important;line-height:1.65!important}
+  .chatlayout .msghead{font-size:14px!important}
+  .chatlayout .channels button{font-size:13px!important}
+}
