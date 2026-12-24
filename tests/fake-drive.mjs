@@ -24,10 +24,22 @@ export function createDriveWorld({ noGoogle = [] } = {}) {
         async connect() { calls.push(['connect', email]); if (!grant) throw new FakeDriveError('popup-closed'); token = { email }; return { email } },
         async disconnect() { token = null },
         expire() { token = null },
-        async createFolder(name, parentId = '') {
-          need(); const id = nid('fold'); files.set(id, { id, name, mimeType: 'application/vnd.google-apps.folder', parents: parentId ? [parentId] : ['root_' + email], trashed: false, owners: [{ emailAddress: email }], writersCanShare: true, byApp: world.appCreatesVisible });
+        async createFolder(name, parentId = '', tag = '') {
+          need(); const id = nid('fold'); files.set(id, { id, name, tag, mimeType: 'application/vnd.google-apps.folder', parents: parentId ? [parentId] : ['root_' + email], trashed: false, owners: [{ emailAddress: email }], writersCanShare: true, byApp: world.appCreatesVisible });
           perms.set(id, [{ id: 'p_owner_' + email, type: 'user', role: 'owner', emailAddress: email }]); seen.add(id); calls.push(['createFolder', name]);
           return { id, name, webViewLink: 'https://drive.google.com/drive/folders/' + id, parents: files.get(id).parents };
+        },
+        // drive.file: only ALSO's own files are ever listed.
+        async findTaggedFolder(tag, parentId = '') {
+          need(); calls.push(['findTaggedFolder', tag, parentId]);
+          const f = [...files.values()].find(x => x.tag === tag && !x.trashed && x.owners[0].emailAddress === email && (seen.has(x.id) || x.byApp) && (!parentId || x.parents.includes(parentId)));
+          return f ? { id: f.id, name: f.name, parents: f.parents.slice() } : null;
+        },
+        async rootFolderId() { need(); return 'root_' + email },
+        async listFolder(folderId) {
+          need(); see(folderId); calls.push(['listFolder', folderId]);
+          return [...files.values()].filter(f => f.parents.includes(folderId) && !f.trashed && f.mimeType !== 'application/vnd.google-apps.folder' && (seen.has(f.id) || (f.byApp && canOpen(f.id))))
+            .map(f => ({ id: f.id, name: f.name, mimeType: f.mimeType, parents: f.parents.slice(), modifiedTime: f.modifiedTime || '', size: String(f.bytes ? f.bytes.length : 0) }));
         },
         async getFile(id) { need(); const f = see(id); return { id: f.id, name: f.name, mimeType: f.mimeType, parents: f.parents.slice(), trashed: !!f.trashed, webViewLink: 'https://drive.google.com/file/d/' + f.id + '/view', size: String(f.bytes ? f.bytes.length : 0), owners: f.owners } },
         async listPermissions(id) { need(); see(id); return (perms.get(id) || []).map(p => ({ ...p })) },

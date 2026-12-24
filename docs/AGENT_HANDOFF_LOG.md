@@ -41,6 +41,13 @@ Shared record for every contributor (Claude, ChatGPT/Codex, people). **Read this
 
 ## Log
 
+### 2026-12-24 14:10 — Claude — PR #63 (Drive folders under ALSO / ALSO PROJECT ASSISTANT, ALSO's own file list, Picker test fix)
+- Changed (app): every ALSO Drive folder now lives in My Drive / ALSO / ALSO PROJECT ASSISTANT (owner's project folder and each person's submissions folder); folders the first build left loose move in by themselves when Drive is next connected. "Choose from your submissions folder" shows ALSO's own list (Submit on a 01 WIP file moves it to 02 SHARED); Google's picker is only the fallback "Find it in Google Drive", grid view, sized to the screen, no Upload tab. ADR-0002 B8, B9.
+- Changed (tests): `drive-client` no longer assumes an empty Picker key (the owner pasted it on main, 7af3f39); new checks in drive-client (31), drive-project (76), drive-documents-page (42).
+- Live after merge: the new folder layout and file list for team accounts (pause still on). Not yet tried in a real browser.
+- Decided: owner's words in ADR-0002 B8 and B9.
+- Open: Owner Return; Member vs Viewer; privacy policy page + publishing the consent screen before reopening; real test with Elfaza.
+
 ### 2026-12-24 05:13 — ChatGPT — PR #62 (ALSO foundational governance for website)
 - Changed (docs): added `docs/ALSO_FOUNDATIONAL_FRAMEWORK.md` with the six owner-approved definitions. Definition 05 retains the expanded wording about global and regional learning and respect for Indonesia’s diverse cultures, values, and heritage.
 - Changed (website governance): added `docs/ALSO_WEB_DEVELOPMENT_GOVERNING_PRINCIPLES.md`, establishing the foundational framework as the highest ALSO-specific authority for website identity and content.

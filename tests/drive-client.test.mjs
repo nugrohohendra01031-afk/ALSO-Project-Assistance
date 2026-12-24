@@ -34,6 +34,23 @@ const f = await G.createFolder('ALSO - Rusun');
 const body = JSON.parse(reqs.slice(-1)[0].body);
 t('the folder is created as a folder, and Editors (Admins) may share it', body.mimeType === 'application/vnd.google-apps.folder' && body.writersCanShare === true && body.name === 'ALSO - Rusun' && f.id === 'F12345678901');
 
+// My Drive / ALSO / ALSO PROJECT ASSISTANT: ALSO tags its own two folders and finds them again by the tag, never by name
+replies = [reply(200, { id: 'H12345678901', name: 'ALSO' })];
+await G.createFolder('ALSO', '', 'home');
+t('the ALSO folder is created at the top of My Drive with a hidden ALSO tag', JSON.parse(reqs.slice(-1)[0].body).appProperties?.also === 'home' && !JSON.parse(reqs.slice(-1)[0].body).parents);
+replies = [reply(200, { files: [{ id: 'P12345678901', name: 'ALSO PROJECT ASSISTANT', parents: ['H12345678901'] }] })];
+const pf = await G.findTaggedFolder('project-assistant', 'H12345678901');
+let q = new URL(reqs.slice(-1)[0].url).searchParams.get('q');
+t('finding ALSO PROJECT ASSISTANT asks for ALSO\'s tagged folder inside ALSO, not in the trash', pf.id === 'P12345678901' && /appProperties has \{ key='also' and value='project-assistant' \}/.test(q) && /'H12345678901' in parents/.test(q) && /trashed=false/.test(q));
+replies = [reply(200, { files: [] })];
+t('no tagged folder yet gives null (ALSO then makes it)', (await G.findTaggedFolder('home')) === null);
+replies = [reply(200, { id: 'root0AAA' })];
+t('ALSO reads the id of My Drive to spot older folders left loose there', (await G.rootFolderId()) === 'root0AAA' && /\/files\/root\?/.test(reqs.slice(-1)[0].url));
+replies = [reply(200, { files: [{ id: 'S1', name: 'Plan.pdf' }] })];
+const lf = await G.listFolder('W12345678901');
+q = new URL(reqs.slice(-1)[0].url).searchParams.get('q');
+t('ALSO\'s own file list asks only for files in that folder, not folders or trash', lf.length === 1 && /'W12345678901' in parents/.test(q) && /trashed=false/.test(q) && /mimeType!='application\/vnd\.google-apps\.folder'/.test(q));
+
 replies = [reply(200, { id: 'perm1', role: 'reader' })];
 await G.addPermission('F12345678901', 'elfaza@gmail.com', 'reader', 'Hendra shared the folder');
 let last = reqs.slice(-1)[0];
@@ -73,17 +90,22 @@ const up2 = await G.upload(big, 'F12345678901', 'DED.pdf');
 t('a big file uses Google\'s resumable upload', /uploadType=resumable/.test(reqs.slice(-2)[0].url) && reqs.slice(-1)[0].method === 'PUT' && reqs.slice(-1)[0].url.includes('upload_id=abc') && up2.id === 'U22345678901');
 
 // Picker
-t('the Picker key is empty in this commit (pasted later by the owner)', PICKER_API_KEY === '' && !G.pickerConfigured());
+t('the picker is switched on exactly when the config file has a Picker key', G.pickerConfigured() === !!PICKER_API_KEY);
+G.__setEnvironment({ config: { clientId: GOOGLE_CLIENT_ID, appId: '553775068834', pickerKey: '', uploadTab: false } });
+t('with no Picker key the picker counts as not switched on', !G.pickerConfigured());
 err = await G.pick({ folderId: 'F12345678901' }).catch(e => e);
 t('with no Picker key, picking shows a plain "not switched on yet" message', err.code === 'picker-not-configured' && /isn't switched on/.test(G.driveErrorText(err)));
 const built = { views: [], features: [] };
-class DocsView { constructor() { this.o = {} } setIncludeFolders(v) { this.o.folders = v; return this } setSelectFolderEnabled(v) { this.o.selFolder = v; return this } setMode() { return this } setParent(p) { this.o.parent = p; return this } setFileIds(i) { this.o.ids = i; return this } }
+class DocsView { constructor() { this.o = {} } setIncludeFolders(v) { this.o.folders = v; return this } setSelectFolderEnabled(v) { this.o.selFolder = v; return this } setMode(m) { this.o.mode = m; return this } setParent(p) { this.o.parent = p; return this } setFileIds(i) { this.o.ids = i; return this } }
 class DocsUploadView { constructor() { this.o = { upload: true } } setParent(p) { this.o.parent = p; return this } }
-class PickerBuilder { addView(v) { built.views.push(v.o); return this } setOAuthToken(x) { built.token = x; return this } setDeveloperKey(k) { built.key = k; return this } setAppId(a) { built.app = a; return this } setLocale() { return this } setCallback(cb) { built.cb = cb; return this } setOrigin() { return this } setTitle() { return this } enableFeature(f) { built.features.push(f); return this } build() { return { setVisible: () => setTimeout(() => built.cb({ action: 'picked', docs: [{ id: 'X12345678901', name: 'A.pdf', mimeType: 'application/pdf', parentId: 'F12345678901' }] }), 0) } } }
-google.picker = { DocsView, DocsUploadView, PickerBuilder, ViewId: { DOCS: 'docs' }, DocsViewMode: { LIST: 'list' }, Feature: { NAV_HIDDEN: 'nav', MULTISELECT_ENABLED: 'multi' }, Response: { ACTION: 'action', DOCUMENTS: 'docs' }, Action: { PICKED: 'picked', CANCEL: 'cancel' }, Document: { ID: 'id', NAME: 'name', MIME_TYPE: 'mimeType', PARENT_ID: 'parentId' } };
+class PickerBuilder { addView(v) { built.views.push(v.o); return this } setOAuthToken(x) { built.token = x; return this } setDeveloperKey(k) { built.key = k; return this } setAppId(a) { built.app = a; return this } setLocale() { return this } setCallback(cb) { built.cb = cb; return this } setOrigin() { return this } setSize(w, h) { built.size = [w, h]; return this } setTitle() { return this } enableFeature(f) { built.features.push(f); return this } build() { return { setVisible: () => setTimeout(() => built.cb({ action: 'picked', docs: [{ id: 'X12345678901', name: 'A.pdf', mimeType: 'application/pdf', parentId: 'F12345678901' }] }), 0) } } }
+google.picker = { DocsView, DocsUploadView, PickerBuilder, ViewId: { DOCS: 'docs' }, DocsViewMode: { LIST: 'list', GRID: 'grid' }, Feature: { NAV_HIDDEN: 'nav', MULTISELECT_ENABLED: 'multi' }, Response: { ACTION: 'action', DOCUMENTS: 'docs' }, Action: { PICKED: 'picked', CANCEL: 'cancel' }, Document: { ID: 'id', NAME: 'name', MIME_TYPE: 'mimeType', PARENT_ID: 'parentId' } };
 G.__setEnvironment({ config: { clientId: GOOGLE_CLIENT_ID, appId: '553775068834', pickerKey: 'test-key', uploadTab: false } });
+globalThis.window = { innerWidth: 390, innerHeight: 800 }; // a phone
 const picked = await G.pick({ folderId: 'F12345678901' });
+delete globalThis.window;
 t('the picker opens at the project folder with the navigation pane hidden', built.views[0].parent === 'F12345678901' && built.features.includes('nav') && built.key === 'test-key' && built.app === '553775068834');
+t('Google\'s window shows files as a grid and is sized to fit inside the screen', built.views[0].mode === 'grid' && Array.isArray(built.size) && built.size[0] === 366 && built.size[1] === 650);
 t('the picker returns the chosen file with its folder', picked[0].id === 'X12345678901' && picked[0].parentId === 'F12345678901');
 built.views = []; built.features = [];
 G.__setEnvironment({ config: { clientId: GOOGLE_CLIENT_ID, appId: '553775068834', pickerKey: 'test-key', uploadTab: true } });

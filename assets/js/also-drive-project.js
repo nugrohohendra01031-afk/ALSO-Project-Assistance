@@ -18,6 +18,11 @@
 // Applying twice does no harm.
 
 export const FOLDER_PREFIX = "ALSO - ";
+// Owner's decision (2026-12-24): nothing loose in My Drive. Every ALSO folder lives in one "ALSO" folder with one child
+// folder that holds the project folders: My Drive / ALSO / ALSO PROJECT ASSISTANT / "ALSO - <project>" (and each person's
+// "ALSO - <project> - SUBMISSIONS"). ALSO finds its own two folders again by a hidden tag, never by name.
+export const HOME_FOLDER = ["ALSO", "home"];
+export const PROJECTS_FOLDER = ["ALSO PROJECT ASSISTANT", "project-assistant"];
 // ISO 19650 common data environment. WIP and SHARED live in each submitter's own Drive; PUBLISHED (approved by the
 // Owner) and ARCHIVE (superseded) live in the Owner's project folder.
 export const STAGE_FOLDERS = [["published", "03 PUBLISHED"], ["archive", "04 ARCHIVE"]];
@@ -97,7 +102,22 @@ export function createProjectDrive({ drive, data, getProject, getUser, getRole, 
     for (const [key, label] of STAGE_FOLDERS) { const sub = await drive.createFolder(label, parentId); stages[key] = sub.id; subfolders[sub.id] = label }
     return { stages, subfolders };
   };
-  const ensureConnected = async () => { if (!drive.connected()) await drive.connect({ hint: user().email || "" }) };
+  // My Drive / ALSO / ALSO PROJECT ASSISTANT, made once per Google account and found again by its tag.
+  let projectsMemo = null, tidied = false;
+  const projectsFolder = () => {
+    if (!drive.findTaggedFolder) return Promise.resolve("");
+    return projectsMemo || (projectsMemo = (async () => {
+      let home = await drive.findTaggedFolder(HOME_FOLDER[1]);
+      if (!home) home = await drive.createFolder(HOME_FOLDER[0], "", HOME_FOLDER[1]);
+      let pf = await drive.findTaggedFolder(PROJECTS_FOLDER[1], home.id);
+      if (!pf) pf = await drive.createFolder(PROJECTS_FOLDER[0], home.id, PROJECTS_FOLDER[1]);
+      return pf.id;
+    })().catch(e => { projectsMemo = null; throw e }));
+  };
+  const ensureConnected = async () => {
+    if (!drive.connected()) await drive.connect({ hint: user().email || "" });
+    if (!tidied) { tidied = true; try { await api.tidyFolders() } catch (e) { if (e && e.code === "auth") { tidied = false; throw e } } }
+  };
 
   const api = {
     get state() { return S },
@@ -130,7 +150,7 @@ export function createProjectDrive({ drive, data, getProject, getUser, getRole, 
       await ensureConnected();
       if (!S.config) {
         const p = project(), name = folderNameFor(p.name);
-        const f = await drive.createFolder(name);
+        const f = await drive.createFolder(name, await projectsFolder());
         S.config = { folderId: f.id, folderLink: f.webViewLink || ("https://drive.google.com/drive/folders/" + f.id), folderName: name,
           ownerUid: user().uid, ownerEmail: normEmail(drive.connectedEmail() || user().email), ...(await makeStages(f.id)) };
         await data.saveConfig(p.id, S.config);
@@ -145,7 +165,7 @@ export function createProjectDrive({ drive, data, getProject, getUser, getRole, 
     async recreateFolder() {
       if (!isOwner()) fail("not-owner");
       await ensureConnected();
-      const p = project(), name = folderNameFor(p.name), f = await drive.createFolder(name);
+      const p = project(), name = folderNameFor(p.name), f = await drive.createFolder(name, await projectsFolder());
       S.config = { ...(S.config || {}), folderId: f.id, folderLink: f.webViewLink || ("https://drive.google.com/drive/folders/" + f.id), folderName: name,
         ownerUid: user().uid, ownerEmail: normEmail(drive.connectedEmail() || user().email), ...(await makeStages(f.id)) };
       await data.saveConfig(p.id, S.config);
@@ -224,7 +244,7 @@ export function createProjectDrive({ drive, data, getProject, getUser, getRole, 
       let rec = S.mySubmit;
       if (rec && rec.sharedId) { try { const f = await drive.getFile(rec.sharedId); if (f.trashed) rec = null } catch (e) { if (e.code === "auth") throw e; if (e.code === "not-found") rec = null } }
       if (!rec || !rec.sharedId) {
-        const root = await drive.createFolder(submitFolderNameFor(project().name, user().name));
+        const root = await drive.createFolder(submitFolderNameFor(project().name, user().name), await projectsFolder());
         rec = { folderId: root.id, folderLink: root.webViewLink || ("https://drive.google.com/drive/folders/" + root.id), ownerEmail: normEmail(drive.connectedEmail() || user().email), sharedWith: [] };
         for (const [key, label] of SUBMIT_FOLDERS) { const sub = await drive.createFolder(label, root.id); rec[key + "Id"] = sub.id }
       }
@@ -236,17 +256,66 @@ export function createProjectDrive({ drive, data, getProject, getUser, getRole, 
       return rec;
     },
 
-    // Owner, Admin or Contributor: pick a file already in their own submissions folder (or in the Owner's project folder).
+    // Folders ALSO made loose in My Drive before the owner's decision move into My Drive / ALSO / ALSO PROJECT ASSISTANT: the Owner's
+    // project folder (Owner only) and this person's own submissions folder. A folder the person moved somewhere else
+    // themselves stays where it is. Runs once after Drive is connected; returns {moved}.
+    async tidyFolders() {
+      if (!drive.connected() || !drive.rootFolderId || !drive.findTaggedFolder) return { moved: 0 };
+      const mine = [];
+      if (isOwner() && S.config && S.config.folderId) mine.push(S.config.folderId);
+      if (S.mySubmit && S.mySubmit.folderId) mine.push(S.mySubmit.folderId);
+      if (!mine.length) return { moved: 0 };
+      const root = await drive.rootFolderId();
+      let moved = 0;
+      for (const id of mine) {
+        try {
+          const f = await drive.getFile(id);
+          if (!root || f.trashed || !(f.parents || []).includes(root)) continue;
+          await drive.moveFile(id, await projectsFolder(), root); moved++;
+        } catch (e) { if (e.code === "auth") throw e }
+      }
+      S.tidied = moved;
+      return { moved };
+    },
+
+    // The files ALSO can show from this person's own submissions folder (01 WIP and 02 SHARED), newest first, each with
+    // its stage. Files added there through Google Drive itself stay hidden from ALSO until picked once in Google's picker.
+    async mySubmissionFiles() {
+      if (!canRegister() || !S.config || !S.mySubmit || !S.mySubmit.sharedId) return [];
+      await ensureConnected();
+      const out = [];
+      for (const [key, label] of SUBMIT_FOLDERS) {
+        const id = S.mySubmit[key + "Id"]; if (!id) continue;
+        try { (await drive.listFolder(id)).forEach(f => out.push({ ...f, stage: key, stageLabel: label })) }
+        catch (e) { if (e.code === "auth") throw e; if (e.code !== "not-found") throw e }
+      }
+      return out.sort((a, b) => String(b.modifiedTime || "").localeCompare(String(a.modifiedTime || "")));
+    },
+
+    // Submit one file from this person's submissions folder: a file still in 01 WIP moves to 02 SHARED first (ISO 19650:
+    // a submission is shared). Returns {file, bytes}.
+    async useFile(fileId) {
+      if (!canRegister()) fail("not-contributor");
+      if (!S.config) fail("no-folder");
+      const sub = await api.ensureSubmitFolder();
+      let file = await api.checkPicked(fileId);
+      if (sub.wipId && (file.parents || []).includes(sub.wipId) && sub.sharedId) {
+        await drive.moveFile(file.id, sub.sharedId, sub.wipId);
+        file = { ...file, parents: (file.parents || []).filter(x => x !== sub.wipId).concat([sub.sharedId]) };
+      }
+      const bytes = await drive.download(file.id);
+      return { file, bytes };
+    },
+
+    // Fallback: a file added through Google Drive itself, found in Google's own picker (opens at 02 SHARED).
     // Returns {file, bytes} or null when closed.
     async pickForRegister() {
       if (!canRegister()) fail("not-contributor");
       if (!S.config) fail("no-folder");
       const sub = await api.ensureSubmitFolder();
-      const picked = await drive.pick({ folderId: sub.sharedId, upload: true, lang: lang(), title: lang() === "id" ? "Pilih dokumen untuk diajukan" : "Pick the document to submit" });
+      const picked = await drive.pick({ folderId: sub.sharedId, lang: lang(), title: lang() === "id" ? "Pilih dokumen untuk diajukan" : "Pick the document to submit" });
       if (!picked.length) return null;
-      const file = await api.checkPicked(picked[0].id);
-      const bytes = await drive.download(file.id);
-      return { file, bytes };
+      return api.useFile(picked[0].id);
     },
 
     // Google's picker showing only one folder, so this person confirms it once for ALSO. Returns true when confirmed.
