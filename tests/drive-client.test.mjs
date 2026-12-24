@@ -148,5 +148,10 @@ t('the next tap opens Google\'s window', !!tokenOpts && G.connected());
   G.__setEnvironment({ standalone: () => false });
 }
 
+// Switching to the ALSO account's Google account: Google lets the person pick the account
+tokenOpts = null; replies = [reply(200, { user: { emailAddress: 'elfaza@gmail.com' } })];
+await G.connect({ hint: 'elfaza@gmail.com', choose: true });
+t('switching account asks Google to show the account picker, suggesting the ALSO account', tokenOpts && tokenOpts.prompt === 'select_account' && tokenOpts.login_hint === 'elfaza@gmail.com');
+
 console.log(`${pass} PASS, ${fail} FAIL`);
 process.exit(fail ? 1 : 0);

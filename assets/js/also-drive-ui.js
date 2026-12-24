@@ -31,9 +31,28 @@
     if (busy) return Promise.resolve(); busy = true; if (label) toast(label);
     return Promise.resolve().then(job).catch(function (e) {
       if (e && e.code === 'popup-blocked') { pending = { label: label, job: job }; askForTap(); return }
+      if (e && e.code === 'wrong-google-account') { pending = { label: label, job: job }; askSwitch(); return }
       if (e && e.code) console.warn('ALSO Drive:', e.code); else console.error('ALSO Drive:', e); toast(errText(e))
     }).then(function (x) { busy = false; return x });
   }
+  // Drive connected with another Google account than the ALSO account: the project's files are shared with the ALSO
+  // account's email, so with the other account Google shows "No documents". One tap switches, then the step carries on.
+  function askSwitch() {
+    var d = D(), mine = ((window.alsoCurrentUser || {}).email || '').toLowerCase(), other = (d && d.connectedEmail()) || '';
+    openModal(T('Use your ALSO Google account', 'Gunakan akun Google ALSO Anda'), '<div class="ocda-drive-switch"><p style="line-height:1.6;margin:0 0 10px">' +
+      T('Google Drive is connected as <b>' + esc(other) + '</b>, but you are signed in to ALSO as <b>' + esc(mine) + '</b>. The project\'s documents are shared with ' + esc(mine) + ', so the other account sees no documents.', 'Google Drive terhubung sebagai <b>' + esc(other) + '</b>, tetapi Anda masuk ke ALSO sebagai <b>' + esc(mine) + '</b>. Dokumen proyek dibagikan ke ' + esc(mine) + ', jadi akun lain tidak melihat dokumen apa pun.') + '</p>' +
+      '<div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn primary" data-drive-switch onclick="ocdaDriveSwitch()">' + T('Use ', 'Gunakan ') + esc(mine) + '</button><button class="btn" onclick="ocdaDriveCancelTap()">' + T('Cancel', 'Batal') + '</button></div></div>');
+  }
+  window.ocdaDriveSwitch = function () {
+    var p = pending; pending = null; if (!D()) return;
+    markResume('tap');
+    var c = D().switchAccount(); // straight from this tap
+    closeModal();
+    return Promise.resolve(c).then(function () { if (p) return run(p.label, p.job) }).catch(function (e) {
+      if (e && e.code === 'popup-blocked') { pending = p; askForTap(); return }
+      if (e && e.code) console.warn('ALSO Drive:', e.code); else console.error('ALSO Drive:', e); toast(errText(e));
+    });
+  };
   function askForTap() {
     openModal(T('Google Drive', 'Google Drive'), '<div class="ocda-drive-tap"><p style="line-height:1.6;margin:0 0 14px">' + T('Google needs your OK to continue. Tap Continue to open Google\'s window.', 'Google memerlukan persetujuan Anda untuk melanjutkan. Tekan Lanjutkan untuk membuka jendela Google.') + '</p>' +
       '<div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn primary" data-drive-continue onclick="ocdaDriveContinue()">' + T('Continue', 'Lanjutkan') + '</button><button class="btn" onclick="ocdaDriveCancelTap()">' + T('Cancel', 'Batal') + '</button></div></div>');
@@ -299,6 +318,7 @@
       if (!document.querySelector('#modal.show')) ocdaDriveSetupModal();
       return;
     }
+    if (d.connected() && d.syncSubmissionSharing) d.syncSubmissionSharing().catch(function (e) { console.warn('ALSO Drive sharing:', e && e.code || e) });
     if (d.connected() && d.tidyFolders) d.tidyFolders().then(function (r) { if (r && r.moved) toast(T('Your ALSO folders are now in My Drive › ALSO › ALSO PROJECT ASSISTANT.', 'Folder ALSO Anda kini ada di My Drive › ALSO › ALSO PROJECT ASSISTANT.')) }).catch(function (e) { console.warn('ALSO Drive tidy:', e && e.code || e) });
     if (isMgr() && d.connected() && d.pending().length) { d.applyPending().then(function (r) { if (r && r.done) toast(sharedSummary(r)); rerender() }).catch(function (e) { console.warn('ALSO Drive sharing:', e && e.code || e); rerender() }); return }
     rerender();

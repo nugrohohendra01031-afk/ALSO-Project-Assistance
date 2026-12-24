@@ -78,6 +78,7 @@ const TEXT = {
   "google-native": ["Google Docs, Sheets and Slides files can't be registered. Save a PDF copy into the project folder and pick that.", "File Google Dokumen, Spreadsheet, dan Slide tidak dapat didaftarkan. Simpan salinan PDF ke folder proyek lalu pilih itu."],
   "not-reviewed-yet": ["Only the project Owner approves documents.", "Hanya pemilik proyek yang menyetujui dokumen."],
   "not-published": ["This document is waiting for the Owner's approval. It can be opened once it is published.", "Dokumen ini menunggu persetujuan Owner. Dokumen dapat dibuka setelah diterbitkan."],
+  "wrong-google-account": ["Google Drive is connected with another Google account than your ALSO account, so the project's files are not shared with it. Switch to your ALSO account's Google account.", "Google Drive terhubung dengan akun Google lain, bukan akun ALSO Anda, jadi file proyek tidak dibagikan ke akun itu. Ganti ke akun Google milik akun ALSO Anda."],
   "folder-picked": ["That is a folder. Pick a file inside the project folder.", "Itu sebuah folder. Pilih file di dalam folder proyek."]
 };
 export function projectDriveErrorText(e, lang = "en") { return e && TEXT[e.code] ? TEXT[e.code][lang === "id" ? 1 : 0] : "" }
@@ -94,9 +95,15 @@ export function createProjectDrive({ drive, data, getProject, getUser, getRole, 
   const myFolders = () => S.mySubmit ? [S.mySubmit.folderId, S.mySubmit.sharedId, S.mySubmit.wipId].filter(Boolean) : [];
   // A file may be registered from the Owner's project folder or from this person's own submissions folder.
   const allowedParents = () => ownerFolders().concat(myFolders());
-  // The Owner and the Admins: who reviews and approves a submission, so who may view it in the submitter's Drive.
+  // Who sees a submission in the submitter's 02 SHARED (owner's rule, 2026-12-24: "all of the hierarchy from owner,
+  // administrator, and contributor can see the attached or the submitted document"): the Owner, the Admins and the
+  // Contributors, view only. Members and Viewers see a document once the Owner has published it.
+  const SUBMISSION_VIEWERS = ["owner", "admin", "contributor"];
   const reviewers = () => { const p = project(), roles = p.roles || {}, info = p.memberInfo || {};
-    return Object.keys(roles).filter(uid => (roles[uid] === "owner" || roles[uid] === "admin") && uid !== user().uid).map(uid => normEmail(info[uid] && info[uid].email)).filter(Boolean) };
+    return Object.keys(roles).filter(uid => SUBMISSION_VIEWERS.includes(roles[uid]) && uid !== user().uid).map(uid => normEmail(info[uid] && info[uid].email)).filter(Boolean) };
+  // Files are shared with the email of each person's ALSO account, so Drive has to be connected with that same Google
+  // account: with any other account the shared files can't be seen (Google's window then shows "No documents").
+  const accountMismatch = () => { const c = normEmail(drive.connectedEmail()), u = normEmail(user().email); return !!(c && u && c !== u) };
   const makeStages = async parentId => {
     const stages = {}, subfolders = {};
     for (const [key, label] of STAGE_FOLDERS) { const sub = await drive.createFolder(label, parentId); stages[key] = sub.id; subfolders[sub.id] = label }
@@ -116,7 +123,19 @@ export function createProjectDrive({ drive, data, getProject, getUser, getRole, 
   };
   const ensureConnected = async () => {
     if (!drive.connected()) await drive.connect({ hint: user().email || "" });
+    if (accountMismatch()) fail("wrong-google-account");
     if (!tidied) { tidied = true; try { await api.tidyFolders() } catch (e) { if (e && e.code === "auth") { tidied = false; throw e } } }
+  };
+
+  const shareSubmissions = async rec => {
+    const want = reviewers(), have = new Set(rec.sharedWith || []), add = want.filter(e => !have.has(e));
+    let added = 0;
+    for (const email of add) {
+      try { await drive.addPermission(rec.sharedId, email, "reader", `${user().name || "A project member"} submits documents for review in "${project().name || "the project"}" (ALSO Project Assistant).`); have.add(email); added++ }
+      catch (e) { if (e.code === "auth") throw e; if (e.code === "no-google-account") have.add(email) }
+    }
+    rec.sharedWith = [...have];
+    return added;
   };
 
   const api = {
@@ -248,12 +267,20 @@ export function createProjectDrive({ drive, data, getProject, getUser, getRole, 
         rec = { folderId: root.id, folderLink: root.webViewLink || ("https://drive.google.com/drive/folders/" + root.id), ownerEmail: normEmail(drive.connectedEmail() || user().email), sharedWith: [] };
         for (const [key, label] of SUBMIT_FOLDERS) { const sub = await drive.createFolder(label, root.id); rec[key + "Id"] = sub.id }
       }
-      const want = reviewers(), have = new Set(rec.sharedWith || []), add = want.filter(e => !have.has(e));
-      for (const email of add) { try { await drive.addPermission(rec.sharedId, email, "reader", `${user().name || "A project member"} submits documents for review in "${project().name || "the project"}" (ALSO Project Assistant).`); have.add(email) } catch (e) { if (e.code === "auth") throw e } }
-      rec.sharedWith = [...have];
-      if (!S.mySubmit || add.length || S.mySubmit.sharedId !== rec.sharedId) await data.saveSubmitFolder(pid, rec);
+      const added = await shareSubmissions(rec);
+      if (!S.mySubmit || added || S.mySubmit.sharedId !== rec.sharedId) await data.saveSubmitFolder(pid, rec);
       S.mySubmit = rec;
       return rec;
+    },
+
+    // Keeps this person's 02 SHARED shared with everyone who should see submissions (a new Admin or Contributor gets
+    // access the next time the submitter opens ALSO, not only with the next submission). Runs only when Drive is already
+    // connected with the right account (no Google window opens by itself). Returns the number of people added.
+    async syncSubmissionSharing() {
+      if (!canRegister() || !S.mySubmit || !S.mySubmit.sharedId || !drive.connected() || accountMismatch()) return 0;
+      const added = await shareSubmissions(S.mySubmit);
+      if (added) await data.saveSubmitFolder(project().id, S.mySubmit);
+      return added;
     },
 
     // Folders ALSO made loose in My Drive before the owner's decision move into My Drive / ALSO / ALSO PROJECT ASSISTANT: the Owner's
@@ -378,7 +405,7 @@ export function createProjectDrive({ drive, data, getProject, getUser, getRole, 
     async getCopy(entry) {
       if (!entry || !entry.driveFileId) fail("no-folder");
       const id = entry.publishedFileId || entry.driveFileId;
-      if (!entry.publishedFileId && !(isManager() || entry.ownerUid === user().uid)) fail("not-published");
+      if (!entry.publishedFileId && !(canRegister() || entry.ownerUid === user().uid)) fail("not-published");
       await ensureConnected();
       const picked = await drive.pick({ fileIds: [id], lang: lang(), title: entry.title || entry.fileName || "" });
       if (!picked.length) return null;
@@ -475,6 +502,9 @@ export function createProjectDrive({ drive, data, getProject, getUser, getRole, 
     },
 
     connect: () => drive.connect({ hint: user().email || "" }),
+    accountMismatch: () => accountMismatch(),
+    // Straight from a tap: forget the other Google account and let the person pick their ALSO account's one.
+    switchAccount: () => { drive.disconnect(); return drive.connect({ hint: user().email || "", choose: true }) },
     disconnect: () => drive.disconnect()
   };
   return api;

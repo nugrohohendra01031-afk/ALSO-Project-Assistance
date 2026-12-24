@@ -176,6 +176,23 @@ await P.start();
 t('pressing Cancel at Google gives a plain message, nothing breaks', /ALSO needs permission/.test(toast(w)) && P.errors.length === 0);
 w.close();
 
+// ---- 3d. Drive connected with another Google account than the ALSO account ----
+{
+  const me = people.find(p => p.role === 'admin') || people[1];
+  P = loadPage(me, { connected: true }); w = P.w;
+  await P.start();
+  P.drive.connectedEmail = () => 'someone.else@gmail.com';
+  const anyDoc = [...register.values()][0];
+  w.ocdaDriveCopy(anyDoc.id);
+  t('the wrong Google account gets a plain card naming both accounts, with one button to switch', await until(() => $(w, '#modal.show [data-drive-switch]')) && /someone\.else@gmail\.com/.test(text(w, '#modal')) && new RegExp(me.email.replace('.', '\\.')).test(text(w, '#modal')));
+  P.drive.connectedEmail = () => me.email;
+  P.drive.next.pick = [anyDoc.publishedFileId || anyDoc.driveFileId];
+  $(w, '#modal.show [data-drive-switch]').click();
+  t('after switching, the same step carries on and the document opens', await until(() => /Got your copy|Opening/.test(toast(w))) && P.errors.length === 0, toast(w));
+  await sleep(300);
+  w.close();
+}
+
 // ---- 4. The owner's folder health: people, the request, files; Approve ----
 P = loadPage(people[0], { connected: true });
 await P.start(); w = P.w;

@@ -132,6 +132,25 @@ const A2 = { uid: 'uA2', name: 'Dedi Site Manager', email: 'dedi@gmail.com' };
 project = { ...project, roles: { ...project.roles, uA2: 'admin' }, memberInfo: { ...project.memberInfo, uA2: { name: A2.name, email: A2.email } } };
 await c.pd.uploadForRegister({ ...drawing, name: 'Slab detail.dwg' });
 t('a new Admin gets view access to her submissions with her next submission', subPerm(A2.email)?.role === 'reader');
+// Owner's rule: Owner, Admins and Contributors all see submissions, without anyone sharing by hand
+const C2 = { uid: 'uC2', name: 'Dodi Engineer', email: 'dodi@gmail.com' };
+project = { ...project, roles: { ...project.roles, uC2: 'contributor' }, memberInfo: { ...project.memberInfo, uC2: { name: C2.name, email: C2.email } } };
+t('before she opens ALSO again, the new Contributor has no access yet', !subPerm(C2.email));
+const addedNow = await c.pd.syncSubmissionSharing();
+t('when she next opens ALSO, a new Contributor gets view access to her submissions by itself', addedNow === 1 && subPerm(C2.email)?.role === 'reader' && store.submit.uC.sharedWith.includes(C2.email));
+t('Members and Viewers still do not see submissions before the Owner publishes them', !subPerm(E.email) && !subPerm(V.email));
+t('running it again shares nothing twice', (await c.pd.syncSubmissionSharing()) === 0);
+const c2 = session(C2, { connected: true }); await c2.pd.load();
+const otherEntry = { id: 'D-C', driveFileId: cg.file.id, ownerUid: C.uid, title: 'Column detail', fileName: 'Column detail.dwg' };
+c2.drive.next.pick = [cg.file.id];
+const seen2 = await c2.pd.getCopy(otherEntry);
+t('another Contributor can open a submission before it is published (shared, so Google shows it)', seen2 && seen2.file.id === cg.file.id);
+// Drive connected with another Google account than the ALSO account: refused with a plain message
+const a3 = session({ ...A, email: 'ari@gmail.com' }); const wrong = world.account('somebody.else@gmail.com', { connected: true });
+const pdWrong = createProjectDrive({ drive: wrong, data: createDriveData(store, A, () => project), getProject: () => project, getUser: () => A, getRole: () => 'admin' });
+await pdWrong.load();
+t('Drive connected with another Google account is refused (it would see "No documents")', await rejects(pdWrong.getCopy(otherEntry), 'wrong-google-account') && pdWrong.accountMismatch() && /another Google account/.test(projectDriveErrorText({ code: 'wrong-google-account' })));
+t('it never shares or changes anything with the other account', (await pdWrong.syncSubmissionSharing()) === 0);
 
 // ---- an Admin submits too: into the Admin's own Drive ----
 await a.pd.load();

@@ -73,9 +73,10 @@ export const preload = () => configured() ? loadGis().catch(() => {}) : Promise.
 
 // Opens Google's window. Call it only from a tap or click, so the browser does not block the window.
 // After the first Allow, Google normally returns a new token without asking again.
-export async function connect({ hint = "" } = {}) {
+// choose: let the person pick the Google account (used when Drive was connected with another account than ALSO's).
+export async function connect({ hint = "", choose = false } = {}) {
   if (!configured()) throw driveError("not-configured");
-  if (isStandalone()) return connectInSameWindow(hint);
+  if (isStandalone()) return connectInSameWindow(hint, choose);
   // Google's window opens only straight from a tap. If Google's sign-in code still had to load, the tap is used up by the
   // wait and the browser would block the window (and a window it re-opens later reaches Google without its details:
   // "Required parameter is missing: response_type"). So load it, then ask for one more tap ("popup-blocked").
@@ -84,11 +85,11 @@ export async function connect({ hint = "" } = {}) {
   if (!oauth) throw driveError("network", "Google sign-in did not load.");
   const resp = await new Promise((resolve, reject) => {
     const client = oauth.initTokenClient({
-      client_id: env.config.clientId, scope: SCOPE, prompt: "", include_granted_scopes: true, login_hint: hint || undefined,
+      client_id: env.config.clientId, scope: SCOPE, prompt: choose ? "select_account" : "", include_granted_scopes: true, login_hint: hint || undefined,
       callback: r => r && r.error ? reject(driveError(r.error === "access_denied" ? "not-granted" : "auth", r.error_description || r.error)) : resolve(r),
       error_callback: e => reject(driveError(e && e.type === "popup_failed_to_open" ? "popup-blocked" : "popup-closed", e && e.message))
     });
-    client.requestAccessToken({ prompt: "" });
+    client.requestAccessToken({ prompt: choose ? "select_account" : "" });
   });
   if (oauth.hasGrantedAllScopes && !oauth.hasGrantedAllScopes(resp, SCOPE)) throw driveError("not-granted");
   const t = { value: resp.access_token, exp: env.now() + Math.max(60, Number(resp.expires_in) || 3600) * 1000 - 30000, email: "", name: "" };
@@ -101,8 +102,8 @@ export async function connect({ hint = "" } = {}) {
 // Google sign-in already uses, so no extra address is needed in Google Cloud (owner's rule: no setup steps; Google
 // refused drive-return.html itself with redirect_uri_mismatch, 2026-12-24). It keeps the 1-hour drive.file token for
 // this window and comes back to the page that asked. Never resolves (the page is left).
-function connectInSameWindow(hint) {
-  try { env.local()?.setItem(REDIRECT_KEY, JSON.stringify({ back: env.here(), at: env.now(), hint: String(hint || "").slice(0, 200), started: false })) } catch (e) {}
+function connectInSameWindow(hint, choose = false) {
+  try { env.local()?.setItem(REDIRECT_KEY, JSON.stringify({ back: env.here(), at: env.now(), hint: String(hint || "").slice(0, 200), choose: !!choose, started: false })) } catch (e) {}
   env.navigate(env.origin() + REDIRECT_PAGE);
   return new Promise(() => {});
 }

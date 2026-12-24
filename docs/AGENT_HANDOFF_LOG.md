@@ -81,6 +81,11 @@ Shared record for every contributor (Claude, ChatGPT/Codex, people). **Read this
 - Open: owner to try on his tablet. The bar with ✕ and the address at the top of his installed-app screenshot is Chrome's own; "Drawing only" hides it with full screen.
 
 
+### 2026-12-24 21:40 — Claude — PR (submissions visible to Owner, Admins and Contributors)
+- Changed (app): a real test showed an Admin getting "No documents" in Google's window when opening a submission. Submissions' 02 SHARED is now shared view-only with the Owner, Admins and Contributors (ADR-0002 B10), re-checked whenever the submitter opens ALSO with Drive connected; Contributors may open others' submissions before publishing; Drive connected with a different Google account than the ALSO account is refused with a switch-account card (files are shared with the ALSO email, so another account sees nothing).
+- Tests: drive-project 83, drive-documents-page 52, drive-client 40.
+- Open: the exact cause on Elfaza's laptop is not confirmed (likely the Drive account differs from her ALSO account, or the sharing to her had not happened yet); both are covered. Submissions still stay in the submitter's Drive (B7); the owner asked about the Owner's "unreviewed" folder.
+
 ### 2026-12-24 15:10 — Claude — PR (third team account for review during the pause)
 - Changed (rules): the maintenance team list in `firestore.rules` gets a third account (the owner's teammate who reviews the app), listed by SHA-256 like the others. The owner added the same address as a Google OAuth test user.
 - Live after merge: that account can sign in and use the app during the pause; everyone else still sees the notice.
