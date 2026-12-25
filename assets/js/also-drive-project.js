@@ -126,7 +126,7 @@ export function createProjectDrive({ drive, data, getProject, getUser, getRole, 
   const isOwner = () => role() === "owner";
   const isManager = () => role() === "owner" || role() === "admin";
   const canRegister = () => isManager() || role() === "contributor";
-  const ownerFolders = () => S.config ? [S.config.folderId, ...Object.keys(S.config.subfolders || {})] : [];
+  const ownerFolders = () => S.config ? [S.config.folderId, ...Object.keys(S.config.subfolders || {}), ...Object.keys(S.config.workingFolders || {})] : [];
   const review = () => (S.config && S.config.review && S.config.review.unreviewedId && S.config.review.reviewedId) ? S.config.review : null;
   const reviewFolders = () => { const r = review(); return r ? [r.folderId, r.unreviewedId, r.reviewedId].filter(Boolean) : [] };
   // Submissions go to the Owner's 01 UNREVIEWED once Google has given this person access to it (the Owner's or an Admin's
@@ -673,16 +673,32 @@ export function createProjectDrive({ drive, data, getProject, getUser, getRole, 
       if (!S.config) fail("no-folder");
       if (!entry || !entry.driveFileId) fail("no-folder");
       await ensureConnected();
-      const to = (S.config.stages && S.config.stages.published) || S.config.folderId;
+      const publishedDir = (S.config.stages && S.config.stages.published) || S.config.folderId;
+      const archiveDir = (S.config.stages && S.config.stages.archive) || publishedDir;
+      const pre = prefix === "B1" ? "B1" : "A1";
+      // Finalized A1 documents return to their permanent home working folder (entry.sourceFolderId) when available.
+      // Safe fallback to 03 PUBLISHED if the working folder was deleted/trashed in Drive.
+      let to = publishedDir, toHomeFolder = false;
+      if (pre === "A1" && entry.sourceFolderId) {
+        try {
+          const home = await drive.getFile(entry.sourceFolderId);
+          if (home && !home.trashed && home.mimeType === "application/vnd.google-apps.folder") {
+            to = entry.sourceFolderId;
+            toHomeFolder = true;
+          }
+        } catch (e) { if (e && e.code === "auth") throw e; }
+      }
+      // Keep the home working folder clean (only the official A1 PDF); store the Lifecycle Record in 04 ARCHIVE.
+      const recordDir = toHomeFolder ? archiveDir : to;
       const asBlob = b => typeof Blob !== "undefined" && b instanceof Blob ? b : new Blob([b], { type: "application/pdf" });
       if (pdf) {
-        const nm = entry.fileName || entry.title || "Document", pre = prefix === "B1" ? "B1" : "A1";
+        const nm = entry.fileName || entry.title || "Document";
         const copy = await drive.upload(asBlob(pdf), to, rev ? revName(nm, { prefix: pre, rev, ext: ".pdf" }) : codeName(pre, pdfName(nm)));
-        const record = recordPdf ? await drive.upload(asBlob(recordPdf), to, rev ? recordFileName(nm, { prefix: pre, rev }) : recordName(nm)) : null;
-        return { copy, record, from: entry.status || "shared" };
+        const record = recordPdf ? await drive.upload(asBlob(recordPdf), recordDir, rev ? recordFileName(nm, { prefix: pre, rev }) : recordName(nm)) : null;
+        return { copy, record, from: entry.status || "shared", destinationId: to, recordFolderId: recordDir, toHomeFolder };
       }
       // The Admin's reviewed file (S4) when there is one, otherwise the submission itself (review skipped).
-      const src = entry.reviewedFileId || entry.driveFileId, nm0 = entry.fileName || entry.title || "Document", name = rev ? revName(nm0, { prefix: prefix === "B1" ? "B1" : "A1", rev }) : codeName("A1", nm0);
+      const src = entry.reviewedFileId || entry.driveFileId, nm0 = entry.fileName || entry.title || "Document", name = rev ? revName(nm0, { prefix: pre, rev }) : codeName("A1", nm0);
       let copy;
       try { copy = await drive.copyFile(src, to, name) }
       catch (e) {
@@ -692,7 +708,7 @@ export function createProjectDrive({ drive, data, getProject, getUser, getRole, 
         if (!picked.length) return null;
         copy = await drive.copyFile(src, to, name);
       }
-      return { copy, from: entry.status || "shared" };
+      return { copy, from: entry.status || "shared", destinationId: to, toHomeFolder };
     },
 
     // An Admin's Reviewed stamp: the submission moves from 01 UNREVIEWED (or an older submitter's 02 SHARED) into the

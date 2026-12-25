@@ -287,6 +287,85 @@
       navigator.clipboard.writeText(url).then(done).catch(function () { closeModal(); toast(url); });
     } else { done(); }
   };
+
+  /* ---------- Documents register clean actions modal (⋯), Lifecycle Record viewer & Move to working folder ---------- */
+  window.ocdaDocDownload = function (id) {
+    var doc = (window.ocdaDocs || []).find(function (x) { return x.id === id; }); if (!doc) return;
+    if (doc.blob && typeof ocdaDownload === 'function') { ocdaDownload(doc.id); return; }
+    var d = D(); if (!d) return;
+    return run(T('Downloading file…', 'Mengunduh file…'), function () {
+      return d.getCopy(doc).then(function (got) {
+        if (!got) return;
+        var blob = new Blob([got.bytes], { type: (got.file && got.file.mimeType) || 'application/octet-stream' });
+        var url = URL.createObjectURL(blob), a = document.createElement('a');
+        a.href = url; a.download = (got.file && got.file.name) || doc.fileName || 'document';
+        document.body.appendChild(a); a.click(); a.remove();
+        setTimeout(function () { URL.revokeObjectURL(url); }, 1000);
+        toast(T('Downloaded: ', 'Diunduh: ') + ((got.file && got.file.name) || doc.fileName || 'document'));
+      });
+    });
+  };
+  window.ocdaShowLifecycle = function (id) {
+    var doc = (window.ocdaDocs || []).find(function (x) { return x.id === id; }); if (!doc || !window.alsoDocs || !window.alsoDocs.getLifecycle) return;
+    return run(T('Loading Document Lifecycle Record…', 'Memuat Document Lifecycle Record…'), function () {
+      return window.alsoDocs.getLifecycle(id).then(function (rec) {
+        if (!rec || !rec.text) { toast(T('No Lifecycle Record stored for this document yet.', 'Belum ada Lifecycle Record tersimpan untuk dokumen ini.')); return; }
+        openModal(T('Document Lifecycle Record', 'Document Lifecycle Record') + ' · ' + (doc.title || doc.fileName || ''),
+          '<div class="ocda-lifecycle-view"><pre style="white-space:pre-wrap;font-size:12px;line-height:1.55;max-height:55vh;overflow:auto;padding:12px;border:1px solid var(--line);border-radius:8px;margin:0 0 12px">' + esc(rec.text) + '</pre>' +
+          '<div style="display:flex;justify-content:flex-end;gap:8px"><button type="button" class="btn" onclick="ocdaDriveCopyLink(document.querySelector(\'.ocda-lifecycle-view pre\').textContent)">' + T('Copy text', 'Salin teks') + '</button><button type="button" class="btn primary" onclick="closeModal()">' + T('Close', 'Tutup') + '</button></div></div>');
+      });
+    });
+  };
+  window.ocdaMoveDocumentFolder = function (id) {
+    if (!isMgr() || !window.alsoDocs || !window.alsoDocs.updateFolder) return;
+    var doc = (window.ocdaDocs || []).find(function (x) { return x.id === id; }); if (!doc) return;
+    var list = allWorkingFolders();
+    if (!list.length) { toast(T('Prepare working folders first in Folders.', 'Siapkan folder kerja terlebih dahulu di Folder.')); return; }
+    var cur = doc.sourceFolderId || '';
+    openModal(T('Move to working folder', 'Pindahkan ke folder kerja'),
+      '<div class="reportform"><div class="field full"><b>' + esc(doc.title || doc.fileName || '') + '</b></div>' +
+      '<div class="field full"><label>' + T('WORKING FOLDER', 'FOLDER KERJA') + '</label><select id="ocdaMoveWfSel">' +
+      list.map(function (wf) { return '<option value="' + esc(wf.id) + '"' + (wf.id === cur ? ' selected' : '') + '>' + esc(wf.path) + ' (' + esc(wf.code) + ')</option>'; }).join('') +
+      '</select></div>' +
+      '<div class="field full" style="display:flex;justify-content:flex-end;gap:8px;flex-direction:row"><button type="button" class="btn" onclick="closeModal()">' + T('Cancel', 'Batal') + '</button><button type="button" class="btn primary" data-move-wf-save onclick="ocdaSaveDocumentFolder(\'' + esc(id) + '\')">' + T('Save folder', 'Simpan folder') + '</button></div></div>');
+  };
+  window.ocdaSaveDocumentFolder = function (id) {
+    var sel = document.getElementById('ocdaMoveWfSel'), d = D(); if (!sel || !d) return;
+    var wf = d.workingFolderFor && d.workingFolderFor(sel.value); if (!wf) return;
+    return run(T('Updating document folder…', 'Memperbarui folder dokumen…'), function () {
+      return window.alsoDocs.updateFolder(id, { sourceFolderId: wf.id, sourceFolderPath: wf.path, folderCode: wf.code })
+        .then(function () { closeModal(); return ocdaLoad(); })
+        .then(function () { rerender(); toast(T('Moved to ', 'Dipindahkan ke ') + wf.path + ' (' + wf.code + ').'); });
+    });
+  };
+  window.ocdaDocActions = function (id) {
+    var doc = (window.ocdaDocs || []).find(function (x) { return x.id === id; }); if (!doc) return;
+    var q = '\'' + esc(doc.id) + '\'', shared = !!window.alsoDocs, canAdd = typeof ocdaCanAdd === 'function' && ocdaCanAdd(), mgr = isMgr(), mine = typeof ocdaMine === 'function' && ocdaMine(doc);
+    var edit = shared && (doc.localOnly ? true : (mine || mgr));
+    var list = (window.ocdaDocs || []), hasNewer = list.some(function (x) { return x.supersedes === doc.id && !x.localOnly; });
+    var link = doc.publishedLink || doc.reviewedLink || doc.fileLink || '';
+    var meta = [doc.fileName, doc.revCode || ('Rev. ' + (doc.revision || '00')), doc.sourceFolderPath ? '📁 ' + doc.sourceFolderPath + (doc.folderCode ? ' (' + doc.folderCode + ')' : '') : ''].filter(Boolean).join(' · ');
+    var btns = '';
+    btns += '<button type="button" class="btn primary" data-da-open style="width:100%" onclick="closeModal();' + (doc.blob ? 'openRegisteredDocument(' + q + ')' : 'ocdaDriveCopy(' + q + ',function(x){return openDocumentReview(x,false)})') + '">' + T('Open in ALSO (markup & review)', 'Buka di ALSO (markup & review)') + '</button>';
+    btns += '<button type="button" class="btn" data-da-download style="width:100%" onclick="closeModal();ocdaDocDownload(' + q + ')">' + T('Download locally', 'Unduh ke perangkat') + '</button>';
+    if (link) btns += '<a class="btn" data-da-drive style="width:100%;text-align:center;box-sizing:border-box" href="' + esc(link) + '" target="_blank" rel="noopener noreferrer">' + T('Open in Google Drive', 'Buka di Google Drive') + ' ↗</a>';
+    if (shared && window.alsoDocs.getLifecycle && (doc.status === 'published' || doc.status === 'partial' || doc.status === 'archived')) {
+      btns += '<button type="button" class="btn" data-da-lifecycle style="width:100%" onclick="closeModal();ocdaShowLifecycle(' + q + ')">' + T('View Lifecycle Record', 'Lihat Lifecycle Record') + '</button>';
+    }
+    if (shared && canAdd && !doc.localOnly && !hasNewer && !(doc.driveFileId && (doc.status === 'shared' || doc.status === 'reviewed'))) {
+      btns += '<button type="button" class="btn" data-da-revision style="width:100%" onclick="closeModal();ocdaNewRevision(' + q + ')">' + T('New revision', 'Revisi baru') + '</button>';
+    }
+    if (mgr && D() && D().hasWorkingFolders && D().hasWorkingFolders() && window.alsoDocs && window.alsoDocs.updateFolder) {
+      btns += '<button type="button" class="btn" data-da-move style="width:100%" onclick="closeModal();ocdaMoveDocumentFolder(' + q + ')">' + T('Move to working folder', 'Pindahkan ke folder kerja') + '</button>';
+    }
+    if (edit) {
+      btns += '<button type="button" class="btn" data-da-sharing style="width:100%" onclick="closeModal();ocdaSharing(' + q + ')">' + (doc.localOnly ? T('Share with project', 'Bagikan ke proyek') : T('Sharing', 'Berbagi')) + '</button>';
+    }
+    if (doc.localOnly || !shared || mine || mgr) {
+      btns += '<button type="button" class="btn" data-da-remove style="width:100%;color:var(--red);border-color:var(--red)" onclick="closeModal();ocdaRemove(' + q + ')">' + T('Remove', 'Hapus') + '</button>';
+    }
+    openModal(doc.title || doc.fileName || T('Document actions', 'Aksi dokumen'), '<div class="ocda-doc-actions-modal" style="display:flex;flex-direction:column;gap:8px"><div class="tiny muted" style="margin-bottom:4px">' + esc(meta) + '</div>' + btns + '</div>');
+  };
   window.ocdaDriveBrowserOpenFile = function (fileId) {
     var doc=(window.ocdaDocs || []).find(function(d){ return d.driveFileId===fileId; });
     if(!doc){ toast(T('Register this file in Documents before opening it in ALSO.', 'Daftarkan file ini di Dokumen sebelum membukanya di ALSO.')); return; }
@@ -335,10 +414,12 @@
 
   /* ---------- ISO 19650 document life cycle (ADR-0002 §12) ---------- */
   window.ocdaIsoNote = function () {
-    return '<div class="ocda-iso" style="border-left:2px solid var(--b);padding:8px 12px;margin:0 0 12px;line-height:1.55"><b class="tiny">' + T('ISO 19650 DOCUMENT LIFE CYCLE', 'SIKLUS HIDUP DOKUMEN ISO 19650') + '</b><div class="tiny" style="margin-top:3px">' +
+    return '<details class="ocda-iso" open style="border-left:2px solid var(--b);padding:8px 12px;margin:0 0 12px;line-height:1.55">' +
+      '<summary class="tiny" style="cursor:pointer;font-weight:700;user-select:none">' + T('ISO 19650 DOCUMENT LIFE CYCLE', 'SIKLUS HIDUP DOKUMEN ISO 19650') + ' <span class="muted" style="font-weight:400">(' + T('click to collapse/expand', 'klik untuk tutup/buka') + ')</span></summary>' +
+      '<div class="tiny" style="margin-top:6px">' +
       T('Every project document follows ISO 19650: <b>WIP</b> (the author\'s own work) → <b>Shared</b> (submitted by a Contributor for checking) → <b>Reviewed</b> (checked by an Admin) → <b>Published</b> (approved by the Owner; only the Owner\'s approval makes a revision official) → <b>Archived</b> (superseded). Documents that are not Published are not for construction.',
         'Setiap dokumen proyek mengikuti ISO 19650: <b>WIP</b> (pekerjaan penyusun) → <b>Shared</b> (diajukan Contributor untuk diperiksa) → <b>Reviewed</b> (diperiksa Admin) → <b>Published</b> (disetujui Owner; hanya persetujuan Owner yang membuat revisi resmi) → <b>Archived</b> (digantikan). Dokumen yang belum Published bukan untuk pelaksanaan.') + '</div>' +
-      '<div class="tiny ocda-codes" style="margin-top:6px"><b>' + T('ISO 19650 status codes (UK National Annex)', 'ISO 19650 status codes (UK National Annex)') + '</b> ' + T('in the file name, decided sheet by sheet:', 'di nama file, diputuskan per lembar:') + ' ' + T('a submission keeps its name with its revision code in <b>01 UNREVIEWED</b>, e.g. "Foundation plan_P01.pdf"', 'pengajuan memakai namanya dengan kode revisi di <b>01 UNREVIEWED</b>, misalnya "Foundation plan_P01.pdf"') + ' · <b>S4-HN</b> = ' + T('every sheet REVIEWED by the Admin with those initials, awaiting the Owner (02 REVIEWED)', 'semua lembar REVIEWED oleh Admin dengan inisial itu, menunggu Owner (02 REVIEWED)') + ' · <b>A1</b> = ' + T('every sheet approved by the Owner, final (03 PUBLISHED)', 'semua lembar disetujui Owner, final (03 PUBLISHED)') + ' · <b>B1</b> = ' + T('partial sign-off: some sheets approved and none rejected; only the approved sheets may be used', 'partial sign-off: sebagian lembar disetujui dan tidak ada yang ditolak; hanya lembar yang disetujui yang boleh dipakai') + ' · <b>P01, P02</b> = ' + T('each submission', 'setiap pengajuan') + ', <b>C01, C02</b> = ' + T('each approved revision, never reset', 'setiap revisi yang disetujui, tidak pernah diulang') + '. ' + T('The review\'s markups and comments go into their own file next to A1 or B1, "&lt;name&gt; - Lifecycle Record.pdf".', 'Markup dan komentar review masuk ke file tersendiri di samping A1 atau B1, "&lt;nama&gt; - Lifecycle Record.pdf".') + '</div></div>';
+      '<div class="tiny ocda-codes" style="margin-top:6px"><b>' + T('ISO 19650 status codes (UK National Annex)', 'ISO 19650 status codes (UK National Annex)') + '</b> ' + T('in the file name, decided sheet by sheet:', 'di nama file, diputuskan per lembar:') + ' ' + T('a submission keeps its name with its revision code in <b>01 UNREVIEWED</b>, e.g. "Foundation plan_P01.pdf"', 'pengajuan memakai namanya dengan kode revisi di <b>01 UNREVIEWED</b>, misalnya "Foundation plan_P01.pdf"') + ' · <b>S4-HN</b> = ' + T('every sheet REVIEWED by the Admin with those initials, awaiting the Owner (02 REVIEWED)', 'semua lembar REVIEWED oleh Admin dengan inisial itu, menunggu Owner (02 REVIEWED)') + ' · <b>A1</b> = ' + T('every sheet approved by the Owner, final (03 PUBLISHED)', 'semua lembar disetujui Owner, final (03 PUBLISHED)') + ' · <b>B1</b> = ' + T('partial sign-off: some sheets approved and none rejected; only the approved sheets may be used', 'partial sign-off: sebagian lembar disetujui dan tidak ada yang ditolak; hanya lembar yang disetujui yang boleh dipakai') + ' · <b>P01, P02</b> = ' + T('each submission', 'setiap pengajuan') + ', <b>C01, C02</b> = ' + T('each approved revision, never reset', 'setiap revisi yang disetujui, tidak pernah diulang') + '. ' + T('The review\'s markups and comments go into their own file next to A1 or B1, "&lt;name&gt; - Lifecycle Record.pdf".', 'Markup dan komentar review masuk ke file tersendiri di samping A1 atau B1, "&lt;nama&gt; - Lifecycle Record.pdf".') + '</div></details>';
   };
   var STAGE = { shared: ['Shared · awaiting review', 'Shared · menunggu pemeriksaan', 'amber'], reviewed: ['Reviewed · awaiting Owner approval', 'Reviewed · menunggu persetujuan Owner', 'amber'], returned: ['Returned for changes', 'Dikembalikan untuk diperbaiki', 'red'], partial: ['Partly approved (B1)', 'Disetujui sebagian (B1)', 'blue'], published: ['Published · approved by Owner', 'Published · disetujui Owner', 'blue'], archived: ['Archived', 'Archived', ''] };
   // Per-sheet review: the revision code ALSO gave the entry and, once a review has closed, "12 of 14 sheets approved".
@@ -440,7 +521,16 @@
             return p.then(function () { return D().archiveCopy(old, { stamp: stamp }).catch(function (e) { console.warn('ALSO archive copy:', e && e.code || e) }).then(function () { return window.alsoDocs.setStatus(old.id, 'archived') }).catch(function (e) { console.warn('ALSO archive:', e && e.code || e) }) });
           }, Promise.resolve());
         }).then(function () { notify(d, (prefix === 'B1' ? T('Partly approved (B1): ', 'Disetujui sebagian (B1): ') : T('Approved and published: ', 'Disetujui dan diterbitkan: ')) + d.title + ' · ' + (rev || 'Rev. ' + (d.revision || '00'))); return ocdaLoad() })
-          .then(function () { if (opts.after) opts.after(got); if (typeof render === 'function') render(); toast(built ? (prefix === 'B1' ? T('Partly approved. ', 'Disetujui sebagian. ') : T('Approved. ', 'Disetujui. ')) + (got.copy.name || '') + T(' is in 03 PUBLISHED in your Google Drive with every mark flattened in, and the Document Lifecycle Record is next to it as its own file.', ' ada di 03 PUBLISHED di Google Drive Anda dengan semua markup diratakan, dan Document Lifecycle Record ada di sampingnya sebagai file tersendiri.') + (built.truncated ? T(' The record was very long; the rest is kept in ALSO.', ' Catatannya sangat panjang; sisanya tersimpan di ALSO.') : '') : T('Approved. The official copy is in 03 PUBLISHED in your Google Drive.', 'Disetujui. Salinan resmi ada di 03 PUBLISHED di Google Drive Anda.')) });
+          .then(function () {
+            if (opts.after) opts.after(got);
+            if (typeof render === 'function') render();
+            var destLabel = (got.toHomeFolder && d.sourceFolderPath) ? d.sourceFolderPath : '03 PUBLISHED';
+            var recLoc = got.toHomeFolder ? T('in 04 ARCHIVE', 'di 04 ARCHIVE') : T('next to it as its own file', 'di sampingnya sebagai file tersendiri');
+            var a1Clean = prefix === 'A1'
+              ? T(' (clean drawing, approval stamp visible on screen & hidden on print), and the Document Lifecycle Record is ', ' (gambar bersih, stempel persetujuan tampil di layar & tersembunyi saat dicetak), dan Document Lifecycle Record disimpan ') + recLoc + '.'
+              : T(' with every mark flattened in, and the Document Lifecycle Record is next to it as its own file.', ' dengan semua markup diratakan, dan Document Lifecycle Record ada di sampingnya sebagai file tersendiri.');
+            toast(built ? (prefix === 'B1' ? T('Partly approved. ', 'Disetujui sebagian. ') : T('Approved. ', 'Disetujui. ')) + (got.copy.name || '') + T(' is in ', ' ada di ') + destLabel + T(' in your Google Drive', ' di Google Drive Anda') + a1Clean + (built.truncated ? T(' The record was very long; the rest is kept in ALSO.', ' Catatannya sangat panjang; sisanya tersimpan di ALSO.') : '') : T('Approved. The official copy is in ', 'Disetujui. Salinan resmi ada di ') + destLabel + T(' in your Google Drive.', ' di Google Drive Anda.'));
+          });
       });
     });
   };

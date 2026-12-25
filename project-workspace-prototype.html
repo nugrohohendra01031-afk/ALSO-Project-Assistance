@@ -899,36 +899,78 @@ function folders(){
  return '<div class="card" style="margin-bottom:14px">'+(window.ocdaDriveBar?ocdaDriveBar():'')+(window.ocdaDriveBrowser?ocdaDriveBrowser():'')+(window.ocdaDrivePersonalPanel?ocdaDrivePersonalPanel():'')+(window.ocdaDriveLocalPanel?ocdaDriveLocalPanel('My Local Files','File Lokal Saya'):'')+'</div>';
 }
 
+var ocdaDocFilter={q:'',folder:'',stage:''};
+function ocdaSetDocFilter(k,v){ocdaDocFilter[k]=String(v||'');render()}
+function ocdaClearDocFilters(){ocdaDocFilter={q:'',folder:'',stage:''};render()}
+
 function documents(){
  if(!window.ocdaReady){window.ocdaReady=true;ocdaLoad().then(function(){if(current==='documents')render()})}
  if(typeof reviewWarmPdf==='function')reviewWarmPdf(); // PDF engine starts in the background, so Open does not wait for it
  var T=reviewT,shared=!!window.alsoDocs,canAdd=ocdaCanAdd(),mgr=ocdaIsManager(),owner=shared&&window.alsoDocs.role()==='owner',list=reviewProjectDocs(),newer={};
  list.forEach(function(x){if(x.supersedes&&!x.localOnly)newer[x.supersedes]=x});
- var html='<div class="card" style="margin-bottom:14px"><div class="sectiontop"><div><h2>'+T('Project document register','Register dokumen proyek')+'</h2><div class="tiny muted">'+(shared?T('Shared with project members by role. Only the register entry and markups are stored online; each member opens their own copy of the file once, and the app checks it is the same file.','Dibagikan ke anggota proyek sesuai peran. Hanya entri register dan markup yang disimpan online; tiap anggota membuka salinan file mereka sekali, dan aplikasi memeriksa bahwa file-nya sama.'):T('Original files remain in this browser. No server upload is made.','File asli tetap di browser ini. Tidak ada unggahan ke server.'))+'</div></div><span style="display:flex;gap:8px;align-items:center;flex:none">'+(shared?'<button class="btn" id="ocdaRefreshBtn" onclick="ocdaRefresh()">'+T('Refresh','Muat ulang')+'</button>':'')+'<span class="badge blue">'+list.length+' '+T('documents','dokumen')+'</span></span></div>';
+ var driveMode=!!(shared&&window.ocdaDriveOn&&ocdaDriveOn());
+ var wfMap=(window.alsoDrive&&window.alsoDrive.workingFolders)?window.alsoDrive.workingFolders():{};
+ var folderOpts=Object.entries(wfMap).map(function(kv){return {id:kv[0],path:kv[1].path||'',code:kv[1].code||''}}).sort(function(a,b){return a.path.localeCompare(b.path)});
+ var hasUnassigned=list.some(function(d){return !d.sourceFolderId});
+ var qNorm=(ocdaDocFilter.q||'').trim().toLowerCase(),fSel=ocdaDocFilter.folder||'',sSel=ocdaDocFilter.stage||'';
+ var shown=list.filter(function(d){
+  if(fSel==='__none__'){if(d.sourceFolderId)return false}
+  else if(fSel&&d.sourceFolderId!==fSel)return false;
+  if(sSel&&(d.status||'shared')!==sSel)return false;
+  if(qNorm){var hay=[d.title,d.fileName,d.folderCode,d.sourceFolderPath,d.ownerName,d.owner,d.revCode,d.revision].filter(Boolean).join(' ').toLowerCase();if(hay.indexOf(qNorm)<0)return false}
+  return true;
+ });
+ var filtered=!!(qNorm||fSel||sSel);
+ var html='<div class="card" style="margin-bottom:14px"><div class="sectiontop"><div><h2>'+T('Project document register','Register dokumen proyek')+'</h2><div class="tiny muted">'+(shared?T('Shared with project members by role. Only the register entry and markups are stored online; each member opens their own copy of the file once, and the app checks it is the same file.','Dibagikan ke anggota proyek sesuai peran. Hanya entri register dan markup yang disimpan online; tiap anggota membuka salinan file mereka sekali, dan aplikasi memeriksa bahwa file-nya sama.'):T('Original files remain in this browser. No server upload is made.','File asli tetap di browser ini. Tidak ada unggahan ke server.'))+'</div></div><span style="display:flex;gap:8px;align-items:center;flex:none">'+(shared?'<button class="btn" id="ocdaRefreshBtn" onclick="ocdaRefresh()">'+T('Refresh','Muat ulang')+'</button>':'')+'<span class="badge blue">'+(filtered?(shown.length+' / '+list.length):list.length)+' '+T('documents','dokumen')+'</span></span></div>';
  if(window.ocdaMissing&&!list.some(function(d){return d.id===window.ocdaMissing.doc}))html+='<div class="ocda-missing" role="status" style="border:1px solid var(--amber);border-radius:9px;padding:11px 13px;margin:0 0 12px;line-height:1.55"><b>'+T('The document from that chat link is not in the shared register yet.','Dokumen dari tautan obrolan itu belum ada di register bersama.')+'</b><div class="tiny" style="margin-top:4px">'+T('It is most likely still only on the device of the person who registered it. Ask them to open Documents in this project and press Share with project, then press Check again. If it is shared only with Owner and Admin, ask them to include your role.','Kemungkinan besar dokumen masih hanya di perangkat orang yang mendaftarkannya. Minta mereka membuka Dokumen di proyek ini dan menekan Bagikan ke proyek, lalu tekan Periksa lagi. Jika hanya dibagikan ke Owner dan Admin, minta mereka menyertakan peran Anda.')+'</div><button class="btn" style="margin-top:8px" onclick="ocdaRefresh()">'+T('Check again','Periksa lagi')+'</button></div>';
  if(window.ocdaIsoNote)html+=ocdaIsoNote();
  else if(shared&&window.alsoDocs.folderLink){var fl=window.alsoDocs.folderLink();html+='<div class="ocda-folder" style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:0 0 12px"><span class="tiny muted">'+T('PROJECT FOLDER','FOLDER PROYEK')+'</span>'+(fl?'<a class="btn" href="'+ocdaEsc(fl)+'" target="_blank" rel="noopener noreferrer">'+T('Open project folder','Buka folder proyek')+' ↗</a>':'<span class="tiny" style="'+(owner?'color:var(--amber)':'')+'">'+(owner?T('Not set up yet. Members download files from the project folder you share from your Google Drive.','Belum disiapkan. Anggota mengunduh file dari folder proyek yang Anda bagikan dari Google Drive.'):T('The project owner has not set up the project folder yet.','Pemilik proyek belum menyiapkan folder proyek.'))+'</span>')+(owner?'<button class="btn'+(fl?'':' primary')+'" onclick="ocdaFolderLink()">'+(fl?T('Change','Ubah'):T('Set up project folder','Siapkan folder proyek'))+'</button>':'')+(fl&&!owner&&window.alsoDocs.requestAccess?'<button class="btn" data-request-access onclick="ocdaRequestAccess()">'+T('Request access','Minta akses')+'</button>':'')+'</div>'}
  if(ocdaShared.error)html+='<p class="tiny" style="color:var(--amber)">'+T('The shared register could not be loaded: ','Register bersama tidak dapat dimuat: ')+ocdaEsc(ocdaShared.error)+'</p>';
- if(shared&&window.ocdaDriveOn&&ocdaDriveOn())html+=ocdaDriveForm();
+ if(driveMode)html+=ocdaDriveForm();
  else if(canAdd)html+='<div class="reportform"><div class="field full"><label>'+T('DOCUMENT TITLE','JUDUL DOKUMEN')+'</label><input id="ocdaTitle" placeholder="e.g. DED Structure"></div><div class="field"><label>'+T('REVISION','REVISI')+'</label><input id="ocdaRevision" value="00" maxlength="12"></div><div class="field"><label>'+T('SELECT ORIGINAL FILE','PILIH FILE ASLI')+'</label><input id="ocdaFile" type="file"></div>'+(shared?'<div class="field"><label>'+T('VISIBLE TO','DAPAT DILIHAT OLEH')+'</label><select id="ocdaVisible">'+ocdaVisOptions(['member'])+'</select></div><div class="field"><label>'+T('GOOGLE DRIVE FILE LINK FOR MEMBERS TO DOWNLOAD','TAUTAN FILE GOOGLE DRIVE UNTUK DIUNDUH ANGGOTA')+'</label><input id="ocdaLink" placeholder="https://drive.google.com/file/d/…">'+ocdaFolderHint()+'</div>':'')+'<div class="field full"><button class="btn primary" onclick="ocdaUpload()">'+T('Register and open →','Daftarkan dan buka →')+'</button></div></div>';
  else html+='<p class="tiny muted">'+T('Viewers can open documents shared with them and read the markups.','Viewer dapat membuka dokumen yang dibagikan dan membaca markup.')+'</p>';
  html+='</div><div class="card" style="margin-bottom:14px">';
+ if(list.length){
+  html+='<div class="ocda-doc-filters" style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:0 0 12px">'+
+   '<input id="ocdaDocSearch" type="search" value="'+ocdaEsc(ocdaDocFilter.q)+'" placeholder="'+T('Search title, file name, or folder code…','Cari judul, nama file, atau kode folder…')+'" oninput="ocdaSetDocFilter(\'q\',this.value)" style="flex:1 1 200px;min-width:160px">'+
+   (folderOpts.length?'<select id="ocdaDocFolderFilter" aria-label="'+T('Filter by working folder','Filter berdasarkan folder kerja')+'" onchange="ocdaSetDocFilter(\'folder\',this.value)" style="flex:0 1 220px"><option value="">'+T('All folders','Semua folder')+'</option>'+folderOpts.map(function(wf){return '<option value="'+ocdaEsc(wf.id)+'"'+(fSel===wf.id?' selected':'')+'>'+ocdaEsc(wf.code)+' · '+ocdaEsc(wf.path)+'</option>'}).join('')+(hasUnassigned?'<option value="__none__"'+(fSel==='__none__'?' selected':'')+'>'+T('Unassigned folder','Tanpa folder kerja')+'</option>':'')+'</select>':'')+
+   '<select id="ocdaDocStageFilter" aria-label="'+T('Filter by ISO stage','Filter berdasarkan tahap ISO')+'" onchange="ocdaSetDocFilter(\'stage\',this.value)" style="flex:0 1 190px">'+
+    '<option value="">'+T('All ISO stages','Semua tahap ISO')+'</option>'+
+    '<option value="shared"'+(sSel==='shared'?' selected':'')+'>'+T('Shared · awaiting review','Shared · menunggu pemeriksaan')+'</option>'+
+    '<option value="reviewed"'+(sSel==='reviewed'?' selected':'')+'>'+T('Reviewed · awaiting Owner','Reviewed · menunggu Owner')+'</option>'+
+    '<option value="returned"'+(sSel==='returned'?' selected':'')+'>'+T('Returned for changes','Dikembalikan untuk diperbaiki')+'</option>'+
+    '<option value="partial"'+(sSel==='partial'?' selected':'')+'>'+T('Partly approved (B1)','Disetujui sebagian (B1)')+'</option>'+
+    '<option value="published"'+(sSel==='published'?' selected':'')+'>'+T('Published (A1)','Published (A1)')+'</option>'+
+    '<option value="archived"'+(sSel==='archived'?' selected':'')+'>'+T('Archived / Superseded','Archived / Superseded')+'</option>'+
+   '</select>'+
+   (filtered?'<button type="button" class="btn" data-doc-clear-filters onclick="ocdaClearDocFilters()">'+T('Clear','Reset')+'</button>':'')+
+   '</div>';
+ }
  if(!list.length)html+='<p class="muted">'+(shared&&!ocdaShared.loaded?T('Loading the register…','Memuat register…'):T('No documents registered yet.','Belum ada dokumen terdaftar.'))+'</p>';
- else html+='<div style="overflow-x:auto"><table><thead><tr><th>'+T('FILE','FILE')+'</th><th>REV.</th><th>'+T('REGISTERED BY','DIDAFTARKAN OLEH')+'</th><th>'+T('VISIBLE TO','DAPAT DILIHAT')+'</th><th>'+T('ON THIS DEVICE','DI PERANGKAT INI')+'</th><th>'+T('ACTION','AKSI')+'</th></tr></thead><tbody>'+list.map(function(d){
+ else if(!shown.length)html+='<p class="muted">'+T('No documents match the selected filters.','Tidak ada dokumen yang cocok dengan filter.')+'</p>';
+ else html+='<div style="overflow-x:auto"><table><thead><tr><th>'+T('FILE','FILE')+'</th><th>REV.</th><th>'+T('REGISTERED BY','DIDAFTARKAN OLEH')+'</th><th>'+T('VISIBLE TO','DAPAT DILIHAT')+'</th>'+(driveMode?'':'<th>'+T('ON THIS DEVICE','DI PERANGKAT INI')+'</th>')+'<th>'+T('ACTION','AKSI')+'</th></tr></thead><tbody>'+shown.map(function(d){
   var reg=d.createdAt?new Date(d.createdAt).toLocaleDateString(window.workspaceLanguage==='id'?'id-ID':'en-GB',{day:'numeric',month:'short',year:'numeric'}):'',edit=shared&&(d.localOnly?true:(ocdaMine(d)||mgr)),q='\''+d.id+'\'';
   var nw=newer[d.id];
-  return '<tr'+(nw?' class="ocda-superseded" style="opacity:.72"':'')+'><td><b>'+ocdaEsc(d.title)+'</b>'+(nw?' '+badge(T('Superseded by Rev. ','Digantikan Rev. ')+ocdaEsc(nw.revision||''),'amber'):'')+(window.ocdaStageBadge?ocdaStageBadge(d):'')+(window.ocdaDriveStatusBadge?ocdaDriveStatusBadge(d):'')+'<div class="tiny muted">'+ocdaEsc(d.fileName)+' · '+ocdaEsc(d.type||'')+' · '+ocdaSize(d.size||0)+'</div>'+(window.ocdaHistory?ocdaHistory(d):'')+'</td><td>'+ocdaEsc(d.revision||'00')+'</td><td>'+ocdaEsc(d.ownerName||d.owner||'—')+'<div class="tiny muted">'+ocdaEsc(reg)+'</div></td><td>'+badge(ocdaVisLabel(d),d.localOnly?'amber':'blue')+'</td><td>'+(d.blob?T('Yes','Ya'):d.driveFileId&&window.ocdaDriveOn&&ocdaDriveOn()?T('Not yet: Open gets it from Google Drive','Belum: Buka mengambilnya dari Google Drive'):(d.fileLink?T('Not yet: download, then Open','Belum: unduh, lalu Buka'):T('Not yet: no file link, ask ','Belum: tanpa tautan, minta ')+ocdaEsc(d.ownerName||T('the uploader','pengunggah'))))+'</td><td style="white-space:nowrap">'+(window.ocdaStageActions?ocdaStageActions(d):'')+
-   (d.blob?'<button class="btn primary" onclick="openRegisteredDocument('+q+')">'+T('Open','Buka')+'</button> <button class="btn" onclick="ocdaDownload('+q+')">'+T('Download','Unduh')+'</button> '
-    :(d.driveFileId&&window.ocdaDriveOn&&ocdaDriveOn()?'<button class="btn primary" data-drive-copy onclick="ocdaDriveCopy('+q+',function(x){return openDocumentReview(x,false)})">'+T('Open','Buka')+'</button> '+(d.fileLink?'<a class="btn" href="'+ocdaEsc(d.fileLink)+'" target="_blank" rel="noopener noreferrer">'+T('Open in Drive','Buka di Drive')+' ↗</a> ':'')
-    :d.fileLink?'<a class="btn primary" data-doc-download href="'+ocdaEsc(d.fileLink)+'" target="_blank" rel="noopener noreferrer">'+T('Download','Unduh')+' ↗</a> <button class="btn" onclick="openRegisteredDocument('+q+')">'+T('Open','Buka')+'</button> '+(!mgr&&!canAdd&&!ocdaMine(d)&&window.alsoDocs&&window.alsoDocs.requestAccess?'<button class="btn" data-request-access onclick="ocdaRequestAccess('+q+')">'+T('Request access','Minta akses')+'</button> ':'')
-    :'<button class="btn primary" onclick="openRegisteredDocument('+q+')">'+T('Open your copy','Buka salinan Anda')+'</button> '))+
-   /* Per-sheet review: no resubmission while a review is open (it must be closed first). */
-   (shared&&canAdd&&!d.localOnly&&!nw&&!(d.driveFileId&&(d.status==='shared'||d.status==='reviewed'))?'<button class="btn" onclick="ocdaNewRevision('+q+')">'+T('New revision','Revisi baru')+'</button> ':'')+
-   (shared&&!d.localOnly&&!d.fileLink&&edit?'<button class="btn" style="border-color:var(--amber)" onclick="ocdaSharing('+q+')">'+T('Add file link','Tambah tautan file')+'</button> ':'')+
-   (edit?'<button class="btn" onclick="ocdaSharing('+q+')">'+(d.localOnly?T('Share with project','Bagikan ke proyek'):T('Sharing','Berbagi'))+'</button> ':'')+
-   ((d.localOnly||!shared||ocdaMine(d)||mgr)?'<button class="btn" onclick="ocdaRemove('+q+')">'+T('Remove','Hapus')+'</button>':'')+'</td></tr>'}).join('')+'</tbody></table></div>';
- if(shared&&list.some(function(d){return !d.blob&&d.fileLink}))html+='<p class="tiny muted" style="margin:10px 0 0">'+T('Download saves the file from its link; then press Open and pick that file once. If the link asks for access, press Request access: the project owner is told and grants it in Drive.','Unduh menyimpan file dari tautannya; lalu tekan Buka dan pilih file itu sekali. Jika tautan meminta akses, tekan Minta akses: pemilik proyek diberi tahu dan memberikannya di Drive.')+'</p>';
- html+='</div><div class="tiny muted" style="margin-top:12px;line-height:1.6">'+T('Files are never uploaded. Browser storage is device-local and is not a backup; keep the originals in your usual project folder.','File tidak pernah diunggah. Penyimpanan browser hanya di perangkat ini dan bukan cadangan; simpan file asli di folder proyek Anda.')+'</div>';
+  var isDriveRow=!!(driveMode&&d.driveFileId);
+  var stageAct=window.ocdaStageActions?ocdaStageActions(d):'';
+  var actionCell='';
+  if(isDriveRow){
+   // Clean row actions: 1 primary action (no duplicate blue Open beside Open to approve / Open to review) + ⋯ menu.
+   var primary=stageAct||(d.blob?'<button class="btn primary" onclick="openRegisteredDocument('+q+')">'+T('Open','Buka')+'</button> ':'<button class="btn primary" data-drive-copy onclick="ocdaDriveCopy('+q+',function(x){return openDocumentReview(x,false)})">'+T('Open','Buka')+'</button> ');
+   actionCell=primary+'<button type="button" class="btn" data-doc-more="'+ocdaEsc(d.id)+'" aria-label="'+T('More actions','Aksi lainnya')+'" onclick="ocdaDocActions('+q+')">⋯</button>';
+  }else{
+   actionCell=stageAct+
+    (d.blob?'<button class="btn primary" onclick="openRegisteredDocument('+q+')">'+T('Open','Buka')+'</button> <button class="btn" onclick="ocdaDownload('+q+')">'+T('Download','Unduh')+'</button> '
+     :(d.fileLink?'<a class="btn primary" data-doc-download href="'+ocdaEsc(d.fileLink)+'" target="_blank" rel="noopener noreferrer">'+T('Download','Unduh')+' ↗</a> <button class="btn" onclick="openRegisteredDocument('+q+')">'+T('Open','Buka')+'</button> '+(!mgr&&!canAdd&&!ocdaMine(d)&&window.alsoDocs&&window.alsoDocs.requestAccess?'<button class="btn" data-request-access onclick="ocdaRequestAccess('+q+')">'+T('Request access','Minta akses')+'</button> ':'')
+     :'<button class="btn primary" onclick="openRegisteredDocument('+q+')">'+T('Open your copy','Buka salinan Anda')+'</button> '))+
+    (shared&&canAdd&&!d.localOnly&&!nw&&!(d.driveFileId&&(d.status==='shared'||d.status==='reviewed'))?'<button class="btn" onclick="ocdaNewRevision('+q+')">'+T('New revision','Revisi baru')+'</button> ':'')+
+    (shared&&!d.localOnly&&!d.fileLink&&edit?'<button class="btn" style="border-color:var(--amber)" onclick="ocdaSharing('+q+')">'+T('Add file link','Tambah tautan file')+'</button> ':'')+
+    (edit?'<button class="btn" onclick="ocdaSharing('+q+')">'+(d.localOnly?T('Share with project','Bagikan ke proyek'):T('Sharing','Berbagi'))+'</button> ':'')+
+    ((d.localOnly||!shared||ocdaMine(d)||mgr)?'<button class="btn" onclick="ocdaRemove('+q+')">'+T('Remove','Hapus')+'</button>':'');
+  }
+  return '<tr'+(nw?' class="ocda-superseded" style="opacity:.72"':'')+'><td><b>'+ocdaEsc(d.title)+'</b>'+(nw?' '+badge(T('Superseded by Rev. ','Digantikan Rev. ')+ocdaEsc(nw.revision||''),'amber'):'')+(window.ocdaStageBadge?ocdaStageBadge(d):'')+(window.ocdaDriveStatusBadge?ocdaDriveStatusBadge(d):'')+'<div class="tiny muted">'+ocdaEsc(d.fileName)+' · '+ocdaEsc(d.type||'')+' · '+ocdaSize(d.size||0)+'</div>'+(window.ocdaHistory?ocdaHistory(d):'')+'</td><td>'+ocdaEsc(d.revCode||d.revision||'00')+'</td><td>'+ocdaEsc(d.ownerName||d.owner||'—')+'<div class="tiny muted">'+ocdaEsc(reg)+'</div></td><td>'+badge(ocdaVisLabel(d),d.localOnly?'amber':'blue')+'</td>'+(driveMode?'':'<td>'+(d.blob?T('Yes','Ya'):(d.fileLink?T('Not yet: download, then Open','Belum: unduh, lalu Buka'):T('Not yet: no file link, ask ','Belum: tanpa tautan, minta ')+ocdaEsc(d.ownerName||T('the uploader','pengunggah'))))+'</td>')+'<td style="white-space:nowrap">'+actionCell+'</td></tr>'}).join('')+'</tbody></table></div>';
+ if(!driveMode&&shared&&list.some(function(d){return !d.blob&&d.fileLink}))html+='<p class="tiny muted" style="margin:10px 0 0">'+T('Download saves the file from its link; then press Open and pick that file once. If the link asks for access, press Request access: the project owner is told and grants it in Drive.','Unduh menyimpan file dari tautannya; lalu tekan Buka dan pilih file itu sekali. Jika tautan meminta akses, tekan Minta akses: pemilik proyek diberi tahu dan memberikannya di Drive.')+'</p>';
+ html+='</div><div class="tiny muted" style="margin-top:12px;line-height:1.6">'+(driveMode?T('Documents are registered from Folders and follow the ISO 19650 lifecycle. Approved A1 copies live in their home working folder; audit Lifecycle Records are archived in 04 ARCHIVE.','Dokumen didaftarkan dari Folder dan mengikuti siklus hidup ISO 19650. Salinan A1 resmi disimpan di folder kerjanya; Lifecycle Record diarsipkan di 04 ARCHIVE.'):T('Files are never uploaded. Browser storage is device-local and is not a backup; keep the originals in your usual project folder.','File tidak pernah diunggah. Penyimpanan browser hanya di perangkat ini dan bukan cadangan; simpan file asli di folder proyek Anda.'))+'</div>';
  return html;
 }
 function documentRequest(){return documents()}
@@ -2265,8 +2307,12 @@ function reviewStampMenu(open,mode){var ed=reviewEditor,old=document.getElementB
  var S=window.alsoSheets,stage=reviewMyStage(ed.record),openRows=stage&&S?S.openFor(stage,reviewSheetRows(ed)):[],decs=list.filter(function(t){return REVIEW_DECISIONS.indexOf(t)>=0}),marks=list.filter(function(t){return REVIEW_DECISIONS.indexOf(t)<0});
  var item=function(t,act,note){return '<button type="button" role="menuitem" class="review-stamp-item" data-review-stamp="'+t+'"'+(act==='rest'?' data-stamp-rest':'')+' onclick="'+(act==='rest'?'reviewStampRemaining(\''+t+'\')':'reviewStampMenu(false);reviewStampStart(\''+t+'\')')+'"><span class="review-stamp-swatch '+reviewStampColor(t)+'">'+reviewEsc(reviewStampDef(t)[1])+'</span><small>'+reviewEsc(note)+'</small></button>'};
  var m=document.createElement('div');m.id='reviewStampMenu';m.className='review-stamp-menu';m.setAttribute('role','menu');
+ var ownerAllHtml=(reviewRoleNow()==='owner'&&stage==='owner')
+  ?'<div class="review-stamp-menu-head">'+T('WHOLE DOCUMENT (ALL SHEETS · OWNER)','SELURUH DOKUMEN (SEMUA LEMBAR · OWNER)')+'</div>'+
+   '<button type="button" role="menuitem" class="review-stamp-item" data-review-stamp-all="approved" onclick="reviewStampMenu(false);reviewStampStart(\'approved\',{allSheets:true})"><span class="review-stamp-swatch green">'+T('APPROVE ALL SHEETS','SETUJUI SEMUA LEMBAR')+'</span><small>'+T('Place once → stamps every sheet; Flatten publishes clean A1','Taruh sekali → stempel semua lembar; Flatten menerbitkan A1 bersih')+'</small></button>'+
+   '<button type="button" role="menuitem" class="review-stamp-item" data-review-stamp-all="approved_as_noted" onclick="reviewStampMenu(false);reviewStampStart(\'approved_as_noted\',{allSheets:true})"><span class="review-stamp-swatch green">'+T('APPROVE ALL AS NOTED','SETUJUI SEMUA DGN CATATAN')+'</span><small>'+T('Place once → stamps every sheet as noted; Flatten publishes clean A1','Taruh sekali → stempel semua lembar dengan catatan; Flatten terbitkan A1 bersih')+'</small></button>':'';
  if(mode==='rest')m.innerHTML='<div class="review-stamp-menu-head">'+T('STAMP THE ','STEMPEL ')+openRows.length+T(' OPEN SHEETS WITH',' LEMBAR TERBUKA DENGAN')+'</div>'+decs.map(function(t){return item(t,'rest',reviewDecisionNote(t))}).join('');
- else m.innerHTML=(decs.length?'<div class="review-stamp-menu-head">'+T('SHEET DECISION · SHEET ','KEPUTUSAN LEMBAR · LEMBAR ')+(reviewSrcIndex(ed.page-1,ed)+1)+'</div>'+decs.map(function(t){return item(t,'',reviewDecisionNote(t))}).join('')+(openRows.length>1?'<button type="button" role="menuitem" class="review-stamp-item" data-stamp-remaining onclick="reviewStampMenu(true,\'rest\')"><span>'+T('Stamp remaining sheets…','Stempel lembar tersisa…')+'<small>'+openRows.length+T(' sheets still open',' lembar masih terbuka')+'</small></span></button>':''):'')+
+ else m.innerHTML=ownerAllHtml+(decs.length?'<div class="review-stamp-menu-head">'+T('SHEET DECISION · SHEET ','KEPUTUSAN LEMBAR · LEMBAR ')+(reviewSrcIndex(ed.page-1,ed)+1)+'</div>'+decs.map(function(t){return item(t,'',reviewDecisionNote(t))}).join('')+(openRows.length>1?'<button type="button" role="menuitem" class="review-stamp-item" data-stamp-remaining onclick="reviewStampMenu(true,\'rest\')"><span>'+T('Stamp remaining sheets…','Stempel lembar tersisa…')+'<small>'+openRows.length+T(' sheets still open',' lembar masih terbuka')+'</small></span></button>':''):'')+
   (marks.length?'<div class="review-stamp-menu-head">'+T('DOCUMENT MARK','TANDA DOKUMEN')+'</div>'+marks.map(function(t){return item(t,'',T('Marks the document','Menandai dokumen'))}).join(''):'');
  document.body.appendChild(m);btn.setAttribute('aria-expanded','true');
  var b=btn.getBoundingClientRect(),vw=window.innerWidth||1024,mw=m.offsetWidth||240;m.style.top=Math.round((b.bottom||0)+6)+'px';m.style.left=Math.round(Math.max(8,Math.min((b.right||mw)-mw,vw-mw-8)))+'px';
@@ -2319,12 +2365,20 @@ function reviewStampColor(type){var d=reviewStampDef(type);return d?d[2]:'blue'}
 /* A sheet decision shows the revision it was given on (P02); the approval stamps in the A1 copy show the new C code. */
 function reviewStampInfo(type){var p=reviewPerson();return {type:type,code:REVIEW_DECISIONS.indexOf(type)>=0?reviewRevCode():'',name:p.name||'',role:reviewRoleLabel(reviewRoleNow()),at:new Date().toISOString()}}
 async function reviewStampBox(ed,pi){var sz=await reviewStampPageSize(ed,pi),W=sz.w||595,H=sz.h||842;return {w:Math.min(220,W*.5)/W,h:Math.min(76,H*.3)/H}}
-async function reviewStampStart(type){var ed=reviewEditor,r=ed.record,T=reviewT;if(!r)return;if(!ed.pdf&&!ed.imageUrl){toast(T('The document is still loading. Try again in a moment.','Dokumen masih dimuat. Coba lagi sebentar.'));return}
+async function reviewStampStart(type,opts){opts=opts||{};var ed=reviewEditor,r=ed.record,T=reviewT;if(!r)return;if(!ed.pdf&&!ed.imageUrl){toast(T('The document is still loading. Try again in a moment.','Dokumen masih dimuat. Coba lagi sebentar.'));return}
  var pi=ed.page-1,box=await reviewStampBox(ed,pi),cx=.5,cy=.5,ov=document.getElementById('reviewOverlay'),sc=document.getElementById('reviewPageScroll');
  if(ov&&sc&&ov.getBoundingClientRect){var a=ov.getBoundingClientRect(),b=sc.getBoundingClientRect();if(a.width>0&&a.height>0){cx=((Math.max(a.left,b.left)+Math.min(a.right,b.right))/2-a.left)/a.width;cy=((Math.max(a.top,b.top)+Math.min(a.bottom,b.bottom))/2-a.top)/a.height}}
- var cl=function(v,m){return Math.max(0,Math.min(1-m,v))};ed.placing=Object.assign(reviewStampInfo(type),{pageIndex:pi,w:box.w,h:box.h,x:cl(cx-box.w/2,box.w),y:cl(cy-box.h/2,box.h)});
+ var cl=function(v,m){return Math.max(0,Math.min(1-m,v))};ed.placing=Object.assign(reviewStampInfo(type),{pageIndex:pi,w:box.w,h:box.h,x:cl(cx-box.w/2,box.w),y:cl(cy-box.h/2,box.h),allSheets:!!opts.allSheets});
  var old=document.getElementById('reviewStampPlace');if(old)old.remove();var bar=document.createElement('div');bar.id='reviewStampPlace';bar.className='review-stamp-place';bar.setAttribute('role','group');
- bar.innerHTML='<span>'+reviewEsc(T('Tap or drag to place the ','Ketuk atau seret untuk menaruh ')+reviewStampLabel(type)+T(' on the drawing.',' pada gambar.'))+'</span><button type="button" class="btn" onclick="reviewStampCancel()">'+T('Cancel','Batal')+'</button><button type="button" class="btn primary" data-stamp-confirm onclick="reviewStampConfirm()">'+T('Stamp here','Stempel di sini')+'</button>';
+ var totalN=reviewFilePages(ed);
+ if(opts.allSheets){
+  bar.innerHTML='<span>'+reviewEsc(T('Tap or drag to place the ','Ketuk atau seret untuk menaruh ')+reviewStampLabel(type)+T(' — automatically mirrors to all '+totalN+' sheet'+(totalN===1?'':'s')+'.',' — otomatis diterapkan ke seluruh '+totalN+' lembar.'))+'</span>'+
+   '<button type="button" class="btn" onclick="reviewStampCancel()">'+T('Cancel','Batal')+'</button>'+
+   '<button type="button" class="btn" data-stamp-confirm onclick="reviewStampConfirm(false)">'+T('Stamp all '+totalN+' sheet'+(totalN===1?'':'s'),'Stempel semua '+totalN+' lembar')+'</button>'+
+   '<button type="button" class="btn primary" data-stamp-publish-now onclick="reviewStampConfirm(true)">'+T('Stamp & Publish A1 now','Stempel & Terbitkan A1 sekarang')+'</button>';
+ }else{
+  bar.innerHTML='<span>'+reviewEsc(T('Tap or drag to place the ','Ketuk atau seret untuk menaruh ')+reviewStampLabel(type)+T(' on the drawing.',' pada gambar.'))+'</span><button type="button" class="btn" onclick="reviewStampCancel()">'+T('Cancel','Batal')+'</button><button type="button" class="btn primary" data-stamp-confirm onclick="reviewStampConfirm()">'+T('Stamp here','Stempel di sini')+'</button>';
+ }
  var sh=document.getElementById('reviewShell')||document.body;sh.appendChild(bar);reviewDrawMarkups();reviewUpdateTools()}
 function reviewDrawPlacing(s){var ed=reviewEditor,pl=ed.placing;s=s||document.getElementById('reviewOverlay');if(!s)return;var o=s.querySelector('[data-review-placing]');if(o)o.remove();if(!pl||pl.pageIndex!==ed.page-1)return;
  var w=ed.pageWidth,h=ed.pageHeight,g=reviewSvg('g',{'data-review-placing':'1',class:'review-stamp-placing'});g.appendChild(reviewSvg('rect',{x:pl.x*w-5,y:pl.y*h-5,width:pl.w*w+10,height:pl.h*h+10,rx:6,class:'review-stamp-handle'}));reviewStampNodes(pl,w,h).forEach(function(z){g.appendChild(z)});s.appendChild(g)}
@@ -2333,7 +2387,8 @@ function reviewPlaceDown(e){var ed=reviewEditor,pl=ed.placing,p=reviewPoint(e),o
  var dx=on?p.x-pl.x:pl.w/2,dy=on?p.y-pl.y:pl.h/2;ed.placeDrag={id:e.pointerId,dx:dx,dy:dy};try{e.currentTarget.setPointerCapture(e.pointerId)}catch(_){}reviewPlaceMove(e)}
 function reviewPlaceMove(e){var ed=reviewEditor,pl=ed.placing,d=ed.placeDrag;if(!pl||!d)return;var p=reviewPoint(e);pl.x=Math.max(0,Math.min(1-pl.w,p.x-d.dx));pl.y=Math.max(0,Math.min(1-pl.h,p.y-d.dy));reviewDrawPlacing()}
 function reviewStampCancel(){var ed=reviewEditor;ed.placing=null;ed.placeDrag=null;var b=document.getElementById('reviewStampPlace');if(b)b.remove();reviewDrawMarkups();reviewUpdateTools()}
-function reviewStampConfirm(){var ed=reviewEditor,pl=ed.placing;if(!pl)return;var place={pageIndex:reviewSrcIndex(pl.pageIndex,ed),x:pl.x,y:pl.y,w:pl.w,h:pl.h};reviewStampCancel();
+function reviewStampConfirm(publishNow){var ed=reviewEditor,pl=ed.placing;if(!pl)return;var allSheets=!!pl.allSheets,place={pageIndex:reviewSrcIndex(pl.pageIndex,ed),x:pl.x,y:pl.y,w:pl.w,h:pl.h};reviewStampCancel();
+ if(allSheets)return reviewStampAllSheets(pl.type,place,{publishNow:!!publishNow});
  return REVIEW_DECISIONS.indexOf(pl.type)>=0?reviewStampDecision(pl.type,place):reviewStampMark(pl.type,place)}
 function reviewStampMark(type,place){var ed=reviewEditor,r=ed.record,T=reviewT;if(!r)return;if(!ed.pdf&&!ed.imageUrl){toast(T('The document is still loading. Try again in a moment.','Dokumen masih dimuat. Coba lagi sebentar.'));return}
  if(reviewStampsFor(r).indexOf(type)<0){toast(T('This stamp is not available to you on this document.','Stempel ini tidak tersedia untuk Anda pada dokumen ini.'));return}
@@ -2350,6 +2405,7 @@ async function reviewMakeStamp(ed,type,place,o){o=o||{};var p=reviewPerson(),inf
  else{var sz=await reviewStampPageSize(ed,pi),W=sz.w||595,H=sz.h||842,bw=Math.min(220,W*.5),bh=Math.min(76,H*.3),m=18,
   below=ed.markups.filter(function(x){return x.kind==='stamp'&&x.pageIndex===pi}).length,y=Math.min(H-bh-m,m+below*(bh+10));g={x:(W-bw-m)/W,y:Math.max(0,y)/H,w:bw/W,h:bh/H}}
  g.type=type;g.code=info.code;g.name=info.name;g.role=info.role;g.at=info.at;if(o.stage){g.sheet=true;g.stage=o.stage}
+ if(o.docGroup){g.docGroup=o.docGroup;g.allSheets=true}
  return {id:reviewId(),kind:'stamp',pageIndex:pi,geometry:g,comments:[],events:[],status:'resolved',authorUid:p.uid,authorName:p.name||'',createdAt:info.at}}
 function reviewAddStamp(ed,m){if(reviewEditor===ed)reviewRecord();ed.markups.push(m);reviewLog('stamped',m,(m.geometry.code||String(m.geometry.type||'').toUpperCase())+' · '+m.geometry.name);if(reviewEditor===ed){reviewAfterChange();reviewRefreshStampBar()}return reviewPersist(false,ed)}
 function reviewDocTitle(r){return r.title||r.fileName||'Document'}
@@ -2441,10 +2497,57 @@ async function reviewStampRemaining(type){var ed=reviewEditor,S=window.alsoSheet
  var made=[];for(var i=0;i<rows.length;i++)made.push(await reviewMakeStamp(ed,type,null,{stage:stage,pageIndex:rows[i].p}));if(reviewEditor!==ed)return;
  reviewRecord();made.forEach(function(m){ed.markups.push(m);reviewLog('stamped',m,n+' · '+T('sheet ','lembar ')+(m.pageIndex+1)+' · '+m.geometry.name)});reviewAfterChange();reviewRefreshStampBar();
  toast(n+T(' on ',' pada ')+made.length+T(' sheets.',' lembar.')+' '+T('Undo takes them back.','Batalkan mengembalikannya.'));return reviewPersist(false,ed)}
+/* Owner-only whole-document approval stamp: places one stamp on every sheet at the same relative position (linked via
+   docGroup). Flattening any mirrored stamp flattens all of them together and publishes clean A1. publishNow=true does
+   mirror + flatten + publish A1 in a single hit. */
+async function reviewStampAllSheets(type,place,opts){opts=opts||{};var ed=reviewEditor,r=ed.record,T=reviewT,S=window.alsoSheets;
+ if(!r||!S||reviewRoleNow()!=='owner'||reviewMyStage(r)!=='owner'||(type!=='approved'&&type!=='approved_as_noted')){toast(T('Only the Project Owner can approve the whole document.','Hanya Owner proyek yang dapat menyetujui seluruh dokumen.'));return}
+ if(!ed.pdf&&!ed.imageUrl){toast(T('The document is still loading. Try again in a moment.','Dokumen masih dimuat. Coba lagi sebentar.'));return}
+ var n=reviewFilePages(ed),me=reviewPerson(),grp='ALL-'+Date.now()+'-'+Math.random().toString(36).slice(2,6),label=reviewDecisionWord(type);
+ var toWithdraw=ed.markups.filter(function(m){return reviewIsDecisionStamp(m)&&m.geometry.sheet&&m.authorUid===me.uid&&(m.geometry.stage||'')==='owner'&&!reviewIsFlat(m)});
+ var made=[];
+ for(var pi=0;pi<n;pi++){
+  var alreadyFlat=ed.markups.some(function(m){return reviewIsDecisionStamp(m)&&m.pageIndex===pi&&m.authorUid===me.uid&&(m.geometry.stage||'')==='owner'&&reviewIsFlat(m)});
+  if(alreadyFlat)continue;
+  var box=await reviewStampBox(ed,pi);
+  var w=place.w||box.w,h=place.h||box.h,x=Math.max(0,Math.min(1-w,place.x)),y=Math.max(0,Math.min(1-h,place.y));
+  made.push(await reviewMakeStamp(ed,type,{pageIndex:pi,x:x,y:y,w:w,h:h},{stage:'owner',docGroup:grp}));
+ }
+ if(reviewEditor!==ed)return;
+ reviewRecord();
+ toWithdraw.forEach(function(m){var idx=ed.markups.indexOf(m);if(idx>=0){ed.markups.splice(idx,1);reviewLog('withdrawn',m,reviewDecisionWord(m.geometry.type))}});
+ made.forEach(function(m){ed.markups.push(m);reviewLog('stamped',m,label+' ('+T('all sheets','semua lembar')+') · '+T('sheet ','lembar ')+(m.pageIndex+1)+' · '+m.geometry.name)});
+ reviewAfterChange();reviewRefreshStampBar();
+ await reviewPersist(false,ed);
+ if(opts.publishNow){
+  var info=reviewCloseInfo(ed);
+  if(info&&info.res.result==='published'){
+   if(!confirm(reviewCloseMessage(info,r)))return;
+   await reviewAutoFlatten(ed,'all');
+   return reviewCloseReview({autoConfirm:true});
+  }
+ }
+ toast(label+T(' mirrored to all '+made.length+' sheet'+(made.length===1?'':'s')+'. Flatten any stamp to lock all & publish clean A1.',' diterapkan ke seluruh '+made.length+' lembar. Flatten stempel mana saja untuk mengunci semua & menerbitkan A1 bersih.'));
+}
 /* Flatten (owner, 2026-12-25: "we press this cloud, there's kind of option to delete or to flatten it"): only the person
    who placed it, after a confirmation; it then shows a lock and Undo skips it. Stamps only (owner, 2026-12-25 08:08:
-   "flatten is only for the stem. Clothes, boxes, and other markups should never be flattened or locked"). */
+   "flatten is only for the stem. Clothes, boxes, and other markups should never be flattened or locked").
+   If the Owner flattens a whole-document approval stamp (docGroup), all mirrored sheets flatten together and publish clean A1. */
 function reviewFlattenMarkup(id){var ed=reviewEditor,m=ed.markups.find(function(x){return x.id===id}),T=reviewT;if(!m||m.kind!=='stamp')return;var lk=reviewLockedWhy(m);if(lk){toast(lk);return}
+ var grp=m.geometry&&m.geometry.allSheets&&m.geometry.docGroup?m.geometry.docGroup:'';
+ if(grp&&reviewRoleNow()==='owner'){
+  var groupMarks=ed.markups.filter(function(x){return x.kind==='stamp'&&x.geometry&&x.geometry.docGroup===grp&&!reviewIsFlat(x)});
+  var whatAll=reviewStampLabel(m.geometry.type);
+  if(!confirm(T('Flatten '+whatAll+' across all '+groupMarks.length+' sheet'+(groupMarks.length===1?'':'s')+' and publish the clean A1 PDF now?\n\nAll review markups and Admin stamps will be removed from the A1 copy, keeping only your approval stamp (visible on screen, hidden when printed).','Ratakan '+whatAll+' di seluruh '+groupMarks.length+' lembar dan terbitkan PDF A1 bersih sekarang?\n\nSemua markup review dan stempel Admin akan dihapus dari salinan A1, hanya menyisakan stempel persetujuan Anda (tampil di layar, tersembunyi saat dicetak).')))return;
+  reviewEndTextEdit(false);var pAll=reviewPerson(),atAll=new Date().toISOString();
+  groupMarks.forEach(function(gm){gm.geometry.flat=true;gm.geometry.flatBy=pAll.uid;gm.geometry.flatAt=atAll;gm.geometry.flatAuto=false;reviewLog('flattened',gm,'all sheets')});
+  ed.selectedMarkupId=null;reviewClosePop();reviewAfterChange();
+  return reviewPersist(false,ed).then(function(){
+   var info=reviewCloseInfo(ed);
+   if(info&&info.res.result==='published')return reviewCloseReview({autoConfirm:true});
+   toast(T('Flattened across all '+groupMarks.length+' sheets.','Di-flatten di seluruh '+groupMarks.length+' lembar.'));
+  });
+ }
  var what=reviewIsDecisionStamp(m)||m.kind==='stamp'?reviewStampLabel(m.geometry.type):m.kind==='cloud'?T('revision cloud','awan revisi'):reviewKindLabel(m.kind).toLowerCase();
  if(!confirm(T('Flatten this '+what+'?\n\nIt can\'t be moved, changed or deleted after this, and Undo skips it. A correction then needs a new revision.','Ratakan '+what+' ini?\n\nSesudah ini tidak dapat dipindah, diubah atau dihapus, dan Batalkan melewatinya. Koreksi memerlukan revisi baru.')))return;
  reviewEndTextEdit(false);var p=reviewPerson();m.geometry.flat=true;m.geometry.flatBy=p.uid;m.geometry.flatAt=new Date().toISOString();m.geometry.flatAuto=false;reviewLog('flattened',m,'');if(ed.selectedMarkupId===id)ed.selectedMarkupId=null;reviewClosePop();reviewAfterChange();toast(T('Flattened. It is now permanent in the document.','Di-flatten. Sekarang permanen di dokumen.'));return reviewPersist(false,ed)}
@@ -2455,14 +2558,15 @@ function reviewCloseMessage(info,r){var T=reviewT,S=window.alsoSheets,res=info.r
  if(info.stage==='admin'){if(res.result==='reviewed')return T('Close the review of "'+title+'"?\n\nAll '+res.total+' sheets are REVIEWED. The file moves to 02 REVIEWED as '+S.revName(nm,{prefix:'S4',initials:ini,rev:rev.revCode})+' and goes to the Owner. '+lock+' You can reopen the review while the Owner has placed nothing.','Tutup review "'+title+'"?\n\nSemua '+res.total+' lembar REVIEWED. File pindah ke 02 REVIEWED sebagai '+S.revName(nm,{prefix:'S4',initials:ini,rev:rev.revCode})+' dan diteruskan ke Owner. Stamp Anda diratakan; markup tetap bisa diubah. Anda dapat membuka lagi review selama Owner belum menaruh apa pun.');
   return T('Close the review of "'+title+'"?\n\n'+res.returned+' of '+res.total+' sheets need changes, so the document goes back to the Contributor. The file keeps its name and stays in 01 UNREVIEWED; the REVIEWED sheets keep their decision. '+lock,'Tutup review "'+title+'"?\n\n'+res.returned+' dari '+res.total+' lembar perlu diperbaiki, jadi dokumen kembali ke Contributor. Nama file tetap dan file tetap di 01 UNREVIEWED; lembar REVIEWED tetap dengan keputusannya. Stamp Anda diratakan; markup tetap bisa diubah.')}
  var skip=r.status==='shared'?T('\n\nAn Admin has not reviewed this document. The record shows "Admin review skipped" with your name and the time.','\n\nAdmin belum memeriksa dokumen ini. Catatan menampilkan "pemeriksaan Admin dilewati" dengan nama Anda dan waktunya.'):'';
- var fin=T('This is the final step: the stamps are flattened into the PDF and the markups are printed on it as they are now; every markup and comment also goes into the Document Lifecycle Record next to it, and the review closes. A correction after this needs a new revision.','Ini langkah terakhir: stamp diratakan ke dalam PDF dan markup dicetak di atasnya seperti sekarang; semua markup dan komentar juga masuk ke Document Lifecycle Record di sampingnya, lalu review ditutup. Koreksi sesudahnya memerlukan revisi baru.');
- if(res.result==='published'){var c=S.approvalRevision(r).revCode;return T('Close the review of "'+title+'"?\n\nAll '+res.total+' sheets are approved: ','Tutup review "'+title+'"?\n\nSemua '+res.total+' lembar disetujui: ')+S.revName(nm,{prefix:'A1',rev:c,ext:'.pdf'})+T(' goes to 03 PUBLISHED. ',' masuk ke 03 PUBLISHED. ')+fin+skip}
- if(res.result==='partial')return T('Close the review of "'+title+'"?\n\n'+res.approved+' of '+res.total+' sheets are approved and the rest need changes: partial sign-off, ','Tutup review "'+title+'"?\n\n'+res.approved+' dari '+res.total+' lembar disetujui dan sisanya perlu diperbaiki: persetujuan sebagian, ')+S.revName(nm,{prefix:'B1',rev:rev.revCode,ext:'.pdf'})+T(' in 03 PUBLISHED. Only the approved sheets may be used; the others carry a red NOT APPROVED band. ',' di 03 PUBLISHED. Hanya lembar yang disetujui boleh dipakai; lembar lain diberi pita merah NOT APPROVED. ')+fin+skip;
+ var finA1=T('This is the final step: all review markups and Admin stamps are removed from the A1 PDF, keeping only your approval stamp (visible on screen, hidden when printed); every markup and comment goes into the Document Lifecycle Record, and the review closes. A correction after this needs a new revision.','Ini langkah terakhir: semua markup review dan stempel Admin dihapus dari PDF A1, hanya menyisakan stempel persetujuan Anda (tampil di layar, tersembunyi saat dicetak); semua markup dan komentar masuk ke Document Lifecycle Record, lalu review ditutup. Koreksi sesudahnya memerlukan revisi baru.');
+ var finB1=T('This is the final step: the stamps are flattened into the PDF and the markups are printed on it as they are now; every markup and comment also goes into the Document Lifecycle Record next to it, and the review closes. A correction after this needs a new revision.','Ini langkah terakhir: stamp diratakan ke dalam PDF dan markup dicetak di atasnya seperti sekarang; semua markup dan komentar juga masuk ke Document Lifecycle Record di sampingnya, lalu review ditutup. Koreksi sesudahnya memerlukan revisi baru.');
+ if(res.result==='published'){var c=S.approvalRevision(r).revCode,dest=r.sourceFolderPath||'03 PUBLISHED';return T('Close the review of "'+title+'"?\n\nAll '+res.total+' sheets are approved: ','Tutup review "'+title+'"?\n\nSemua '+res.total+' lembar disetujui: ')+S.revName(nm,{prefix:'A1',rev:c,ext:'.pdf'})+T(' goes to '+dest+'. ',' masuk ke '+dest+'. ')+finA1+skip}
+ if(res.result==='partial')return T('Close the review of "'+title+'"?\n\n'+res.approved+' of '+res.total+' sheets are approved and the rest need changes: partial sign-off, ','Tutup review "'+title+'"?\n\n'+res.approved+' dari '+res.total+' lembar disetujui dan sisanya perlu diperbaiki: persetujuan sebagian, ')+S.revName(nm,{prefix:'B1',rev:rev.revCode,ext:'.pdf'})+T(' in 03 PUBLISHED. Only the approved sheets may be used; the others carry a red NOT APPROVED band. ',' di 03 PUBLISHED. Hanya lembar yang disetujui boleh dipakai; lembar lain diberi pita merah NOT APPROVED. ')+finB1+skip;
  return T('Close the review of "'+title+'"?\n\n'+(res.approved?res.approved+' of '+res.total+' sheets are approved, but a sheet is REJECTED':'No sheet is approved')+', so the document goes back to the Contributor. The approved sheets keep their approval for the resubmission. The stamps are flattened; markups stay editable.','Tutup review "'+title+'"?\n\n'+(res.approved?res.approved+' dari '+res.total+' lembar disetujui, tetapi ada lembar REJECTED':'Tidak ada lembar yang disetujui')+', jadi dokumen kembali ke Contributor. Lembar yang disetujui tetap disetujui untuk pengajuan ulang. Stamp diratakan; markup tetap bisa diubah.')}
-function reviewCloseReview(){var ed=reviewEditor,r=ed.record,T=reviewT,S=window.alsoSheets,info=reviewCloseInfo(ed);if(!r||!info)return;var res=info.res;
+function reviewCloseReview(opts){opts=opts||{};var ed=reviewEditor,r=ed.record,T=reviewT,S=window.alsoSheets,info=reviewCloseInfo(ed);if(!r||!info)return;var res=info.res;
  if(res.result==='incomplete'){toast(res.open+T(' sheet'+(res.open===1?' still needs':'s still need')+' your decision.',' lembar masih menunggu keputusan Anda.'));return}
  if(!ed.pdf&&!ed.imageUrl){toast(T('The document is still loading. Try again in a moment.','Dokumen masih dimuat. Coba lagi sebentar.'));return}
- if(!confirm(reviewCloseMessage(info,r)))return;var rev=S.revOf(r);
+ if(!opts.autoConfirm&&!confirm(reviewCloseMessage(info,r)))return;var rev=S.revOf(r);
  reviewLog('closed',null,res.result+' · '+res.total+T(' sheets',' lembar'));
  return reviewPersist(false,ed).then(function(){
   if(info.stage==='admin'){var sh=S.closedSheets(info.rows,r.sheets,'');
@@ -2488,13 +2592,14 @@ async function reviewBuildPublished(ed,o){var T=reviewT,L=window.alsoLifecyclePd
  var lib=await reviewEnsurePdfLib(),source,n=reviewFilePages(ed),pageW=[],pageH=[];
  if(ed.pdf){source={kind:'pdf',bytes:await ed.pdf.getData()};for(var i=0;i<n;i++){var pg=await ed.pdf.getPage(i+1),v=pg.getViewport({scale:1});pageW.push(v.width);pageH.push(v.height)}}
  else{var img=document.getElementById('reviewImage'),c=document.createElement('canvas');c.width=img.naturalWidth;c.height=img.naturalHeight;c.getContext('2d').drawImage(img,0,0);var b=await new Promise(function(res){c.toBlob(res,'image/png')});source={kind:'image',png:new Uint8Array(await b.arrayBuffer()),width:img.naturalWidth*.75,height:img.naturalHeight*.75};pageW.push(source.width);pageH.push(source.height)}
- var stamps=ed.markups.filter(function(m){return m.kind==='stamp'&&m.pageIndex<n}).map(function(m){var g=Object.assign({},m.geometry);if(REVIEW_DECISIONS.indexOf(g.type)>=0&&(g.type==='approved'||g.type==='approved_as_noted'))g.code=o.rev;return {pageIndex:m.pageIndex,box:{x:g.x,y:g.y,w:g.w,h:g.h},type:g.type,color:reviewStampColor(g.type),lines:reviewStampText(g)}});
- /* Markups other than stamps: drawn as on screen into a see-through picture laid over their sheet (copies of sheets are
-    review-only, so their marks stay in the record). */
- var overlays=[];for(var pi=0;pi<n;pi++){if(!ed.markups.some(function(m){return m.kind!=='stamp'&&m.pageIndex===pi})&&!ed.scales[String(pi)])continue;var png=await reviewOverlayPng(ed,pi,pageW[pi],pageH[pi]);if(png)overlays.push({pageIndex:pi,png:png})}
+ /* Finalized A1: wipe 100% of Admin/draft/review stamps and 100% of review markups, keeping ONLY the Owner's
+    APPROVED / APPROVED AS NOTED stamp as View-ON / Print-OFF (non-printing PDF annotation + OCG).
+    Partial sign-off B1: keep all stamps, review markups, and red NOT APPROVED bands so remaining issues stay visible. */
+ var stamps=ed.markups.filter(function(m){if(m.kind!=='stamp'||m.pageIndex>=n)return false;if(o.a1){var tp=m.geometry&&m.geometry.type;return tp==='approved'||tp==='approved_as_noted'}return true}).map(function(m){var g=Object.assign({},m.geometry);if(REVIEW_DECISIONS.indexOf(g.type)>=0&&(g.type==='approved'||g.type==='approved_as_noted'))g.code=o.rev;return {pageIndex:m.pageIndex,box:{x:g.x,y:g.y,w:g.w,h:g.h},type:g.type,color:reviewStampColor(g.type),lines:reviewStampText(g)}});
+ var overlays=[];if(!o.a1){for(var pi=0;pi<n;pi++){if(!ed.markups.some(function(m){return m.kind!=='stamp'&&m.pageIndex===pi})&&!ed.scales[String(pi)])continue;var png=await reviewOverlayPng(ed,pi,pageW[pi],pageH[pi]);if(png)overlays.push({pageIndex:pi,png:png})}}
  var bands=[];if(!o.a1)(o.rows||[]).forEach(function(r){if(!(r.owner&&(r.owner.d==='approved'||r.owner.d==='approved_as_noted')))bands.push({pageIndex:r.p,text:'NOT APPROVED \u2014 REVISE AND RESUBMIT'})});
  var rec=reviewLifecycleRecord(ed,null,o),out,recPdf;
- try{out=await L.buildApprovedPdf(lib,{source:source,stamps:stamps,overlays:overlays,bands:bands});recPdf=await L.buildRecordPdf(lib,rec.pdf)}
+ try{out=await L.buildApprovedPdf(lib,{source:source,stamps:stamps,overlays:overlays,bands:bands,screenOnlyStamps:!!o.a1});recPdf=await L.buildRecordPdf(lib,rec.pdf)}
  catch(e){if(e&&/encrypt/i.test(e.message||e.name||''))throw new Error(T('This PDF is password-protected, so ALSO can\'t write the stamps into it. Ask the submitter for an unprotected PDF.','PDF ini dilindungi kata sandi, jadi ALSO tidak dapat menulis stempel ke dalamnya. Minta PDF tanpa perlindungan kepada pengaju.'));throw e}
  return {pdf:out.bytes,recordPdf:recPdf.bytes,record:{text:rec.text,count:rec.count,truncated:recPdf.truncated},truncated:recPdf.truncated}}
 /* One sheet's markups as a see-through PNG at about 150 dpi (at most 4096 px on the long side). */
