@@ -379,6 +379,7 @@
   // mode: 'upload' (a file from this device goes into the folder first), 'file' (a file from ALSO's own list of the
   // submissions folder) or 'pick' (Google's picker, for a file added through Google Drive itself).
   window.ocdaDriveRegister = function (mode, over, fileId) {
+    if (mode !== 'reference') { toast(T('ALSO no longer accepts document uploads or content imports. Register a Google Drive reference instead.', 'ALSO tidak lagi menerima unggahan atau impor isi dokumen. Daftarkan referensi Google Drive.')); return; }
     var d = D(); if (!d) return;
     var form = readForm(over), input = document.getElementById(over ? 'ocdaRevDriveFile' : 'ocdaDriveFile'), local = mode === 'upload' && input && input.files ? input.files[0] : null;
     if (mode === 'upload' && !local) return;
@@ -468,21 +469,12 @@
   };
 
   /* ---------- a member's own copy of a registered file ---------- */
-  window.ocdaDriveCopy = function (id, then) {
-    var doc = ocdaDocs.find(function (x) { return x.id === id }); if (!doc || !D()) return;
-    return run(T('Opening document in ALSO…', 'Membuka dokumen di ALSO…'), function () {
-      return D().getCopy(doc).then(function (got) {
-        if (!got) return;
-        var blob = new Blob([got.bytes], { type: got.file.mimeType || '' });
-        return ocdaHash(blob).then(function (sha) {
-          // The published copy of a stamped document carries the stamps and the record, so it is not the submitted file.
-          if (doc.sha256 && sha !== doc.sha256 && !doc.publishedFileId) { toast(T('The file in Drive has changed since it was registered. Ask the owner to register it as a new revision.', 'File di Drive berubah sejak didaftarkan. Minta pemilik mendaftarkannya sebagai revisi baru.')); return }
-          var rec = { id: doc.id, projectId: doc.projectId || '', title: doc.title, fileName: doc.fileName, type: doc.type, size: doc.size, revision: doc.revision, owner: doc.ownerName || '', ownerName: doc.ownerName || '', ownerUid: doc.ownerUid || '',
-            createdAt: doc.createdAt || new Date().toISOString(), sha256: sha, shared: true, visibleTo: doc.visibleTo || [], fileLink: doc.fileLink || '', driveFileId: doc.driveFileId, blob: blob };
-          return ocdaPutLocal(rec).then(function () { doc.blob = blob; doc.localCopy = true; rerender(); toast(T('Got your copy. Opening the document.', 'Salinan didapat. Membuka dokumen.')); if (then) return then(doc) });
-        });
-      });
-    });
+  window.ocdaDriveCopy = function (id) {
+    var doc = ocdaDocs.find(function (x) { return x.id === id }); if (!doc) return;
+    // Compatibility entry point: opening a registered document always leaves ALSO and uses its authorised source.
+    var url = doc.fileLink || (doc.driveFileId ? 'https://drive.google.com/open?id=' + encodeURIComponent(doc.driveFileId) : '');
+    if (url) window.open(url, '_blank', 'noopener');
+    else toast(T('This record has no authorised source link.', 'Catatan ini tidak memiliki tautan sumber yang berwenang.'));
   };
 
   /* ---------- owner: one tap ---------- */
