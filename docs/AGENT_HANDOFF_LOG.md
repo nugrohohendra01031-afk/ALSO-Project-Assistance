@@ -42,6 +42,17 @@ Shared record for every contributor (Claude, ChatGPT/Codex, people). **Read this
 
 ## Log
 
+### 2026-12-26 04:45 — Antigravity — `feat/markup-view-modes-mobile-stylus`
+- Changed (Document Review / Markup workspace in `project-workspace-prototype.html`):
+  - Added **Page View Mode switch** (`#reviewViewModeBtn`, persisted in `also.review.viewMode`) across all devices: **Single full page** (fits whole page cleanly; mouse wheel zooms around cursor, `Ctrl + wheel` flips pages with debounce) vs **Continuous scroll pages** (renders all pages in `#reviewScrollStack` with lazy canvas rendering and live active-page sync as you scroll; `Ctrl + wheel` zooms).
+  - Simplified **Mobile view (`≤ 760px`)**: removed the bottom `.review-tools` toolbox kit completely (`#reviewToggleTools` & `.review-tools` hidden on mobile; `showTools = false` on phones), keeping only the customizable **Floating Favourite Toolbox** (`.review-fav`) with fundamental tools by default, and moved advanced header controls behind a clean **Expand (`⋯`)** menu (`#reviewMoreBtn` / `#reviewMoreMenu`) including Page view mode and Customize floating tools.
+  - Separated **Stylus-only mode** out of `#reviewToolbox` into a standalone switch button (`#reviewStylusSwitch`, `role="switch"`, styled like a theme/pill switch in the top bar on both desktop and mobile) so users can prevent accidental finger markups in one tap.
+- Fixed (Chat desktop & tablet layout in `assets/css/also-mobile.css`): replaced hardcoded `calc(100dvh - 168px)` / `min-height: 520px` on `.chatlayout` with an exact `100dvh` flex container chain (`.app:has(.chatlayout)` -> `.main` -> `.wrap` -> `#view` -> `.chatlayout`) so the bottom rounded border and the **Send ↑** button never get clipped on laptops or tablets (including when the tablet keyboard opens).
+- Changed (tests/announcements): updated & expanded `tests/document-review-workflow.test.mjs` and added a bilingual entry in `announcements.json`.
+- Live: pending owner approval to merge to `main`.
+- Decided: owner 2026-12-26 04:38 — add Single full page (wheel zooms, Ctrl+wheel flips pages) vs Scroll pages option across all devices, remove bottom toolbox on mobile (floating toolbox + expand menu for advanced tools only), and move Stylus-only mode into its own separated switch button like the theme switch.
+- Open: owner yes to merge & deploy to `main`.
+
 ### 2026-12-26 04:15 — Antigravity — `feat/cde-file-explorer-and-renaming`
 - Changed (app/Workspace): renamed Workspace feature tabs to Option 3 — **`CDE Folders`** (`Folder CDE`) and **`Document Register`** (`Register Dokumen`) in `project-workspace-prototype.html`.
 - Changed (Drive/Explorer): implemented interactive split-pane **CDE File Explorer** in `assets/js/also-drive-project.js`, `assets/js/also-drive-ui.js`, and `assets/css/also-mobile.css`:

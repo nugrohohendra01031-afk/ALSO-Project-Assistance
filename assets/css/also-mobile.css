@@ -79,18 +79,27 @@ body.side-collapsed .app>.side{display:none!important}
   .side-toggle-btn{display:none!important}
 }
 
-/* Desktop & tablet workspace expansion: remove restrictive max-width and 430px chat cap so the working section fills the window cleanly */
+/* Desktop & tablet workspace expansion: full width + exact viewport flex layout for Chat so bottom rounded border and Send button are always visible on desktop & tablet */
 @media (min-width:681px){
-  .app>.main>.top{height:54px;padding:0 18px}
-  .app>.main>.wrap{max-width:none;width:100%;margin:0;padding:12px 18px 16px}
-  .app>.main>.wrap>.head{margin-bottom:10px}
-  .app>.main>.wrap>.head h1{font-size:20px;margin:0 0 2px}
-  .app>.main>.wrap>.tabs{margin-bottom:10px}
-  .app>.main>.wrap>.tabs button{padding:8px 13px}
-  .app>.main>.wrap .chatlayout{height:calc(100dvh - 168px);min-height:520px;grid-template-columns:220px minmax(0,1fr)}
-  .app>.main>.wrap .chatlayout .channels{height:100%;max-height:100%}
-  .app>.main>.wrap .chatlayout .chatmain{height:100%;min-height:0;overflow:hidden}
-  .app>.main>.wrap .chatlayout .messages{flex:1 1 auto;min-height:0;max-height:none;overflow-y:auto}
+  .app>.main{display:flex;flex-direction:column;min-height:100dvh;min-width:0}
+  .app>.main>.top{flex:0 0 auto;height:54px;padding:0 18px}
+  .app>.main>.wrap{flex:1 1 auto;display:flex;flex-direction:column;max-width:none;width:100%;margin:0;padding:12px 18px 16px;min-height:0}
+  .app>.main>.wrap .ws-sticky{flex:0 0 auto}
+  .app>.main>.wrap .ws-sticky .head{margin-bottom:8px}
+  .app>.main>.wrap .ws-sticky .head h1{font-size:20px;margin:0 0 2px}
+  .app>.main>.wrap .ws-sticky .tabs{margin-bottom:10px}
+  .app>.main>.wrap .ws-sticky .tabs button{padding:8px 13px}
+  .app:has(.chatlayout){height:100dvh;overflow:hidden}
+  .app:has(.chatlayout)>.side{height:100dvh;overflow-y:auto}
+  .app:has(.chatlayout)>.main{height:100dvh;overflow:hidden}
+  .app>.main>.wrap:has(.chatlayout)>#view{flex:1 1 0;min-height:0;display:flex;flex-direction:column}
+  .app>.main>.wrap .chatlayout{flex:1 1 0;height:100%;min-height:260px;grid-template-columns:220px minmax(0,1fr)}
+  .app>.main>.wrap .chatlayout .channels{height:100%;max-height:100%;overflow-y:auto}
+  .app>.main>.wrap .chatlayout .chatmain{height:100%;min-height:0;overflow:hidden;display:flex;flex-direction:column}
+  .app>.main>.wrap .chatlayout .chatbar{flex:0 0 auto}
+  .app>.main>.wrap .chatlayout .messages{flex:1 1 0;min-height:0;max-height:none;overflow-y:auto}
+  .app>.main>.wrap .chatlayout .composer{flex:0 0 auto;padding:10px 14px}
+  .app>.main>.wrap .chatlayout .composer textarea{min-height:46px;max-height:110px}
   .app>.main>.wrap .ocda-cde-sidebar{max-height:calc(100dvh - 250px);min-height:360px}
 }
 

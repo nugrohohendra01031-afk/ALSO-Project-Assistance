@@ -2,6 +2,25 @@
   "note": "App-wide notices shown in every account's bell (software updates, terms and policy changes). Newest first. The newest \"update\" entry is also shown once to each account as a What's new card the first time the app opens after it is deployed. Every pull request with a change users will notice adds its entry here (id unique, never reused; items and items_id are the short lines of the card, technical terms in English in both languages).",
   "items": [
     {
+      "id": "2026-12-26-markup-view-modes-mobile-stylus",
+      "type": "update",
+      "date": "2026-12-26T04:45:00+07:00",
+      "title": "What's new: Single-page / Scroll-pages view, cleaner mobile markup, and Stylus-only switch",
+      "title_id": "Yang baru: Mode Satu Halaman / Gulir Halaman, markup seluler lebih ringkas, dan sakelar khusus Stylus",
+      "body": "The document markup workspace now lets you switch between Single full page and Continuous scroll pages, simplifies mobile to the floating toolbox only, and separates Stylus-only mode into its own header switch.",
+      "body_id": "Jendela markup dokumen kini memiliki pilihan mode Satu halaman penuh dan Gulir halaman, tampilan seluler lebih ringkas hanya dengan bilah mengambang, serta sakelar khusus Stylus terpisah di bilah atas.",
+      "items": [
+        "Page view switch (all devices): Single full page mode (mouse wheel zooms smoothly, Ctrl + wheel flips pages) or Scroll pages mode (continuous vertical page scrolling, Ctrl + wheel zooms).",
+        "Cleaner mobile markup window: bottom toolbox removed so the drawing gets maximum height; only the customizable floating toolbox stays on screen, and advanced controls move into the Expand (⋯) menu.",
+        "Dedicated Stylus-only switch in the top header (just like the theme switch), completely separated from the toolbox to prevent accidental finger markups in one tap."
+      ],
+      "items_id": [
+        "Pilihan tampilan halaman (semua perangkat): mode Satu halaman penuh (scroll mouse memperbesar, Ctrl + scroll ganti halaman) atau mode Gulir halaman (gulir halaman vertikal menerus, Ctrl + scroll memperbesar).",
+        "Tampilan markup seluler lebih ringkas: kotak alat bawah dihapus agar bidang gambar maksimal; hanya bilah alat mengambang yang dapat diatur lewat Favorit, dan opsi lanjutan tersedia di tombol ekspansi (⋯).",
+        "Sakelar khusus Stylus terpisah di bilah atas (seperti sakelar tema), terpisah dari kotak alat untuk mencegah coretan jari tak sengaja dalam satu ketukan."
+      ]
+    },
+    {
       "id": "2026-12-26-cde-file-explorer",
       "type": "update",
       "date": "2026-12-26T04:15:00+07:00",

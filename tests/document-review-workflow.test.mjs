@@ -575,10 +575,15 @@ t('no page script errors after reload', errors.length === 0, errors.slice(0, 3).
   t('one Undo brings both back', markups(w).map(m => m.kind).sort().join() === 'arrow,cloud,pin');
   loop([[0.65, 0.65], [0.9, 0.65], [0.9, 0.9], [0.65, 0.9]], 'mouse');
   t('a loop that cuts through a markup deletes nothing', markups(w).length === 3);
-  // Finger / Pen switch
-  t('the toolbox has the Finger / Pen switch, Finger on by default', w.document.getElementById('reviewInputFinger').getAttribute('aria-pressed') === 'true' && w.document.getElementById('reviewInputPen').getAttribute('aria-pressed') === 'false');
-  w.reviewSetInput('pen');
-  t('Pen is kept on this device', w.localStorage.getItem('also.review.input') === 'pen' && w.document.getElementById('reviewInputPen').getAttribute('aria-pressed') === 'true');
+  // Standalone Stylus-only switch (separated from the toolbox, like the theme switch)
+  const sw = w.document.getElementById('reviewStylusSwitch');
+  t('Stylus-only switch is a standalone toggle separated from the toolbox, OFF by default',
+    !!sw && sw.getAttribute('role') === 'switch' && sw.getAttribute('aria-checked') === 'false' &&
+    !w.document.querySelector('#reviewToolbox #reviewStylusSwitch') &&
+    !w.document.getElementById('reviewInputFinger') && !w.document.getElementById('reviewInputPen'));
+  sw.click();
+  t('Stylus-only switch turns ON and is kept on this device',
+    w.localStorage.getItem('also.review.input') === 'pen' && sw.getAttribute('aria-checked') === 'true');
   const sc = w.document.getElementById('reviewPageScroll'); sc.scrollLeft = 100; sc.scrollTop = 100;
   w.reviewSetTool('pen');
   pt('pointerdown', 0.5, 0.5, 'touch', 5); pt('pointermove', 0.45, 0.42, 'touch', 5); pt('pointermove', 0.4, 0.35, 'touch', 5); pt('pointerup', 0.4, 0.35, 'touch', 5);
@@ -613,8 +618,80 @@ t('no page script errors after reload', errors.length === 0, errors.slice(0, 3).
   w.eval("reviewStampCancel(); window.alsoDocs = window.__realDocs; Object.assign(reviewEditor.record, { shared: false, localOnly: true }); reviewRefreshStampBar()");
   // Favourite tool bar can carry both
   t('Lasso and the Pen switch can be added to the favourite tools', w.eval("REVIEW_FAV_ALL.some(a=>a[0]==='lasso')&&REVIEW_FAV_ALL.some(a=>a[0]==='input')"));
+
+  // ---- Page View Mode: Single Full Page (wheel zooms, Ctrl+wheel flips pages) vs Continuous Scroll Pages ----
+  w.localStorage.removeItem('also.review.viewMode');
+  w.reviewSetViewMode('single');
+  await until(() => w.eval('reviewEditor.zoom === 1 && reviewEditor.page === 1'));
+  const scVm = w.document.getElementById('reviewPageScroll');
+  const fireWheel = (deltaY, ctrlKey) => {
+    const ev = new w.Event('wheel', { bubbles: true, cancelable: true });
+    Object.defineProperty(ev, 'deltaY', { value: deltaY });
+    Object.defineProperty(ev, 'ctrlKey', { value: !!ctrlKey });
+    Object.defineProperty(ev, 'clientX', { value: 200 });
+    Object.defineProperty(ev, 'clientY', { value: 200 });
+    scVm.dispatchEvent(ev);
+    return ev;
+  };
+  const zBefore = w.eval('reviewEditor.zoom');
+  const wZoomEv = fireWheel(-40, false);
+  t('Single full page mode: plain mouse wheel zooms smoothly without changing page',
+    wZoomEv.defaultPrevented && w.eval('reviewEditor.zoom') > zBefore && w.eval('reviewEditor.page') === 1);
+  w.eval('reviewEditor._wheelPageAt = 0');
+  const wFlipEv = fireWheel(40, true);
+  t('Single full page mode: Ctrl + mouse wheel rolls to the next page',
+    wFlipEv.defaultPrevented && w.eval('reviewEditor.page') === 2);
+  w.eval('reviewEditor._wheelPageAt = 0');
+  fireWheel(-40, true);
+  t('Single full page mode: Ctrl + mouse wheel up rolls back to the previous page',
+    w.eval('reviewEditor.page') === 1);
+  // Switch to Continuous Scroll Pages mode
+  w.document.getElementById('reviewViewModeBtn').click();
+  await until(() => !w.document.getElementById('reviewScrollStack').hidden && w.document.querySelectorAll('#reviewScrollStack .review-scroll-slot').length === 3);
+  t('Scroll pages mode renders all pages in a vertical scroll stack and persists preference',
+    w.localStorage.getItem('also.review.viewMode') === 'scroll' &&
+    w.document.getElementById('reviewViewModeBtn').getAttribute('aria-pressed') === 'true' &&
+    w.document.querySelectorAll('#reviewScrollStack .review-scroll-slot').length === 3);
+  const wNatEv = fireWheel(40, false);
+  t('Scroll pages mode: plain mouse wheel lets the page stack scroll naturally', !wNatEv.defaultPrevented);
+  const zScroll0 = w.eval('reviewEditor.zoom');
+  const wCtrlZoom = fireWheel(-40, true);
+  t('Scroll pages mode: Ctrl + mouse wheel zooms smoothly', wCtrlZoom.defaultPrevented && w.eval('reviewEditor.zoom') > zScroll0);
+  // Switch back to Single full page mode
+  w.document.getElementById('reviewViewModeBtn').click();
+  t('Switching back to Single full page hides the scroll stack cleanly',
+    w.localStorage.getItem('also.review.viewMode') === 'single' &&
+    w.document.getElementById('reviewScrollStack').hidden &&
+    w.document.getElementById('reviewPageFrame').parentElement === scVm);
+
   w.eval('reviewEditor.isNew=false'); w.eval('closeModal()');
   t('no page script errors in the lasso and pen session', errors.length === 0, errors.slice(0, 3).join(' | '));
+}
+
+// ---- Mobile view: bottom toolbox removed, floating favourite toolbox only + Expand (⋯) menu ----
+{
+  ({ w, errors } = loadPage({ width: 390 }));
+  w.localStorage.setItem('also.review.layout', JSON.stringify({ phoneTools: true, tools: true }));
+  const pdfM = await makePdf();
+  await register(w, pdfM, 'S-105 Mobile.pdf', 'S-105 Mobile');
+  await until(() => ready(w) && w.document.getElementById('reviewPageCount').textContent === '/ 3');
+  const shM = w.document.getElementById('reviewShell');
+  t('Mobile view never activates the bottom toolbox (uses floating favourite toolbox only)',
+    !shM.classList.contains('show-tools') && !!w.document.getElementById('reviewFav') &&
+    w.document.querySelectorAll('#reviewFav [data-review-tool], #reviewFav [data-fav-act]').length === 5);
+  t('Mobile header exposes standalone Stylus-only switch and Expand (⋯) button for advanced options',
+    !!w.document.getElementById('reviewStylusSwitch') && !!w.document.getElementById('reviewMoreBtn'));
+  w.document.getElementById('reviewMoreBtn').click();
+  t('Mobile Expand (⋯) button opens advanced menu with Page view mode and Customize floating tools',
+    !!w.document.getElementById('reviewMoreMenu') &&
+    !!w.document.querySelector('#reviewMoreMenu [data-more-act="viewMode"]') &&
+    !!w.document.querySelector('#reviewMoreMenu [data-more-act="fav"]'));
+  w.document.querySelector('#reviewMoreMenu [data-more-act="fav"]').click();
+  t('Customize floating tools opens the favourite tools editor so users can add advanced tools',
+    !w.document.getElementById('reviewMoreMenu') && !w.document.getElementById('reviewFavEdit').hidden &&
+    w.document.querySelectorAll('#reviewFavEdit [data-fav-row]').length >= 15);
+  w.eval('reviewEditor.isNew=false'); w.eval('closeModal()');
+  t('no page script errors in the mobile markup session', errors.length === 0, errors.slice(0, 3).join(' | '));
 }
 
 // ---- Sheet panel: clean thumbnails, one duplicate action, copies of sheets (owner, 2026-12-25) --------------------------------
