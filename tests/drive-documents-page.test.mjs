@@ -118,7 +118,7 @@ t('Documents keeps the ISO lifecycle and register without the folder browser', /
 w.eval("go('folders')");
 t('the native Folders page shows the project folder and Folder health without Drive redirects', await until(() => /ALSO - Rusun Kuala Tungkal/.test(text(w, '.ocda-drive')) && !!$(w, '[data-drive-health]') && !/Open in Google Drive|Review folder/.test(text(w, '.ocda-drive')) && !$(w, '.ocda-drive a[href*="drive.google.com"]')));
 t('personal Google Drive import is in a collapsed expandable Folders card', !!$(w, '[data-drive-personal-import]') && !!$(w, '.ocda-personal-drive-panel summary') && !$(w, '.ocda-personal-drive-panel').open && /does not scan, list, or index your personal Drive/.test(text(w, '.ocda-personal-drive-panel')));
-t('Owner can create a subfolder from the ALSO folder browser', !!$(w, '[onclick="ocdaDriveBrowserNewFolder()"]'));
+t('the shared project browser does not expose a folder-creation action', !$(w, '[onclick="ocdaDriveBrowserNewFolder()"]'));
 w.ocdaDriveBrowserNewFolder(); await sleep(20); $(w, '#ocdaNewProjectFolder').value = 'Structural Drawings'; w.ocdaDriveBrowserCreateFolder();
 t('new subfolder is created inside the active project folder', await until(() => [...world.files.values()].some(f => f.name === 'Structural Drawings' && f.parents[0] === folderId)));
 w.eval("go('documents')"); await sleep(40);
