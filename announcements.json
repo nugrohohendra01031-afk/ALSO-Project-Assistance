@@ -2,6 +2,29 @@
   "note": "App-wide notices shown in every account's bell (software updates, terms and policy changes). Newest first. The newest \"update\" entry is also shown once to each account as a What's new card the first time the app opens after it is deployed. Every pull request with a change users will notice adds its entry here (id unique, never reused; items and items_id are the short lines of the card, technical terms in English in both languages).",
   "items": [
     {
+      "id": "2026-12-26-cde-file-explorer",
+      "type": "update",
+      "date": "2026-12-26T04:15:00+07:00",
+      "title": "What's new: CDE Folders interactive File Explorer and Document Register",
+      "title_id": "Yang baru: File Explorer interaktif Folder CDE dan Register Dokumen",
+      "body": "Workspace tabs are now CDE Folders and Document Register, with a split-pane File Explorer so Owner and Admin can organize folders, adopt untracked Drive folders, and clean up accidental uploads safely.",
+      "body_id": "Tab Ruang Kerja kini bernama Folder CDE dan Register Dokumen, dilengkapi File Explorer dua panel agar Owner dan Admin dapat mengatur folder, mengadopsi folder Drive baru, dan membersihkan file tak terdaftar secara aman.",
+      "items": [
+        "Workspace tabs renamed to CDE Folders and Document Register (informed by ISO 19650).",
+        "Split-pane CDE File Explorer with collapsible left folder tree + hide/unhide toggles for both the CDE folder tree and the main left navigation sidebar for maximum workspace width.",
+        "Owner & Admin folder management: + New folder right inside the active path, plus per-folder ⋯ menu (Add subfolder, Rename / Edit code while keeping documents linked, Move folder with cycle guard, Safe delete for empty folders).",
+        "Smart cleanup for accidental Drive drops: unregistered files show an Unregistered badge (with Register, Move, or Move to Drive Trash) and untracked folders show an Untracked badge (with Adopt as CDE folder, Move, or Trash).",
+        "Batch Document Registration: select multiple files at once from My Local Files or My Google Drive to register an entire batch with automatic folder code signatures, P01 revision codes, and live progress summary."
+      ],
+      "items_id": [
+        "Tab Ruang Kerja kini bernama Folder CDE dan Register Dokumen (terinspirasi prinsip ISO 19650).",
+        "File Explorer CDE dua panel dengan tombol sembunyikan/tampilkan untuk pohon folder CDE maupun panel navigasi kiri utama agar ruang kerja lebih luas.",
+        "Pengelolaan folder khusus Owner & Admin: tombol + Folder baru langsung di lokasi aktif, serta menu ⋯ per folder (Tambah subfolder, Ubah nama/kode tanpa memutus tautan dokumen, Pindah folder dengan pelindung siklus, Hapus aman khusus folder kosong).",
+        "Penanganan file/folder tak sengaja di Google Drive: file belum terdaftar bertanda Belum terdaftar (Daftarkan, Pindah, atau Sampah Drive) dan folder luar bertanda Belum di CDE (Jadikan folder CDE, Pindah, atau Hapus).",
+        "Pendaftaran Dokumen Massal (Batch): pilih beberapa file sekaligus dari File Lokal Saya atau Google Drive Saya untuk mendaftarkan semuanya secara otomatis dengan kode folder, revisi P01, dan ringkasan progres."
+      ]
+    },
+    {
       "id": "2026-12-26-single-hit-a1-and-documents-redesign",
       "type": "update",
       "date": "2026-12-26T02:35:00+07:00",

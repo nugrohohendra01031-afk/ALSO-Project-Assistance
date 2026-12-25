@@ -114,7 +114,12 @@ const TEXT = {
   "not-published": ["This document is waiting for the Owner's approval. It can be opened once it is published.", "Dokumen ini menunggu persetujuan Owner. Dokumen dapat dibuka setelah diterbitkan."],
   "wrong-google-account": ["Google Drive is connected to another Google account than the one associated with your project access. Switch to the Google account that has access to the project files.", "Google Drive terhubung ke akun Google lain dari akun yang memiliki akses ke proyek ini. Ganti ke akun Google yang memiliki akses ke file proyek."],
   "not-admin": ["Only a project Admin reviews submissions.", "Hanya Admin proyek yang memeriksa pengajuan."],
-  "folder-picked": ["That is a folder. Pick a file inside the project folder.", "Itu sebuah folder. Pilih file di dalam folder proyek."]
+  "folder-picked": ["That is a folder. Pick a file inside the project folder.", "Itu sebuah folder. Pilih file di dalam folder proyek."],
+  "system-folder": ["ISO 19650 system folders (03 PUBLISHED, 04 ARCHIVE) cannot be renamed, moved, or deleted.", "Folder sistem ISO 19650 (03 PUBLISHED, 04 ARCHIVE) tidak dapat diubah nama, dipindahkan, atau dihapus."],
+  "bad-folder-name": ["Enter a valid folder name (without / or \\).", "Masukkan nama folder yang valid (tanpa / atau \\)."],
+  "bad-folder-move": ["A folder cannot be moved into itself or one of its own subfolders.", "Folder tidak dapat dipindahkan ke dalam dirinya sendiri atau subfoldernya."],
+  "folder-not-empty": ["This folder still contains files, subfolders, or registered documents. Move or remove them first before deleting.", "Folder ini masih berisi file, subfolder, atau dokumen terdaftar. Pindahkan atau hapus isinya terlebih dahulu sebelum menghapus."],
+  "file-registered": ["Registered project documents cannot be trashed from CDE Folders. Manage them in Document Register.", "Dokumen proyek terdaftar tidak dapat dihapus dari Folder CDE. Kelola melalui Register Dokumen."]
 };
 export function projectDriveErrorText(e, lang = "en") { return e && TEXT[e.code] ? TEXT[e.code][lang === "id" ? 1 : 0] : "" }
 
@@ -378,6 +383,11 @@ export function createProjectDrive({ drive, data, getProject, getUser, getRole, 
       const wf = (S.config && S.config.workingFolders) || {};
       return (id && wf[id]) ? { id, ...wf[id] } : null;
     },
+    isSystemFolder: id => {
+      if (!S.config || !id) return false;
+      const st = S.config.stages || {};
+      return id === S.config.folderId || id === st.published || id === st.archive;
+    },
     // Owner or Admin prepares/adds defined working folders inside the project's shared folder tree.
     // Reuses any existing child folder with the same name so running twice never creates duplicates.
     async prepareWorkingFolders(blueprint) {
@@ -387,7 +397,7 @@ export function createProjectDrive({ drive, data, getProject, getUser, getRole, 
       if (!items.length) fail("bad-folder-name");
       await ensureConnected();
       const rootId = S.config.folderId;
-      const wf = { ...((S.config && S.config.workingFolders) || {}) };
+      const wf = await api._freshWf();
       const childCache = new Map();
       const childrenOf = async pid => {
         if (!childCache.has(pid)) {
@@ -410,10 +420,196 @@ export function createProjectDrive({ drive, data, getProject, getUser, getRole, 
         for (const seg of segs) cur = await ensureChild(cur, seg);
         wf[cur] = { path: item.path, code: normalizeFolderCode(item.code) || makeFolderCode(item.path) };
       }
+      return api._saveWf(wf);
+    },
+
+    // Helper: fetch latest workingFolders from Firestore before mutating so concurrent Owner/Admin edits never overwrite each other.
+    async _freshWf() {
+      const latest = data.getConfig ? await data.getConfig(project().id).catch(() => null) : null;
+      if (latest && latest.workingFolders && typeof latest.workingFolders === "object") {
+        S.config = { ...S.config, workingFolders: latest.workingFolders };
+      }
+      return { ...((S.config && S.config.workingFolders) || {}) };
+    },
+    // Helper: persist updated workingFolders map (Owner or Admin).
+    async _saveWf(wf) {
       S.config = { ...S.config, workingFolders: wf };
       if (data.saveWorkingFolders) await data.saveWorkingFolders(project().id, wf);
       else if (isOwner()) await data.saveConfig(project().id, S.config);
       return wf;
+    },
+    // Helper: derive live slash-separated path relative to the project root for a Drive folder ID.
+    async _liveFolderPath(folderId) {
+      const rootId = S.config && S.config.folderId;
+      if (!rootId || folderId === rootId) return "";
+      const wf = (S.config && S.config.workingFolders) || {};
+      if (wf[folderId] && wf[folderId].path) return wf[folderId].path;
+      const segs = [], seen = new Set();
+      let cur = folderId, depth = 0;
+      while (cur && cur !== rootId && depth < 12 && !seen.has(cur)) {
+        seen.add(cur); depth++;
+        const node = await drive.getFile(cur);
+        if (!node || node.trashed) break;
+        segs.unshift(String(node.name || "").trim());
+        const pid = (node.parents || [])[0] || "";
+        if (pid && wf[pid] && wf[pid].path) { segs.unshift(wf[pid].path); break; }
+        cur = pid;
+      }
+      return segs.filter(Boolean).join("/");
+    },
+
+    // Owner or Admin: create a new CDE working folder inside the currently open folder (root or nested subfolder).
+    async createWorkingFolder(name, { parentId = "", code = "" } = {}) {
+      if (!isManager()) fail("not-manager");
+      if (!S.config || !S.config.folderId) fail("no-folder");
+      const clean = String(name || "").trim().replace(/\s+/g, " ");
+      if (!clean || clean.length > 80 || /[\\/]/.test(clean) || clean === "." || clean === "..") fail("bad-folder-name");
+      const targetParent = parentId || S.config.folderId;
+      const st = S.config.stages || {};
+      if (targetParent === st.published || targetParent === st.archive) fail("system-folder");
+      await api.browseProjectFolder(targetParent); // validates ancestry to active project root
+      const created = await drive.createFolder(clean, targetParent);
+      const parentPath = targetParent === S.config.folderId ? "" : await api._liveFolderPath(targetParent);
+      const fullPath = parentPath ? (parentPath + "/" + clean) : clean;
+      const normCode = normalizeFolderCode(code) || makeFolderCode(fullPath);
+      const wf = { ...(await api._freshWf()), [created.id]: { path: fullPath, code: normCode } };
+      await api._saveWf(wf);
+      return { folder: created, id: created.id, path: fullPath, code: normCode };
+    },
+
+    // Owner or Admin: adopt an untracked Drive folder inside the project root as an official CDE working folder.
+    async adoptWorkingFolder(folderId, { code = "" } = {}) {
+      if (!isManager()) fail("not-manager");
+      if (!S.config || !S.config.folderId || !folderId) fail("no-folder");
+      if (api.isSystemFolder(folderId)) fail("system-folder");
+      await api.browseProjectFolder(folderId);
+      const fullPath = await api._liveFolderPath(folderId);
+      if (!fullPath) fail("bad-folder-name");
+      const normCode = normalizeFolderCode(code) || makeFolderCode(fullPath);
+      const wf = { ...(await api._freshWf()), [folderId]: { path: fullPath, code: normCode } };
+      await api._saveWf(wf);
+      return { id: folderId, path: fullPath, code: normCode };
+    },
+
+    // Owner or Admin: rename a working folder and/or update its folder signature code (cascades child paths; immutable IDs keep documents bound).
+    async renameWorkingFolder(folderId, { name = "", code = "" } = {}) {
+      if (!isManager()) fail("not-manager");
+      if (!S.config || !S.config.folderId || !folderId) fail("no-folder");
+      if (api.isSystemFolder(folderId)) fail("system-folder");
+      const { folder } = await api.browseProjectFolder(folderId);
+      const clean = name ? String(name).trim().replace(/\s+/g, " ") : String(folder.name || "").trim();
+      if (!clean || clean.length > 80 || /[\\/]/.test(clean) || clean === "." || clean === "..") fail("bad-folder-name");
+      if (clean !== folder.name && drive.renameFile) await drive.renameFile(folderId, clean);
+      const wf = await api._freshWf();
+      const oldEntry = wf[folderId];
+      const oldPath = oldEntry ? oldEntry.path : await api._liveFolderPath(folderId);
+      const parts = oldPath ? oldPath.split("/") : [clean];
+      parts[parts.length - 1] = clean;
+      const newPath = parts.join("/");
+      const newCode = normalizeFolderCode(code) || (oldEntry && oldEntry.code) || makeFolderCode(newPath);
+      if (oldEntry || code) wf[folderId] = { path: newPath, code: newCode };
+      if (oldPath && oldPath !== newPath) {
+        const oldPrefix = oldPath + "/";
+        for (const [k, v] of Object.entries(wf)) {
+          if (k !== folderId && v && typeof v.path === "string" && v.path.startsWith(oldPrefix)) {
+            wf[k] = { ...v, path: newPath + "/" + v.path.slice(oldPrefix.length) };
+          }
+        }
+      }
+      await api._saveWf(wf);
+      return { id: folderId, name: clean, path: newPath, code: newCode };
+    },
+
+    // Owner or Admin: move a folder to another parent folder inside the active project root (with cycle protection).
+    async moveWorkingFolder(folderId, destParentId) {
+      if (!isManager()) fail("not-manager");
+      if (!S.config || !S.config.folderId || !folderId || !destParentId) fail("no-folder");
+      if (api.isSystemFolder(folderId)) fail("system-folder");
+      const st = S.config.stages || {};
+      if (destParentId === st.published || destParentId === st.archive) fail("system-folder");
+      if (folderId === destParentId) fail("bad-folder-move");
+      const { folder } = await api.browseProjectFolder(folderId);
+      await api.browseProjectFolder(destParentId);
+      // Cycle check: ensure destParentId is not a descendant of folderId
+      let walk = destParentId, depth = 0;
+      const seen = new Set();
+      while (walk && walk !== S.config.folderId && depth < 40 && !seen.has(walk)) {
+        if (walk === folderId) fail("bad-folder-move");
+        seen.add(walk); depth++;
+        const node = await drive.getFile(walk);
+        walk = (node && node.parents && node.parents[0]) || "";
+      }
+      const oldParent = (folder.parents || [])[0] || "";
+      const wf = await api._freshWf();
+      const oldPath = (wf[folderId] && wf[folderId].path) || await api._liveFolderPath(folderId);
+      if (oldParent !== destParentId) await drive.moveFile(folderId, destParentId, oldParent);
+      const destPath = destParentId === S.config.folderId ? "" : await api._liveFolderPath(destParentId);
+      const newPath = destPath ? (destPath + "/" + folder.name) : folder.name;
+      if (wf[folderId]) wf[folderId] = { ...wf[folderId], path: newPath };
+      if (oldPath && oldPath !== newPath) {
+        const oldPrefix = oldPath + "/";
+        for (const [k, v] of Object.entries(wf)) {
+          if (k !== folderId && v && typeof v.path === "string" && v.path.startsWith(oldPrefix)) {
+            wf[k] = { ...v, path: newPath + "/" + v.path.slice(oldPrefix.length) };
+          }
+        }
+      }
+      await api._saveWf(wf);
+      return { id: folderId, parentId: destParentId, path: newPath };
+    },
+
+    // Owner or Admin: safe-delete an empty folder (moves to Drive Trash; blocked if any child item or bound document exists).
+    async deleteWorkingFolder(folderId, { registeredDocs = [] } = {}) {
+      if (!isManager()) fail("not-manager");
+      if (!S.config || !S.config.folderId || !folderId) fail("no-folder");
+      if (api.isSystemFolder(folderId)) fail("system-folder");
+      const { items } = await api.browseProjectFolder(folderId);
+      if (items && items.length) fail("folder-not-empty");
+      const wf = await api._freshWf();
+      const oldPath = (wf[folderId] && wf[folderId].path) || "";
+      const boundIds = new Set([folderId]);
+      if (oldPath) {
+        const pre = oldPath + "/";
+        for (const [k, v] of Object.entries(wf)) if (v && v.path && v.path.startsWith(pre)) boundIds.add(k);
+      }
+      if ((registeredDocs || []).some(d => d && d.sourceFolderId && boundIds.has(d.sourceFolderId))) fail("folder-not-empty");
+      if (drive.trashFile) await drive.trashFile(folderId);
+      delete wf[folderId];
+      await api._saveWf(wf);
+      return { deleted: true, id: folderId };
+    },
+
+    // Owner or Admin: move an unregistered/misplaced file inside the active project folder tree.
+    async moveProjectFile(fileId, destFolderId) {
+      if (!isManager()) fail("not-manager");
+      if (!S.config || !S.config.folderId || !fileId || !destFolderId) fail("no-folder");
+      const st = S.config.stages || {};
+      if (destFolderId === st.published || destFolderId === st.archive) fail("system-folder");
+      await ensureConnected();
+      const file = await drive.getFile(fileId);
+      if (!file || file.trashed) fail("trashed");
+      if (file.mimeType === "application/vnd.google-apps.folder") fail("folder-picked");
+      const oldParent = (file.parents || [])[0] || "";
+      await api.browseProjectFolder(oldParent);
+      await api.browseProjectFolder(destFolderId);
+      if (oldParent !== destFolderId) await drive.moveFile(fileId, destFolderId, oldParent);
+      return { id: fileId, parentId: destFolderId };
+    },
+
+    // Owner or Admin: move an accidental UNREGISTERED file inside the project folder to Google Drive Trash.
+    // Never trashes a file referenced by any Document Register entry.
+    async trashUnregisteredFile(fileId, { registeredDocs = [] } = {}) {
+      if (!isManager()) fail("not-manager");
+      if (!S.config || !S.config.folderId || !fileId) fail("no-folder");
+      if ((registeredDocs || []).some(d => d && (d.driveFileId === fileId || d.reviewedFileId === fileId || d.publishedFileId === fileId))) fail("file-registered");
+      await ensureConnected();
+      const file = await drive.getFile(fileId);
+      if (!file || file.trashed) fail("trashed");
+      if (file.mimeType === "application/vnd.google-apps.folder") fail("folder-picked");
+      const oldParent = (file.parents || [])[0] || "";
+      await api.browseProjectFolder(oldParent);
+      if (drive.trashFile) await drive.trashFile(fileId);
+      return { trashed: true, id: fileId };
     },
 
     pending: () => isManager() && S.config ? pendingChanges(project(), S.access).filter(c => c.type !== "forget") : [],
@@ -633,6 +829,41 @@ export function createProjectDrive({ drive, data, getProject, getUser, getRole, 
       const copy = await drive.upload(blob, destination, uploadName);
       const file = await drive.getFile(copy.id);
       return { file, bytes };
+    },
+
+    // Multi-file personal Google Drive picker for batch registration (1 file -> exact single-file result; 2+ files -> per-file results).
+    async pickPersonalDriveFilesForRegister(o = {}) {
+      if (!canRegister()) fail("not-contributor");
+      if (!S.config) fail("no-folder");
+      await ensureConnected();
+      const picked = await drive.pick({ folderId: "root", showNav: true, multi: true, lang: lang(), title: lang() === "id" ? "Pilih satu atau beberapa file dari Google Drive pribadi Anda" : "Choose one or multiple files from your personal Google Drive" });
+      if (!picked.length) return [];
+      const destination = reviewReady() ? review().unreviewedId : (await api.ensureSubmitFolder()).sharedId;
+      const results = [];
+      for (let i = 0; i < picked.length; i++) {
+        const p = picked[i];
+        if (o && typeof o.onProgress === "function") o.onProgress(i + 1, picked.length, p.name || "Document");
+        try {
+          const source = await drive.getFile(p.id);
+          if (!source || source.trashed) fail("trashed");
+          if (source.mimeType === "application/vnd.google-apps.folder") fail("folder-picked");
+          if (GOOGLE_NATIVE.test(source.mimeType || "")) fail("google-native");
+          const bytes = await drive.download(source.id);
+          let uploadName = source.name || "Document";
+          if (o && o.rev) uploadName = revName(uploadName, { rev: o.rev });
+          if (o && o.code) uploadName = applyFolderSignature(uploadName, o.code);
+          const blob = new Blob([bytes], { type: source.mimeType || "application/octet-stream" });
+          try { Object.defineProperty(blob, "name", { value: uploadName }); } catch (_) {}
+          const copy = await drive.upload(blob, destination, uploadName);
+          const file = await drive.getFile(copy.id);
+          results.push({ ok: true, file, bytes, originalName: source.name || "Document" });
+        } catch (e) {
+          if (e && e.code === "auth") throw e;
+          if (picked.length === 1) throw e;
+          results.push({ ok: false, code: (e && e.code) || "", name: p.name || p.id, error: projectDriveErrorText(e, lang()) || (e && e.message) || String(e) });
+        }
+      }
+      return results;
     },
 
     // Google's picker showing only one folder, so this person confirms it once for ALSO. Returns true when confirmed.

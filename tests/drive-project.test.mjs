@@ -470,6 +470,78 @@ t('if the owner closes Google\'s window, nothing changes and the change keeps wa
   t('A1 approval falls back safely to 03 PUBLISHED if the home working folder was trashed',
     apFallback && apFallback.toHomeFolder === false &&
     w5.files.get(apFallback.copy.id).parents[0] === st5.config.stages.published);
+
+  // ---- Interactive CDE File Explorer operations (Owner & Admin only, system folders protected, safe delete) ----
+  const geo = await a5.pd.createWorkingFolder('Geoteknik', { parentId: strEntry[0], code: 'DED-GEO' });
+  t('Admin creates a nested CDE working folder inside Struktur with full path & code',
+    geo && geo.code === 'DED-GEO' && geo.path === '04. Gambar DED/Struktur/Geoteknik' &&
+    st5.config.workingFolders[geo.id]?.code === 'DED-GEO' &&
+    w5.files.get(geo.id)?.parents[0] === strEntry[0]);
+  t('Contributor cannot create, rename, move, or delete CDE working folders',
+    await rejects(c5.pd.createWorkingFolder('Bad'), 'not-manager') &&
+    await rejects(c5.pd.renameWorkingFolder(geo.id, { name: 'X' }), 'not-manager') &&
+    await rejects(c5.pd.deleteWorkingFolder(geo.id), 'not-manager'));
+  t('ISO 19650 system folders (03 PUBLISHED, 04 ARCHIVE) cannot be renamed, moved, deleted, or created inside',
+    await rejects(o5.pd.renameWorkingFolder(st5.config.stages.published, { name: 'Hack' }), 'system-folder') &&
+    await rejects(o5.pd.deleteWorkingFolder(st5.config.stages.archive), 'system-folder') &&
+    await rejects(o5.pd.createWorkingFolder('Sub', { parentId: st5.config.stages.published }), 'system-folder'));
+
+  // Rename cascades child paths while keeping immutable folder IDs
+  const ren = await o5.pd.renameWorkingFolder(strEntry[0], { name: 'Struktur Utama', code: 'DED-STR2' });
+  t('renameWorkingFolder renames in Drive, updates code, and cascades child folder paths',
+    ren && w5.files.get(strEntry[0]).name === 'Struktur Utama' &&
+    st5.config.workingFolders[strEntry[0]].code === 'DED-STR2' &&
+    st5.config.workingFolders[geo.id].path === '04. Gambar DED/Struktur Utama/Geoteknik');
+
+  // Cycle protection on moveWorkingFolder
+  t('moveWorkingFolder rejects moving a folder into itself or its own descendant',
+    await rejects(o5.pd.moveWorkingFolder(strEntry[0], strEntry[0]), 'bad-folder-move') &&
+    await rejects(o5.pd.moveWorkingFolder(strEntry[0], geo.id), 'bad-folder-move'));
+  const rabEntry = Object.entries(st5.config.workingFolders).find(([, v]) => v.code === 'RAB');
+  await o5.pd.moveWorkingFolder(geo.id, rabEntry[0]);
+  t('moveWorkingFolder moves folder in Drive and updates its workingFolders path',
+    w5.files.get(geo.id).parents[0] === rabEntry[0] &&
+    st5.config.workingFolders[geo.id].path === '05. RAB & Spektek/Geoteknik');
+
+  // Safe delete blocks non-empty or document-bound folders, succeeds on empty unbound folder
+  t('deleteWorkingFolder refuses deleting a folder with bound registered documents',
+    await rejects(o5.pd.deleteWorkingFolder(geo.id, { registeredDocs: [{ id: 'D-BIND', sourceFolderId: geo.id }] }), 'folder-not-empty'));
+  const strayFile = w5.addFile({ name: 'Accidental.pdf', parents: [geo.id], ownerEmail: H.email, byApp: true, bytes: new Uint8Array([1, 2, 3]) });
+  t('deleteWorkingFolder refuses deleting a folder that still contains files',
+    await rejects(o5.pd.deleteWorkingFolder(geo.id), 'folder-not-empty'));
+
+  // Untracked Drive folder adoption + unregistered file move/trash
+  const copiedExt = await o5.drive.createFolder('Copied From Local', st5.config.folderId);
+  const adopted = await o5.pd.adoptWorkingFolder(copiedExt.id, { code: 'EXT' });
+  t('adoptWorkingFolder registers an untracked Drive folder into workingFolders with a code',
+    adopted && st5.config.workingFolders[copiedExt.id]?.code === 'EXT' && st5.config.workingFolders[copiedExt.id]?.path === 'Copied From Local');
+  await o5.pd.moveProjectFile(strayFile, copiedExt.id);
+  t('moveProjectFile moves an unregistered file to another working folder',
+    w5.files.get(strayFile).parents[0] === copiedExt.id);
+  t('trashUnregisteredFile refuses trashing a file referenced by a Document Register entry',
+    await rejects(o5.pd.trashUnregisteredFile(apHome.copy.id, { registeredDocs: [{ id: 'D-HOME', publishedFileId: apHome.copy.id }] }), 'file-registered'));
+  await o5.pd.trashUnregisteredFile(strayFile, { registeredDocs: [{ id: 'D-HOME', publishedFileId: apHome.copy.id }] });
+  t('trashUnregisteredFile moves an accidental unregistered file to Google Drive Trash',
+    w5.files.get(strayFile).trashed === true);
+  await o5.pd.deleteWorkingFolder(geo.id);
+  t('deleteWorkingFolder moves an empty unbound folder to Drive Trash and removes it from workingFolders',
+    w5.files.get(geo.id).trashed === true && !st5.config.workingFolders[geo.id]);
+
+  // ---- Batch Document Registration from My Google Drive (multi-select Google Picker) ----
+  const b1 = w5.addFile({ name: 'Beam Schedule.pdf', parents: ['root'], ownerEmail: 'c@gmail.com', byApp: false, bytes: new Uint8Array([10, 20, 30]) });
+  const b2 = w5.addFile({ name: 'Slab Detail.pdf', parents: ['root'], ownerEmail: 'c@gmail.com', byApp: false, bytes: new Uint8Array([40, 50, 60]) });
+  const bNative = w5.addFile({ name: 'Meeting Notes', parents: ['root'], ownerEmail: 'c@gmail.com', byApp: false, mimeType: 'application/vnd.google-apps.document', bytes: new Uint8Array([]) });
+  c5.drive.next.pick = [b1, b2, bNative];
+  const batchPicked = await c5.pd.pickPersonalDriveFilesForRegister({ rev: 'P01', code: 'DED-STR2' });
+  const lastPickOpts = (c5.drive.calls.filter(c => c[0] === 'pick').pop() || [])[1] || {};
+  t('pickPersonalDriveFilesForRegister opens Google Picker at My Drive root with multi-select enabled',
+    lastPickOpts.folderId === 'root' && lastPickOpts.showNav === true && lastPickOpts.multi === true);
+  t('pickPersonalDriveFilesForRegister copies valid files with folder signature + P01 into 01 UNREVIEWED and skips Google native Docs cleanly',
+    Array.isArray(batchPicked) && batchPicked.length === 3 &&
+    batchPicked[0].ok === true && batchPicked[0].file.name === 'DED-STR2_Beam Schedule_P01.pdf' &&
+    batchPicked[0].file.parents[0] === st5.config.review.unreviewedId &&
+    batchPicked[1].ok === true && batchPicked[1].file.name === 'DED-STR2_Slab Detail_P01.pdf' &&
+    batchPicked[2].ok === false && batchPicked[2].code === 'google-native');
 }
 
 console.log(`${pass} PASS, ${fail} FAIL`);

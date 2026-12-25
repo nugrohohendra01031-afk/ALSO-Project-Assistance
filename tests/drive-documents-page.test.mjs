@@ -680,6 +680,99 @@ w.close();
   w.close();
 }
 
+// ---- 4e. Option 3 tab naming (CDE Folders / Document Register) & Interactive CDE File Explorer ----
+{
+  P = loadPage(people[0], { connected: true }); await P.start(); w = P.w;
+  w.eval("go('folders')"); await sleep(40);
+  t('Workspace switch uses Option 3 ISO 19650 labels: CDE Folders and Document Register',
+    text(w, '.ws-feature[data-page="folders"]').trim() === 'CDE Folders' &&
+    text(w, '.ws-feature[data-page="documents"]').trim() === 'Document Register');
+  await w.ocdaDriveBrowserOpen();
+  t('Owner sees split-pane CDE File Explorer: Left Folder Tree, + New folder button, and folder ⋯ menu (none on 03 PUBLISHED / 04 ARCHIVE)',
+    await until(() => !!$(w, '.ocda-cde-sidebar') && !!$(w, '[data-cde-new-folder]')) &&
+    !$(w, `[data-cde-folder-menu="${store.config.stages.published}"]`) &&
+    !$(w, `[data-cde-folder-menu="${store.config.stages.archive}"]`));
+  // Owner creates a new working folder right from the Explorer toolbar
+  $(w, '[data-cde-new-folder]').click();
+  await until(() => $(w, '#ocdaCdeNfName'));
+  $(w, '#ocdaCdeNfName').value = '06. Geoteknik'; $(w, '#ocdaCdeNfCode').value = 'GEO';
+  $(w, '#modal.show [data-cde-nf-save]').click();
+  t('Explorer + New folder creates the Drive folder, registers it in workingFolders, and shows it in the tree',
+    await until(() => Object.values(store.config.workingFolders).some(x => x.code === 'GEO') && /GEO/.test(text(w, '.ocda-cde-sidebar'))));
+  // Accidental untracked folder & unregistered file copied directly in Google Drive
+  const extFold = await P.drive.createFolder('Accidental Copy', store.config.folderId);
+  const strayDoc = world.addFile({ name: 'Wrong Upload.pdf', parents: [store.config.folderId], ownerEmail: 'hendra@gmail.com', byApp: true, bytes: new Uint8Array([1, 2, 3]) });
+  await w.ocdaCdeRefresh();
+  t('Untracked Drive folder shows amber Untracked badge; unregistered file shows Unregistered badge',
+    await until(() => /Untracked/.test(text(w, '.ocda-cde-pane')) && /Unregistered/.test(text(w, '.ocda-cde-pane'))));
+  // Owner adopts the untracked folder as a CDE working folder
+  $(w, `[data-cde-folder-menu="${extFold.id}"]`).click();
+  await until(() => $(w, '#modal.show [data-fm-adopt]'));
+  $(w, '#modal.show [data-fm-adopt]').click();
+  await until(() => $(w, '#ocdaCdeAdoptCode'));
+  $(w, '#ocdaCdeAdoptCode').value = 'ADOPT';
+  $(w, '#modal.show [data-cde-adopt-save]').click();
+  t('Owner adopts an untracked Drive folder into CDE workingFolders with its own code',
+    await until(() => store.config.workingFolders[extFold.id]?.code === 'ADOPT'));
+  // Owner moves accidental unregistered file to Drive Trash from File Actions modal
+  $(w, `[data-browser-file="${strayDoc}"]`).click();
+  t('Unregistered file modal offers Move to another folder and Move to Drive Trash for Owner/Admin',
+    await until(() => !!$(w, '#modal.show [data-fa-move]') && !!$(w, '#modal.show [data-fa-trash]')));
+  w.confirm = () => true;
+  $(w, '#modal.show [data-fa-trash]').click();
+  t('Move to Drive Trash removes the accidental unregistered file cleanly',
+    await until(() => world.files.get(strayDoc).trashed === true));
+
+  // Hide / Unhide left panels (CDE Folder Tree & main app left navigation sidebar)
+  t('CDE Folder Tree hide/unhide toggle collapses and restores the left folder tree for wider space',
+    !$(w, '.ocda-cde-split').classList.contains('tree-hidden') &&
+    ($(w, '[data-cde-tree-toggle]').click(), $(w, '.ocda-cde-split').classList.contains('tree-hidden')) &&
+    ($(w, '[data-cde-tree-toggle]').click(), !$(w, '.ocda-cde-split').classList.contains('tree-hidden')));
+  t('Main app left sidebar toggle hides and restores the left navigation sidebar',
+    !w.document.body.classList.contains('side-collapsed') &&
+    ($(w, '[data-side-toggle]').click(), w.document.body.classList.contains('side-collapsed')) &&
+    ($(w, '[data-side-toggle]').click(), !w.document.body.classList.contains('side-collapsed')));
+
+  // Batch Document Registration from My Local Files (2+ files selected at once)
+  const geoWfId = Object.keys(store.config.workingFolders).find(k => store.config.workingFolders[k].code === 'GEO');
+  await w.ocdaDriveBrowserEnter(geoWfId);
+  await until(() => $(w, '.ocda-cde-crumbs')?.textContent.includes('GEO'));
+  const fInp = $(w, '#ocdaDriveFile');
+  t('My Local Files input enables multi-file selection (multiple attribute)', fInp && fInp.hasAttribute('multiple'));
+  const mkFile = (name, bytes) => { const f = new w.File([new Uint8Array(bytes)], name, { type: 'application/pdf' }); f.arrayBuffer = async () => new Uint8Array(bytes).buffer; return f; };
+  Object.defineProperty(fInp, 'files', { configurable: true, value: [mkFile('Borelog_A.pdf', [11, 22, 33]), mkFile('Borelog_B.pdf', [44, 55, 66])] });
+  await w.ocdaDriveRegister('upload');
+  t('Batch local registration registers all selected files with folder signature & sourceFolderId and shows summary modal',
+    await until(() => /2 of 2 documents registered/.test(text(w, '#modal.show .ocda-batch-modal'))) &&
+    [...register.values()].some(d => d.fileName === 'GEO_Borelog_A_P01.pdf' && d.sourceFolderId === geoWfId) &&
+    [...register.values()].some(d => d.fileName === 'GEO_Borelog_B_P01.pdf' && d.sourceFolderId === geoWfId) &&
+    !!$(w, '#modal.show [data-batch-open-reg]'));
+  w.closeModal();
+
+  // Batch Document Registration from My Google Drive (multi-select Picker with 2 valid files + 1 skipped Google Doc)
+  const gd1 = world.addFile({ name: 'CPT_Point1.pdf', parents: ['root'], ownerEmail: 'hendra@gmail.com', byApp: false, bytes: new Uint8Array([71, 72, 73]) });
+  const gd2 = world.addFile({ name: 'CPT_Point2.pdf', parents: ['root'], ownerEmail: 'hendra@gmail.com', byApp: false, bytes: new Uint8Array([81, 82, 83]) });
+  const gdSkip = world.addFile({ name: 'Site Memo', parents: ['root'], ownerEmail: 'hendra@gmail.com', byApp: false, mimeType: 'application/vnd.google-apps.document', bytes: new Uint8Array([]) });
+  P.drive.next.pick = [gd1, gd2, gdSkip];
+  $(w, '[data-drive-personal]').click();
+  t('Batch Google Drive registration registers valid picked files with folder signature and reports skipped items cleanly',
+    await until(() => /2 of 3 documents registered/.test(text(w, '#modal.show .ocda-batch-modal')) && /1 skipped/.test(text(w, '#modal.show .ocda-batch-modal'))) &&
+    [...register.values()].some(d => d.fileName === 'GEO_CPT_Point1_P01.pdf' && d.sourceFolderId === geoWfId) &&
+    [...register.values()].some(d => d.fileName === 'GEO_CPT_Point2_P01.pdf' && d.sourceFolderId === geoWfId));
+  w.closeModal();
+
+  t('no page errors (CDE File Explorer, sidebars & batch registration)', P.errors.length === 0, P.errors.join(' | ').slice(0, 300));
+  w.close();
+
+  // Contributor & Member cannot add or manage folders (Option B: Owner & Admin only)
+  P = loadPage(people[2], { connected: true }); await P.start(); w = P.w;
+  w.eval("go('folders')"); await sleep(40);
+  await w.ocdaDriveBrowserOpen();
+  t('Contributor sees the Left Folder Tree for navigation but NO + New folder button and NO folder ⋯ management menu',
+    await until(() => !!$(w, '.ocda-cde-sidebar')) && !$(w, '[data-cde-new-folder]') && !$(w, '[data-cde-folder-menu]'));
+  w.close();
+}
+
 // ---- 5. Waiting sharing changes: an Admin's app applies them ----
 project = { ...project, roles: { ...project.roles, uB: 'member' }, memberInfo: { ...project.memberInfo, uB: { name: 'Budi', email: 'budi@gmail.com' } } };
 P = loadPage(people[1]);
