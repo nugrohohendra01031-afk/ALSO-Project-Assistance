@@ -2,6 +2,27 @@
   "note": "App-wide notices shown in every account's bell (software updates, terms and policy changes). Newest first. The newest \"update\" entry is also shown once to each account as a What's new card the first time the app opens after it is deployed. Every pull request with a change users will notice adds its entry here (id unique, never reused; items and items_id are the short lines of the card, technical terms in English in both languages).",
   "items": [
     {
+      "id": "2026-12-26-register-stylus-stamp-menu",
+      "type": "update",
+      "date": "2026-12-26T06:00:00+07:00",
+      "title": "What's new: clearer register, stamp list and tools",
+      "title_id": "Yang baru: register, daftar stamp dan alat lebih jelas",
+      "body": "Status badges no longer overlap the document name, one finger/pen icon switches stylus-only mode, the stamp list headings and Stamp remaining sheets stand out, and the folded tool bar is a full round button.",
+      "body_id": "Badge status tidak lagi menimpa nama dokumen, satu ikon jari/pen mengganti mode stylus, judul daftar stamp dan Stamp remaining sheets lebih menonjol, dan tool bar yang dilipat menjadi tombol bulat utuh.",
+      "items": [
+        "Register: the status badges (stage, folder code, revision code, Admin review skipped) sit on their own row under the document name, so nothing overlaps.",
+        "Stylus switch: one icon. A pointing finger means the finger draws; tap it and it becomes a pen: only the stylus draws and a finger moves the drawing.",
+        "Stamp list: the section headings are bold, Stamp remaining sheets is a real button, and the list always opens below the header bar.",
+        "Folded tool bar: a full round button with its border, nothing cut off."
+      ],
+      "items_id": [
+        "Register: badge status (tahap, kode folder, kode revisi, Admin review dilewati) ada di barisnya sendiri di bawah nama dokumen, jadi tidak ada yang bertumpuk.",
+        "Sakelar stylus: satu ikon. Jari menunjuk berarti jari menggambar; ketuk dan berubah menjadi pen: hanya stylus yang menggambar dan jari menggeser gambar.",
+        "Daftar stamp: judul bagian tebal, Stamp remaining sheets menjadi tombol nyata, dan daftar selalu terbuka di bawah header.",
+        "Tool bar yang dilipat: tombol bulat utuh dengan garis tepinya, tidak terpotong."
+      ]
+    },
+    {
       "id": "2026-12-26-markup-view-modes-mobile-stylus",
       "type": "update",
       "date": "2026-12-26T04:45:00+07:00",

@@ -257,7 +257,8 @@ for (const [label, width, height, standalone, theme] of [['tablet landscape, bro
   t('phone: the full tool row starts hidden (the favourite tools bar is there instead)', (!s0.tools || s0.tools.h === 0) && await page.evaluate(() => { const b = document.getElementById('reviewFav').getBoundingClientRect(); return b.width > 0 && b.height > 0 }), JSON.stringify(s0.tools));
   await page.evaluate(() => reviewTogglePanel('tools', true)); await sleep(150);
   const sT = await state(page);
-  t('phone: the header button brings the tool row back, below the drawing', sT.tools && sT.tools.h > 0 && sT.tools.y >= sT.panel.y + sT.panel.h - 1, JSON.stringify([sT.tools, sT.panel]));
+  // Phones have no bottom tool row since d9c3f37 (2026-12-26, mobile simplification): the favourite tools bar and the ⋯ menu carry the tools.
+  t('phone: the full tool row stays off on a phone; the favourite tools bar and the ⋯ menu are there instead', (!sT.tools || sT.tools.h === 0) && await page.evaluate(() => !!document.getElementById('reviewMoreBtn') && document.getElementById('reviewFav').getBoundingClientRect().width > 0), JSON.stringify([sT.tools, sT.panel]));
   await page.evaluate(() => reviewTogglePanel('tools', false)); await sleep(150);
   await pinch(cdp, s0.frame.x + s0.frame.w * 0.5, s0.frame.y + s0.frame.h * 0.5, 60, 180);
   await settle(page);

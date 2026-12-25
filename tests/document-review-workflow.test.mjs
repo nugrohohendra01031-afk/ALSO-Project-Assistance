@@ -581,9 +581,11 @@ t('no page script errors after reload', errors.length === 0, errors.slice(0, 3).
     !!sw && sw.getAttribute('role') === 'switch' && sw.getAttribute('aria-checked') === 'false' &&
     !w.document.querySelector('#reviewToolbox #reviewStylusSwitch') &&
     !w.document.getElementById('reviewInputFinger') && !w.document.getElementById('reviewInputPen'));
+  t('the switch is one icon, a pointing finger while the finger draws (no slider)', !sw.querySelector('.review-switch-track') && sw.querySelectorAll('svg.review-icon').length === 1 && /M9 11V4.5/.test(sw.innerHTML));
   sw.click();
   t('Stylus-only switch turns ON and is kept on this device',
     w.localStorage.getItem('also.review.input') === 'pen' && sw.getAttribute('aria-checked') === 'true');
+  t('in stylus-only mode the same button shows a pen icon', sw.querySelectorAll('svg.review-icon').length === 1 && /M15.5 3.5l5 5/.test(sw.innerHTML) && !/M9 11V4.5/.test(sw.innerHTML));
   const sc = w.document.getElementById('reviewPageScroll'); sc.scrollLeft = 100; sc.scrollTop = 100;
   w.reviewSetTool('pen');
   pt('pointerdown', 0.5, 0.5, 'touch', 5); pt('pointermove', 0.45, 0.42, 'touch', 5); pt('pointermove', 0.4, 0.35, 'touch', 5); pt('pointerup', 0.4, 0.35, 'touch', 5);

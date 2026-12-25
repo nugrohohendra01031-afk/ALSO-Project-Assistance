@@ -213,6 +213,8 @@ for (const [label, width, height] of [['tablet landscape', 1280, 800], ['phone p
   t(`${label}: the label typing bar stays inside the screen when zoomed in`, tb && tb.l >= 0 && tb.r <= tb.vw && tb.w >= 140, JSON.stringify(tb));
   await page.evaluate(() => { reviewEndTextEdit(false); reviewZoom(0) });
   await settle(page);
+  const fold = await page.evaluate(async () => { reviewFavFold(true); await new Promise(r => setTimeout(r, 150)); const el = document.getElementById('reviewFav'), mi = el && el.querySelector('.review-fav-mini'); if (!mi) return null; const a = el.getBoundingClientRect(), b = mi.getBoundingClientRect(), rr = getComputedStyle(mi).borderTopLeftRadius; const out = { box: [Math.round(a.width), Math.round(a.height)], btn: [Math.round(b.width), Math.round(b.height)], radius: rr, inside: b.left >= a.left - 0.5 && b.right <= a.right + 0.5 && b.top >= a.top - 0.5 && b.bottom <= a.bottom + 0.5 }; reviewFavFold(false); return out });
+  t(`${label}: the folded tool bar is one full round button, nothing cut off`, fold && fold.box[0] === fold.box[1] && fold.inside && (fold.radius === '50%' || parseFloat(fold.radius) >= fold.btn[0] / 2 - 1), JSON.stringify(fold));
   // A stamp is placed where the finger taps
   await page.evaluate(() => { reviewSetTool('select'); reviewStampStart('approved') });
   await page.waitForSelector('#reviewStampPlace');
@@ -232,6 +234,10 @@ for (const [label, width, height] of [['tablet landscape', 1280, 800], ['phone p
   await sleep(250);
   const menu = await page.evaluate(() => { const m = document.getElementById('reviewStampMenu'); if (!m) return null; const r = m.getBoundingClientRect(); return { left: r.left, right: r.right, top: r.top, bottom: r.bottom, items: [...m.querySelectorAll('[data-review-stamp]')].map(b => b.dataset.reviewStamp), vw: innerWidth, vh: innerHeight } });
   t(`${label}: a tap opens the list of stamps, fully on screen`, menu && menu.left >= 0 && menu.right <= menu.vw && menu.top >= 0 && menu.bottom <= menu.vh, JSON.stringify(menu));
+  const look = await page.evaluate(() => { const hs = [...document.querySelectorAll('#reviewStampMenu .review-stamp-menu-head')].map(h => { const c = getComputedStyle(h); return { w: Number(c.fontWeight), fs: parseFloat(c.fontSize) } }), r = document.querySelector('#reviewStampMenu [data-stamp-remaining]'), rc = r && getComputedStyle(r), hd = document.querySelector('.review-head').getBoundingClientRect(), m = document.getElementById('reviewStampMenu').getBoundingClientRect(); return { hs, rem: r && { border: parseFloat(rc.borderTopWidth), h: r.getBoundingClientRect().height }, below: m.top >= hd.bottom } });
+  t(`${label}: the stamp list's section headings are bold and readable (12 px or more)`, look.hs.length >= 2 && look.hs.every(h => h.w >= 700 && h.fs >= 12), JSON.stringify(look.hs));
+  t(`${label}: "Stamp remaining sheets" is a real button (bordered, 44 px or taller)`, look.rem && look.rem.border >= 1 && look.rem.h >= 44, JSON.stringify(look.rem));
+  t(`${label}: the stamp list opens below the header bar, not under it`, look.below);
   t(`${label}: the Owner's list: four sheet decisions, then four document marks`, menu && menu.items.join() === 'approved,approved_as_noted,revise_resubmit,rejected,draft,for_review,under_review,for_construction', menu && menu.items.join());
   const item = await page.evaluate(() => { const b = document.querySelector('#reviewStampMenu [data-review-stamp="for_construction"]'); if (!b) return null; b.scrollIntoView({ block: 'nearest' }); const r = b.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2, h: r.height } });
   t(`${label}: each stamp in the list is big enough to tap (40 px or more)`, item && item.h >= 40, JSON.stringify(item));

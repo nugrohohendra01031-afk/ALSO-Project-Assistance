@@ -482,6 +482,7 @@ w.close();
   t('then the review\'s markups and comments are removed and the workspace closes', cleared.includes(plan.id) && !markups.has(plan.id) && await until(() => !w.reviewEditor.record) && /Partly approved/.test(toast(w)));
   w.eval('render()'); await sleep(30);
   t('Documents shows Partly approved (B1), the P code and 1 of 2 sheets approved', /Partly approved \(B1\)/.test(text(w, 'table')) && /1 of 2 sheets approved/.test(text(w, 'table')));
+  t('the status badges sit on their own wrapping row under the title, not beside it', (() => { const c = [...w.document.querySelectorAll('td.ocda-doc-cell')].find(td => /Foundation plan/.test(td.textContent)); const bg = c && c.querySelector('.ocda-doc-badges'); return !!bg && /Partly approved/.test(bg.textContent) && c.querySelector('.ocda-doc-title') && !c.querySelector('.ocda-doc-title .badge') && bg.previousElementSibling === c.querySelector('.ocda-doc-title') })());
   w.close();
   // ---- Resubmission P02: the unchanged approved sheet carries; only sheet 2 is reviewed; A1 C01; B1 archived ----
   P = loadPage(people[2], { connected: true }); await P.start(); w = P.w;
