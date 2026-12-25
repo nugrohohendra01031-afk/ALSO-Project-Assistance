@@ -392,5 +392,66 @@ t('if the owner closes Google\'s window, nothing changes and the change keeps wa
   t('a file outside the submissions folders is refused', await rejects(p4.useFile(w4.addFile({ name: 'Elsewhere.pdf', parents: [elsewhere], ownerEmail: H.email, byApp: true })), 'outside-folder'));
 }
 
+// ---- working folders blueprint, folder signature on personal/shared register, and superseding rejected submissions ----
+{
+  const w5 = createDriveWorld(), st5 = {};
+  const pj5 = {
+    id: 'P5', name: 'RSUD Merangin', ownerUid: H.uid,
+    roles: { uH: 'owner', uA: 'admin', uC: 'contributor', uE: 'member' },
+    memberInfo: { uH: { name: H.name, email: H.email }, uA: { name: A.name, email: A.email }, uC: { name: 'Citra', email: 'citra@gmail.com' }, uE: { name: E.name, email: E.email } },
+    folderBlueprint: [
+      { path: '04. Gambar DED/Struktur', code: 'DED-STR' },
+      { path: '04. Gambar DED/Arsitektur', code: 'DED-ARS' }
+    ]
+  };
+  const mk5 = (me) => {
+    const drive = w5.account(me.email, { connected: true });
+    const data = createDriveData(st5, me, () => pj5);
+    return { drive, pd: createProjectDrive({ drive, data, getProject: () => pj5, getUser: () => me, getRole: () => pj5.roles[me.uid] || '' }) };
+  };
+  const o5 = mk5(H); await o5.pd.load();
+  await o5.pd.setupFolder();
+  const wfs = o5.pd.workingFolders();
+  const strEntry = Object.entries(wfs).find(([, v]) => v.code === 'DED-STR');
+  const arsEntry = Object.entries(wfs).find(([, v]) => v.code === 'DED-ARS');
+  t('setupFolder auto-provisions project.folderBlueprint nested working folders in Owner Drive',
+    o5.pd.hasWorkingFolders() && !!strEntry && !!arsEntry &&
+    w5.files.get(strEntry[0])?.name === 'Struktur' &&
+    w5.files.get(w5.files.get(strEntry[0]).parents[0])?.name === '04. Gambar DED' &&
+    w5.files.get(arsEntry[0]).parents[0] === w5.files.get(strEntry[0]).parents[0]);
+
+  const a5 = mk5(A); await a5.pd.load();
+  await a5.pd.prepareWorkingFolders([
+    { path: '04. Gambar DED/Struktur', code: 'DED-STR' },
+    { path: '05. RAB & Spektek', code: 'RAB' }
+  ]);
+  const dedFolders = [...w5.files.values()].filter(f => f.name === '04. Gambar DED');
+  t('Admin prepareWorkingFolders reuses existing nested folders without creating duplicates and adds new ones',
+    dedFolders.length === 1 && Object.values(st5.config.workingFolders).some(v => v.code === 'RAB'));
+
+  const c5 = mk5({ uid: 'uC', name: 'Citra', email: 'citra@gmail.com' }); await c5.pd.load();
+  t('Contributor cannot prepareWorkingFolders (Owner/Admin only)', await rejects(c5.pd.prepareWorkingFolders([{ path: 'X', code: 'XX' }]), 'not-manager'));
+
+  const sharedSrc = w5.addFile({ name: 'Denah Balok.pdf', parents: [strEntry[0]], ownerEmail: H.email, byApp: true, bytes: new Uint8Array([37, 80, 68, 70, 5]) });
+  const regShared = await c5.pd.registerProjectFile(sharedSrc, { rev: 'P01', code: 'DED-STR' });
+  t('registerProjectFile applies folder signature and revision code in 01 UNREVIEWED',
+    regShared && regShared.file.name === 'DED-STR_Denah Balok_P01.pdf' && w5.files.get(regShared.file.id).parents[0] === st5.config.review.unreviewedId);
+
+  const personalSrc5 = w5.addFile({ name: 'Pondasi.pdf', parents: ['root_citra@gmail.com'], ownerEmail: 'citra@gmail.com', bytes: new Uint8Array([37, 80, 68, 70, 6]) });
+  c5.drive.next.pick = [personalSrc5];
+  const regPersonal = await c5.pd.pickPersonalDriveFileForRegister({ rev: 'P01', code: 'DED-STR' });
+  t('pickPersonalDriveFileForRegister applies folder signature and revision code in 01 UNREVIEWED',
+    regPersonal && regPersonal.file.name === 'DED-STR_Pondasi_P01.pdf' && w5.files.get(regPersonal.file.id).parents[0] === st5.config.review.unreviewedId);
+
+  let stampedBytes = null;
+  const movedSup = await c5.pd.supersedeSubmission({ id: 'D-REJ', driveFileId: regPersonal.file.id, status: 'returned' }, {
+    stamp: async b => { stampedBytes = new Uint8Array(b); return new Uint8Array([37, 80, 68, 70, 99, 99]); }
+  });
+  t('supersedeSubmission stamps rejected PDF in place and moves it from 01 UNREVIEWED to 04 ARCHIVE',
+    movedSup === true && stampedBytes && stampedBytes[4] === 6 &&
+    w5.files.get(regPersonal.file.id).bytes.length === 6 &&
+    w5.files.get(regPersonal.file.id).parents[0] === st5.config.stages.archive);
+}
+
 console.log(`${pass} PASS, ${fail} FAIL`);
 process.exit(fail ? 1 : 0);

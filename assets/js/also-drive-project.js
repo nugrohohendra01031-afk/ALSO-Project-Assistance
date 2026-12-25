@@ -21,6 +21,7 @@
 // Applying twice does no harm.
 
 import { revName, recordFileName } from "./also-sheet-status.js";
+import { cleanBlueprint, makeFolderCode, normalizeFolderCode, applyFolderSignature } from "./also-folder-templates.js";
 
 export const FOLDER_PREFIX = "ALSO - ";
 // Owner's decision (2026-12-24): nothing loose in My Drive. Every ALSO folder lives in one "ALSO" folder with one child
@@ -344,13 +345,18 @@ export function createProjectDrive({ drive, data, getProject, getUser, getRole, 
       return { file, bytes };
     },
     // Register an unregistered file from the active project's shared folder tree into the submission workflow.
-    async registerProjectFile(fileId) {
+    async registerProjectFile(fileId, o = {}) {
       if (!canRegister()) fail("not-contributor");
       const { file: source, bytes } = await api.downloadProjectFile(fileId);
       const blob = new Blob([bytes], { type: source.mimeType || "application/octet-stream" });
-      try { Object.defineProperty(blob, "name", { value: source.name || "Document" }); } catch (_) {}
+      let uploadName = (o && o.name) || source.name || "Document";
+      if (!o || !o.name) {
+        if (o && o.rev) uploadName = revName(uploadName, { rev: o.rev });
+        if (o && o.code) uploadName = applyFolderSignature(uploadName, o.code);
+      }
+      try { Object.defineProperty(blob, "name", { value: uploadName }); } catch (_) {}
       const destination = reviewReady() ? review().unreviewedId : (await api.ensureSubmitFolder()).sharedId;
-      const copy = await drive.upload(blob, destination, source.name || "Document");
+      const copy = await drive.upload(blob, destination, uploadName);
       const file = await drive.getFile(copy.id);
       return { file, bytes };
     },
@@ -363,6 +369,51 @@ export function createProjectDrive({ drive, data, getProject, getUser, getRole, 
       if (!clean || clean.length > 100 || /[\\/]/.test(clean)) fail("bad-folder-name");
       await api.browseProjectFolder(parentId); // validates that the target is a live descendant of this project's root
       return drive.createFolder(clean, parentId);
+    },
+
+    // Working folders defined by Owner/Admin: { [driveFolderId]: { path, code } }.
+    workingFolders: () => (S.config && S.config.workingFolders && typeof S.config.workingFolders === "object") ? S.config.workingFolders : {},
+    hasWorkingFolders: () => Object.keys((S.config && S.config.workingFolders) || {}).length > 0,
+    workingFolderFor: id => {
+      const wf = (S.config && S.config.workingFolders) || {};
+      return (id && wf[id]) ? { id, ...wf[id] } : null;
+    },
+    // Owner or Admin prepares/adds defined working folders inside the project's shared folder tree.
+    // Reuses any existing child folder with the same name so running twice never creates duplicates.
+    async prepareWorkingFolders(blueprint) {
+      if (!isManager()) fail("not-manager");
+      if (!S.config || !S.config.folderId) fail("no-folder");
+      const items = cleanBlueprint(blueprint);
+      if (!items.length) fail("bad-folder-name");
+      await ensureConnected();
+      const rootId = S.config.folderId;
+      const wf = { ...((S.config && S.config.workingFolders) || {}) };
+      const childCache = new Map();
+      const childrenOf = async pid => {
+        if (!childCache.has(pid)) {
+          const list = drive.listFolderContents ? await drive.listFolderContents(pid).catch(() => []) : [];
+          childCache.set(pid, (list || []).filter(x => !x.trashed && x.mimeType === "application/vnd.google-apps.folder"));
+        }
+        return childCache.get(pid);
+      };
+      const ensureChild = async (pid, seg) => {
+        const list = await childrenOf(pid);
+        const found = list.find(x => String(x.name || "").trim().toLowerCase() === seg.toLowerCase());
+        if (found) return found.id;
+        const created = await drive.createFolder(seg, pid);
+        list.push({ id: created.id, name: seg, mimeType: "application/vnd.google-apps.folder", parents: [pid] });
+        return created.id;
+      };
+      for (const item of items) {
+        const segs = item.path.split("/");
+        let cur = rootId;
+        for (const seg of segs) cur = await ensureChild(cur, seg);
+        wf[cur] = { path: item.path, code: normalizeFolderCode(item.code) || makeFolderCode(item.path) };
+      }
+      S.config = { ...S.config, workingFolders: wf };
+      if (data.saveWorkingFolders) await data.saveWorkingFolders(project().id, wf);
+      else if (isOwner()) await data.saveConfig(project().id, S.config);
+      return wf;
     },
 
     pending: () => isManager() && S.config ? pendingChanges(project(), S.access).filter(c => c.type !== "forget") : [],
@@ -402,6 +453,10 @@ export function createProjectDrive({ drive, data, getProject, getUser, getRole, 
         await data.saveConfig(p.id, S.config);
         S.access = { people: {} };
         try { await data.setFolderLink(S.config.folderLink) } catch (e) { /* the old pasted-link field is only for older pages */ }
+        // Provision the Owner's defined working folders (from template or Custom Project) automatically.
+        if (Array.isArray(p.folderBlueprint) && p.folderBlueprint.length) {
+          try { await api.prepareWorkingFolders(p.folderBlueprint) } catch (e) { if (e && e.code === "auth") throw e; console.warn("ALSO working folders:", e && e.code || e) }
+        }
       }
       if (!review()) await makeReview();
       const result = await api.applyPending({ interactive: false });
@@ -556,7 +611,7 @@ export function createProjectDrive({ drive, data, getProject, getUser, getRole, 
 
     // The member explicitly picks one file from their own Google Drive. ALSO copies only that file
     // into the existing project submission destination; the original personal Drive file is never moved or shared.
-    async pickPersonalDriveFileForRegister() {
+    async pickPersonalDriveFileForRegister(o = {}) {
       if (!canRegister()) fail("not-contributor");
       if (!S.config) fail("no-folder");
       await ensureConnected();
@@ -567,10 +622,15 @@ export function createProjectDrive({ drive, data, getProject, getUser, getRole, 
       if (source.mimeType === "application/vnd.google-apps.folder") fail("folder-picked");
       if (GOOGLE_NATIVE.test(source.mimeType || "")) fail("google-native");
       const bytes = await drive.download(source.id);
+      let uploadName = (o && o.name) || source.name || "Document";
+      if (!o || !o.name) {
+        if (o && o.rev) uploadName = revName(uploadName, { rev: o.rev });
+        if (o && o.code) uploadName = applyFolderSignature(uploadName, o.code);
+      }
       const blob = new Blob([bytes], { type: source.mimeType || "application/octet-stream" });
-      try { Object.defineProperty(blob, "name", { value: source.name || "Document" }); } catch (_) {}
+      try { Object.defineProperty(blob, "name", { value: uploadName }); } catch (_) {}
       const destination = reviewReady() ? review().unreviewedId : (await api.ensureSubmitFolder()).sharedId;
-      const copy = await drive.upload(blob, destination, source.name || "Document");
+      const copy = await drive.upload(blob, destination, uploadName);
       const file = await drive.getFile(copy.id);
       return { file, bytes };
     },
@@ -711,6 +771,27 @@ export function createProjectDrive({ drive, data, getProject, getUser, getRole, 
           if (rec) await drive.moveFile(rec.id, to, from);
         } catch (e) { if (e.code === "auth") throw e }
       }
+      return true;
+    },
+
+    // A rejected/returned submission replaced by a new revision (e.g. P02 replacing P01): stamp SUPERSEDED (if PDF)
+    // and move it out of 01 UNREVIEWED / 02 REVIEWED into 04 ARCHIVE (the Superseded folder). Callable by any submitter.
+    async supersedeSubmission(entry, o = {}) {
+      if (!canRegister()) fail("not-contributor");
+      const to = S.config && S.config.stages && S.config.stages.archive;
+      const id = entry && (entry.reviewedFileId || entry.driveFileId || "");
+      if (!to || !id) return false;
+      await ensureConnected();
+      const f = await drive.getFile(id);
+      if (!f || f.trashed) return false;
+      const from = (f.parents || [])[0] || "";
+      if (o && typeof o.stamp === "function" && drive.download && drive.updateContent && /\.pdf$/i.test(f.name || "")) {
+        try {
+          const bytes = await o.stamp(await drive.download(id));
+          if (bytes) await drive.updateContent(id, typeof Blob !== "undefined" && bytes instanceof Blob ? bytes : new Blob([bytes], { type: "application/pdf" }));
+        } catch (e) { if (e && e.code === "auth") throw e }
+      }
+      if (from !== to) await drive.moveFile(id, to, from);
       return true;
     },
 

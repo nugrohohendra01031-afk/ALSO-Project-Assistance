@@ -255,6 +255,7 @@ import * as I from "./assets/js/also-inbox.js";
 import * as B from "./assets/js/also-badge.js";
 import * as P from "./assets/js/also-push.js";
 import * as G from "./assets/js/also-drive.js";
+import * as FT from "./assets/js/also-folder-templates.js";
 import { sendEmailVerification } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-auth.js";
 
 const uiLanguage=new URLSearchParams(location.search).get("lang")||"en";document.documentElement.lang=uiLanguage;
@@ -268,12 +269,7 @@ function openModal(title,html){$("#modalTitle").textContent=title;$("#modalConte
 function closeModal(){$("#modal").classList.remove("show")}
 window.closeModal=closeModal;
 
-const TEMPLATES=[["Construction & Engineering",t("WBS, BOQ, drawings, site reports and technical reviews.","WBS, BOQ, gambar, laporan lapangan, dan tinjauan teknis.")],
- ["Software Development",t("Backlog, sprints, issues and releases.","Backlog, sprint, isu, dan rilis.")],
- ["Business & Corporate",t("Objectives, initiatives, milestones and deliverables.","Sasaran, inisiatif, tonggak, dan hasil kerja.")],
- ["Research & Development",t("Experiments, hypotheses and research outputs.","Eksperimen, hipotesis, dan hasil riset.")],
- ["Events & Organisation",t("Planning, activities, participants and logistics.","Perencanaan, kegiatan, peserta, dan logistik.")],
- ["Custom Project",t("Start with universal project management and configure it yourself.","Mulai dengan manajemen proyek umum dan sesuaikan sendiri.")]];
+const TEMPLATES=FT.PRESET_NAMES.map(name=>[name,t(FT.FOLDER_PRESETS[name].descEn,FT.FOLDER_PRESETS[name].descId)]);
 const roleOptions=(sel,roles=D.INVITE_ROLES)=>roles.map(r=>`<option value="${r}" ${r===sel?"selected":""}>${roleLabel(r)}</option>`).join("");
 
 // ---------- state ----------
@@ -485,18 +481,38 @@ window.moveLocal=async()=>{const list=localProjects();if(!list.length)return;
 window.openProject=(id,setup)=>{location.href="project-workspace-prototype.html?project="+encodeURIComponent(id)+"&lang="+uiLanguage+(setup?"&setup=folder":"")+"&build=15a9e1c#connect"};
 
 // Create project: like creating a group chat. Pick contacts (they go straight in) or invite by email.
-let pendingEmails=[];
+let pendingEmails=[],draftFolders=[];
+function drawBlueprint(){
+  const box=$("#blueprintList");if(!box)return;
+  if(!draftFolders.length){
+    box.innerHTML=`<p class="field-help" style="color:var(--amber);margin:6px 0">${t("Define at least one working folder before creating the project (use / for subfolders, e.g. 04. Gambar DED/Struktur).","Tentukan minimal satu folder kerja sebelum membuat proyek (gunakan / untuk subfolder, mis. 04. Gambar DED/Struktur).")}</p>`;
+    return;
+  }
+  box.innerHTML=draftFolders.map((f,i)=>`<div class="inline-form" style="margin:5px 0;gap:6px"><input type="text" value="${esc(f.path)}" maxlength="120" aria-label="Folder path" oninput="updateDraftFolder(${i},'path',this.value)" style="flex:1 1 200px"><input type="text" value="${esc(f.code)}" maxlength="16" aria-label="Folder code" oninput="updateDraftFolder(${i},'code',this.value)" style="width:96px;text-transform:uppercase;font-family:monospace" placeholder="CODE"><button type="button" class="btn" aria-label="Remove folder" onclick="removeDraftFolder(${i})">✕</button></div>`).join("");
+}
+window.onTemplatePicked=name=>{draftFolders=FT.presetFolders(name);drawBlueprint()};
+window.updateDraftFolder=(i,k,v)=>{if(!draftFolders[i])return;draftFolders[i][k]=k==="code"?String(v||"").toUpperCase():v;if(k==="path"&&!draftFolders[i]._customCode)draftFolders[i].code=FT.makeFolderCode(v);if(k==="code")draftFolders[i]._customCode=true};
+window.removeDraftFolder=i=>{draftFolders.splice(i,1);drawBlueprint()};
+window.addDraftFolder=()=>{
+  const pEl=$("#newBlueprintPath"),cEl=$("#newBlueprintCode"),path=FT.cleanFolderPath(pEl?pEl.value:"");
+  if(!path){toast(t("Enter a folder name (e.g. 04. Gambar DED/Struktur).","Masukkan nama folder (mis. 04. Gambar DED/Struktur)."));if(pEl)pEl.focus();return}
+  const code=FT.normalizeFolderCode(cEl?cEl.value:"")||FT.makeFolderCode(path);
+  draftFolders.push({path,code,_customCode:!!(cEl&&cEl.value.trim())});
+  if(pEl)pEl.value="";if(cEl)cEl.value="";drawBlueprint();
+};
 window.openCreateProject=()=>{
-  pendingEmails=[];const acc=accepted();G.preload();
+  pendingEmails=[];draftFolders=FT.presetFolders(TEMPLATES[0][0]);const acc=accepted();G.preload();
   openModal(t("Create new project","Buat proyek baru"),`<div class="reportform">
    <div class="field full"><label>${t("PROJECT NAME","NAMA PROYEK")}</label><input id="newProjectName" maxlength="120" placeholder="${t("e.g. Office Building Project","contoh: Proyek Gedung Perkantoran")}"></div>
    <div class="field full"><label>${t("DESCRIPTION","DESKRIPSI")}</label><textarea id="newProjectDescription" maxlength="240" placeholder="${t("What is this project about?","Apa tujuan proyek ini?")}"></textarea></div>
-   <div class="field full"><label>${t("PROJECT TEMPLATE","TEMPLAT PROYEK")}</label><div class="template-grid">${TEMPLATES.map((x,i)=>`<label class="template-option"><input type="radio" name="newProjectTemplate" value="${x[0]}" ${i===5?"checked":""}><b>${x[0]}</b><small>${x[1]}</small></label>`).join("")}</div></div>
+   <div class="field full"><label>${t("PROJECT TEMPLATE","TEMPLAT PROYEK")}</label><div class="template-grid">${TEMPLATES.map((x,i)=>`<label class="template-option"><input type="radio" name="newProjectTemplate" value="${esc(x[0])}" ${i===0?"checked":""} onchange="onTemplatePicked(this.value)"><b>${esc(x[0])}</b><small>${esc(x[1])}</small></label>`).join("")}</div></div>
+   <div class="field full"><label>${t("WORKING FOLDERS & CODES (REQUIRED — EDITABLE)","FOLDER KERJA & KODE (WAJIB — DAPAT DIUBAH)")}</label><div id="blueprintList"></div><div class="inline-form" style="margin-top:6px;gap:6px"><input id="newBlueprintPath" type="text" maxlength="120" placeholder="${t("Add folder (e.g. 04. Gambar DED/Struktur)","Tambah folder (mis. 04. Gambar DED/Struktur)")}" onkeydown="if(event.key==='Enter'){event.preventDefault();addDraftFolder()}"><input id="newBlueprintCode" type="text" maxlength="16" style="width:96px;text-transform:uppercase;font-family:monospace" placeholder="${t("Code","Kode")}" onkeydown="if(event.key==='Enter'){event.preventDefault();addDraftFolder()}"><button type="button" class="btn" onclick="addDraftFolder()">＋ ${t("Add","Tambah")}</button></div><span class="field-help">${t("Templates are only starting points—rename, remove, or add folders to match your institution's standard. Every document registered in a folder carries its folder code automatically.","Templat hanyalah titik awal—ubah nama, hapus, atau tambah folder sesuai standar instansi Anda. Setiap dokumen yang didaftarkan di suatu folder otomatis membawa kode foldernya.")}</span></div>
    <div class="field full"><label>${t("ADD FROM YOUR CONTACTS","TAMBAH DARI KONTAK")}</label>${acc.length?`<div class="pick-list">${acc.map(c=>`<label class="person"><input type="checkbox" class="pickContact" value="${esc(c.other.uid)}"><span class="avatar">${esc(initials(c.other.name))}</span><span class="who"><b>${esc(c.other.name||c.other.email)}</b><small>${esc(c.other.email||"")}</small></span><select class="pickRole" data-uid="${esc(c.other.uid)}">${roleOptions("member")}</select></label>`).join("")}</div><span class="field-help">${t("Only the people you tick are added. They go straight into the project.","Hanya yang Anda centang yang ditambahkan.")}</span>`:`<span class="field-help">${t("You have no contacts yet. Add them on the Contacts page, or invite people by email below.","Belum ada kontak. Tambahkan di halaman Kontak, atau undang lewat email di bawah.")}</span>`}</div>
    <div class="field full"><label>${t("INVITE BY EMAIL","UNDANG LEWAT EMAIL")}</label><div class="inline-form"><input id="newInviteEmail" type="email" placeholder="name@example.com" onkeydown="if(event.key==='Enter'){event.preventDefault();addPendingEmail()}"><select id="newInviteRole">${roleOptions("member")}</select><button type="button" class="btn" onclick="addPendingEmail()">${t("Add","Tambah")}</button></div><div class="chips" id="pendingEmails"></div><span class="field-help">${t("They see the invitation when they sign in to ALSO with that email, and join when they accept.","Mereka melihat undangan saat masuk ke ALSO dengan email itu.")}</span></div>
    <div class="field full"><span class="field-help">${t("Roles: Admin adds, invites and removes people. Member works in the project. Viewer can only read. You are the Owner.","Peran: Admin menambah, mengundang dan mengeluarkan orang. Member bekerja di proyek. Viewer hanya membaca. Anda Owner.")}</span></div>
-   <div class="field full"><span class="field-help">${t("ALSO creates the project folder in your Google Drive and shares it with the team. Google asks you once to allow it.","ALSO membuat folder proyek di Google Drive Anda dan membagikannya ke tim. Google meminta izin Anda sekali.")}</span></div>
+   <div class="field full"><span class="field-help">${t("ALSO creates the project folder and all defined working folders in your Google Drive and shares them with the team. Google asks you once to allow it.","ALSO membuat folder proyek beserta seluruh folder kerja di Google Drive Anda dan membagikannya ke tim. Google meminta izin Anda sekali.")}</span></div>
    <div class="field full"><button class="btn primary" id="createProjectBtn" onclick="createProject()">${t("Create project","Buat proyek")}</button></div></div>`);
+  drawBlueprint();
 };
 window.addPendingEmail=async()=>{const el=$("#newInviteEmail"),email=D.normEmail(el.value),role=$("#newInviteRole").value;
   if(!D.isEmail(email)){toast(t("That email address doesn't look right.","Alamat email tidak valid."));return}
@@ -512,6 +528,10 @@ function drawPending(){$("#pendingEmails").innerHTML=pendingEmails.map(x=>`<span
 window.createProject=async()=>{
   const name=$("#newProjectName").value.trim(),description=$("#newProjectDescription").value.trim(),choice=document.querySelector('input[name="newProjectTemplate"]:checked');
   if(!name){toast(t("Enter a project name.","Masukkan nama proyek."));return}
+  const typedFolder=$("#newBlueprintPath")?$("#newBlueprintPath").value.trim():"";
+  if(typedFolder)addDraftFolder();
+  const folderBlueprint=FT.cleanBlueprint(draftFolders);
+  if(!folderBlueprint.length){toast(t("Define at least one working folder before creating the project.","Tentukan minimal satu folder kerja sebelum membuat proyek."));return}
   // Google Drive first, straight from this tap (the browser allows Google's window only from a tap). The project
   // page then creates the "ALSO - <name>" folder by itself. If the window is closed, the project page offers it again.
   // In the installed app Google opens in this same window, which would leave the form; the project page asks instead.
@@ -520,7 +540,7 @@ window.createProject=async()=>{
   const picked=$$(".pickContact:checked").map(b=>{const c=accepted().find(x=>x.other.uid===b.value);return {...c.other,role:document.querySelector(`.pickRole[data-uid="${b.value}"]`).value}});
   const btn=$("#createProjectBtn");btn.disabled=true;btn.textContent=t("Creating…","Membuat…");
   try{
-    const r=await D.createProject(user,{name,description:description||t("New project.","Proyek baru."),template:choice?choice.value:"Custom Project",location:"Not specified",status:"New"},{contacts:picked,emails:pendingEmails});
+    const r=await D.createProject(user,{name,description:description||t("New project.","Proyek baru."),template:choice?choice.value:"Custom Project",folderBlueprint,location:"Not specified",status:"New"},{contacts:picked,emails:pendingEmails});
     if(r.problems.length){alert(t("The project was created, but some people could not be added:\n\n","Proyek dibuat, tetapi beberapa orang tidak dapat ditambahkan:\n\n")+r.problems.join("\n"))}
     const failed=new Set(r.problems.map(p=>p.split(":")[0])),sent=pendingEmails.filter(x=>!failed.has(x.email));
     if(sent.length){inviteShareModal(t("Project created","Proyek dibuat"),sent.map(x=>({email:x.email,msg:D.inviteMessage({lang:uiLanguage,inviterName:displayName(user),inviteeName:x.name||"",email:x.email,projectName:name})})),

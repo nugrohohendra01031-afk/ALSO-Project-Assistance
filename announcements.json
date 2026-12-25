@@ -2,6 +2,27 @@
   "note": "App-wide notices shown in every account's bell (software updates, terms and policy changes). Newest first. The newest \"update\" entry is also shown once to each account as a What's new card the first time the app opens after it is deployed. Every pull request with a change users will notice adds its entry here (id unique, never reused; items and items_id are the short lines of the card, technical terms in English in both languages).",
   "items": [
     {
+      "id": "2026-12-26-working-folders-and-superseded",
+      "type": "update",
+      "date": "2026-12-26T02:10:00+07:00",
+      "title": "What's new: Working folders, folder codes, and Superseded revisions",
+      "title_id": "Yang baru: Folder kerja, kode folder, dan revisi Superseded",
+      "body": "Projects now start with editable working folders and folder codes so every document stays linked to its folder, and rejected revisions automatically move to Superseded (04 ARCHIVE) when replaced.",
+      "body_id": "Proyek kini dimulai dengan folder kerja dan kode folder yang dapat diubah agar setiap dokumen tetap terikat ke foldernya, dan revisi yang ditolak otomatis berpindah ke Superseded (04 ARCHIVE) saat digantikan.",
+      "items": [
+        "Editable project templates (including Konsultan Perencana, Kontraktor, Pengawas/MK, Owner/PPK, Software, Business, R&D, Events) plus Custom Project so every institution can define its own folder structure.",
+        "Owner and Admin prepare working folders once (automatically created in Google Drive); Contributors wait until working folders are ready before registering documents.",
+        "Every registered document carries its folder code signature (e.g. DED-STR_Foundation plan_P01.pdf) and stays permanently bound to its home working folder.",
+        "Submitting a new revision (e.g. P02) to replace a rejected/returned document automatically stamps the rejected copy SUPERSEDED and moves it to 04 ARCHIVE."
+      ],
+      "items_id": [
+        "Templat proyek yang dapat diubah (termasuk Konsultan Perencana, Kontraktor, Pengawas/MK, Owner/PPK, Software, Business, R&D, Events) serta Custom Project agar setiap instansi dapat menentukan struktur foldernya sendiri.",
+        "Owner dan Admin menyiapkan folder kerja terlebih dahulu (otomatis dibuat di Google Drive); Contributor menunggu hingga folder kerja siap sebelum mendaftarkan dokumen.",
+        "Setiap dokumen terdaftar membawa tanda kode foldernya (mis. DED-STR_Foundation plan_P01.pdf) dan tetap terikat permanen ke folder kerjanya.",
+        "Mengajukan revisi baru (mis. P02) untuk menggantikan dokumen yang ditolak otomatis memberi stempel SUPERSEDED pada salinan ditolak dan memindahkannya ke 04 ARCHIVE."
+      ]
+    },
+    {
       "id": "2026-12-25-folders-three-sources",
       "type": "update",
       "date": "2026-12-25T22:50:00+07:00",
