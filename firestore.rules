@@ -347,7 +347,7 @@ service cloud.firestore {
                   && 'driveFileId' in d && 'driveParentId' in d)
                 || (!('referenceOnly' in d) && d.keys().hasAll(['size','sha256'])
                   && d.size is int && d.size >= 0
-                  && d.sha256 is string && d.sha256.matches('^[0-9a-f]{64}
+                  && d.sha256 is string && d.sha256.matches('^[0-9a-f]{64}$')))
             && d.fileLink is string && d.fileLink.size() <= 1000 && (d.fileLink == '' || d.fileLink.matches('^https://[^ ]+$'))
             && d.visibleTo is list && d.visibleTo.hasOnly(['member', 'viewer'])
             && d.ownerName is string && d.ownerName.size() <= 120
