@@ -120,7 +120,7 @@ t('side panel shows Chat, Workspace and Overview', pagesOf('#nav')==='connect,wo
 t('tab row shows Chat, Workspace and Overview', pagesOf('#tabs')==='connect,workspace,overview', `(${pagesOf('#tabs')})`);
 C.resetUsage();
 w.go('workspace');
-t('Workspace opens its default Schedule & Tasks page', w.current==='plan'&&!!w.document.querySelector('#view .ws-switch'));
+t('Workspace opens its default Folders page', w.current==='folders'&&!!w.document.querySelector('#view .ws-switch')&&!!w.document.querySelector('#view .ws-feature[data-page="folders"].active'));
 const docsNav=()=>w.document.querySelector('#view .ws-feature[data-page="documents"]');
 docsNav()?.click();
 t('Documents opens from the Workspace feature switch', w.current==='documents'&&!!w.document.querySelector('#view .ws-switch'));
