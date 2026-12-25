@@ -87,30 +87,11 @@
     var f = d.folder(), html = '<div class="ocda-folder ocda-drive" style="border:1px solid var(--line);border-radius:9px;padding:11px 13px;margin:0 0 12px;display:flex;gap:10px;align-items:center;flex-wrap:wrap"><span class="tiny muted">' + T('PROJECT FOLDER', 'FOLDER PROYEK') + '</span>';
     if (!f) {
       if (isOwner()) html += '<span class="tiny" style="flex:1 1 260px;line-height:1.5">' + T('Select the existing project folder already provisioned and shared by the Owner. ALSO will only save its reference.', 'Pilih folder proyek yang sudah disiapkan dan dibagikan oleh Owner. ALSO hanya menyimpan referensinya.') + '</span><button class="btn primary" data-drive-setup onclick="ocdaDriveSetup()">' + (d.connected() ? T('Select existing folder', 'Pilih folder yang sudah ada') : T('Connect Google Drive', 'Hubungkan Google Drive')) + '</button>';
-      else html += '<span class="tiny muted">' + T('The project owner has not created the project folder yet.', 'Pemilik proyek belum membuat folder proyek.') + '</span>';
+      else html += '<span class="tiny muted">' + T('The Owner has not connected the existing shared project folder yet.', 'Owner belum menghubungkan folder proyek bersama yang sudah ada.') + '</span>';
       return html + '</div>';
     }
     html += '<b class="tiny">' + esc(f.folderName || folderName()) + '</b>';
-    // The review folder (01 UNREVIEWED, 02 REVIEWED): Owner, Admins and Contributors only.
-    // The review folder is deliberately outside the shared project-folder browser. Review actions remain in Documents.
-    if (isMgr()) html += '<button class="btn" data-drive-health onclick="ocdaDriveHealth()">' + T('Folder health', 'Kesehatan folder') + '</button>';
-    if (isMgr()) {
-      var n = (d.pendingAll ? d.pendingAll() : d.pending()).length, reqs = d.requests().filter(function (r) { return r.state === 'pending' }).length;
-      if (n) html += '<span class="tiny" style="color:var(--amber)">' + (n === 1 ? T('1 sharing change is waiting', '1 perubahan berbagi menunggu') : T(n + ' sharing changes are waiting', n + ' perubahan berbagi menunggu')) + '</span><button class="btn primary" data-drive-apply onclick="ocdaDriveApply()">' + T('Apply now', 'Terapkan sekarang') + '</button>';
-      if (reqs) html += '<button class="btn" style="border-color:var(--amber)" onclick="ocdaDriveHealth()">' + (reqs === 1 ? T('1 access request', '1 permintaan akses') : T(reqs + ' access requests', reqs + ' permintaan akses')) + '</button>';
-    }
-    if (!isOwner()) {
-      var me = d.myAccess(), rq = d.myRequest(), line;
-      if (me && me.state === 'shared') line = me.role === 'writer' ? T('You can edit this project folder.', 'Anda dapat mengedit folder proyek ini.') : T('You can view this project folder.', 'Anda dapat melihat folder proyek ini.');
-      else if (me && me.state === 'needs-google-account') line = T('Google Drive could not share with your ALSO email because it has no Google account. Ask for access with the Google address you use.', 'Google Drive tidak dapat berbagi ke email ALSO Anda karena tidak memiliki akun Google. Minta akses dengan alamat Google yang Anda gunakan.');
-      else line = isMgr() || role() === 'contributor'
-        ? T('Your access to this folder comes with your role. It is added by itself the next time the Owner or an Admin has ALSO open.', 'Akses Anda ke folder ini mengikuti peran Anda. Akses ditambahkan otomatis saat Owner atau Admin berikutnya membuka ALSO.')
-        : T('Waiting for the project owner to open ALSO; your access is added then.', 'Menunggu pemilik proyek membuka ALSO; akses Anda ditambahkan saat itu.');
-      html += '<span class="tiny muted" style="flex:1 1 220px">' + line + (rq && rq.state === 'pending' ? ' ' + T('Your access request is waiting for the owner.', 'Permintaan akses Anda menunggu pemilik.') : '') + '</span>';
-      // Owner's rule: the Admin is the Owner's second hand and never asks the Owner for access; Contributors neither.
-      // Access follows the role. Members and Viewers may still ask for edit access.
-      if (!isMgr() && role() !== 'contributor' && !(rq && rq.state === 'pending')) html += '<button class="btn" data-request-access onclick="ocdaDriveRequest()">' + T('Request access', 'Minta akses') + '</button>';
-    }
+    html += '<span class="tiny muted" style="flex:1 1 220px">' + T('Folder access is controlled directly by Google Drive. ALSO does not change permissions or manage the folder structure.', 'Akses folder dikendalikan langsung melalui Google Drive. ALSO tidak mengubah izin atau mengelola struktur folder.') + '</span>';
     return html + '</div>';
   };
 
