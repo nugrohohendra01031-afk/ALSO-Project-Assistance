@@ -121,7 +121,7 @@ t('Owner can create a subfolder from the ALSO folder browser', !!$(w, '[onclick=
 w.ocdaDriveBrowserNewFolder(); await sleep(20); $(w, '#ocdaNewProjectFolder').value = 'Structural Drawings'; w.ocdaDriveBrowserCreateFolder();
 t('new subfolder is created inside the active project folder', await until(() => [...world.files.values()].some(f => f.name === 'Structural Drawings' && f.parents[0] === folderId)));
 w.eval("go('folders')"); await sleep(40);
-t('the Folders workspace offers local file, local directory and personal submission-folder sources', !!$(w, '#ocdaDriveFile') && !!$(w, '#ocdaDriveDirectory') && !!$(w, '[data-drive-pick]') && !$(w, '#ocdaFile') && !$(w, '#ocdaLink'));
+t('the Folders workspace offers project-scoped personal-folder browsing and explicit local submission, without a general personal-Drive picker', !!$(w, '#ocdaDriveFile') && !!$(w, '#ocdaDriveDirectory') && !!$(w, '[data-drive-pick]') && !$(w, '[data-drive-personal-picker]') && !text(w, '.ocda-personal-drive-panel').includes('Select a file from Google Drive') && !$(w, '#ocdaFile') && !$(w, '#ocdaLink'));
 const localFolderBytes = new Uint8Array([76, 79, 67, 65, 76, 1]);
 const localFolderFile = fileOf(w, localFolderBytes, 'Local beam detail.dwg');
 Object.defineProperty(localFolderFile, 'webkitRelativePath', { value: 'Structural/Details/Local beam detail.dwg' });
