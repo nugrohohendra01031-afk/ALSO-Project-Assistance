@@ -292,7 +292,7 @@ const TEXT = {
   "not-granted": ["ALSO needs permission to use its own files in your Google Drive. Try again and tick the Drive box before you press Continue.", "ALSO memerlukan izin untuk file miliknya di Google Drive Anda. Coba lagi dan centang kotak Drive sebelum menekan Lanjutkan."],
   "auth": ["Your Google Drive connection has ended. Press Reconnect Google Drive.", "Koneksi Google Drive Anda berakhir. Tekan Hubungkan ulang Google Drive."],
   "no-access": ["Google Drive refused this. You may not have access to that file or folder.", "Google Drive menolak ini. Anda mungkin tidak memiliki akses ke file atau folder itu."],
-  "not-found": ["That file or folder is no longer in Google Drive, or ALSO can't see it.", "File atau folder itu tidak ada lagi di Google Drive, atau ALSO tidak dapat melihatnya."],
+  "not-found": ["That file or folder is no longer available in Google Drive, or you don't have permission to view it.", "File atau folder ini tidak lagi tersedia di Google Drive, atau Anda tidak memiliki izin untuk melihatnya."],
   "quota": ["That Google Drive is full. Free up space in Drive, then try again.", "Google Drive itu penuh. Kosongkan ruang di Drive, lalu coba lagi."],
   "no-google-account": ["That email address has no Google account, so Google Drive can't share with it.", "Alamat email itu tidak memiliki akun Google, sehingga Google Drive tidak dapat berbagi dengannya."],
   "rate": ["Google Drive is busy. Wait a minute and try again.", "Google Drive sedang sibuk. Tunggu sebentar lalu coba lagi."],
