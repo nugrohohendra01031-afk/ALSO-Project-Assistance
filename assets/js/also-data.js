@@ -444,11 +444,17 @@ export function cleanSheets(list,withDecisions=true){
 }
 export function registerDocument(pid,u,ownerName,r){
   const rec={title:String(r.title||"").trim().slice(0,200),fileName:String(r.fileName||"").slice(0,255),type:String(r.type||"").slice(0,8),
-    size:Math.max(0,Math.floor(Number(r.size)||0)),revision:String(r.revision||"00").slice(0,12),sha256:String(r.sha256||"").toLowerCase(),
-    fileLink:cleanFileLink(r.fileLink),visibleTo:cleanVisibleTo(r.visibleTo),ownerUid:u.uid,ownerName:String(ownerName||"").slice(0,120),
-    createdAt:serverTimestamp(),updatedAt:serverTimestamp()};
+    revision:String(r.revision||"00").slice(0,12),fileLink:cleanFileLink(r.fileLink),visibleTo:cleanVisibleTo(r.visibleTo),
+    ownerUid:u.uid,ownerName:String(ownerName||"").slice(0,120),createdAt:serverTimestamp(),updatedAt:serverTimestamp()};
   if(!rec.title)return Promise.reject(new Error("Enter a document title."));
-  if(!/^[0-9a-f]{64}$/.test(rec.sha256))return Promise.reject(new Error("The file fingerprint is missing."));
+  // Reference-only records deliberately contain no size, fingerprint, preview, or original document bytes.
+  // Legacy content-based records remain readable/writable only for compatibility with existing records.
+  if(r.referenceOnly===true)rec.referenceOnly=true;
+  else {
+    rec.size=Math.max(0,Math.floor(Number(r.size)||0));
+    rec.sha256=String(r.sha256||"").toLowerCase();
+    if(!/^[0-9a-f]{64}$/.test(rec.sha256))return Promise.reject(new Error("The file fingerprint is missing."));
+  }
   if(r.supersedes&&/^[A-Za-z0-9_-]{1,140}$/.test(String(r.supersedes)))rec.supersedes=String(r.supersedes);
   // Per-sheet review (owner's plan, 2026-12-25): the revision code ALSO gives the submission (P01, P02 …; the C count is
   // carried from the revision it replaces) and its sheets (key, page, label, page fingerprint, class against the previous
