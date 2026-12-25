@@ -269,25 +269,27 @@ for (const [label, width, height] of [['tablet landscape', 1280, 800], ['phone p
   await pen(cdp, [tick, tick]); await sleep(300);
   t(`${label}: in Pen mode a stylus tap on the flattened stamp opens its box: no Delete, no Flatten`, await page.evaluate(() => { const p = document.getElementById('reviewPop'); return !!p && !p.querySelector('[data-pop-act="delete"]') && !p.querySelector('[data-pop-act="flatten"]') }));
   await page.evaluate(() => { reviewSetInput('finger'); reviewClosePop(); reviewGoPage(1); window.alsoDocs = window.__realDocs; Object.assign(reviewEditor.record, { shared: false, localOnly: true }); reviewRefreshStampBar() });
-  // Sheet panel (owner, 2026-12-25): the document name stays inside, the thumbnail uses the width, a long press opens the page menu
+  // Sheet panel: clean thumbnails, one panel-level Duplicate action, touch drag reordering.
   await page.evaluate(() => reviewTogglePanel('left', true));
   await sleep(500);
   const sp = await page.evaluate(() => { const r = e => { const b = (typeof e === 'string' ? document.querySelector(e) : e).getBoundingClientRect(); return { l: b.left, r: b.right, t: b.top, b: b.bottom, w: b.width } };
-    const th = document.querySelector('#reviewThumbs .review-thumb'); const cs = getComputedStyle(document.getElementById('reviewDocSelect')); return { css: [cs.width, cs.maxWidth, cs.minWidth, cs.boxSizing].join(' '), panel: r('#reviewSheetsPanel'), sel: r('#reviewDocSelect'), wrap: r('.review-docwrap'), card: th && r(th), img: th && r(th.querySelector('canvas,.review-thumb-blank')), more: th && r(th.querySelector('[data-page-menu]')), vw: innerWidth } });
+    const th = [...document.querySelectorAll('#reviewThumbs .review-thumb')]; const cs = getComputedStyle(document.getElementById('reviewDocSelect'));
+    return { css: [cs.width, cs.maxWidth, cs.minWidth, cs.boxSizing].join(' '), panel: r('#reviewSheetsPanel'), sel: r('#reviewDocSelect'), wrap: r('.review-docwrap'), cards: th.map(r), images: th.map(x=>r(x.querySelector('canvas,.review-thumb-blank'))), menus: th.map(x=>!!x.querySelector('button,[data-page-menu],[data-page-act]')), duplicate: !!document.querySelector('.review-duplicate-sheet'), vw: innerWidth } });
   t(`${label}: the document name box stays inside the sheet panel`, sp.sel.r <= sp.panel.r + 0.5 && sp.sel.l >= sp.panel.l - 0.5, JSON.stringify([sp.sel, sp.wrap, sp.panel, sp.css]));
-  t(`${label}: the page thumbnail uses the card's width (no empty strip beside it)`, sp.img && sp.img.w >= sp.card.w * 0.85, JSON.stringify([sp.img, sp.card]));
-  t(`${label}: each page card has one ⋮ button`, sp.more && sp.more.w >= 24 && sp.more.w <= 32);
+  t(`${label}: page thumbnails use the card width`, sp.images.every((img,i)=>img.w >= sp.cards[i].w * 0.85), JSON.stringify([sp.images, sp.cards]));
+  t(`${label}: thumbnails have no per-page menus or action buttons`, sp.menus.length === 3 && sp.menus.every(x=>!x));
+  t(`${label}: one Duplicate sheet action is available in the panel header`, sp.duplicate);
   if (width < 760) t(`${label}: on a phone the panel takes about half the screen at most`, sp.panel.w <= sp.vw * 0.52 + 1, JSON.stringify([sp.panel.w, sp.vw]));
   const before = await page.evaluate(() => reviewPageCountNow());
-  const hold = [sp.card.l + sp.card.w * 0.4, sp.card.t + 30];
-  await touch(cdp, 'touchStart', [hold]); await sleep(900); await touch(cdp, 'touchEnd', []); await sleep(600);
-  const pm = await page.evaluate(() => { const m = document.getElementById('reviewPageMenu'); if (!m) return null; const b = m.getBoundingClientRect(); return { acts: [...m.querySelectorAll('[data-page-act]')].map(x => x.dataset.pageAct), l: b.left, r: b.right, t: b.top, b: b.bottom, vw: innerWidth, vh: innerHeight, page: reviewEditor.page } });
-  t(`${label}: holding a page about a second opens its menu, on screen, without opening the page`, pm && pm.acts.join() === 'dup,up,down,del' && pm.l >= 0 && pm.r <= pm.vw && pm.t >= 0 && pm.b <= pm.vh, JSON.stringify(pm));
-  const dup = await page.evaluate(() => { const b = document.querySelector('#reviewPageMenu [data-page-act="dup"]'); if (!b) return null; const r = b.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2] });
-  if (dup) { await touch(cdp, 'touchStart', [dup]); await touch(cdp, 'touchEnd', []) }
-  await sleep(400);
-  t(`${label}: Duplicate adds a copy of the sheet`, await page.evaluate(() => reviewPageCountNow()) === before + 1 && await page.evaluate(() => !!document.querySelector('#reviewThumbs .review-thumb-copy')));
-  await page.evaluate(() => { reviewUndo(); reviewTogglePanel('left', false) });
+  await page.evaluate(() => document.querySelector('.review-duplicate-sheet').click());
+  await sleep(500);
+  t(`${label}: the panel Duplicate action adds a copy of the current sheet`, await page.evaluate(() => reviewPageCountNow()) === before + 1 && await page.evaluate(() => !!document.querySelector('#reviewThumbs .review-thumb-copy')));
+  await page.evaluate(() => reviewUndo());
+  await sleep(350);
+  const cards = await page.evaluate(() => [...document.querySelectorAll('#reviewThumbs .review-thumb')].map(x=>{const r=x.getBoundingClientRect();return [r.left+r.width/2,r.top+r.height/2]}));
+  await touch(cdp, 'touchStart', [cards[2]]); await sleep(300);
+  await swipe(cdp, cards[2], cards[0], 12); await sleep(700);
+  t(`${label}: long-press and drag reorders a page on touch`, await page.evaluate(() => [...document.querySelectorAll('#reviewThumbs .review-thumb')].map(x=>x.dataset.page).join() === '3,1,2'), JSON.stringify(await page.evaluate(() => [...document.querySelectorAll('#reviewThumbs .review-thumb')].map(x=>x.dataset.page))));
   t(`${label}: no page script errors`, errors.length === 0, errors.slice(0, 3).join(' | '));
   await ctx.close();
 }

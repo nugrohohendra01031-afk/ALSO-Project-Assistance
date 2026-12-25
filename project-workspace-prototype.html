@@ -183,7 +183,7 @@ btn.onclick=function(){var u=new URL(location.href);u.searchParams.set("v",nb);l
 .review-thumb canvas,.review-thumb-blank{display:block;width:100%;height:auto;max-width:100%;background:#fff;box-shadow:0 1px 4px #172b3a33}
 .review-thumb-blank{aspect-ratio:1/1.41}
 .review-thumb:hover{background:var(--s2)}.review-thumb.active{border-color:var(--b);background:var(--s2)}
-.review-thumb.drop{outline:2px dashed var(--b);outline-offset:2px}
+.review-thumb.drop{outline:2px dashed var(--b);outline-offset:2px}.review-thumb.touch-dragging{opacity:.55;outline:2px solid var(--b)}.review-duplicate-sheet{font-size:var(--fs-meta,12px);padding:4px 7px;min-height:26px}
 .review-thumb-num{font-size:var(--fs-label,11px);color:var(--m);font-weight:700;text-align:center;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.review-thumb-copy .review-thumb-num{color:var(--b)}
 .review-thumb-more{position:absolute;top:6px;right:6px;width:28px!important;height:28px!important;min-width:28px!important;padding:0!important;background:var(--s)!important;opacity:.92}.review-thumb-more .review-icon{width:16px;height:16px}
 .review-thumb-move{display:none;position:absolute;top:4px;right:4px;flex-direction:column;gap:2px}
@@ -1629,7 +1629,7 @@ function reviewOpenHtml(){
  '</aside>'+
  '<aside id="reviewSheetsPanel" class="review-sheets" aria-label="'+T('Sheets','Lembar')+'"><div class="review-pages-area"><div class="review-panel-head">'+T('SHEETS','LEMBAR')+'<span class="review-panel-btns">'+reviewPinBtn('pages')+reviewIconBtn('close',T('Hide the sheet list','Sembunyikan daftar lembar'),'class="btn review-ibtn" onclick="reviewTogglePanel(\'left\',false)"')+'</span></div>'+
  '<label class="review-sr" for="reviewDocSelect">'+T('Document','Dokumen')+'</label><div class="review-docwrap"><select id="reviewDocSelect" class="review-docselect" onchange="if(this.value)openRegisteredDocument(this.value)"></select></div>'+
- '<div class="review-pane-title">'+T('PAGES','HALAMAN')+'<span class="review-pane-hint">'+T('Hold or ⋮ for options','Tahan atau ⋮ untuk pilihan')+'</span></div><div id="reviewThumbs" class="review-thumbs"></div></div></aside>'+
+ '<div class="review-pane-title">'+T('PAGES','HALAMAN')+'<button type="button" class="btn review-duplicate-sheet" onclick="reviewDuplicatePage()" aria-label="'+T('Duplicate current sheet','Duplikat lembar aktif')+'">'+T('Duplicate sheet','Duplikat lembar')+'</button></div><div id="reviewThumbs" class="review-thumbs"></div></div></aside>'+
  '<section class="review-canvas-panel"><div id="reviewPageScroll" class="review-page-scroll"><div id="reviewCanvasMessage" class="review-empty">'+T('Preparing document preview…','Menyiapkan pratinjau dokumen…')+'</div><div id="reviewPageFrame" class="review-page-frame" hidden><canvas id="reviewPdfCanvas"></canvas><canvas id="reviewDetailCanvas" class="review-detail" hidden></canvas><img id="reviewImage" alt="Document page" hidden><svg id="reviewOverlay" preserveAspectRatio="none"></svg></div></div>'+
  '<button type="button" id="reviewFocusExit" class="btn review-focus-exit" hidden onclick="reviewToggleFocus(false)" aria-label="'+T('Show the panels again','Tampilkan panel lagi')+'">'+reviewIcon('pages')+T('Panels','Panel')+'</button>'+
  '<div id="reviewFav" class="review-fav" role="toolbar" aria-label="'+T('Favourite tools','Alat favorit')+'"></div><div id="reviewPop" class="review-pop" role="dialog" aria-label="'+T('Comment','Komentar')+'" hidden></div><div id="reviewFavEdit" class="review-fav-edit" role="dialog" aria-label="'+T('Choose favourite tools','Pilih alat favorit')+'" hidden></div></section>'+
@@ -1763,27 +1763,48 @@ function reviewCleanCopies(list,n){return Array.isArray(list)?list.filter(functi
 function reviewPagesChanged(ed){ed=ed||reviewEditor;ed.kept=[];ed.thumbPics={};ed.thumbDone={};ed.thumbWant={};ed.ahead={};ed.storedViews={}}
 function reviewOrder(){var n=reviewPageCountNow(),o=reviewEditor.pageOrder;if(Array.isArray(o)&&o.length===n&&o.slice().sort((a,b)=>a-b).every((v,i)=>v===i))return o;var a=[];if(Array.isArray(o)&&o.length<n&&o.slice().sort((x,y)=>x-y).every((v,i)=>v===i)){a=o.slice();for(var j=o.length;j<n;j++)a.push(j);return a}for(var i=0;i<n;i++)a.push(i);return a}
 function reviewMovePage(pageIndex,toPos){var ed=reviewEditor,o=reviewOrder().slice(),from=o.indexOf(pageIndex);toPos=Math.max(0,Math.min(o.length-1,toPos));if(from<0||from===toPos)return;reviewRecord();o.splice(from,1);o.splice(toPos,0,pageIndex);ed.pageOrder=o;reviewLog('page',null,reviewT('Page ','Halaman ')+reviewPageLabel(pageIndex,ed)+reviewT(' moved to position ',' dipindah ke posisi ')+(toPos+1));reviewRenderThumbs(ed);reviewUpdateTools();reviewRenderHistory();reviewQueueSave()}
-/* Page list (Bluebeam-style): small renders in page-order, first 80 pages drawn; drag a page to reorder, or use the arrows on the current page (touch). */
-function reviewRenderThumbs(ed){var box=document.getElementById('reviewThumbs');if(!box||!ed.pdf)return;var token=++ed.thumbToken,order=reviewOrder(),fine=!(window.matchMedia&&window.matchMedia('(pointer:coarse)').matches);box.innerHTML='';reviewPageMenu(null);
- order.forEach(function(pi,pos){var b=document.createElement('div'),lab=reviewPageLabel(pi,ed),copy=reviewIsCopy(pi,ed);b.className='review-thumb'+(copy?' review-thumb-copy':'');b.dataset.page=String(pi+1);b.tabIndex=0;
-  /* Drag to reorder with a mouse; on a touch screen a long press opens the page menu instead (no drag that fights it). */b.draggable=fine;b.setAttribute('role','button');b.setAttribute('aria-label',reviewT('Page ','Halaman ')+lab);
-  b.innerHTML=(pi<80+reviewCopies(ed).length?'<canvas></canvas>':'<div class="review-thumb-blank"></div>')+'<span class="review-thumb-num">'+reviewEsc(lab)+'</span>'+reviewIconBtn('more',reviewT('Page options','Pilihan halaman'),'class="btn review-ibtn review-thumb-more" data-page-menu="1" aria-haspopup="menu"');
-  b.addEventListener('click',function(e){if(e.target.closest('[data-page-menu]')){e.stopPropagation();reviewPageMenu(pi,b);return}if(Date.now()-(ed.pressOpened||0)<800)return;reviewGoPage(pi+1);if(reviewPanelFloats('pages'))reviewTogglePanel('left',false,true)});
+/* Clean sheet thumbnails. Drag to reorder; duplication is a single panel-level action. */
+function reviewRenderThumbs(ed){
+ var box=document.getElementById('reviewThumbs');if(!box||!ed.pdf)return;
+ var order=reviewOrder();box.innerHTML='';
+ order.forEach(function(pi,pos){
+  var b=document.createElement('div'),lab=reviewPageLabel(pi,ed),copy=reviewIsCopy(pi,ed);
+  b.className='review-thumb'+(copy?' review-thumb-copy':'');b.dataset.page=String(pi+1);b.tabIndex=0;b.draggable=true;
+  b.setAttribute('role','button');b.setAttribute('aria-label',reviewT('Page ','Halaman ')+lab);
+  b.innerHTML=(pi<80+reviewCopies(ed).length?'<canvas></canvas>':'<div class="review-thumb-blank"></div>')+'<span class="review-thumb-num">'+reviewEsc(lab)+'</span>';
+  b.addEventListener('click',function(){if(Date.now()-(ed.lastPageDrag||0)<600)return;reviewGoPage(pi+1);if(reviewPanelFloats('pages'))reviewTogglePanel('left',false,true)});
   b.addEventListener('keydown',function(e){if(e.key==='Enter'||e.key===' '){e.preventDefault();reviewGoPage(pi+1)}});
-  /* Long press (about 0.6 s) opens the page menu: Duplicate, Move up, Move down, Delete. */
-  b.addEventListener('pointerdown',function(e){if(e.button>0||e.target.closest('[data-page-menu]'))return;var x=e.clientX,y=e.clientY,stop=function(){clearTimeout(ed.pressTimer);ed.pressTimer=0;b.removeEventListener('pointermove',mv);b.removeEventListener('pointerup',stop);b.removeEventListener('pointercancel',stop);b.removeEventListener('pointerleave',stop)},mv=function(ev){if(Math.abs(ev.clientX-x)+Math.abs(ev.clientY-y)>10)stop()};
-   clearTimeout(ed.pressTimer);ed.pressTimer=setTimeout(function(){ed.pressTimer=0;stop();ed.pressOpened=Date.now();reviewPageMenu(pi,b)},600);b.addEventListener('pointermove',mv);b.addEventListener('pointerup',stop);b.addEventListener('pointercancel',stop);b.addEventListener('pointerleave',stop)});
-  b.addEventListener('contextmenu',function(e){e.preventDefault();if(Date.now()-(ed.pressOpened||0)<1500)return;ed.pressOpened=Date.now();reviewPageMenu(pi,b)});
-  b.addEventListener('dragstart',function(e){clearTimeout(ed.pressTimer);ed.dragPage=pi;try{e.dataTransfer.effectAllowed='move';e.dataTransfer.setData('text/plain',String(pi))}catch(_){}});b.addEventListener('dragover',function(e){e.preventDefault();b.classList.add('drop')});b.addEventListener('dragleave',function(){b.classList.remove('drop')});b.addEventListener('drop',function(e){e.preventDefault();b.classList.remove('drop');if(ed.dragPage!=null&&ed.dragPage!==pi)reviewMovePage(ed.dragPage,pos);ed.dragPage=null});box.appendChild(b)});reviewMarkThumb();reviewPaintSheetBadges();reviewObserveThumbs(ed,box)}
-function reviewPageMenu(pi,anchor){var old=document.getElementById('reviewPageMenu'),T=reviewT,ed=reviewEditor;if(old)old.remove();if(pi==null||!ed.pdf)return;
- var o=reviewOrder(),pos=o.indexOf(pi),copy=reviewIsCopy(pi,ed),m=document.createElement('div');m.id='reviewPageMenu';m.className='review-stamp-menu review-page-menu';m.setAttribute('role','menu');
- var item=function(act,label,dis,note){return '<button type="button" role="menuitem" class="review-stamp-item" data-page-act="'+act+'"'+(dis?' disabled':'')+'><span>'+reviewEsc(label)+(note?'<small>'+reviewEsc(note)+'</small>':'')+'</span></button>'};
- m.innerHTML='<div class="review-stamp-menu-head">'+reviewEsc(T('PAGE ','HALAMAN ')+reviewPageLabel(pi,ed).toUpperCase())+'</div>'+item('dup',T('Duplicate','Duplikat'),false,T('A clean copy of this sheet for its own markups (Ctrl+D)','Salinan bersih lembar ini untuk markup tersendiri (Ctrl+D)'))+item('up',T('Move up','Naikkan'),pos<=0)+item('down',T('Move down','Turunkan'),pos<0||pos>=o.length-1)+item('del',T('Delete','Hapus'),!copy,copy?T('Removes this copy and its markups','Menghapus salinan ini dan markupnya'):T('Only copies can be deleted; the submitted sheet stays','Hanya salinan yang dapat dihapus; lembar yang diajukan tetap'))+
-  (!copy&&reviewSheetCarriedFor(reviewSheetRows(ed)[pi],reviewMyStage())?item('reopen',T('Reopen sheet','Buka lagi lembar'),false,T('Review this carried sheet again','Periksa lagi lembar yang dibawa ini')):'');
- /* Opened by holding a page: the finger that held it lifts over the menu, and that lift is not a choice. Taps count again shortly after it. */if(Date.now()-(ed.pressOpened||0)<150){m.dataset.wait='1';var lift=function(){document.removeEventListener('pointerup',lift,true);document.removeEventListener('touchend',lift,true);setTimeout(function(){delete m.dataset.wait},250)};document.addEventListener('pointerup',lift,true);document.addEventListener('touchend',lift,true)}m.addEventListener('click',function(e){var b=e.target.closest('[data-page-act]');if(!b||b.disabled||m.dataset.wait)return;var a=b.getAttribute('data-page-act');reviewPageMenu(null);if(a==='dup')reviewDuplicatePage(pi);else if(a==='up')reviewMovePage(pi,pos-1);else if(a==='down')reviewMovePage(pi,pos+1);else if(a==='del')reviewDeleteCopy(pi);else if(a==='reopen')reviewReopenSheet(pi)});
- document.body.appendChild(m);var r=anchor&&anchor.getBoundingClientRect?anchor.getBoundingClientRect():{left:8,right:8,top:60,bottom:60},vw=window.innerWidth||1024,vh=window.innerHeight||768,mw=m.offsetWidth||230,mh=m.offsetHeight||220;
- m.style.left=Math.round(Math.max(8,Math.min((r.right||0)+4,vw-mw-8)))+'px';m.style.top=Math.round(Math.max(8,Math.min(r.top||0,vh-mh-8)))+'px';
- setTimeout(function(){var off=function(e){var mm=document.getElementById('reviewPageMenu');if(!mm){document.removeEventListener('pointerdown',off,true);return}if(mm.contains(e.target))return;reviewPageMenu(null);document.removeEventListener('pointerdown',off,true)};document.addEventListener('pointerdown',off,true)},0)}
+  b.addEventListener('dragstart',function(e){ed.dragPage=pi;try{e.dataTransfer.effectAllowed='move';e.dataTransfer.setData('text/plain',String(pi))}catch(_){}});
+  b.addEventListener('dragover',function(e){e.preventDefault();b.classList.add('drop')});
+  b.addEventListener('dragleave',function(){b.classList.remove('drop')});
+  b.addEventListener('drop',function(e){e.preventDefault();b.classList.remove('drop');if(ed.dragPage!=null&&ed.dragPage!==pi){reviewMovePage(ed.dragPage,pos);ed.lastPageDrag=Date.now()}ed.dragPage=null});
+  /* A short hold starts touch reordering. Before the hold, vertical movement remains native scrolling. */
+  var hold=0,dragging=false,originY=0;
+  b.addEventListener('touchstart',function(e){
+   if(e.touches.length!==1)return;originY=e.touches[0].clientY;dragging=false;
+   hold=setTimeout(function(){dragging=true;ed.dragPage=pi;b.classList.add('touch-dragging');if(navigator.vibrate)navigator.vibrate(20)},260);
+  },{passive:true});
+  b.addEventListener('touchmove',function(e){
+   if(!dragging){if(e.touches.length!==1||Math.abs(e.touches[0].clientY-originY)>9)clearTimeout(hold);return}
+   e.preventDefault();var t=e.touches[0],target=document.elementFromPoint(t.clientX,t.clientY),card=target&&target.closest('#reviewThumbs .review-thumb');
+   box.querySelectorAll('.review-thumb.drop').forEach(function(n){n.classList.remove('drop')});
+   if(card&&card!==b)card.classList.add('drop');
+   var r=box.getBoundingClientRect();if(t.clientY<r.top+36)box.scrollTop-=16;else if(t.clientY>r.bottom-36)box.scrollTop+=16;
+  },{passive:false});
+  b.addEventListener('touchend',function(e){
+   clearTimeout(hold);
+   if(dragging){var t=e.changedTouches[0],target=document.elementFromPoint(t.clientX,t.clientY),card=target&&target.closest('#reviewThumbs .review-thumb');
+    box.querySelectorAll('.review-thumb.drop').forEach(function(n){n.classList.remove('drop')});b.classList.remove('touch-dragging');
+    if(card&&card!==b){var to=Array.prototype.indexOf.call(box.children,card);reviewMovePage(pi,to)}
+    ed.lastPageDrag=Date.now();ed.dragPage=null;dragging=false;
+   }
+  },{passive:true});
+  b.addEventListener('touchcancel',function(){clearTimeout(hold);dragging=false;ed.dragPage=null;b.classList.remove('touch-dragging');box.querySelectorAll('.review-thumb.drop').forEach(function(n){n.classList.remove('drop')})},{passive:true});
+  b.addEventListener('dragend',function(){ed.dragPage=null;box.querySelectorAll('.review-thumb.drop').forEach(function(n){n.classList.remove('drop')})});
+  box.appendChild(b)
+ });
+ reviewMarkThumb();reviewPaintSheetBadges();reviewObserveThumbs(ed,box)
+}
 function reviewDuplicatePage(pi){var ed=reviewEditor,T=reviewT;if(!ed.record||!ed.pdf)return;if(pi==null)pi=ed.page-1;if(reviewCopies(ed).length>=200){toast(T('This review already has 200 copies of sheets.','Pemeriksaan ini sudah memiliki 200 salinan lembar.'));return}
  var src=reviewSrcIndex(pi,ed),o=reviewOrder().slice(),pos=o.indexOf(pi);reviewRecord();var v=reviewPageCountNow();ed.pageCopies=reviewCopies(ed).concat([src]);o.splice(pos<0?o.length:pos+1,0,v);ed.pageOrder=o;
  if(ed.scales[String(src)])ed.scales[String(v)]=JSON.parse(JSON.stringify(ed.scales[String(src)]));
