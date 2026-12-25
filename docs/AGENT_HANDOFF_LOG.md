@@ -42,6 +42,14 @@ Shared record for every contributor (Claude, ChatGPT/Codex, people). **Read this
 
 ## Log
 
+### 2026-12-25 10:35 — ChatGPT — PR pending — project folder sources workspace
+- Changed (app): moved document source selection from Documents into the dedicated Folders workspace. The workspace now presents the shared project folder, the user's project-specific personal submission folder / Google Drive selection, and explicit local-directory selection. Selecting a local directory only lists its files; each file requires a separate Submit action before upload.
+- Changed (app): Documents remains the document register, revision, review and lifecycle workspace. Existing Google Drive OAuth scope and folder ancestry checks are unchanged; no broad personal Drive scanning or automatic device scanning is introduced.
+- Changed (tests/announcements): updated the Drive workspace regression test and added a What's New entry in English and Indonesian.
+- Live: nothing; branch/PR only. No merge or deployment. The app maintenance pause remains unchanged.
+- Decided: owner 2026-12-25 — build the folder workspace now; layout may use two or three panels, with shared folder, Google Drive and local directory access.
+- Open: run the browser and Firestore emulator regression suites; verify both themes and tablet layout; verify Owner/Admin/Contributor/Member/Viewer access and local directory selection on Android/tablet.
+
 ### 2026-12-25 08:56 — ChatGPT — UI: native project folder workspace
 - Changed (app): moved the active-project folder browser out of Documents into a dedicated Folders workspace page; the Documents page retains the document register, ISO 19650 lifecycle explanation, revision and review workflow. The folder browser stays inside ALSO; unregistered file rows route users to Documents rather than Google Drive.
 - Changed (app/Drive): added Owner/Admin-only subfolder creation, with the target folder validated as a descendant of the active project's shared folder. Members and Viewers remain view-only; the browser remains restricted to the active project root.

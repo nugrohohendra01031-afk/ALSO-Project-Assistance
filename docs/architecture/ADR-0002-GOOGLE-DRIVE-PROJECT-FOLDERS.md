@@ -268,3 +268,16 @@ Use only the `drive.file` OAuth scope for this workflow. Do not request `drive.m
 A selected local file is transferred only as part of the explicit submission action and follows the existing document lifecycle, including the configured review destination and project permissions. The original local file remains under the user's control; ALSO does not silently synchronise or scan neighbouring files.
 
 Data minimisation applies to the submitted document as well: retain only metadata required by the document register, audit trail, security and lifecycle operations. Never collect unrelated device or personal Drive metadata.
+
+
+## 15. Unified folder sources workspace (owner decision, 2026-12-25)
+
+The dedicated **Folders** workspace is the entry point for the project's file locations and submission sources. It contains three distinct areas:
+
+1. **Shared Project Folder** — the active project's shared folder, browsed inside ALSO. Navigation is restricted to this folder and its descendants; Google Drive permissions remain authoritative. Only Owner and Admin can create subfolders.
+2. **My Personal Folder** — the current user's project-specific ALSO submission folder in their own Google Drive (the existing `ALSO - <project> - SUBMISSIONS` structure). ALSO may list only that project-specific folder. A Google Picker action may be used to select one additional file explicitly; it must never become a general personal-Drive browser or scanner.
+3. **My Devices / Local Directory** — a user explicitly selects a local folder through the browser's directory picker. ALSO may display the selected file names and relative paths, but it must not read or upload file contents until the user individually chooses **Submit** for a file. No background device scanning, synchronisation or recursive upload is permitted.
+
+**Documents** remains the document register and lifecycle workspace: revisions, review, approval, publication and archive records. Source selection and submission controls live in **Folders** to avoid duplicating file-entry workflows.
+
+The three areas are separate sources, not a merged file system. Do not copy, move, or synchronise personal files automatically. Preserve the existing `drive.file` OAuth scope, project-folder ancestry validation, role permissions, Firebase Spark constraints and maintenance pause. No Firebase Storage, Cloud Functions, broad Drive scopes, or production changes are introduced by this workspace.

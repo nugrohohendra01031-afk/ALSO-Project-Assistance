@@ -114,14 +114,22 @@ const folderId = store.config.folderId, publishedId = store.config.stages.publis
 const perm = em => (world.perms.get(folderId) || []).find(p => p.emailAddress === em);
 t('the team is shared automatically: Admin edits, Contributor and Member view', perm('ari@gmail.com')?.role === 'writer' && perm('citra@gmail.com')?.role === 'reader' && perm('elfaza@gmail.com')?.role === 'reader');
 w.eval('render()'); await sleep(30);
-t('Documents keeps the ISO lifecycle and register without the folder browser', /ISO 19650 DOCUMENT LIFE CYCLE/.test(text(w, '.ocda-iso')) && !$(w, '.ocda-drive') && !!$(w, '#ocdaDriveFile'));
+t('Documents keeps the ISO lifecycle and register without folder browsing or source-selection controls', /ISO 19650 DOCUMENT LIFE CYCLE/.test(text(w, '.ocda-iso')) && !$(w, '.ocda-drive') && !$(w, '#ocdaDriveFile'));
 w.eval("go('folders')");
-t('the native Folders page shows the project folder and Folder health without Drive redirects', await until(() => /ALSO - Rusun Kuala Tungkal/.test(text(w, '.ocda-drive')) && !!$(w, '[data-drive-health]') && !/Open in Google Drive|Review folder/.test(text(w, '.ocda-drive')) && !$(w, '.ocda-drive a[href*="drive.google.com"]')));
+t('the native Folders page shows the shared folder, personal folder and local directory source panel', await until(() => /ALSO - Rusun Kuala Tungkal/.test(text(w, '.ocda-drive')) && !!$(w, '[data-drive-health]') && /My Personal Folder/.test(text(w, '.ocda-personal-drive-panel')) && !!$(w, '#ocdaDriveDirectory') && !/Open in Google Drive|Review folder/.test(text(w, '.ocda-drive')) && !$(w, '.ocda-drive a[href*="drive.google.com"]')));
 t('Owner can create a subfolder from the ALSO folder browser', !!$(w, '[onclick="ocdaDriveBrowserNewFolder()"]'));
 w.ocdaDriveBrowserNewFolder(); await sleep(20); $(w, '#ocdaNewProjectFolder').value = 'Structural Drawings'; w.ocdaDriveBrowserCreateFolder();
 t('new subfolder is created inside the active project folder', await until(() => [...world.files.values()].some(f => f.name === 'Structural Drawings' && f.parents[0] === folderId)));
-w.eval("go('documents')"); await sleep(40);
-t('the register form offers Upload from this device and Choose from your submissions folder only', !!$(w, '#ocdaDriveFile') && !!$(w, '[data-drive-pick]') && !$(w, '#ocdaFile') && !$(w, '#ocdaLink'));
+w.eval("go('folders')"); await sleep(40);
+t('the Folders workspace offers project-scoped personal-folder browsing and explicit local submission, without a general personal-Drive picker', !!$(w, '#ocdaDriveFile') && !!$(w, '#ocdaDriveDirectory') && !!$(w, '[data-drive-pick]') && !$(w, '[data-drive-personal-picker]') && !text(w, '.ocda-personal-drive-panel').includes('Select a file from Google Drive') && !$(w, '#ocdaFile') && !$(w, '#ocdaLink'));
+const localFolderBytes = new Uint8Array([76, 79, 67, 65, 76, 1]);
+const localFolderFile = fileOf(w, localFolderBytes, 'Local beam detail.dwg');
+Object.defineProperty(localFolderFile, 'webkitRelativePath', { value: 'Structural/Details/Local beam detail.dwg' });
+w.ocdaDriveDirectoryChanged([localFolderFile]);
+t('local directory selection lists the selected file path without uploading it', /Structural\/Details\/Local beam detail\.dwg/.test(text(w, '#ocdaLocalDirectoryList')) && ![...world.files.values()].some(f => f.name === 'Local beam detail_P01.dwg'));
+$(w, '#ocdaTitle').value = 'Local beam detail';
+$(w, '#ocdaLocalDirectoryList button').click();
+t('a file selected from the local directory uploads only after Submit', await until(() => [...world.files.values()].some(f => f.name === 'Local beam detail_P01.dwg' && f.parents[0] === store.config.review.unreviewedId)));
 
 // ---- 2. Upload a drawing from the device: it goes into the Owner's 01 UNREVIEWED and is submitted ----
 const RV = store.config.review;
@@ -132,9 +140,10 @@ Object.defineProperty($(w, '#ocdaDriveFile'), 'files', { configurable: true, val
 w.ocdaDriveRegister('upload');
 t('the upload lands in the Owner\'s 01 UNREVIEWED with its name and the revision code ALSO gives it (P01)', await until(() => [...world.files.values()].some(f => f.name === 'K2 column detail_P01.dwg' && f.parents[0] === RV.unreviewedId)));
 t('it is submitted with its Drive file, fingerprint and link', await until(() => [...register.values()].some(d => d.title === 'Column detail' && d.driveFileId && d.driveParentId === RV.unreviewedId && d.sha256 === sha(dwg) && /^https:\/\/drive\.google\.com\/file\//.test(d.fileLink))));
-w.eval('render()'); await sleep(30);
+w.eval("go('documents')"); await sleep(40); w.eval('render()'); await sleep(30);
 t('the register row shows its life-cycle stage and who submitted it', /Shared · awaiting review/.test(text(w, 'table')) && /Submitted by Hendra Nugroho/.test(text(w, '.ocda-history')));
 t('the project folder and the review folder sit in My Drive / ALSO / ALSO PROJECT ASSISTANT, nothing loose', (() => { const pf = [...world.files.values()].find(f => f.tag === 'project-assistant' && f.owners[0].emailAddress === 'hendra@gmail.com'); return pf && world.files.get(folderId).parents[0] === pf.id && world.files.get(RV.folderId).parents[0] === pf.id && world.files.get(pf.parents[0]).name === 'ALSO' })());
+w.eval("go('folders')"); await sleep(40);
 t('the form says where the file goes: the Owner\'s 01 UNREVIEWED', /REVIEW › 01 UNREVIEWED/.test(text(w, '.ocda-drive-form')));
 // An older submissions folder of one's own (before this update): ALSO's own list, Google's picker only as a fallback
 $(w, '[data-drive-pick]').click();
@@ -162,8 +171,9 @@ P = loadPage(people[3]);
 await P.start(); w = P.w;
 w.eval("go('folders')"); await sleep(50);
 t('a Member sees the shared project folder with view-only access', /You can view this project folder\./.test(text(w, '.ocda-drive')) && !$(w, '[onclick="ocdaDriveBrowserNewFolder()"]'));
+w.eval("go('folders')"); await sleep(40);
+t('a Member gets no upload or personal-folder pick (Contributors submit, Admins review, the Owner approves)', !$(w, '#ocdaDriveFile') && !$(w, '[data-drive-pick]') && /Contributors submit documents, Admins review them and the Owner approves them/.test(text(w, '#view')));
 w.eval("go('documents')"); await sleep(40);
-t('a Member gets no upload or pick (Contributors submit, Admins review, the Owner approves)', !$(w, '#ocdaDriveFile') && !$(w, '[data-drive-pick]') && /Contributors submit documents, Admins review them and the Owner approves them/.test(text(w, '.card')));
 await until(() => $(w, '[data-drive-copy]'));
 const entry = [...register.values()][0];
 w.ocdaDriveCopy(entry.id);
@@ -180,7 +190,8 @@ w.close();
 // ---- 3b. A Contributor (drafter) can upload ----
 P = loadPage(people[2]);
 await P.start(); w = P.w;
-t('a Contributor gets Upload from this device and Pick from the project folder', !!$(w, '#ocdaDriveFile') && !!$(w, '[data-drive-pick]'));
+w.eval("go('folders')"); await sleep(40);
+t('a Contributor gets local file, local directory and personal-folder sources', !!$(w, '#ocdaDriveFile') && !!$(w, '#ocdaDriveDirectory') && !!$(w, '[data-drive-pick]'));
 t('a Contributor has no Folder health (Owner and Admin)', !$(w, '[data-drive-health]'));
 t('a Contributor never gets a Request access button either', !$(w, '[data-request-access]'));
 // Choosing a file is not a tap Google accepts for its window: without a Drive connection ALSO asks for one tap first
@@ -208,6 +219,7 @@ w.close();
 P = loadPage(people[2], { connected: true }); w = P.w;
 w.sessionStorage.setItem('also.drive.returned', 'ok');
 w.localStorage.setItem('also.drive.resume', JSON.stringify({ what: 'files', pid: 'P1', at: Date.now() }));
+w.eval("current='folders'");
 await P.start();
 t('back from Google, ALSO opens the file list the tap was for', await until(() => /No files in your submissions folder yet|Grid layout\.dwg/.test(text(w, '#ocdaFileList'))) && !w.sessionStorage.getItem('also.drive.returned') && !w.localStorage.getItem('also.drive.resume'));
 w.close();
@@ -249,6 +261,7 @@ w.close();
 // ---- 4b. A Contributor submits; an Admin reviews; the Owner approves ----
 P = loadPage(people[2]);
 await P.start(); w = P.w;
+w.eval("go('folders')"); await sleep(40);
 const k2 = new Uint8Array([75, 50, 1, 2]);
 $(w, '#ocdaTitle').value = 'Beam schedule';
 Object.defineProperty($(w, '#ocdaDriveFile'), 'files', { configurable: true, value: [fileOf(w, k2, 'Beam schedule.dwg')] });
@@ -303,6 +316,7 @@ w.close();
   const pick = async (w, type) => { $(w, '#reviewStampBtn').click(); await until(() => $(w, '#reviewStampMenu')); $(w, `#reviewStampMenu [data-review-stamp="${type}"]`).click(); return until(() => w.reviewEditor.placing && w.reviewEditor.placing.type === type) };
   const openStamp = async (P, id) => { const w = P.w; await until(() => $(w, '[data-doc-stamp]')); w.ocdaOpenToStamp(id); await until(() => w.reviewEditor && w.reviewEditor.record && w.reviewEditor.record.id === id && $(w, '#reviewStampBar')); await sleep(50); w.reviewEditor.pdf = fakePdf; w.reviewRefreshStampBar() };
   P = loadPage(people[2], { connected: true }); await P.start(); w = P.w;
+w.eval("go('folders')"); await sleep(40);
   $(w, '#ocdaTitle').value = 'Foundation plan';
   Object.defineProperty($(w, '#ocdaDriveFile'), 'files', { configurable: true, value: [fileOf(w, pdfBytes, 'Foundation plan.pdf', 'application/pdf')] });
   w.ocdaDriveRegister('upload');
@@ -477,6 +491,7 @@ w.close();
   w.close();
   // ---- REJECTED by the Admin: returned to the Contributor; the file keeps its name ----
   P = loadPage(people[2], { connected: true }); await P.start(); w = P.w;
+w.eval("go('folders')"); await sleep(40);
   $(w, '#ocdaTitle').value = 'Pile layout';
   Object.defineProperty($(w, '#ocdaDriveFile'), 'files', { configurable: true, value: [fileOf(w, pdfBytes, 'Pile layout.pdf', 'application/pdf')] });
   w.ocdaDriveRegister('upload');
@@ -505,11 +520,12 @@ w.close();
   $(w, '[data-close-review]').click();
   t('Close review with a REJECTED sheet: the document goes back to the Contributor', /1 of 2 sheets need changes/.test(askedR) && await until(() => register.get(pile.id).status === 'returned' && register.get(pile.id).returnedBy === 'uA'));
   t('the file keeps its name and stays in 01 UNREVIEWED; the REVIEWED sheet keeps its decision', world.files.get(pile.driveFileId).name === pileName && world.files.get(pile.driveFileId).parents[0] === store.config.review.unreviewedId && register.get(pile.id).sheets[0].ad === 'rejected' && register.get(pile.id).sheets[1].ad === 'reviewed');
-  w.reviewClose(); w.eval('render()'); await sleep(30);
+  w.reviewClose(); w.eval("go('documents')"); await sleep(40); w.eval('render()'); await sleep(30);
   t('Documents shows Returned for changes and 1 of 2 sheets to change', /Returned for changes/.test(text(w, 'table')) && /1 of 2 sheets to change/.test(text(w, 'table')));
   w.close();
   // ---- APPROVED AS NOTED (Owner, Admin review skipped) on every sheet: A1 ----
   P = loadPage(people[2], { connected: true }); await P.start(); w = P.w;
+w.eval("go('folders')"); await sleep(40);
   $(w, '#ocdaTitle').value = 'Column schedule';
   Object.defineProperty($(w, '#ocdaDriveFile'), 'files', { configurable: true, value: [fileOf(w, pdfBytes, 'Column schedule.pdf', 'application/pdf')] });
   w.ocdaDriveRegister('upload');
@@ -555,4 +571,5 @@ t('the setup marker is removed from the address', !/setup=/.test(w.location.sear
 w.close();
 
 console.log(`${pass} PASS, ${fail} FAIL`);
-process.exit(fail ? 1 : 0);
+process.exit(fail ? 1 : 0);w.eval("go('documents')"); await sleep(40);
+

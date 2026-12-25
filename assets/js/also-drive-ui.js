@@ -338,20 +338,43 @@
     });
   };
 
-  /* ---------- register form (Owner and Admin only) ---------- */
+  /* ---------- project folder sources: personal submission folder and local device ---------- */
   window.ocdaDriveForm = function () {
     var d = D(); if (!d) return '';
     if (!ocdaCanAdd()) return '<p class="tiny muted">' + T('Contributors submit documents, Admins review them and the Owner approves them. Ask the project owner if you need to add one.', 'Contributor mengajukan dokumen, Admin memeriksanya, dan Owner menyetujuinya. Minta pemilik proyek jika Anda perlu menambahkannya.') + '</p>';
     if (!d.hasFolder()) return '<p class="tiny muted">' + (isOwner() ? T('Create the project folder first (above). Documents are kept in it.', 'Buat folder proyek terlebih dahulu (di atas). Dokumen disimpan di sana.') : T('The project owner creates the project folder first. Documents are kept in it.', 'Pemilik proyek membuat folder proyek terlebih dahulu. Dokumen disimpan di sana.')) + '</p>';
-    return '<section class="ocda-personal-drive-panel" style="border:1px solid var(--line);border-radius:10px;padding:13px;margin:0 0 14px"><div style="margin:0 0 8px"><b>' + T('My Google Drive', 'Google Drive Saya') + '</b><div class="tiny muted" style="margin-top:3px">' + T('Browse your own Google Drive using Google Picker. ALSO does not list, scan, or index your personal Drive. Only a file you explicitly select is copied into this project.', 'Jelajahi Google Drive Anda sendiri melalui Google Picker. ALSO tidak membuat daftar, memindai, atau mengindeks Drive pribadi Anda. Hanya file yang Anda pilih secara eksplisit yang disalin ke proyek ini.') + '</div></div><button class="btn" onclick="ocdaDriveRegister(\'personal\')">' + T('Browse My Google Drive', 'Jelajahi Google Drive Saya') + '</button></section>' + '<section class="ocda-device-panel" style="border:1px solid var(--line);border-radius:10px;padding:13px;margin:0 0 14px"><div style="margin:0 0 10px"><b>' + T('My Devices', 'Perangkat Saya') + '</b><div class="tiny muted" style="margin-top:3px">' + T('Select a file from this device. ALSO receives only the file you explicitly submit; it does not browse your device.', 'Pilih file dari perangkat ini. ALSO hanya menerima file yang Anda ajukan secara eksplisit; ALSO tidak menjelajahi perangkat Anda.') + '</div></div><div class="reportform ocda-drive-form"><div class="field full"><label>' + T('DOCUMENT TITLE', 'JUDUL DOKUMEN') + '</label><input id="ocdaTitle" placeholder="' + T('e.g. DED Structure (leave empty to use the file name)', 'contoh: DED Struktur (kosongkan untuk memakai nama file)') + '"></div>' +
-      '<div class="field"><label>' + T('REVISION', 'REVISI') + '</label><input id="ocdaRevision" value="P01" maxlength="12" readonly title="' + T('ALSO gives the revision code', 'ALSO memberi kode revisi') + '"></div>' +
+    return '<section class="ocda-personal-drive-panel" style="border:1px solid var(--line);border-radius:10px;padding:13px;margin:0 0 14px"><div style="margin:0 0 8px"><b>' + T('My Personal Folder', 'Folder Pribadi Saya') + '</b><div class="tiny muted" style="margin-top:3px">' + T('Your project-specific submission folder. Only files in this folder are listed; other files in your Google Drive remain private.', 'Folder pengajuan khusus proyek ini. Hanya file di folder ini yang ditampilkan; file lain di Google Drive Anda tetap privat.') + '</div></div><button class="btn" data-drive-pick onclick="ocdaDriveFiles(false)">' + T('Browse my personal folder', 'Jelajahi folder pribadi saya') + '</button><div id="ocdaFileList" class="ocda-file-list">' + listHtml + '</div></section>' + '<section class="ocda-device-panel" style="border:1px solid var(--line);border-radius:10px;padding:13px;margin:0 0 14px"><div style="margin:0 0 10px"><b>' + T('My Devices', 'Perangkat Saya') + '</b><div class="tiny muted" style="margin-top:3px">' + T('Select files from this device. Files are uploaded only when you explicitly submit them; other device files remain private.', 'Pilih file dari perangkat ini. File hanya diunggah saat Anda mengajukannya; file lain di perangkat tetap privat.') + '</div></div><div class="reportform ocda-drive-form"><div class="field full"><label>' + T('DOCUMENT TITLE', 'JUDUL DOKUMEN') + '</label><input id="ocdaTitle" placeholder="' + T('e.g. DED Structure (leave empty to use the file name)', 'contoh: DED Struktur (kosongkan untuk memakai nama file)') + '"></div>' +
+      '<div class="field"><label>' + T('REVISION', 'REVISI') + '</label><input id="ocdaRevision" value="P01" maxlength="12" readonly title="' + T('The revision code is assigned automatically', 'Kode revisi dibuat secara otomatis') + '"></div>' +
       '<div class="field"><label>' + T('VISIBLE TO', 'DAPAT DILIHAT OLEH') + '</label><select id="ocdaVisible">' + ocdaVisOptions(['member']) + '</select></div>' +
       '<div class="field full"><label>' + T('SUBMIT THE FILE', 'AJUKAN FILE') + '</label><div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">' +
       '<label class="btn primary" style="cursor:pointer">' + T('Select a file from this device', 'Pilih file dari perangkat ini') + '<input id="ocdaDriveFile" type="file" accept=".pdf,image/*,.dwg,.dxf,.xlsx,.xls,.docx,.doc" style="display:none" onchange="ocdaDriveRegister(\'upload\')"></label>' +
-      '<button class="btn" data-drive-pick onclick="ocdaDriveFiles(false)">' + T('Choose a previously submitted file', 'Pilih file yang pernah diajukan') + '</button>' +
+      '<label class="btn" style="cursor:pointer">' + T('Browse a local folder', 'Jelajahi folder lokal') + '<input id="ocdaDriveDirectory" type="file" webkitdirectory directory multiple style="display:none" onchange="ocdaDriveDirectoryChanged(this.files)"></label>' +
+      
       '</div>' +
-      '<div id="ocdaFileList" class="ocda-file-list">' + listHtml + '</div>' +
+      '<div id="ocdaLocalDirectoryList" class="ocda-file-list" aria-live="polite"></div>' +
+      
       '<p class="tiny muted" style="margin:6px 0 0;line-height:1.5">' + (d.reviewReady && d.reviewReady() ? T('Your file goes into the Owner\'s Google Drive (' + esc(folderName()) + ' - REVIEW › 01 UNREVIEWED) with its own name. The Owner, the Admins and the Contributors can open it. An Admin\'s Reviewed stamp moves it to 02 REVIEWED; the Owner\'s Approved stamp publishes it. Only the selected file is copied into the project submission workflow. Your original remains in your personal Drive, and other files remain private.', 'File Anda masuk ke Google Drive Owner (' + esc(folderName()) + ' - REVIEW › 01 UNREVIEWED) dengan namanya sendiri. Owner, Admin, dan Contributor dapat membukanya. Stempel Reviewed dari Admin memindahkannya ke 02 REVIEWED; stempel Approved dari Owner menerbitkannya. Hanya file yang dipilih yang disalin ke alur pengajuan proyek. File asli tetap berada di Google Drive pribadi Anda dan file lainnya tetap privat.') : T('Your file goes into your own Google Drive (' + esc(folderName()) + ' - SUBMISSIONS › 02 SHARED) for now, shared with the Owner, the Admins and the Contributors: the Owner\'s review folder is shared with you the next time the Owner or an Admin opens ALSO. Only the file you select is uploaded; other device files remain inaccessible.', 'Untuk sementara file Anda masuk ke Google Drive Anda sendiri (' + esc(folderName()) + ' - SUBMISSIONS › 02 SHARED), dibagikan ke Owner, Admin, dan Contributor: folder review milik Owner dibagikan ke Anda saat Owner atau Admin membuka ALSO berikutnya. Hanya file yang Anda pilih yang diunggah; file lain di perangkat tetap tidak dapat diakses.')) + '</p></div></div></section>';
+  };
+
+  var localDirectoryFiles = [];
+  window.ocdaDriveDirectoryChanged = function (files) {
+    localDirectoryFiles = Array.prototype.slice.call(files || []);
+    var box = document.getElementById('ocdaLocalDirectoryList'); if (!box) return;
+    if (!localDirectoryFiles.length) { box.innerHTML = ''; return; }
+    var shown = localDirectoryFiles.slice(0, 200);
+    box.innerHTML = '<p class="tiny muted">' + T(localDirectoryFiles.length + ' files selected. Nothing is uploaded until you choose Submit.', localDirectoryFiles.length + ' file dipilih. Tidak ada yang diunggah sampai Anda memilih Ajukan.') + '</p>' +
+      shown.map(function (file, index) {
+        var path = file.webkitRelativePath || file.name || T('Untitled file', 'File tanpa nama');
+        var size = file.size ? ' · ' + Math.max(1, Math.round(Number(file.size) / 1024)) + ' KB' : '';
+        return '<div class="ocda-file-row"><div class="ocda-file-main"><b>' + esc(file.name || path) + '</b><span class="tiny muted">' + esc(path) + esc(size) + '</span></div><button class="btn" type="button" onclick="ocdaDriveUseDirectoryFile(' + index + ')">' + T('Submit', 'Ajukan') + '</button></div>';
+      }).join('') + (localDirectoryFiles.length > shown.length ? '<p class="tiny muted">' + T('Showing the first 200 files. Choose a smaller folder to see the rest.', 'Menampilkan 200 file pertama. Pilih folder yang lebih kecil untuk melihat sisanya.') + '</p>' : '');
+  };
+  window.ocdaDriveUseDirectoryFile = function (index) {
+    var file = localDirectoryFiles[Number(index)];
+    if (!file) return;
+    var title = document.getElementById('ocdaTitle');
+    if (title && !title.value.trim()) title.value = String(file.name || '').replace(/\.[A-Za-z0-9]{1,8}$/, '');
+    return window.ocdaDriveRegister('upload', null, '', file);
   };
 
   function readForm(over) {
@@ -369,7 +392,7 @@
     var box = document.getElementById('ocdaFileList'), d = D(); if (!box || !d) return;
     if (!over) markResume('files');
     var ov = over ? 'window.ocdaDriveOver' : 'null';
-    var fallback = '<div class="ocda-file-foot"><span class="tiny muted">' + T('Don\'t see your file? Files you put in the folder through Google Drive appear after you find them once.', 'File tidak terlihat? File yang Anda taruh lewat Google Drive muncul setelah Anda menemukannya sekali.') + '</span> <button class="btn" data-drive-google onclick="ocdaDriveRegister(\'pick\',' + ov + ')">' + T('Find it in Google Drive', 'Cari di Google Drive') + '</button></div>';
+    var fallback = '<div class="ocda-file-foot"><span class="tiny muted">' + T('Don\'t see your file? Files you put in the folder through Google Drive appear after you find them once.', 'File tidak terlihat? File yang Anda taruh lewat Google Drive muncul setelah Anda menemukannya sekali.') + '</span> <button class="btn" data-drive-google onclick="ocdaDriveRegister(\'pick\',' + ov + ')">' + T('Find it in your submission folder', 'Cari di folder pengajuan Anda') + '</button></div>';
     box.innerHTML = '<p class="tiny muted" style="margin:8px 0">' + T('Loading your files…', 'Memuat file Anda…') + '</p>';
     return run('', function () {
       return d.mySubmissionFiles().then(function (files) {
@@ -388,9 +411,9 @@
 
   // mode: 'upload' (a file from this device goes into the folder first), 'file' (a file from ALSO's own list of the
   // submissions folder) or 'pick' (Google's picker, for a file added through Google Drive itself).
-  window.ocdaDriveRegister = function (mode, over, fileId) {
+  window.ocdaDriveRegister = function (mode, over, fileId, localFile) {
     var d = D(); if (!d) return;
-    var form = readForm(over), input = document.getElementById(over ? 'ocdaRevDriveFile' : 'ocdaDriveFile'), local = mode === 'upload' && input && input.files ? input.files[0] : null;
+    var form = readForm(over), input = document.getElementById(over ? 'ocdaRevDriveFile' : 'ocdaDriveFile'), local = mode === 'upload' ? (localFile || (input && input.files ? input.files[0] : null)) : null;
     if (mode === 'upload' && !local) return;
     // Per-sheet review (owner's plan, 2026-12-25): ALSO gives the revision code (P01 at the first submission, the next P
     // number after that) and reads the sheets (page fingerprints, labels, matching to the previous revision) here, before
@@ -398,11 +421,11 @@
     var S = window.alsoSheets, prev = over ? ocdaDocs.find(function (x) { return x.id === over.id }) || null : null, nx = S ? S.nextSubmission(prev) : null, prep, prepDone = false;
     if (nx) form.revision = nx.revCode;
     var sheetsFor = function (f) { if (prepDone || typeof ocdaPrepareSheets !== 'function') return Promise.resolve(prep); return ocdaPrepareSheets(f, prev).then(function (x) { prep = x; prepDone = true; return x }) };
-    var label = mode === 'upload' ? T('Uploading to your submissions folder…', 'Mengunggah ke folder pengajuan Anda…') : '';
+    var label = mode === 'upload' ? T('Uploading to your project submission folder…', 'Mengunggah ke folder pengajuan Anda…') : '';
     var job = function () {
       return Promise.resolve(mode === 'upload' ? sheetsFor(local) : null).then(function (pre) {
         if (pre === false) { if (input) input.value = ''; toast(T('Not submitted.', 'Tidak diajukan.')); return null }
-        return mode === 'upload' ? d.uploadForRegister(local, { name: nx ? S.revName(local.name, { rev: nx.revCode }) : local.name }) : mode === 'file' ? d.useFile(fileId) : mode === 'personal' ? d.pickPersonalDriveFileForRegister() : d.pickForRegister();
+        return mode === 'upload' ? d.uploadForRegister(local, { name: nx ? S.revName(local.name, { rev: nx.revCode }) : local.name }) : mode === 'file' ? d.useFile(fileId) : d.pickForRegister();
       }).then(function (got) {
         if (input) input.value = '';
         if (!got) return;

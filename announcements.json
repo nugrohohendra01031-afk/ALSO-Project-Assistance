@@ -2,6 +2,25 @@
   "note": "App-wide notices shown in every account's bell (software updates, terms and policy changes). Newest first. The newest \"update\" entry is also shown once to each account as a What's new card the first time the app opens after it is deployed. Every pull request with a change users will notice adds its entry here (id unique, never reused; items and items_id are the short lines of the card, technical terms in English in both languages).",
   "items": [
     {
+      "id": "2026-12-25-folder-sources-workspace",
+      "type": "update",
+      "date": "2026-12-25T10:35:00+07:00",
+      "title": "What's new: Project folder sources",
+      "title_id": "Yang baru: Sumber folder proyek",
+      "body": "The Folders workspace brings the shared project folder, your project-specific personal folder and local device folders together. Documents remains the register and lifecycle workspace.",
+      "body_id": "Ruang Folder menyatukan folder proyek bersama, folder pribadi khusus proyek, dan folder lokal perangkat. Dokumen tetap menjadi ruang register dan siklus hidup.",
+      "items": [
+        "Browse the Shared Project Folder inside ALSO, subject to project permissions.",
+        "Access your own project-specific submission folder in Google Drive; ALSO does not scan your wider personal Drive.",
+        "Choose a local directory and submit only the individual files you select. Nothing uploads just because a folder was selected."
+      ],
+      "items_id": [
+        "Jelajahi Folder Proyek Bersama langsung di ALSO sesuai izin proyek.",
+        "Akses folder pengajuan pribadi khusus proyek di Google Drive; ALSO tidak memindai seluruh Drive pribadi Anda.",
+        "Pilih direktori lokal dan ajukan hanya file yang Anda pilih satu per satu. Tidak ada unggahan hanya karena folder dipilih."
+      ]
+    },
+    {
       "id": "2026-12-25-native-project-folder-workspace",
       "type": "update",
       "date": "2026-12-25T08:56:00+07:00",

@@ -10,7 +10,7 @@ const store = () => { const m = new Map(); return { getItem: k => m.has(k) ? m.g
 const ORIGIN = 'https://also-project-assistance.web.app';
 const back = ORIGIN + '/project-workspace-prototype.html?project=P1';
 
-async function run({ saved, result = null, error = null, info = { scope: 'openid ' + SCOPE + ' email', expires_in: '3599' }, token = 'ya29.x', startFails = false }) {
+async function run({ saved, result = null, error = null, token = 'ya29.x', startFails = false }) {
   const local = store(), session = store(), out = { replaced: '', shown: '', started: null, signedOut: 0 };
   if (saved) local.setItem(KEY, JSON.stringify(saved));
   const ret = await runDriveReturn({
@@ -18,12 +18,12 @@ async function run({ saved, result = null, error = null, info = { scope: 'openid
     replace: u => { out.replaced = u }, show: s => { out.shown = s },
     getResult: async () => { if (error) throw error; return result },
     startRedirect: async hint => { if (startFails) throw new Error('x'); out.started = hint },
-    accessToken: r => r ? token : '', tokenInfo: async () => info, signOut: async () => { out.signedOut++ }
+    accessToken: r => r ? token : '', signOut: async () => { out.signedOut++ }
   });
   return { ...out, ret, local, session, savedNow: JSON.parse(local.getItem(KEY) || 'null') };
 }
 const fresh = { back, at: Date.now(), hint: 'elfaza@gmail.com', started: false };
-const result = { user: { email: 'elfaza@gmail.com', displayName: 'Elfaza' } };
+const result = { user: { email: 'elfaza@gmail.com', displayName: 'Elfaza' }, _tokenResponse: { oauthScope: 'openid ' + SCOPE + ' email', oauthExpireIn: '3599' } };
 
 // First visit: go to Google through Firebase's own sign-in page
 let r = await run({ saved: fresh });
