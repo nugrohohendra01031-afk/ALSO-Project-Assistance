@@ -431,6 +431,13 @@ export function createProjectDrive({ drive, data, getProject, getUser, getRole, 
       return f;
     },
 
+    // Validate a file against the Owner-authorised project tree and return only a source reference + minimal metadata.
+    async projectFileReference(fileId) {
+      if (!S.config) fail("no-folder");
+      const file = await api.checkPicked(fileId);
+      return { id: file.id, name: file.name || "Document", mimeType: file.mimeType || "", webViewLink: file.webViewLink || ("https://drive.google.com/open?id=" + encodeURIComponent(file.id)), parentId: (file.parents || [])[0] || "" };
+    },
+
     // This person's submissions folder in their own Drive ("ALSO - <project> - SUBMISSIONS", 01 WIP and 02 SHARED),
     // made on the first submission. 02 SHARED is shared view-only with the Owner and the Admins (checked on every
     // submission, so a new Admin is added). Returns the record.
