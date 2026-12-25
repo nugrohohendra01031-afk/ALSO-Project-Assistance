@@ -1133,6 +1133,7 @@ import * as B from "./assets/js/also-badge.js";
 import * as P from "./assets/js/also-push.js";
 import * as G from "./assets/js/also-drive.js";
 import { createProjectDrive, projectDriveErrorText, initialsOf } from "./assets/js/also-drive-project.js";
+import * as FolderTemplates from "./assets/js/also-folder-templates.js";
 import * as LifecyclePdf from "./assets/js/also-lifecycle-pdf.js";
 import * as SheetStatus from "./assets/js/also-sheet-status.js";
 const user=await requireUser();
@@ -1400,6 +1401,7 @@ if(user){
     list:()=>D.listDocuments(projectId,myRole(),user.uid),
     register:r=>D.registerDocument(projectId,user,myName(),r),
     setStatus:(id,st,o)=>D.setDocumentStatus(projectId,user,id,st,o||{}),
+    updateFolder:(id,o)=>D.updateDocumentFolder(projectId,id,o),
     share:(id,o)=>D.updateDocumentSharing(projectId,id,o),
     remove:id=>D.removeDocument(projectId,id),
     load:id=>D.loadDocumentReview(projectId,id),
@@ -1422,6 +1424,7 @@ if(user){
   const projectLink=()=>location.origin+location.pathname+"?project="+encodeURIComponent(projectId);
   window.alsoDrive=createProjectDrive({drive:G,
     data:{getConfig:pid=>D.getDriveConfig(pid),saveConfig:(pid,c)=>D.saveDriveConfig(pid,user,c),
+      saveWorkingFolders:(pid,wf)=>D.saveWorkingFolders(pid,wf),
       getAccess:(pid,k)=>D.getDriveAccess(pid,k),saveAccess:(pid,p,k)=>D.saveDriveAccess(pid,p,k),
       listRequests:pid=>D.listAccessRequests(pid),getMyRequest:(pid,uid)=>D.getMyAccessRequest(pid,uid),
       sendRequest:(want,note)=>D.sendAccessRequest(project,user,myName(),{want,note,link:projectLink()}),
@@ -1434,6 +1437,7 @@ if(user){
   window.alsoDriveInitials=(name,email)=>initialsOf(name,email);
   window.alsoLifecyclePdf=LifecyclePdf;
   window.alsoSheets=SheetStatus;
+  window.alsoFolderTemplates=FolderTemplates;
   // Load Google's sign-in code now, so a tap opens Google's window at once (a window opened after a wait is blocked).
   try{if(typeof G.preload==="function")G.preload()}catch(e){}
   window.alsoDriveStandalone=()=>typeof G.isStandalone==="function"&&G.isStandalone();

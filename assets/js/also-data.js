@@ -450,6 +450,10 @@ export function registerDocument(pid,u,ownerName,r){
   if(!rec.title)return Promise.reject(new Error("Enter a document title."));
   if(!/^[0-9a-f]{64}$/.test(rec.sha256))return Promise.reject(new Error("The file fingerprint is missing."));
   if(r.supersedes&&/^[A-Za-z0-9_-]{1,140}$/.test(String(r.supersedes)))rec.supersedes=String(r.supersedes);
+  // Home working folder binding (immutable Drive folder ID, readable path, and folder signature code).
+  if(r.sourceFolderId&&DRIVE_ID.test(String(r.sourceFolderId)))rec.sourceFolderId=String(r.sourceFolderId);
+  if(r.sourceFolderPath)rec.sourceFolderPath=String(r.sourceFolderPath).trim().slice(0,200);
+  if(r.folderCode&&/^[A-Z0-9][A-Z0-9-]{1,15}$/.test(String(r.folderCode).toUpperCase()))rec.folderCode=String(r.folderCode).toUpperCase();
   // Per-sheet review (owner's plan, 2026-12-25): the revision code ALSO gives the submission (P01, P02 …; the C count is
   // carried from the revision it replaces) and its sheets (key, page, label, page fingerprint, class against the previous
   // revision, matched old sheet, changed area). No decisions: those are written by the reviewers when they close.
@@ -498,7 +502,14 @@ export function setDocumentStatus(pid,u,id,status,o={}){
     if(!DRIVE_ID.test(String(o.publishedFileId||"")))return Promise.reject(new Error("The published copy in Google Drive is missing."));
     f.publishedFileId=String(o.publishedFileId);f.publishedLink=/^https:\/\/drive\.google\.com\/\S{1,900}$/.test(String(o.publishedLink||""))?String(o.publishedLink):"https://drive.google.com/file/d/"+f.publishedFileId+"/view"}
   if(status==="returned"){f.returnedBy=u.uid;f.returnedAt=serverTimestamp();f.returnNote=String(note||"").slice(0,500)}
-  if(status==="archived"){f.archivedBy=u.uid;f.archivedAt=serverTimestamp()}
+  if(status==="archived"){f.archivedBy=u.uid;f.archivedAt=serverTimestamp();if(o.supersededBy&&/^[A-Za-z0-9_-]{1,140}$/.test(String(o.supersededBy)))f.supersededBy=String(o.supersededBy)}
+  return updateDoc(doc(docsOf(pid),id),f);
+}
+export function updateDocumentFolder(pid,id,{sourceFolderId,sourceFolderPath="",folderCode=""}){
+  const f={updatedAt:serverTimestamp()};
+  if(DRIVE_ID.test(String(sourceFolderId||"")))f.sourceFolderId=String(sourceFolderId);
+  if(sourceFolderPath)f.sourceFolderPath=String(sourceFolderPath).trim().slice(0,200);
+  if(/^[A-Z0-9][A-Z0-9-]{1,15}$/.test(String(folderCode||"").toUpperCase()))f.folderCode=String(folderCode).toUpperCase();
   return updateDoc(doc(docsOf(pid),id),f);
 }
 export async function removeDocument(pid,id){
@@ -648,10 +659,21 @@ export async function notifyDocumentUpdate(project,u,name,{docId,visibleTo=[],ow
 const driveDocOf=(pid,id)=>doc(db,"projects",pid,"drive",id);
 const accessReqOf=pid=>collection(db,"projects",pid,"accessRequests");
 export const getDriveConfig=pid=>getDoc(driveDocOf(pid,"config")).then(s=>s.exists()?s.data():null);
+function cleanWorkingFoldersMap(wf){
+  const out={};
+  Object.entries(wf||{}).slice(0,100).forEach(([k,v])=>{
+    if(!DRIVE_ID.test(k)||!v||typeof v!=="object")return;
+    const path=String(v.path||"").trim().slice(0,200);
+    const code=String(v.code||"").toUpperCase().replace(/[^A-Z0-9-]+/g,"").slice(0,16);
+    if(path)out[k]={path,code:/^[A-Z0-9][A-Z0-9-]{1,15}$/.test(code)?code:"DOC"};
+  });
+  return out;
+}
 export function saveDriveConfig(pid,u,c){
   const subs={};Object.entries(c.subfolders||{}).slice(0,50).forEach(([k,v])=>{if(DRIVE_ID.test(k))subs[k]=String(v||"").slice(0,200)});
   const rec={folderId:String(c.folderId||""),folderLink:String(c.folderLink||""),folderName:String(c.folderName||"").slice(0,200),
     ownerUid:u.uid,ownerEmail:normEmail(c.ownerEmail).slice(0,200),subfolders:subs,updatedAt:serverTimestamp()};
+  if(c.workingFolders&&Object.keys(c.workingFolders).length)rec.workingFolders=cleanWorkingFoldersMap(c.workingFolders);
   // ISO 19650 life-cycle folders inside the project folder (wip, shared, published, archive).
   if(c.stages){const st={};["wip","shared","published","archive"].forEach(k=>{if(DRIVE_ID.test(String(c.stages[k]||"")))st[k]=String(c.stages[k])});rec.stages=st}
   // The Owner's review folder next to the project folder: "ALSO - <project> - REVIEW" / 01 UNREVIEWED, 02 REVIEWED.
@@ -662,6 +684,7 @@ export function saveDriveConfig(pid,u,c){
   if(!/^https:\/\/drive\.google\.com\/\S{1,900}$/.test(rec.folderLink))rec.folderLink="https://drive.google.com/drive/folders/"+rec.folderId;
   return setDoc(driveDocOf(pid,"config"),rec);
 }
+export const saveWorkingFolders=(pid,wf)=>updateDoc(driveDocOf(pid,"config"),{workingFolders:cleanWorkingFoldersMap(wf),updatedAt:serverTimestamp()});
 // Access records, one per folder ALSO shares: the project folder ("access"), the review folder ("reviewAccess") and its
 // 01 UNREVIEWED ("uploadAccess"). Same shape; written by the Owner's or an Admin's app.
 export const DRIVE_ACCESS_DOCS=["access","reviewAccess","uploadAccess"];

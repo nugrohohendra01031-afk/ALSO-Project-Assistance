@@ -254,6 +254,28 @@ t('nobody records a submissions folder for someone else',await denied(setDoc(doc
 t('a Member has no submissions folder (Members do not submit)',await denied(A.elfaza.D.saveSubmitFolder(P,A.elfaza.u,{...sub,ownerEmail:'elfaza@gmail.com'})));
 t('someone outside the project cannot read it',await denied(A.olga.D.getSubmitFolder(P,uid('citra'))));
 
+// Working folders, document folder ownership/signature, and superseding rejected revisions
+const WF_STR='WF1234567890abcdef',WF_ARS='WF2234567890abcdef';
+const wfMap={[WF_STR]:{path:'04. Gambar DED/Struktur',code:'DED-STR'},[WF_ARS]:{path:'04. Gambar DED/Arsitektur',code:'DED-ARS'}};
+t('a Contributor cannot prepare working folders on drive/config',await denied(A.citra.D.saveWorkingFolders(P,wfMap)));
+t('a Member cannot prepare working folders on drive/config',await denied(A.elfaza.D.saveWorkingFolders(P,wfMap)));
+await A.ari.D.saveWorkingFolders(P,wfMap);
+t('an Admin prepares working folders on drive/config; every member reads them',(await A.vina.D.getDriveConfig(P))?.workingFolders?.[WF_STR]?.code==='DED-STR');
+t('an Admin still cannot overwrite folderName while updating workingFolders',await denied(updateDoc(raw('ari'),{workingFolders:wfMap,folderName:'hijacked',updatedAt:serverTimestamp()})));
+await A.citra.D.registerDocument(P,A.citra.u,'Citra',rec('D-WF1',{driveFileId:'W1234567890abcdef',driveParentId:FOLDER,revCode:'P01',pNo:1,cNo:0,sourceFolderId:WF_STR,sourceFolderPath:'04. Gambar DED/Struktur',folderCode:'DED-STR'}));
+let dwf=await st('D-WF1');
+t('a document registers with its working folder ownership (sourceFolderId, sourceFolderPath, folderCode)',dwf?.sourceFolderId===WF_STR&&dwf?.sourceFolderPath==='04. Gambar DED/Struktur'&&dwf?.folderCode==='DED-STR');
+t('a malformed folderCode is rejected by rules',await denied(setDoc(doc(env.authenticatedContext(uid('citra')).firestore(),'projects',P,'documents','D-WFBAD'),{title:'x',fileName:'x.pdf',type:'PDF',size:1,revision:'P01',sha256:SHA,fileLink:'',visibleTo:['member'],ownerUid:uid('citra'),ownerName:'C',createdAt:serverTimestamp(),updatedAt:serverTimestamp(),driveFileId:'W2234567890abcdef',driveParentId:FOLDER,status:'shared',folderCode:'bad code!'})));
+t('a Contributor cannot move a registered document to another working folder',await denied(A.citra.D.updateDocumentFolder(P,'D-WF1',{sourceFolderId:WF_ARS,sourceFolderPath:'04. Gambar DED/Arsitektur',folderCode:'DED-ARS'})));
+await A.ari.D.updateDocumentFolder(P,'D-WF1',{sourceFolderId:WF_ARS,sourceFolderPath:'04. Gambar DED/Arsitektur',folderCode:'DED-ARS'});
+t('an Admin (or Owner) can move a registered document to another working folder',(await st('D-WF1'))?.folderCode==='DED-ARS'&&(await st('D-WF1'))?.sourceFolderId===WF_ARS);
+await A.ari.D.setDocumentStatus(P,A.ari.u,'D-WF1','returned',{});
+await A.citra.D.registerDocument(P,A.citra.u,'Citra',rec('D-WF2',{driveFileId:'W3234567890abcdef',driveParentId:FOLDER,revCode:'P02',pNo:2,cNo:0,supersedes:'D-WF1',sourceFolderId:WF_ARS,sourceFolderPath:'04. Gambar DED/Arsitektur',folderCode:'DED-ARS'}));
+await A.citra.D.setDocumentStatus(P,A.citra.u,'D-WF1','archived',{supersededBy:'D-WF2'});
+dwf=await st('D-WF1');
+t('a Contributor can archive a returned (rejected) revision when replaced by a new revision, recording supersededBy',dwf?.status==='archived'&&dwf?.supersededBy==='D-WF2'&&dwf?.archivedBy===uid('citra'));
+t('a Contributor still cannot archive a shared or published document',await denied(A.citra.D.setDocumentStatus(P,A.citra.u,'D-WF2','archived'))&&await denied(A.citra.D.setDocumentStatus(P,A.citra.u,'D-2','archived')));
+
 console.log(`${pass} PASS, ${fail} FAIL`);
 await env.cleanup();
 process.exit(fail?1:0);
