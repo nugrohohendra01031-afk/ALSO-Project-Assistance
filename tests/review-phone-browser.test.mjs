@@ -4,6 +4,8 @@
 // - a floating bar of favourite tools: shown by default, works by touch, tools can be added, removed and reordered,
 //   it can be dragged and folded into one round button, everything is remembered on the device, and it stays usable in
 //   "Drawing only" (full screen);
+// - one view button (Normal -> Full screen -> Drawing only -> Normal), also in the phone's ⋯ menu;
+// - polyline and area: press-drag-lift locks each point, a magnet on the first point closes the region, pinch adds nothing;
 // - a comment box opens on the drawing where a pin or a revision cloud is placed, and when a markup is tapped; its
 //   comment (with @mention) is saved on that markup, goes to the project chat, and shows in the panel's thread.
 // Same setup as review-touch-browser.test.mjs (Chromium with a touch screen, isMobile, deviceScaleFactor 2).
@@ -281,6 +283,141 @@ for (const [L, width, height, standalone, theme] of [['phone landscape', 844, 39
   t(`${L}: its comment is saved and shown in the panel's thread`, await page.evaluate(() => reviewEditor.markups[0].comments.length === 1 && /Tablet comment/.test(document.getElementById('reviewThreadList').textContent)));
   await shot(page, `${L.replace(/[^a-z]+/g, '-')}-${theme}`);
   t(`${L}: no page script errors`, errors.length === 0, errors.slice(0, 3).join(' | '));
+  await ctx.close();
+}
+
+// ---- One view button (owner 2026-12-26: the Drawing only and Full screen buttons become one button, tapped again
+// for the next view): Normal -> Full screen -> Drawing only -> Normal. Tablet in a tab, tablet as the installed app, phone.
+const viewState = page => page.evaluate(() => ({ v: reviewViewState(), fs: !!document.fullscreenElement, focus: !!reviewEditor.focus, btn: (document.getElementById('reviewViewBtn') || {}).dataset ? document.getElementById('reviewViewBtn').dataset.view : null, label: (document.getElementById('reviewViewBtn') || {}).title || '', dots: document.querySelectorAll('#reviewViewBtn .review-view-dots i').length, on: [...document.querySelectorAll('#reviewViewBtn .review-view-dots i')].findIndex(i => i.classList.contains('on')) }));
+for (const [L, width, height, standalone] of [['tablet landscape tab', 1280, 800, false], ['tablet portrait installed app', 800, 1280, true]]) {
+  const { ctx, page, errors } = await openReview({ width, height, standalone });
+  t(`${L}: one view button, the old Drawing only and Full screen buttons are gone`, await page.evaluate(() => document.querySelectorAll('#reviewViewBtn').length === 1 && !document.getElementById('reviewFocusBtn') && !document.getElementById('reviewFullscreenBtn')));
+  const b0 = await box(page, '#reviewViewBtn');
+  const s0 = await viewState(page);
+  t(`${L}: view button shown, starts at Normal (first of 3 dots)`, b0.shown && s0.v === 'normal' && s0.btn === 'normal' && s0.dots === 3 && s0.on === 0, JSON.stringify(s0));
+  t(`${L}: its label says the view now and what the next tap does`, /View: Normal\. Tap for Full screen/.test(s0.label), s0.label);
+  await fingerTap(page, b0.cx, b0.cy); await sleep(400);
+  const s1 = await viewState(page), b1 = await box(page, '#reviewViewBtn'), head1 = await box(page, '.review-head');
+  t(`${L}: tap 1 -> Full screen, panels and header stay, icon and dots show it`, s1.v === 'full' && s1.fs && !s1.focus && s1.btn === 'full' && s1.on === 1 && head1.shown && b1.shown, JSON.stringify(s1));
+  await shot(page, `view-${L.replace(/[^a-z]+/g, '-')}-2-full`);
+  await fingerTap(page, b1.cx, b1.cy); await sleep(400);
+  const s2 = await viewState(page), head2 = await box(page, '.review-head'), ex = await box(page, '#reviewFocusExit'), fav2 = await box(page, '#reviewFav');
+  t(`${L}: tap 2 -> Drawing only: header and panels hide, still full screen, the Panels button and tool bar stay`, s2.v === 'drawing' && s2.fs && !head2.shown && ex.shown && fav2.shown, JSON.stringify([s2, ex]));
+  await shot(page, `view-${L.replace(/[^a-z]+/g, '-')}-3-drawing`);
+  await fingerTap(page, ex.cx, ex.cy); await sleep(400);
+  const s3 = await viewState(page), head3 = await box(page, '.review-head');
+  t(`${L}: tap 3 (Panels) -> back to Normal, full screen ends, header back`, s3.v === 'normal' && !s3.fs && !s3.focus && s3.btn === 'normal' && head3.shown, JSON.stringify(s3));
+  // Leaving full screen with Esc / Back is followed by the button
+  await fingerTap(page, (await box(page, '#reviewViewBtn')).cx, (await box(page, '#reviewViewBtn')).cy); await sleep(400);
+  await page.evaluate(() => document.exitFullscreen()); await sleep(400);
+  const s4 = await viewState(page);
+  t(`${L}: leaving full screen by the browser (Esc / Back) puts the button back to Normal`, s4.v === 'normal' && s4.btn === 'normal', JSON.stringify(s4));
+  // Where the browser has no full screen: Normal -> Drawing only -> Normal, 2 dots
+  await page.evaluate(() => { const m = document.getElementById('modal'); m.requestFullscreen = undefined; m.webkitRequestFullscreen = undefined; Object.defineProperty(m, 'requestFullscreen', { value: undefined, configurable: true }); reviewUpdateViewBtn() });
+  const nf = await page.evaluate(() => ({ next: reviewNextView('normal'), dots: document.querySelectorAll('#reviewViewBtn .review-view-dots i').length, label: document.getElementById('reviewViewBtn').title }));
+  t(`${L}: with no full screen in the browser it goes Normal -> Drawing only (2 dots)`, nf.next === 'drawing' && nf.dots === 2 && /Tap for Drawing only/.test(nf.label), JSON.stringify(nf));
+  t(`${L}: no page script errors`, errors.length === 0, errors.slice(0, 3).join(' | '));
+  await ctx.close();
+}
+{
+  const L = 'phone portrait view', { ctx, page, errors } = await openReview({ width: 390, height: 844 });
+  const items = () => page.evaluate(() => [...document.querySelectorAll('#reviewMoreMenu .review-more-item')].map(b => b.dataset.moreAct + ':' + ((b.querySelector('.review-more-item-val') || {}).textContent || '')));
+  const more = await box(page, '#reviewMoreBtn');
+  await fingerTap(page, more.cx, more.cy); await sleep(200);
+  const i0 = await items();
+  t(`${L}: the ⋯ menu has one View item (Normal), no separate Drawing only / Full screen items`, i0.includes('view:Normal') && !i0.some(x => /^(focus|full):/.test(x)), i0.join());
+  const vi = await box(page, '#reviewMoreMenu [data-more-act="view"]');
+  t(`${L}: the View item is a thumb-size row`, vi.h >= 40, JSON.stringify(vi));
+  await fingerTap(page, vi.cx, vi.cy); await sleep(400);
+  t(`${L}: View -> Full screen`, (await viewState(page)).v === 'full');
+  await fingerTap(page, more.cx, more.cy); await sleep(200);
+  const m1 = await box(page, '#reviewMoreMenu'), i1 = await items();
+  const onTop = await page.evaluate(() => { const m = document.getElementById('reviewMoreMenu'), b = m.getBoundingClientRect(), e = document.elementFromPoint(b.left + b.width / 2, b.top + 20); return !!(e && m.contains(e)) });
+  t(`${L}: in full screen the ⋯ menu still shows on top and says Full screen`, m1 && m1.shown && onTop && i1.includes('view:Full screen'), JSON.stringify([i1, onTop]));
+  await fingerTap(page, (await box(page, '#reviewMoreMenu [data-more-act="view"]')).cx, (await box(page, '#reviewMoreMenu [data-more-act="view"]')).cy); await sleep(400);
+  t(`${L}: View again -> Drawing only`, (await viewState(page)).v === 'drawing' && (await box(page, '#reviewFocusExit')).shown);
+  await shot(page, 'view-phone-drawing');
+  const ex = await box(page, '#reviewFocusExit');
+  await fingerTap(page, ex.cx, ex.cy); await sleep(400);
+  const s = await viewState(page);
+  t(`${L}: Panels -> Normal, full screen ends`, s.v === 'normal' && !s.fs, JSON.stringify(s));
+  t(`${L}: no page script errors`, errors.length === 0, errors.slice(0, 3).join(' | '));
+  await ctx.close();
+}
+
+// ---- Polyline and area by finger and pen (owner 2026-12-26): press places the point, the finger/pen steers a live line,
+// lifting locks the point; near the first point a magnet snaps it and lifting there closes the region. Real touch input.
+async function touchSeq(cdp, a, path, end = true) {
+  const send = (type, p) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: p ? [{ x: p[0], y: p[1], id: 1, radiusX: 4, radiusY: 4, force: 1 }] : [] });
+  await send('touchStart', a); await sleep(40);
+  for (const q of path) { await send('touchMove', q); await sleep(25) }
+  if (end) { await send('touchEnd'); await sleep(150) }
+}
+async function penSeq(cdp, a, b, steps = 8) {
+  const m = (type, p, buttons) => cdp.send('Input.dispatchMouseEvent', { type, x: p[0], y: p[1], button: 'left', buttons, clickCount: 1, pointerType: 'pen' });
+  await m('mousePressed', a, 1); await sleep(30);
+  for (let i = 1; i <= steps; i++) { await m('mouseMoved', [a[0] + (b[0] - a[0]) * i / steps, a[1] + (b[1] - a[1]) * i / steps], 1); await sleep(20) }
+  await m('mouseReleased', b, 0); await sleep(150);
+}
+const polyN = page => page.evaluate(() => reviewEditor.poly ? reviewEditor.poly.length : 0);
+for (const [L, width, height, standalone] of [['tablet landscape tab', 1280, 800, false], ['tablet portrait installed app', 800, 1280, true], ['phone portrait', 390, 844, false]]) {
+  const { ctx, page, cdp, errors } = await openReview({ width, height, standalone });
+  const Lp = `${L} polyline/area`;
+  // keep the drawing still under the finger: Fit, and points well inside the visible part of the page
+  await page.evaluate(() => { reviewZoom(0); reviewSetTool('area') }); await sleep(300);
+  const vis = await page.evaluate(() => { const f = document.getElementById('reviewPageFrame').getBoundingClientRect(), v = document.getElementById('reviewPageScroll').getBoundingClientRect(); const l = Math.max(f.left, v.left), r = Math.min(f.right, v.right), t = Math.max(f.top, v.top), b = Math.min(f.bottom, v.bottom); return { l, r, t, b, w: r - l, h: b - t } });
+  const P = (fx, fy) => [vis.l + fx * vis.w, vis.t + fy * vis.h];
+  const A = P(0.25, 0.3), B = P(0.7, 0.3), C = P(0.7, 0.6);
+  // press at A and drag to B: a live line while the finger is down, nothing locked yet
+  await touchSeq(cdp, A, [P(0.4, 0.3), P(0.55, 0.3), B], false); await sleep(80);
+  const live = await page.evaluate(() => ({ n: reviewEditor.poly ? reviewEditor.poly.length : 0, line: !!document.querySelector('#reviewOverlay [data-review-preview] .review-area, #reviewOverlay [data-review-preview] .review-measure') }));
+  t(`${Lp}: while the finger is down a live line follows it and nothing is locked yet`, live.n === 0 && live.line, JSON.stringify(live));
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] }); await sleep(150);
+  t(`${Lp}: lifting locks the first two points (press spot and lift spot)`, (await polyN(page)) === 2);
+  t(`${Lp}: the points bar (Undo point, Cancel, Done) shows inside the drawing area, clear of the favourite tools bar`, await page.evaluate(() => { const b = document.getElementById('reviewPolyBar'), c = document.querySelector('.review-canvas-panel').getBoundingClientRect(), r = b.getBoundingClientRect(), f = document.getElementById('reviewFav').getBoundingClientRect(); return (r.right <= f.left || r.left >= f.right || r.bottom <= f.top || r.top >= f.bottom) && !b.hidden && r.width > 0 && r.left >= c.left - 1 && r.right <= c.right + 1 && r.bottom <= c.bottom + 1 && [...b.querySelectorAll('button')].every(x => x.getBoundingClientRect().height >= 40) }));
+  // a second press-drag-lift adds C (pressed near B, steered to C)
+  await touchSeq(cdp, P(0.68, 0.35), [P(0.7, 0.45), C]);
+  t(`${Lp}: the next press-drag-lift adds one point where the finger lifts`, (await polyN(page)) === 3);
+  // a pinch (second finger) during a drag adds nothing
+  await touchSeq(cdp, P(0.5, 0.6), [P(0.45, 0.62)], false);
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: P(0.45, 0.62)[0], y: P(0.45, 0.62)[1], id: 1, radiusX: 4, radiusY: 4, force: 1 }, { x: P(0.6, 0.7)[0], y: P(0.6, 0.7)[1], id: 2, radiusX: 4, radiusY: 4, force: 1 }] }); await sleep(40);
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: P(0.4, 0.6)[0], y: P(0.4, 0.6)[1], id: 1, radiusX: 4, radiusY: 4, force: 1 }, { x: P(0.65, 0.75)[0], y: P(0.65, 0.75)[1], id: 2, radiusX: 4, radiusY: 4, force: 1 }] }); await sleep(40);
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] }); await sleep(250);
+  t(`${Lp}: a pinch or two-finger move while drawing adds no point`, (await polyN(page)) === 3, String(await polyN(page)));
+  await page.evaluate(() => { reviewZoom(0) }); await sleep(300);
+  // steer back to A: the magnet snaps to the first point with a ring; lifting there closes the region
+  const near = [A[0] + 9, A[1] + 7];
+  await touchSeq(cdp, P(0.5, 0.55), [P(0.35, 0.4), near], false); await sleep(80);
+  const sn = await page.evaluate(() => ({ snap: reviewEditor.snap, ring: !!document.querySelector('#reviewOverlay .review-snap-ring.on'), hx: reviewEditor.hover && reviewEditor.hover.x, fx: reviewEditor.poly && reviewEditor.poly[0].x }));
+  t(`${Lp}: near the first point the line snaps to it with a highlighted ring (magnet)`, sn.snap === true && sn.ring && sn.hx === sn.fx, JSON.stringify(sn));
+  await shot(page, `poly-${L.replace(/[^a-z]+/g, '-')}-magnet`);
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] }); await sleep(200);
+  const area = await page.evaluate(() => { const m = reviewEditor.markups.at(-1); return { kind: m && m.kind, n: m && m.geometry.points.length, poly: reviewEditor.poly, bar: document.getElementById('reviewPolyBar').hidden } });
+  t(`${Lp}: lifting on the first point closes the region (area, 3 corners) and finishes it`, area.kind === 'area' && area.n === 3 && !area.poly && area.bar, JSON.stringify(area));
+  // Undo point and Cancel buttons
+  await touchSeq(cdp, A, [P(0.5, 0.3), B]);
+  const undo = await box(page, '#reviewPolyUndo');
+  await shot(page, `poly-${L.replace(/[^a-z]+/g, '-')}-bar`);;
+  await fingerTap(page, undo.cx, undo.cy); await page.waitForFunction(() => !reviewEditor.poly || reviewEditor.poly.length < 2, null, { timeout: 2000 }).catch(() => {});
+  t(`${Lp}: Undo point takes the last point back`, (await polyN(page)) === 1, String(await polyN(page)));
+  const cancel = await box(page, '#reviewPolyCancel');
+  await fingerTap(page, cancel.cx, cancel.cy);
+  t(`${Lp}: Cancel drops the unfinished shape`, (await polyN(page)) === 0 && await page.evaluate(() => document.getElementById('reviewPolyBar').hidden));
+  // open polyline finished with Done
+  await page.evaluate(() => reviewSetTool('polyline'));
+  const before = await page.evaluate(() => reviewEditor.markups.length);
+  await touchSeq(cdp, A, [P(0.5, 0.3), B]); await touchSeq(cdp, P(0.68, 0.35), [C]);
+  const done = await box(page, '#reviewPolyDone');
+  await fingerTap(page, done.cx, done.cy);
+  const pl = await page.evaluate(() => { const m = reviewEditor.markups.at(-1); return { kind: m.kind, n: m.geometry.points.length } });
+  t(`${Lp}: Done finishes an open polyline (3 points)`, pl.kind === 'polyline' && pl.n === 3 && (await page.evaluate(() => reviewEditor.markups.length)) === before + 1, JSON.stringify(pl));
+  if (width >= 800) {
+    // stylus: the same press-drag-lift
+    await penSeq(cdp, A, B); await penSeq(cdp, P(0.68, 0.35), C);
+    t(`${Lp}: a stylus works the same (press, steer, lift locks)`, (await polyN(page)) === 3, String(await polyN(page)));
+    await page.evaluate(() => reviewPolyCancel());
+  }
+  t(`${Lp}: no page script errors`, errors.length === 0, errors.slice(0, 3).join(' | '));
   await ctx.close();
 }
 
