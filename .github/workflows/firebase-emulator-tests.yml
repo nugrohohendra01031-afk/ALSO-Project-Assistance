@@ -49,37 +49,37 @@ jobs:
         run: npm install --no-save --no-package-lock firebase-tools@13 firebase@10 @firebase/rules-unit-testing@3 jsdom@24
 
       - name: Test Firestore security rules
-        run: npx firebase emulators:exec --config tests/firebase.emulators.json --only firestore --project demo-also "node tests/firestore-rules.test.mjs"
+        run: npx firebase emulators:exec --config firebase.emulators.json --only firestore --project demo-also "node tests/firestore-rules.test.mjs"
 
       - name: Test the maintenance switch (pause on and off)
-        run: npx firebase emulators:exec --config tests/firebase.emulators.json --only firestore --project demo-also-maint "node tests/maintenance-switch.test.mjs"
+        run: npx firebase emulators:exec --config firebase.emulators.json --only firestore --project demo-also-maint "node tests/maintenance-switch.test.mjs"
 
       - name: Test project chat security rules
-        run: npx firebase emulators:exec --config tests/firebase.emulators.json --only firestore --project demo-also-chat "node tests/chat-rules.test.mjs"
+        run: npx firebase emulators:exec --config firebase.emulators.json --only firestore --project demo-also-chat "node tests/chat-rules.test.mjs"
 
       - name: Test chat with multiple accounts
-        run: npx firebase emulators:exec --config tests/firebase.emulators.json --only firestore,auth --project demo-also "node tests/chat-two-accounts.test.mjs"
+        run: npx firebase emulators:exec --config firebase.emulators.json --only firestore,auth --project demo-also "node tests/chat-two-accounts.test.mjs"
 
       - name: Test presence with multiple accounts
-        run: npx firebase emulators:exec --config tests/firebase.emulators.json --only firestore,auth --project demo-also "node tests/presence-two-accounts.test.mjs"
+        run: npx firebase emulators:exec --config firebase.emulators.json --only firestore,auth --project demo-also "node tests/presence-two-accounts.test.mjs"
 
       - name: Test invitations with multiple accounts
-        run: npx firebase emulators:exec --config tests/firebase.emulators.json --only firestore,auth --project demo-also "node tests/invite-two-accounts.test.mjs"
+        run: npx firebase emulators:exec --config firebase.emulators.json --only firestore,auth --project demo-also "node tests/invite-two-accounts.test.mjs"
 
       - name: Test project workspace chat and read budgets
-        run: npx firebase emulators:exec --config tests/firebase.emulators.json --only firestore,auth --project demo-also "node tests/workspace-chat-page.test.mjs"
+        run: npx firebase emulators:exec --config firebase.emulators.json --only firestore,auth --project demo-also "node tests/workspace-chat-page.test.mjs"
 
       - name: Test the shared document register (roles, shared markups, merge of simultaneous replies)
-        run: npx firebase emulators:exec --config tests/firebase.emulators.json --only firestore,auth --project demo-also "node tests/document-register.test.mjs"
+        run: npx firebase emulators:exec --config firebase.emulators.json --only firestore,auth --project demo-also "node tests/document-register.test.mjs"
 
       - name: Test notifications in each member's bell (inbox data and rules)
-        run: npx firebase emulators:exec --config tests/firebase.emulators.json --only firestore,auth --project demo-also "node tests/inbox.test.mjs"
+        run: npx firebase emulators:exec --config firebase.emulators.json --only firestore,auth --project demo-also "node tests/inbox.test.mjs"
 
       - name: Test the project folder records, access requests and document life cycle (rules)
-        run: npx firebase emulators:exec --config tests/firebase.emulators.json --only firestore,auth --project demo-also "node tests/drive-rules.test.mjs"
+        run: npx firebase emulators:exec --config firebase.emulators.json --only firestore,auth --project demo-also "node tests/drive-rules.test.mjs"
 
       - name: Test the notification device records (rules)
-        run: npx firebase emulators:exec --config tests/firebase.emulators.json --only firestore --project demo-also-push "node tests/push-rules.test.mjs"
+        run: npx firebase emulators:exec --config firebase.emulators.json --only firestore --project demo-also-push "node tests/push-rules.test.mjs"
 
   document-review-workflow:
     # The real review workspace with real multi-page PDFs (PDF.js 6.5.438 needs Node 22+).
