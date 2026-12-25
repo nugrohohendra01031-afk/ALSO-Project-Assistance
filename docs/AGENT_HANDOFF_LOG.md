@@ -42,6 +42,13 @@ Shared record for every contributor (Claude, ChatGPT/Codex, people). **Read this
 
 ## Log
 
+### 2026-12-25 22:50 — Antigravity — `feat/folders-three-sources`
+- Changed (app): moved `My Google Drive` out of `Documents` (`ocdaDriveForm`) into the `Folders` workspace (`folders()`), and structured `Folders` around the three requested main source sections: `Shared Folder` (`ocdaDriveBrowser`), `My Google Drive` (`ocdaDrivePersonalPanel`), and `My Local Files` (`ocdaDriveLocalPanel`). All existing upload, download, PDF markup, per-sheet review, stamping, and Lifecycle Record workflows remain 100% intact.
+- Changed (announcements/tests): added bilingual What's New entry in `announcements.json`; added regression checks in `tests/drive-documents-page.test.mjs` verifying `Documents` hides `My Google Drive`, `Folders` renders all three sources for Owner/Admin/Contributor (and keeps Members view-only), and submitting from `Folders` works end-to-end.
+- Live: nothing yet; isolated feature branch only. Maintenance pause unchanged. No merge or deployment.
+- Decided: owner 2026-12-25 22:44 — show three main sources in Folders (`Shared Folder`, `My Google Drive`, `My Local Files`) and remove `My Google Drive` from Documents so users can easily register documents from local files or Google Drive without disabling the markup/review workspace.
+- Open: owner review and approval before merge to `main`.
+
 ### 2026-12-25 08:56 — ChatGPT — UI: native project folder workspace
 - Changed (app): moved the active-project folder browser out of Documents into a dedicated Folders workspace page; the Documents page retains the document register, ISO 19650 lifecycle explanation, revision and review workflow. The folder browser stays inside ALSO; unregistered file rows route users to Documents rather than Google Drive.
 - Changed (app/Drive): added Owner/Admin-only subfolder creation, with the target folder validated as a descendant of the active project's shared folder. Members and Viewers remain view-only; the browser remains restricted to the active project root.

@@ -896,7 +896,7 @@ function folders(){
  if(!window.ocdaReady){window.ocdaReady=true;ocdaLoad().then(function(){if(current==='folders')render()})}
  if(!window.ocdaDriveOn || !ocdaDriveOn()) return '<div class="card"><h2>'+(id?'Folder proyek':'Project folders')+'</h2><p class="muted">'+(id?'Pengelolaan folder proyek belum dikonfigurasi.':'Project folder management is not configured yet.')+'</p></div>';
  if(window.ocdaDriveHasFolder && ocdaDriveHasFolder() && window.ocdaDriveBrowserEnsureOpen) window.ocdaDriveBrowserEnsureOpen();
- return '<div class="card" style="margin-bottom:14px">'+(window.ocdaDriveBar?ocdaDriveBar():'')+(window.ocdaDriveBrowser?ocdaDriveBrowser():'')+'</div>';
+ return '<div class="card" style="margin-bottom:14px">'+(window.ocdaDriveBar?ocdaDriveBar():'')+(window.ocdaDriveBrowser?ocdaDriveBrowser():'')+(window.ocdaDrivePersonalPanel?ocdaDrivePersonalPanel():'')+(window.ocdaDriveLocalPanel?ocdaDriveLocalPanel('My Local Files','File Lokal Saya'):'')+'</div>';
 }
 
 function documents(){

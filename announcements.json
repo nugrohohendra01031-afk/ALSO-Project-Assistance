@@ -2,6 +2,25 @@
   "note": "App-wide notices shown in every account's bell (software updates, terms and policy changes). Newest first. The newest \"update\" entry is also shown once to each account as a What's new card the first time the app opens after it is deployed. Every pull request with a change users will notice adds its entry here (id unique, never reused; items and items_id are the short lines of the card, technical terms in English in both languages).",
   "items": [
     {
+      "id": "2026-12-25-folders-three-sources",
+      "type": "update",
+      "date": "2026-12-25T22:50:00+07:00",
+      "title": "What's new: Shared Folder, My Google Drive, and My Local Files in Folders",
+      "title_id": "Yang baru: Folder Bersama, Google Drive Saya, dan File Lokal Saya di Folder",
+      "body": "The Folders workspace now groups all three document sources in one place so you can register documents from Google Drive or your device directly.",
+      "body_id": "Ruang Folder kini menampilkan ketiga sumber dokumen dalam satu tempat agar Anda dapat mendaftarkan dokumen dari Google Drive atau perangkat Anda dengan mudah.",
+      "items": [
+        "Moved My Google Drive out of Documents and into the Folders workspace.",
+        "Folders now displays three main sections: Shared Folder, My Google Drive, and My Local Files.",
+        "Submit and register documents directly from My Google Drive or My Local Files in Folders; the full PDF markup, review, and stamping workflow stays intact."
+      ],
+      "items_id": [
+        "Memindahkan Google Drive Saya dari halaman Dokumen ke ruang Folder.",
+        "Halaman Folder kini menampilkan tiga bagian utama: Folder Bersama, Google Drive Saya, dan File Lokal Saya.",
+        "Ajukan dan daftarkan dokumen langsung dari Google Drive Saya atau File Lokal Saya di halaman Folder; seluruh alur markup PDF, review, dan stempel tetap berjalan seperti biasa."
+      ]
+    },
+    {
       "id": "2026-12-25-native-project-folder-workspace",
       "type": "update",
       "date": "2026-12-25T08:56:00+07:00",
