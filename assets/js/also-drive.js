@@ -163,6 +163,12 @@ export async function listFolder(folderId) {
   const r = await call("/files", { query: { q, spaces: "drive", pageSize: "100", orderBy: "modifiedTime desc", fields: "files(id,name,mimeType,parents,modifiedTime,size,webViewLink)" } });
   return (r && r.files) || [];
 }
+// Lists immediate child folders and files. Callers must validate the requested folder's ancestry before using this.
+export async function listFolderContents(folderId) {
+  const q = `'${String(folderId).replace(/[\\\\']/g, "")}' in parents and trashed=false`;
+  const r = await call("/files", { query: { q, spaces: "drive", pageSize: "100", orderBy: "folder,name", fields: "files(id,name,mimeType,parents,trashed,modifiedTime,size,webViewLink)" } });
+  return (r && r.files) || [];
+}
 // The id of the connected person's "My Drive" (to tell whether an older ALSO folder still sits loose there).
 export const rootFolderId = () => call("/files/root", { query: { fields: "id" } }).then(r => (r && r.id) || "");
 export const getFile = id => call("/files/" + encodeURIComponent(id), { query: { fields: FILE_FIELDS } });
