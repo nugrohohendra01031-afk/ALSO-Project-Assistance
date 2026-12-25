@@ -10,14 +10,14 @@
       "body": "The Folders workspace now groups all three document sources in one place so you can register documents from Google Drive or your device directly.",
       "body_id": "Ruang Folder kini menampilkan ketiga sumber dokumen dalam satu tempat agar Anda dapat mendaftarkan dokumen dari Google Drive atau perangkat Anda dengan mudah.",
       "items": [
-        "Moved My Google Drive out of Documents and into the Folders workspace.",
-        "Folders now displays three main sections: Shared Folder, My Google Drive, and My Local Files.",
-        "Submit and register documents directly from My Google Drive or My Local Files in Folders; the full PDF markup, review, and stamping workflow stays intact."
+        "Folders now displays all three main document sources in one place: Shared Folder, My Google Drive, and My Local Files.",
+        "Removed My Google Drive and My Devices upload cards from Documents so Documents stays a clean document register and ISO 19650 lifecycle view.",
+        "Submit and register documents directly from Shared Folder, My Google Drive, or My Local Files in Folders; the full PDF markup, review, and stamping workflow stays intact."
       ],
       "items_id": [
-        "Memindahkan Google Drive Saya dari halaman Dokumen ke ruang Folder.",
-        "Halaman Folder kini menampilkan tiga bagian utama: Folder Bersama, Google Drive Saya, dan File Lokal Saya.",
-        "Ajukan dan daftarkan dokumen langsung dari Google Drive Saya atau File Lokal Saya di halaman Folder; seluruh alur markup PDF, review, dan stempel tetap berjalan seperti biasa."
+        "Halaman Folder kini menampilkan ketiga sumber dokumen utama dalam satu tempat: Folder Bersama, Google Drive Saya, dan File Lokal Saya.",
+        "Menghapus kartu unggah Google Drive Saya dan Perangkat Saya dari halaman Dokumen agar Dokumen tetap ringkas sebagai register dokumen dan tampilan siklus hidup ISO 19650.",
+        "Ajukan dan daftarkan dokumen langsung dari Folder Bersama, Google Drive Saya, atau File Lokal Saya di halaman Folder; seluruh alur markup PDF, review, dan stempel tetap berjalan seperti biasa."
       ]
     },
     {

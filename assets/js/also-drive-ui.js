@@ -183,7 +183,7 @@
           var folder = item.mimeType === 'application/vnd.google-apps.folder';
           var icon = folder ? '📁' : item.mimeType === 'application/pdf' ? '📕' : item.mimeType && item.mimeType.indexOf('spreadsheet') >= 0 ? '📊' : item.mimeType && item.mimeType.indexOf('presentation') >= 0 ? '📽️' : '📄';
                     html += '<div style="display:flex;align-items:center;gap:10px;padding:10px 2px;border-bottom:1px solid var(--line)"><span aria-hidden="true" style="font-size:19px">' + icon + '</span><div style="min-width:0;flex:1"><div style="font-size:13px;overflow-wrap:anywhere">' + esc(item.name || T('Untitled', 'Tanpa judul')) + '</div><div class="tiny muted">' + (folder ? T('Folder', 'Folder') : esc((item.mimeType || 'File').replace('application/', '').replace('vnd.openxmlformats-officedocument.', '').toUpperCase())) + (item.size ? ' · ' + (Number(item.size) / 1048576 < 1 ? Math.max(1, Math.round(Number(item.size) / 1024)) + ' KB' : (Number(item.size) / 1048576).toFixed(1) + ' MB') : '') + (item.modifiedTime ? ' · ' + esc(when(item.modifiedTime)) : '') + '</div></div>' +
-            (folder ? '<button class="btn" onclick="ocdaDriveBrowserEnter(\'' + esc(item.id) + '\')">' + T('Open', 'Buka') + '</button>' : (function(){ var registered = (window.ocdaDocs || []).some(function(d){ return d.driveFileId === item.id; }); return registered ? '<button class="btn primary" onclick="ocdaDriveBrowserOpenFile(\'' + esc(item.id) + '\')">' + T('Open in ALSO', 'Buka di ALSO') + '</button>' : '<button class="btn" onclick="go(\'documents\')">' + T('Register in Documents', 'Daftarkan di Dokumen') + '</button>'; })()) + '</div>';
+            (folder ? '<button class="btn" onclick="ocdaDriveBrowserEnter(\'' + esc(item.id) + '\')">' + T('Open', 'Buka') + '</button>' : (function(){ var registered = (window.ocdaDocs || []).some(function(d){ return d.driveFileId === item.id; }); return registered ? '<button class="btn primary" onclick="ocdaDriveBrowserOpenFile(\'' + esc(item.id) + '\')">' + T('Open in ALSO', 'Buka di ALSO') + '</button>' : (ocdaCanAdd() ? '<button class="btn" onclick="ocdaDriveRegister(\'file\',null,\'' + esc(item.id) + '\')">' + T('Register', 'Daftarkan') + '</button>' : '<span class="tiny muted">' + T('Not registered', 'Belum terdaftar') + '</span>'); })()) + '</div>';
         });
         html += '</div>';
       }
@@ -348,12 +348,12 @@
       '<p class="tiny muted" style="margin:6px 0 0;line-height:1.5">' + (d.reviewReady && d.reviewReady() ? T('Your file goes into the Owner\'s Google Drive (' + esc(folderName()) + ' - REVIEW › 01 UNREVIEWED) with its own name. The Owner, the Admins and the Contributors can open it. An Admin\'s Reviewed stamp moves it to 02 REVIEWED; the Owner\'s Approved stamp publishes it. Only the selected file is copied into the project submission workflow. Your original remains in your personal Drive, and other files remain private.', 'File Anda masuk ke Google Drive Owner (' + esc(folderName()) + ' - REVIEW › 01 UNREVIEWED) dengan namanya sendiri. Owner, Admin, dan Contributor dapat membukanya. Stempel Reviewed dari Admin memindahkannya ke 02 REVIEWED; stempel Approved dari Owner menerbitkannya. Hanya file yang dipilih yang disalin ke alur pengajuan proyek. File asli tetap berada di Google Drive pribadi Anda dan file lainnya tetap privat.') : T('Your file goes into your own Google Drive (' + esc(folderName()) + ' - SUBMISSIONS › 02 SHARED) for now, shared with the Owner, the Admins and the Contributors: the Owner\'s review folder is shared with you the next time the Owner or an Admin opens ALSO. Only the file you select is uploaded; other device files remain inaccessible.', 'Untuk sementara file Anda masuk ke Google Drive Anda sendiri (' + esc(folderName()) + ' - SUBMISSIONS › 02 SHARED), dibagikan ke Owner, Admin, dan Contributor: folder review milik Owner dibagikan ke Anda saat Owner atau Admin membuka ALSO berikutnya. Hanya file yang Anda pilih yang diunggah; file lain di perangkat tetap tidak dapat diakses.')) + '</p></div></div></section>';
   };
 
-  /* ---------- register form (Owner, Admin and Contributor) ---------- */
+  /* ---------- register note on Documents (file sources live in Folders) ---------- */
   window.ocdaDriveForm = function () {
     var d = D(); if (!d) return '';
     if (!ocdaCanAdd()) return '<p class="tiny muted">' + T('Contributors submit documents, Admins review them and the Owner approves them. Ask the project owner if you need to add one.', 'Contributor mengajukan dokumen, Admin memeriksanya, dan Owner menyetujuinya. Minta pemilik proyek jika Anda perlu menambahkannya.') + '</p>';
-    if (!d.hasFolder()) return '<p class="tiny muted">' + (isOwner() ? T('Create the project folder first (above). Documents are kept in it.', 'Buat folder proyek terlebih dahulu (di atas). Dokumen disimpan di sana.') : T('The project owner creates the project folder first. Documents are kept in it.', 'Pemilik proyek membuat folder proyek terlebih dahulu. Dokumen disimpan di sana.')) + '</p>';
-    return window.ocdaDriveLocalPanel('My Devices', 'Perangkat Saya');
+    if (!d.hasFolder()) return '<p class="tiny muted">' + (isOwner() ? T('Create the project folder first in Folders. Documents are kept in it.', 'Buat folder proyek terlebih dahulu di Folder. Dokumen disimpan di sana.') : T('The project owner creates the project folder first. Documents are kept in it.', 'Pemilik proyek membuat folder proyek terlebih dahulu. Dokumen disimpan di sana.')) + '</p>';
+    return '';
   };
 
   function readForm(over) {
@@ -504,7 +504,7 @@
       var what = takeResume();
       if (back !== 'ok' || !d.connected()) { toast(back === 'not-granted' ? T('ALSO needs permission to use its own files in your Google Drive. Try again and tick the Drive box before you press Continue.', 'ALSO memerlukan izin untuk file miliknya di Google Drive Anda. Coba lagi dan centang kotak Drive sebelum menekan Lanjutkan.') : T('Google Drive didn\'t connect. Tap the button again.', 'Google Drive tidak terhubung. Tekan tombolnya sekali lagi.')); rerender(); return }
       if (what === 'setup' && isOwner() && !d.hasFolder()) { ocdaDriveSetup(); return }
-      if (what === 'files') { rerender(); setTimeout(function () { ocdaDriveFiles(false) }, 0); return }
+      if (what === 'files') { if (typeof go === 'function') go('folders'); else rerender(); setTimeout(function () { ocdaDriveFiles(false) }, 0); return }
       if (what === 'health' && isMgr()) { rerender(); setTimeout(ocdaDriveHealth, 0); return }
       toast(T('Google Drive is connected. Tap the button again to continue.', 'Google Drive terhubung. Tekan tombolnya sekali lagi untuk melanjutkan.'));
     }
