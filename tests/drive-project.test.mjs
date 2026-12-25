@@ -128,6 +128,13 @@ t('the owner never sends a request', (await h.pd.requestAccess('view')) === fals
 // ---- picking: from the Owner's folders (or an older own submissions folder) ----
 const inFolder = world.addFile({ name: 'DED STR Rev00.pdf', parents: [folderId], ownerEmail: H.email, bytes: new Uint8Array([7, 7, 7]) });
 const outside = world.addFile({ name: 'Personal.pdf', parents: ['root_' + H.email], ownerEmail: H.email });
+const personalSource = world.addFile({ name: 'My private drawing.pdf', parents: ['root_' + H.email], ownerEmail: H.email, bytes: new Uint8Array([8, 6, 4]) });
+h.drive.next.pick = [personalSource];
+const personalSubmission = await h.pd.pickPersonalDriveFileForRegister();
+const personalCopy = personalSubmission && world.files.get(personalSubmission.file.id);
+t('personal Drive picker is not restricted to the project folder', world.calls.filter(c => c[0] === 'pick').slice(-1)[0][1].folderId === undefined);
+t('only the explicitly selected personal file is copied into the project review folder', personalCopy && personalCopy.id !== personalSource && personalCopy.parents.includes(RV.unreviewedId) && new Uint8Array(personalSubmission.bytes)[0] === 8);
+t('the original personal Drive file remains in its original folder and is not moved or shared', world.files.get(personalSource).parents[0] === 'root_' + H.email && !(world.perms.get(personalSource) || []).some(p => p.emailAddress !== H.email));
 const trashed = world.addFile({ name: 'Old.pdf', parents: [folderId], trashed: true, ownerEmail: H.email });
 const gdoc = world.addFile({ name: 'Notes', parents: [folderId], mimeType: 'application/vnd.google-apps.document', ownerEmail: H.email });
 h.drive.next.pick = [inFolder];
