@@ -1505,6 +1505,11 @@ if(user){
   D.watchContacts(user,l=>{contacts=l;if(typeof current!=="undefined"&&current==="members")render();else paintOnline()},e=>console.error("ALSO contacts:",e));
 }
 </script>
+<script type="module">
+// Per-sheet review rules (pure, no Firebase): available even before sign-in finishes or if a Firebase module fails to load.
+import * as SheetStatus from "./assets/js/also-sheet-status.js";
+if(!window.alsoSheets)window.alsoSheets=SheetStatus;
+</script>
 <script>
 /* ALSO Document Collaboration — Stage A local prototype. No server upload or shared thread writes. */
 /* Storage: the original file stays in the 'documents' store and is never rewritten by a review save.
