@@ -114,14 +114,22 @@ const folderId = store.config.folderId, publishedId = store.config.stages.publis
 const perm = em => (world.perms.get(folderId) || []).find(p => p.emailAddress === em);
 t('the team is shared automatically: Admin edits, Contributor and Member view', perm('ari@gmail.com')?.role === 'writer' && perm('citra@gmail.com')?.role === 'reader' && perm('elfaza@gmail.com')?.role === 'reader');
 w.eval('render()'); await sleep(30);
-t('Documents keeps the ISO lifecycle and register without the folder browser', /ISO 19650 DOCUMENT LIFE CYCLE/.test(text(w, '.ocda-iso')) && !$(w, '.ocda-drive') && !!$(w, '#ocdaDriveFile'));
+t('Documents keeps the ISO lifecycle and register without folder browsing or source-selection controls', /ISO 19650 DOCUMENT LIFE CYCLE/.test(text(w, '.ocda-iso')) && !$(w, '.ocda-drive') && !$(w, '#ocdaDriveFile'));
 w.eval("go('folders')");
 t('the native Folders page shows the project folder and Folder health without Drive redirects', await until(() => /ALSO - Rusun Kuala Tungkal/.test(text(w, '.ocda-drive')) && !!$(w, '[data-drive-health]') && !/Open in Google Drive|Review folder/.test(text(w, '.ocda-drive')) && !$(w, '.ocda-drive a[href*="drive.google.com"]')));
 t('Owner can create a subfolder from the ALSO folder browser', !!$(w, '[onclick="ocdaDriveBrowserNewFolder()"]'));
 w.ocdaDriveBrowserNewFolder(); await sleep(20); $(w, '#ocdaNewProjectFolder').value = 'Structural Drawings'; w.ocdaDriveBrowserCreateFolder();
 t('new subfolder is created inside the active project folder', await until(() => [...world.files.values()].some(f => f.name === 'Structural Drawings' && f.parents[0] === folderId)));
-w.eval("go('documents')"); await sleep(40);
-t('the register form offers Upload from this device and Choose from your submissions folder only', !!$(w, '#ocdaDriveFile') && !!$(w, '[data-drive-pick]') && !$(w, '#ocdaFile') && !$(w, '#ocdaLink'));
+w.eval("go('folders')"); await sleep(40);
+t('the Folders workspace offers local file, local directory and personal submission-folder sources', !!$(w, '#ocdaDriveFile') && !!$(w, '#ocdaDriveDirectory') && !!$(w, '[data-drive-pick]') && !$(w, '#ocdaFile') && !$(w, '#ocdaLink'));
+const localFolderBytes = new Uint8Array([76, 79, 67, 65, 76, 1]);
+const localFolderFile = fileOf(w, localFolderBytes, 'Local beam detail.dwg');
+Object.defineProperty(localFolderFile, 'webkitRelativePath', { value: 'Structural/Details/Local beam detail.dwg' });
+w.ocdaDriveDirectoryChanged([localFolderFile]);
+t('local directory selection lists the selected file path without uploading it', /Structural\\/Details\\/Local beam detail\\.dwg/.test(text(w, '#ocdaLocalDirectoryList')) && ![...world.files.values()].some(f => f.name === 'Local beam detail_P01.dwg'));
+$(w, '#ocdaTitle').value = 'Local beam detail';
+$(w, '#ocdaLocalDirectoryList button').click();
+t('a file selected from the local directory uploads only after Submit', await until(() => [...world.files.values()].some(f => f.name === 'Local beam detail_P01.dwg' && f.parents[0] === store.config.review.unreviewedId)));
 
 // ---- 2. Upload a drawing from the device: it goes into the Owner's 01 UNREVIEWED and is submitted ----
 const RV = store.config.review;
