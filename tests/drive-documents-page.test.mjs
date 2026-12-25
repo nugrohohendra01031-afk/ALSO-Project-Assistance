@@ -550,10 +550,12 @@ w.close();
   w.reviewClose(); w.eval('render()'); await sleep(30);
   t('Documents shows Returned for changes and 1 of 2 sheets to change', /Returned for changes/.test(text(w, 'table')) && /1 of 2 sheets to change/.test(text(w, 'table')));
   w.close();
-  // ---- New revision (P02) replaces the rejected P01: inherits DED-STR, moves rejected P01 to 04 ARCHIVE stamped SUPERSEDED ----
+  // ---- New revision (P02) replaces the rejected P01: Submit revision primary button, locked parent folder banner + My Google Drive option, moves rejected P01 to 04 ARCHIVE ----
   P = loadPage(people[2], { connected: true }); await P.start(); w = P.w;
-  w.ocdaNewRevision(pile.id);
-  await until(() => $(w, '#ocdaRevDriveFile'));
+  w.eval("go('documents')"); await sleep(40);
+  t('Contributor sees primary "Submit revision" button directly on a Returned document row', !!$(w, '[data-doc-revision]') && /Submit revision/.test(text(w, '[data-doc-revision]')));
+  $(w, '[data-doc-revision]').click();
+  t('New revision modal shows locked parent folder (01. Gambar DED/Struktur · DED-STR) and Select from My Google Drive button', await until(() => $(w, '#ocdaRevDriveFile') && $(w, '[data-rev-personal]') && /01\. Gambar DED\/Struktur/.test(text(w, '.ocda-rev-home')) && /DED-STR/.test(text(w, '.ocda-rev-home'))));
   w.ocdaPrepareSheets = async () => ({ sheets: [{ k: 'r1', p: 0, l: 'PILE LAYOUT', fp: 'd'.repeat(64), cls: 'changed', of: 'p1' }, { k: 'r2', p: 1, l: '', fp: 'e'.repeat(64), cls: 'unchanged', of: 'p2' }], removed: [] });
   Object.defineProperty($(w, '#ocdaRevDriveFile'), 'files', { configurable: true, value: [fileOf(w, new Uint8Array([...pdfBytes, ...new TextEncoder().encode('\n% P02-fixed\n')]), 'Pile layout.pdf', 'application/pdf')] });
   w.ocdaDriveRegister('upload', w.ocdaDriveOver);
@@ -656,8 +658,10 @@ w.close();
   // Open ⋯ Document actions modal on Roof truss (published): View Lifecycle Record + Move to working folder
   const roofDoc = [...register.values()].find(d => d.title === 'Roof truss');
   $(w, `[data-doc-more="${roofDoc.id}"]`).click();
-  t('⋯ button opens universal Document actions modal (Open, Download, Drive, Lifecycle Record, Move to folder, Sharing, Remove)',
-    await until(() => !!$(w, '#modal.show [data-da-open]') && !!$(w, '#modal.show [data-da-download]') && !!$(w, '#modal.show [data-da-lifecycle]') && !!$(w, '#modal.show [data-da-move]') && !!$(w, '#modal.show [data-da-sharing]') && !!$(w, '#modal.show [data-da-remove]')));
+  t('⋯ button opens 2-column Document Hub modal with Drive Hierarchy carousel (auto-focused on Published) + compact action column',
+    await until(() => !!$(w, '#modal.show .ocda-doc-hub') && !!$(w, '#modal.show #ocdaDocJourney') && /Published \(A1 Official\)/.test(text(w, '#ocdaDocJourney')) && /Current stage/.test(text(w, '#ocdaDocJourney')) && /01\. Gambar DED/.test(text(w, '#ocdaDocJourney .ocda-tree')) && !!$(w, '#modal.show [data-da-open]') && !!$(w, '#modal.show [data-da-download]') && !!$(w, '#modal.show [data-da-lifecycle]') && !!$(w, '#modal.show [data-da-move]') && !!$(w, '#modal.show [data-da-sharing]') && !!$(w, '#modal.show [data-da-remove]')));
+  $(w, '#modal.show [data-journey-prev]').click();
+  t('Document Hub ‹ / › arrows navigate through the 4 Google Drive lifecycle stages', /Returned & New revision/.test(text(w, '#ocdaDocJourney')) && /SUPERSEDED/.test(text(w, '#ocdaDocJourney .ocda-tree')));
   $(w, '#modal.show [data-da-lifecycle]').click();
   t('View Lifecycle Record displays the stored audit record inside ALSO', await until(() => /Check weld size/.test(text(w, '#modal.show .ocda-lifecycle-view'))));
   w.closeModal();

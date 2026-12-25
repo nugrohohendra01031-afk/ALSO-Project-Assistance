@@ -149,7 +149,7 @@
       return;
     }
     box.innerHTML = wfDraft.map(function (x, i) {
-      return '<div style="display:flex;gap:6px;margin:5px 0"><input type="text" value="' + esc(x.path) + '" maxlength="120" oninput="ocdaWfEdit(' + i + ',\'path\',this.value)" style="flex:1 1 200px"><input type="text" value="' + esc(x.code) + '" maxlength="16" oninput="ocdaWfEdit(' + i + ',\'code\',this.value)" style="width:92px;text-transform:uppercase;font-family:monospace" placeholder="CODE"><button type="button" class="btn" onclick="ocdaWfDel(' + i + ')">✕</button></div>';
+      return '<div class="wf-row"><input class="wf-path" type="text" value="' + esc(x.path) + '" maxlength="120" oninput="ocdaWfEdit(' + i + ',\'path\',this.value)"><input class="wf-code" type="text" value="' + esc(x.code) + '" maxlength="16" oninput="ocdaWfEdit(' + i + ',\'code\',this.value)" placeholder="CODE"><button type="button" class="btn wf-del" onclick="ocdaWfDel(' + i + ')">✕</button></div>';
     }).join('');
   }
   window.ocdaWfPreset = function (name) {
@@ -185,7 +185,7 @@
       '<div class="reportform">' +
       (presetOpts ? '<div class="field full"><label>' + T('LOAD STARTER PRESET (EDITABLE)', 'MUAT TEMPLAT AWAL (DAPAT DIUBAH)') + '</label><select id="ocdaWfPresetSel" onchange="ocdaWfPreset(this.value)">' + presetOpts + '</select></div>' : '') +
       '<div class="field full"><label>' + T('WORKING FOLDERS & CODES', 'FOLDER KERJA & KODE') + '</label><div id="ocdaWfDraftList"></div>' +
-      '<div style="display:flex;gap:6px;margin-top:8px"><input id="ocdaWfPath" type="text" maxlength="120" placeholder="' + T('Add folder (e.g. 04. Gambar DED/Struktur)', 'Tambah folder (mis. 04. Gambar DED/Struktur)') + '" style="flex:1" onkeydown="if(event.key===\'Enter\'){event.preventDefault();ocdaWfAdd()}"><input id="ocdaWfCode" type="text" maxlength="16" placeholder="' + T('Code', 'Kode') + '" style="width:92px;text-transform:uppercase;font-family:monospace" onkeydown="if(event.key===\'Enter\'){event.preventDefault();ocdaWfAdd()}"><button type="button" class="btn" onclick="ocdaWfAdd()">＋ ' + T('Add', 'Tambah') + '</button></div></div>' +
+      '<div class="wf-row" style="margin-top:8px"><input class="wf-path" id="ocdaWfPath" type="text" maxlength="120" placeholder="' + T('Add folder (e.g. 04. Gambar DED/Struktur)', 'Tambah folder (mis. 04. Gambar DED/Struktur)') + '" onkeydown="if(event.key===\'Enter\'){event.preventDefault();ocdaWfAdd()}"><input class="wf-code" id="ocdaWfCode" type="text" maxlength="16" placeholder="' + T('Code', 'Kode') + '" onkeydown="if(event.key===\'Enter\'){event.preventDefault();ocdaWfAdd()}"><button type="button" class="btn" onclick="ocdaWfAdd()">＋ ' + T('Add', 'Tambah') + '</button></div></div>' +
       '<div class="field full"><p class="tiny muted" style="margin:0">' + T('Documents registered inside a working folder automatically carry its folder code (e.g. DED-STR) and stay linked to that folder even if it is later renamed.', 'Dokumen yang didaftarkan di folder kerja otomatis membawa kode foldernya (mis. DED-STR) dan tetap terikat ke folder tersebut meski namanya diubah.') + '</p></div>' +
       '<div class="field full" style="display:flex;justify-content:flex-end;gap:8px;flex-direction:row"><button type="button" class="btn" onclick="closeModal()">' + T('Cancel', 'Batal') + '</button><button type="button" class="btn primary" data-wf-save onclick="ocdaDriveSaveWorkingFolders()">' + T('Save & create folders', 'Simpan & buat folder') + '</button></div></div>');
     drawWfModalList();
@@ -338,6 +338,115 @@
         .then(function () { rerender(); toast(T('Moved to ', 'Dipindahkan ke ') + wf.path + ' (' + wf.code + ').'); });
     });
   };
+  /* ---------- Document Hub (⋯ modal): 2-column Drive Hierarchy Journey carousel + compact Actions ---------- */
+  var docJourneyState = { slides: [], index: 0 };
+  function docJourneySlides(doc) {
+    var rootName = folderName(), revRoot = rootName + ' - REVIEW';
+    var wfPath = doc.sourceFolderPath || '', wfCode = doc.folderCode || '';
+    var wfSegs = wfPath ? wfPath.split('/').filter(Boolean) : [];
+    var S = window.alsoSheets, revNow = (S ? S.revOf(doc).revCode : '') || doc.revCode || 'P01';
+    var baseFile = doc.fileName || ((doc.title || 'Document') + '.pdf');
+    var pName = S ? S.revName(baseFile, { rev: /^P/.test(revNow) ? revNow : 'P01' }) : baseFile;
+    var s4Name = S ? S.revName(baseFile, { prefix: 'S4', initials: 'AA', rev: /^P/.test(revNow) ? revNow : 'P01' }) : ('S4_' + baseFile);
+    var a1Name = S ? S.revName(baseFile, { prefix: 'A1', rev: /^C/.test(revNow) ? revNow : 'C01', ext: '.pdf' }) : ('A1_' + baseFile);
+    var recNameStr = S ? S.recordFileName(baseFile, { prefix: 'A1', rev: /^C/.test(revNow) ? revNow : 'C01' }) : ('A1_' + baseFile + ' - Lifecycle Record.pdf');
+    var treeLine = function (depth, icon, label, opts) {
+      opts = opts || {};
+      var pad = depth * 14;
+      return '<div class="ocda-tree-row' + (opts.active ? ' active' : '') + '" style="padding-left:' + pad + 'px"><span class="ocda-tree-ico" aria-hidden="true">' + icon + '</span><span class="ocda-tree-lbl">' + esc(label) + '</span>' + (opts.tag ? ' ' + badge(opts.tag, opts.tagCol || 'blue') : '') + '</div>';
+    };
+    var homeTree = function (fileUnderHome, activeHome) {
+      var out = treeLine(0, '📁', 'My Drive › ALSO › ALSO PROJECT ASSISTANT');
+      out += treeLine(1, '📁', rootName);
+      if (wfSegs.length) {
+        wfSegs.forEach(function (seg, i) {
+          var isLeaf = i === wfSegs.length - 1;
+          out += treeLine(2 + i, '📁', seg, isLeaf ? { active: !!activeHome, tag: wfCode || T('Home', 'Utama'), tagCol: 'blue' } : {});
+        });
+        if (fileUnderHome) out += treeLine(2 + wfSegs.length, '📕', fileUnderHome, { active: true });
+      } else {
+        out += treeLine(2, '📁', '03 PUBLISHED', { active: !!activeHome });
+        if (fileUnderHome) out += treeLine(3, '📕', fileUnderHome, { active: true });
+      }
+      return out;
+    };
+    var st = doc.status || 'shared';
+    var curIdx = st === 'reviewed' ? 1 : (st === 'returned' || (st === 'archived' && !doc.publishedFileId)) ? 2 : (st === 'published' || st === 'partial' || (st === 'archived' && doc.publishedFileId)) ? 3 : 0;
+    return {
+      current: curIdx,
+      slides: [
+        {
+          step: T('Step 1 of 4 · Submitted (WIP → Shared)', 'Tahap 1 dari 4 · Diajukan (WIP → Shared)'),
+          title: T('Awaiting Admin review', 'Menunggu pemeriksaan Admin'),
+          tree: treeLine(0, '📁', 'My Drive › ALSO › ALSO PROJECT ASSISTANT') +
+            treeLine(1, '📁', revRoot) +
+            treeLine(2, '📁', '01 UNREVIEWED', { active: true }) +
+            treeLine(3, '📄', pName, { active: true, tag: /^P/.test(revNow) ? revNow : 'P01' }) +
+            (wfPath ? treeLine(1, '🔒', T('Home folder: ', 'Folder utama: ') + wfPath, { tag: wfCode || '', tagCol: 'blue' }) : ''),
+          note: T('Submitted files go into the Owner\'s 01 UNREVIEWED with their folder code signature. Visible to Owner, Admin, and Contributors only—Members and Viewers cannot see unreviewed work.', 'File yang diajukan masuk ke 01 UNREVIEWED milik Owner dengan kode foldernya. Hanya terlihat oleh Owner, Admin, dan Contributor—Member dan Viewer tidak melihat dokumen yang belum disetujui.')
+        },
+        {
+          step: T('Step 2 of 4 · Reviewed (S4)', 'Tahap 2 dari 4 · Diperiksa (S4)'),
+          title: T('Checked by Admin, awaiting Owner', 'Diperiksa Admin, menunggu Owner'),
+          tree: treeLine(0, '📁', 'My Drive › ALSO › ALSO PROJECT ASSISTANT') +
+            treeLine(1, '📁', revRoot) +
+            treeLine(2, '📁', '02 REVIEWED', { active: true }) +
+            treeLine(3, '📄', s4Name, { active: true, tag: 'S4', tagCol: 'amber' }),
+          note: T('Once every sheet is stamped REVIEWED, ALSO renames the file with S4-<initials> and moves it to 02 REVIEWED for the Owner\'s final decision.', 'Setelah semua lembar distempel REVIEWED, ALSO memberi nama S4-<inisial> dan memindahkannya ke 02 REVIEWED untuk keputusan akhir Owner.')
+        },
+        {
+          step: T('Step 3 of 4 · Returned & New revision', 'Tahap 3 dari 4 · Dikembalikan & Revisi baru'),
+          title: T('Rejected copy moves to Superseded', 'Salinan ditolak pindah ke Superseded'),
+          tree: treeLine(0, '📁', 'My Drive › ALSO › ALSO PROJECT ASSISTANT') +
+            treeLine(1, '📁', revRoot) +
+            treeLine(2, '📁', '01 UNREVIEWED') +
+            treeLine(3, '📄', S ? S.revName(baseFile, { rev: 'P02' }) : baseFile, { active: true, tag: T('New rev', 'Rev baru'), tagCol: 'blue' }) +
+            treeLine(1, '📁', rootName) +
+            treeLine(2, '📁', '04 ARCHIVE') +
+            treeLine(3, '🗄️', pName, { tag: 'SUPERSEDED', tagCol: 'red' }),
+          note: T('Every new revision stays locked to its parent folder and code. Submitting the replacement automatically stamps the rejected copy SUPERSEDED and moves it to 04 ARCHIVE.', 'Setiap revisi baru tetap terikat ke folder dan kode asalnya. Mengajukan revisi pengganti otomatis memberi stempel SUPERSEDED pada salinan ditolak dan memindahkannya ke 04 ARCHIVE.')
+        },
+        {
+          step: T('Step 4 of 4 · Published (A1 Official)', 'Tahap 4 dari 4 · Terbit Resmi (A1)'),
+          title: T('Clean A1 returns to its home folder', 'A1 bersih kembali ke folder kerjanya'),
+          tree: homeTree(a1Name, true) +
+            treeLine(2, '📁', '04 ARCHIVE') +
+            treeLine(3, '🧾', recNameStr, { tag: T('Audit record', 'Catatan audit') }),
+          note: T('All review markups and Admin stamps are wiped from A1—keeping only the Owner\'s APPROVED stamp (visible on screen, hidden when printed). Full review comments live safely in the Lifecycle Record in 04 ARCHIVE.', 'Semua markup review dan stempel Admin dibersihkan dari A1—hanya menyisakan stempel APPROVED milik Owner (tampil di layar, tersembunyi saat dicetak). Semua komentar review tersimpan di Lifecycle Record di 04 ARCHIVE.')
+        }
+      ]
+    };
+  }
+  function renderDocJourneySlide() {
+    var box = document.getElementById('ocdaDocJourney'); if (!box || !docJourneyState.slides.length) return;
+    var i = docJourneyState.index, s = docJourneyState.slides[i], isCur = i === docJourneyState.current;
+    box.innerHTML =
+      '<div class="ocda-journey-top">' +
+        '<span class="tiny muted">' + esc(s.step) + '</span>' +
+        (isCur ? ' ' + badge(T('Current stage', 'Tahap saat ini'), 'blue') : '') +
+      '</div>' +
+      '<div class="ocda-journey-title">' + esc(s.title) + '</div>' +
+      '<div class="ocda-journey-stage">' +
+        '<button type="button" class="ocda-journey-nav" data-journey-prev aria-label="' + T('Previous stage', 'Tahap sebelumnya') + '" onclick="ocdaDocJourneyStep(-1)">‹</button>' +
+        '<div class="ocda-journey-body">' +
+          '<div class="ocda-tree" role="region" aria-label="' + T('Google Drive folder hierarchy', 'Hierarki folder Google Drive') + '">' + s.tree + '</div>' +
+          '<p class="ocda-journey-note">' + esc(s.note) + '</p>' +
+        '</div>' +
+        '<button type="button" class="ocda-journey-nav" data-journey-next aria-label="' + T('Next stage', 'Tahap berikutnya') + '" onclick="ocdaDocJourneyStep(1)">›</button>' +
+      '</div>' +
+      '<div class="ocda-journey-dots">' +
+        docJourneyState.slides.map(function (_, idx) {
+          return '<button type="button" class="ocda-journey-dot' + (idx === i ? ' active' : '') + (idx === docJourneyState.current ? ' current' : '') + '" data-journey-dot="' + idx + '" aria-label="' + T('Stage ', 'Tahap ') + (idx + 1) + '" onclick="ocdaDocJourneyGo(' + idx + ')"></button>';
+        }).join('') +
+      '</div>';
+  }
+  window.ocdaDocJourneyGo = function (idx) {
+    var n = docJourneyState.slides.length; if (!n) return;
+    docJourneyState.index = ((idx % n) + n) % n;
+    renderDocJourneySlide();
+  };
+  window.ocdaDocJourneyStep = function (delta) { window.ocdaDocJourneyGo(docJourneyState.index + delta); };
+
   window.ocdaDocActions = function (id) {
     var doc = (window.ocdaDocs || []).find(function (x) { return x.id === id; }); if (!doc) return;
     var q = '\'' + esc(doc.id) + '\'', shared = !!window.alsoDocs, canAdd = typeof ocdaCanAdd === 'function' && ocdaCanAdd(), mgr = isMgr(), mine = typeof ocdaMine === 'function' && ocdaMine(doc);
@@ -346,25 +455,33 @@
     var link = doc.publishedLink || doc.reviewedLink || doc.fileLink || '';
     var meta = [doc.fileName, doc.revCode || ('Rev. ' + (doc.revision || '00')), doc.sourceFolderPath ? '📁 ' + doc.sourceFolderPath + (doc.folderCode ? ' (' + doc.folderCode + ')' : '') : ''].filter(Boolean).join(' · ');
     var btns = '';
-    btns += '<button type="button" class="btn primary" data-da-open style="width:100%" onclick="closeModal();' + (doc.blob ? 'openRegisteredDocument(' + q + ')' : 'ocdaDriveCopy(' + q + ',function(x){return openDocumentReview(x,false)})') + '">' + T('Open in ALSO (markup & review)', 'Buka di ALSO (markup & review)') + '</button>';
-    btns += '<button type="button" class="btn" data-da-download style="width:100%" onclick="closeModal();ocdaDocDownload(' + q + ')">' + T('Download locally', 'Unduh ke perangkat') + '</button>';
-    if (link) btns += '<a class="btn" data-da-drive style="width:100%;text-align:center;box-sizing:border-box" href="' + esc(link) + '" target="_blank" rel="noopener noreferrer">' + T('Open in Google Drive', 'Buka di Google Drive') + ' ↗</a>';
-    if (shared && window.alsoDocs.getLifecycle && (doc.status === 'published' || doc.status === 'partial' || doc.status === 'archived')) {
-      btns += '<button type="button" class="btn" data-da-lifecycle style="width:100%" onclick="closeModal();ocdaShowLifecycle(' + q + ')">' + T('View Lifecycle Record', 'Lihat Lifecycle Record') + '</button>';
-    }
+    btns += '<button type="button" class="btn primary" data-da-open onclick="closeModal();' + (doc.blob ? 'openRegisteredDocument(' + q + ')' : 'ocdaDriveCopy(' + q + ',function(x){return openDocumentReview(x,false)})') + '">' + T('Open in ALSO', 'Buka di ALSO') + '</button>';
     if (shared && canAdd && !doc.localOnly && !hasNewer && !(doc.driveFileId && (doc.status === 'shared' || doc.status === 'reviewed'))) {
-      btns += '<button type="button" class="btn" data-da-revision style="width:100%" onclick="closeModal();ocdaNewRevision(' + q + ')">' + T('New revision', 'Revisi baru') + '</button>';
+      btns += '<button type="button" class="btn' + (doc.status === 'returned' ? ' primary' : '') + '" data-da-revision onclick="closeModal();ocdaNewRevision(' + q + ')">' + (doc.status === 'returned' ? T('Submit revision', 'Ajukan revisi') : T('New revision', 'Revisi baru')) + '</button>';
+    }
+    btns += '<button type="button" class="btn" data-da-download onclick="closeModal();ocdaDocDownload(' + q + ')">' + T('Download locally', 'Unduh ke perangkat') + '</button>';
+    if (link) btns += '<a class="btn" data-da-drive href="' + esc(link) + '" target="_blank" rel="noopener noreferrer">' + T('Open in Drive', 'Buka di Drive') + ' ↗</a>';
+    if (shared && window.alsoDocs.getLifecycle && (doc.status === 'published' || doc.status === 'partial' || doc.status === 'archived')) {
+      btns += '<button type="button" class="btn" data-da-lifecycle onclick="closeModal();ocdaShowLifecycle(' + q + ')">' + T('Lifecycle Record', 'Lifecycle Record') + '</button>';
     }
     if (mgr && D() && D().hasWorkingFolders && D().hasWorkingFolders() && window.alsoDocs && window.alsoDocs.updateFolder) {
-      btns += '<button type="button" class="btn" data-da-move style="width:100%" onclick="closeModal();ocdaMoveDocumentFolder(' + q + ')">' + T('Move to working folder', 'Pindahkan ke folder kerja') + '</button>';
+      btns += '<button type="button" class="btn" data-da-move onclick="closeModal();ocdaMoveDocumentFolder(' + q + ')">' + T('Move to folder', 'Pindah folder') + '</button>';
     }
     if (edit) {
-      btns += '<button type="button" class="btn" data-da-sharing style="width:100%" onclick="closeModal();ocdaSharing(' + q + ')">' + (doc.localOnly ? T('Share with project', 'Bagikan ke proyek') : T('Sharing', 'Berbagi')) + '</button>';
+      btns += '<button type="button" class="btn" data-da-sharing onclick="closeModal();ocdaSharing(' + q + ')">' + (doc.localOnly ? T('Share with project', 'Bagikan ke proyek') : T('Sharing', 'Berbagi')) + '</button>';
     }
     if (doc.localOnly || !shared || mine || mgr) {
-      btns += '<button type="button" class="btn" data-da-remove style="width:100%;color:var(--red);border-color:var(--red)" onclick="closeModal();ocdaRemove(' + q + ')">' + T('Remove', 'Hapus') + '</button>';
+      btns += '<button type="button" class="btn danger" data-da-remove onclick="closeModal();ocdaRemove(' + q + ')">' + T('Remove', 'Hapus') + '</button>';
     }
-    openModal(doc.title || doc.fileName || T('Document actions', 'Aksi dokumen'), '<div class="ocda-doc-actions-modal" style="display:flex;flex-direction:column;gap:8px"><div class="tiny muted" style="margin-bottom:4px">' + esc(meta) + '</div>' + btns + '</div>');
+    var j = docJourneySlides(doc);
+    docJourneyState = { slides: j.slides, index: j.current, current: j.current };
+    openModal(doc.title || doc.fileName || T('Document actions', 'Aksi dokumen'),
+      '<div class="tiny muted" style="margin:-4px 0 10px;overflow-wrap:anywhere">' + esc(meta) + '</div>' +
+      '<div class="ocda-doc-hub">' +
+        '<div id="ocdaDocJourney" class="ocda-journey-card"></div>' +
+        '<div class="ocda-doc-actions-col">' + btns + '</div>' +
+      '</div>');
+    renderDocJourneySlide();
   };
   window.ocdaDriveBrowserOpenFile = function (fileId) {
     var doc=(window.ocdaDocs || []).find(function(d){ return d.driveFileId===fileId; });
@@ -569,7 +686,7 @@
     if (!active) return '';
     return '<div class="ocda-target-wf" style="border:1px solid var(--line);border-radius:10px;padding:10px 13px;margin:0 0 14px;display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap">' +
       '<div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap"><span class="tiny muted">' + T('TARGET WORKING FOLDER', 'FOLDER KERJA TUJUAN') + '</span>' + badge(active.code, 'blue') + '</div>' +
-      '<select id="ocdaTargetFolder" aria-label="' + T('Target working folder', 'Folder kerja tujuan') + '" onchange="ocdaSelectWorkingFolder(this.value)" style="max-width:100%;min-width:200px">' +
+      '<select id="ocdaTargetFolder" aria-label="' + T('Target working folder', 'Folder kerja tujuan') + '" onchange="ocdaSelectWorkingFolder(this.value)" style="flex:1 1 200px;min-width:0;max-width:100%;height:34px;padding:5px 10px;font-size:var(--fs-read,13px)">' +
       list.map(function (wf) { return '<option value="' + esc(wf.id) + '"' + (wf.id === active.id ? ' selected' : '') + '>' + esc(wf.path) + ' (' + esc(wf.code) + ')</option>'; }).join('') +
       '</select></div>';
   }
@@ -726,12 +843,20 @@
     var doc = ocdaDocs.find(function (x) { return x.id === id }); if (!doc) return;
     var S = window.alsoSheets, next = S ? S.nextSubmission(doc).revCode : String(doc.revision || '00').replace(/\d+$/, function (n) { return String(Number(n) + 1).padStart(n.length, '0') });
     window.ocdaDriveOver = { id: doc.id, title: doc.title, sha256: doc.sha256 || '', visibleTo: Array.isArray(doc.visibleTo) && doc.visibleTo.length ? doc.visibleTo : ['member'] };
+    var homeBanner = doc.sourceFolderPath
+      ? '<div class="field full"><div class="ocda-rev-home" style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:var(--s2)"><span class="tiny muted">🔒 ' + T('Locked to parent folder:', 'Terkunci ke folder utama:') + '</span><b class="tiny">' + esc(doc.sourceFolderPath) + '</b>' + (doc.folderCode ? ' ' + badge(doc.folderCode, 'blue') : '') + '</div></div>'
+      : '';
+    var rejNote = doc.status === 'returned'
+      ? T('Submitting ' + next + ' automatically stamps the rejected previous copy SUPERSEDED, moves it to 04 ARCHIVE, and keeps this revision linked to the same parent folder.', 'Mengajukan ' + next + ' otomatis memberi stempel SUPERSEDED pada salinan ditolak sebelumnya, memindahkannya ke 04 ARCHIVE, dan menjaga revisi ini tetap terikat ke folder utamanya.')
+      : T('ALSO compares each sheet with the current revision: unchanged sheets keep their decision, and the reviewers check only the changed and new sheets. When it is approved, the older published revision moves to 04 ARCHIVE.', 'ALSO membandingkan setiap lembar dengan revisi saat ini: lembar yang tidak berubah tetap dengan keputusannya, dan pemeriksa hanya memeriksa lembar yang berubah dan baru. Setelah disetujui, revisi terbit sebelumnya pindah ke 04 ARCHIVE.');
     openModal(T('New revision', 'Revisi baru'), '<div class="reportform"><div class="field full"><b>' + esc(doc.title) + '</b> <span class="tiny muted">' + T('current', 'saat ini') + ': ' + esc(S ? S.revOf(doc).revCode : 'Rev. ' + (doc.revision || '00')) + '</span></div>' +
+      homeBanner +
       '<div class="field"><label>' + T('NEW REVISION', 'REVISI BARU') + '</label><input id="ocdaRevNo" maxlength="12" value="' + esc(next) + '" readonly title="' + T('ALSO gives the revision code', 'ALSO memberi kode revisi') + '"></div>' +
       '<div class="field full" style="display:flex;gap:8px;flex-direction:row;flex-wrap:wrap"><label class="btn primary" style="cursor:pointer">' + T('Upload from this device', 'Unggah dari perangkat ini') + '<input id="ocdaRevDriveFile" type="file" style="display:none" onchange="ocdaDriveRegister(\'upload\',window.ocdaDriveOver)"></label>' +
-      '<button class="btn" onclick="ocdaDriveFiles(true)">' + T('Choose from your submissions folder', 'Pilih dari folder pengajuan Anda') + '</button></div>' +
+      '<button type="button" class="btn" data-rev-personal onclick="ocdaDriveRegister(\'personal\',window.ocdaDriveOver)">' + T('Select from My Google Drive', 'Pilih dari Google Drive Saya') + '</button>' +
+      '<button type="button" class="btn" onclick="ocdaDriveFiles(true)">' + T('Previously submitted', 'Pernah diajukan') + '</button></div>' +
       '<div class="field full"><div id="ocdaFileList" class="ocda-file-list"></div></div>' +
-      '<div class="field full"><p class="tiny muted" style="margin:0">' + T('ALSO compares each sheet with the current revision: unchanged sheets keep their decision, and the reviewers check only the changed and new sheets. When it is approved, the older published revision moves to 04 ARCHIVE.', 'ALSO membandingkan setiap lembar dengan revisi saat ini: lembar yang tidak berubah tetap dengan keputusannya, dan pemeriksa hanya memeriksa lembar yang berubah dan baru. Setelah disetujui, revisi terbit sebelumnya pindah ke 04 ARCHIVE.') + '</p></div></div>');
+      '<div class="field full"><p class="tiny muted" style="margin:0">' + rejNote + '</p></div></div>');
   };
 
   /* ---------- a member's own copy of a registered file ---------- */

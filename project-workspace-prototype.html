@@ -263,11 +263,11 @@ btn.onclick=function(){var u=new URL(location.href);u.searchParams.set("v",nb);l
 .ocda-sheet-removed label{display:flex;gap:8px;align-items:center;margin-top:6px;min-height:40px}
 .ocda-sheet-actions{display:flex;justify-content:flex-end;gap:8px;margin-top:12px}.ocda-sheet-actions .btn{min-height:44px;padding:0 16px}.review-stamp-bar:empty{display:none}
 /* One stamp button with a list of stamps (owner, 2026-12-25: "this button should be merge in one button... just use icon to save space"). */
-.review-stamp-menu{position:fixed;z-index:80;min-width:220px;max-width:calc(100vw - 16px);max-height:calc(100vh - 80px);overflow:auto;padding:6px;border-radius:12px;background:var(--s1,#fff);color:var(--t,#111);border:1px solid var(--line,#ccd);box-shadow:0 8px 28px rgba(0,0,0,.2)}
+.review-stamp-menu{position:fixed;z-index:80;min-width:220px;width:min(380px,calc(100vw - 16px));max-width:calc(100vw - 16px);max-height:calc(100vh - 80px);overflow:auto;padding:6px;border-radius:12px;background:var(--s1,#fff);color:var(--t,#111);border:1px solid var(--line,#ccd);box-shadow:0 8px 28px rgba(0,0,0,.2)}
 .review-stamp-menu[hidden]{display:none}.review-stamp-menu-head{padding:6px 8px 4px;font-size:var(--fs-label,11px);color:var(--muted,#61717D);letter-spacing:.04em}
-.review-stamp-item{display:flex;align-items:center;gap:8px;width:100%;min-height:40px;padding:6px 8px;border:0;border-radius:8px;background:transparent;color:inherit;text-align:left;cursor:pointer;font-size:var(--fs-read,13px)}.review-stamp-item:hover,.review-stamp-item:focus-visible{background:var(--s2,#EAF1F5)}
-.review-stamp-swatch{flex:0 0 auto;padding:1px 6px;border:1.5px solid currentColor;border-radius:4px;font-weight:700;font-size:var(--fs-label,11px);letter-spacing:.03em}.review-stamp-swatch.blue{color:#1a54b8}.review-stamp-swatch.green{color:#0a7834}.review-stamp-swatch.red{color:#B94B50}.review-stamp-swatch.grey{color:#61717D}
-.review-stamp-item small{display:block;color:var(--muted,#61717D);font-size:var(--fs-meta,12px)}
+.review-stamp-item{display:flex;align-items:flex-start;gap:8px;width:100%;min-width:0;min-height:40px;padding:7px 8px;border:0;border-radius:8px;background:transparent;color:inherit;text-align:left;cursor:pointer;font-size:var(--fs-read,13px)}.review-stamp-item:hover,.review-stamp-item:focus-visible{background:var(--s2,#EAF1F5)}
+.review-stamp-swatch{flex:0 0 auto;padding:1px 6px;border:1.5px solid currentColor;border-radius:4px;font-weight:700;font-size:var(--fs-label,11px);letter-spacing:.03em;white-space:nowrap}.review-stamp-swatch.blue{color:#1a54b8}.review-stamp-swatch.green{color:#0a7834}.review-stamp-swatch.red{color:#B94B50}.review-stamp-swatch.grey{color:#61717D}
+.review-stamp-item small{display:block;flex:1 1 0;min-width:0;color:var(--muted,#61717D);font-size:var(--fs-meta,12px);line-height:1.35;overflow-wrap:anywhere}
 @media print{body.review-printing>*:not(#reviewPrintSheet),body:has(>#reviewPrintSheet)>*:not(#reviewPrintSheet){display:none!important}#reviewPrintSheet{display:block!important;margin:0;padding:0;background:#fff}
  /* Printed exactly as submitted (owner, 2026-12-25): each page on its own paper size (set per page while printing), no margin, no border, no footer, no added words; only the markups on top. */
  .rp-page{position:relative;overflow:hidden;break-after:page;page-break-after:always;margin:0;padding:0}.rp-page:last-child{break-after:auto;page-break-after:auto}.rp-sheet{position:relative;width:100%;height:100%;line-height:0}.rp-sheet img{display:block;width:100%;height:100%}.rp-sheet .rp-svg{position:absolute;inset:0;width:100%;height:100%}
@@ -931,10 +931,10 @@ function documents(){
  else html+='<p class="tiny muted">'+T('Viewers can open documents shared with them and read the markups.','Viewer dapat membuka dokumen yang dibagikan dan membaca markup.')+'</p>';
  html+='</div><div class="card" style="margin-bottom:14px">';
  if(list.length){
-  html+='<div class="ocda-doc-filters" style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:0 0 12px">'+
-   '<input id="ocdaDocSearch" type="search" value="'+ocdaEsc(ocdaDocFilter.q)+'" placeholder="'+T('Search title, file name, or folder code…','Cari judul, nama file, atau kode folder…')+'" oninput="ocdaSetDocFilter(\'q\',this.value)" style="flex:1 1 200px;min-width:160px">'+
-   (folderOpts.length?'<select id="ocdaDocFolderFilter" aria-label="'+T('Filter by working folder','Filter berdasarkan folder kerja')+'" onchange="ocdaSetDocFilter(\'folder\',this.value)" style="flex:0 1 220px"><option value="">'+T('All folders','Semua folder')+'</option>'+folderOpts.map(function(wf){return '<option value="'+ocdaEsc(wf.id)+'"'+(fSel===wf.id?' selected':'')+'>'+ocdaEsc(wf.code)+' · '+ocdaEsc(wf.path)+'</option>'}).join('')+(hasUnassigned?'<option value="__none__"'+(fSel==='__none__'?' selected':'')+'>'+T('Unassigned folder','Tanpa folder kerja')+'</option>':'')+'</select>':'')+
-   '<select id="ocdaDocStageFilter" aria-label="'+T('Filter by ISO stage','Filter berdasarkan tahap ISO')+'" onchange="ocdaSetDocFilter(\'stage\',this.value)" style="flex:0 1 190px">'+
+  html+='<div class="ocda-doc-filters" style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:0 0 12px;min-width:0">'+
+   '<input id="ocdaDocSearch" type="search" value="'+ocdaEsc(ocdaDocFilter.q)+'" placeholder="'+T('Search title, file name, or folder code…','Cari judul, nama file, atau kode folder…')+'" oninput="ocdaSetDocFilter(\'q\',this.value)" style="flex:1 1 200px;min-width:0;max-width:100%;height:34px;padding:5px 10px;font-size:var(--fs-read,13px)">'+
+   (folderOpts.length?'<select id="ocdaDocFolderFilter" aria-label="'+T('Filter by working folder','Filter berdasarkan folder kerja')+'" onchange="ocdaSetDocFilter(\'folder\',this.value)" style="flex:0 1 220px;min-width:0;max-width:100%;height:34px;padding:5px 10px;font-size:var(--fs-read,13px)"><option value="">'+T('All folders','Semua folder')+'</option>'+folderOpts.map(function(wf){return '<option value="'+ocdaEsc(wf.id)+'"'+(fSel===wf.id?' selected':'')+'>'+ocdaEsc(wf.code)+' · '+ocdaEsc(wf.path)+'</option>'}).join('')+(hasUnassigned?'<option value="__none__"'+(fSel==='__none__'?' selected':'')+'>'+T('Unassigned folder','Tanpa folder kerja')+'</option>':'')+'</select>':'')+
+   '<select id="ocdaDocStageFilter" aria-label="'+T('Filter by ISO stage','Filter berdasarkan tahap ISO')+'" onchange="ocdaSetDocFilter(\'stage\',this.value)" style="flex:0 1 190px;min-width:0;max-width:100%;height:34px;padding:5px 10px;font-size:var(--fs-read,13px)">'+
     '<option value="">'+T('All ISO stages','Semua tahap ISO')+'</option>'+
     '<option value="shared"'+(sSel==='shared'?' selected':'')+'>'+T('Shared · awaiting review','Shared · menunggu pemeriksaan')+'</option>'+
     '<option value="reviewed"'+(sSel==='reviewed'?' selected':'')+'>'+T('Reviewed · awaiting Owner','Reviewed · menunggu Owner')+'</option>'+
@@ -955,8 +955,9 @@ function documents(){
   var stageAct=window.ocdaStageActions?ocdaStageActions(d):'';
   var actionCell='';
   if(isDriveRow){
-   // Clean row actions: 1 primary action (no duplicate blue Open beside Open to approve / Open to review) + ⋯ menu.
-   var primary=stageAct||(d.blob?'<button class="btn primary" onclick="openRegisteredDocument('+q+')">'+T('Open','Buka')+'</button> ':'<button class="btn primary" data-drive-copy onclick="ocdaDriveCopy('+q+',function(x){return openDocumentReview(x,false)})">'+T('Open','Buka')+'</button> ');
+   // Clean row actions: 1 primary action (Open to approve / Open to review / Submit revision on Returned / Open) + ⋯ hub.
+   var revPrimary=(d.status==='returned'&&canAdd&&!d.localOnly&&!nw)?'<button type="button" class="btn primary" data-doc-revision onclick="ocdaNewRevision('+q+')">'+T('Submit revision','Ajukan revisi')+'</button> ':'';
+   var primary=stageAct||revPrimary||(d.blob?'<button class="btn primary" onclick="openRegisteredDocument('+q+')">'+T('Open','Buka')+'</button> ':'<button class="btn primary" data-drive-copy onclick="ocdaDriveCopy('+q+',function(x){return openDocumentReview(x,false)})">'+T('Open','Buka')+'</button> ');
    actionCell=primary+'<button type="button" class="btn" data-doc-more="'+ocdaEsc(d.id)+'" aria-label="'+T('More actions','Aksi lainnya')+'" onclick="ocdaDocActions('+q+')">⋯</button>';
   }else{
    actionCell=stageAct+

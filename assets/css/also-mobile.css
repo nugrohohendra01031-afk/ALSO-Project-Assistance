@@ -1,11 +1,46 @@
 /* ALSO Project Assistant: phone fixes, loaded after each page's own styles.
    Only fixes that stop a phone user from doing something; no restyling. */
 
-/* Project template picker (every screen size): the radio button was stretched across the card
-   and sat above the text, so the choice was hard to see and tap. */
-.template-option{display:flex!important;flex-wrap:wrap;align-items:center;gap:0 9px}
-.template-option input{width:18px!important;height:18px;min-height:0!important;flex:0 0 18px;margin:0!important;padding:0!important}
-.template-option small{flex:1 0 100%;margin:6px 0 0 27px!important}
+/* Project template picker (every screen size): two-column grid keeps radio at top-left,
+   title and description cleanly aligned in minmax(0,1fr) with zero horizontal overflow past the card edge. */
+.template-option{display:grid!important;grid-template-columns:20px minmax(0,1fr);align-items:start;column-gap:9px;row-gap:4px;min-width:0;overflow:hidden}
+.template-option input{width:16px!important;height:16px!important;min-height:0!important;margin:2px 0 0!important;padding:0!important;grid-column:1;grid-row:1}
+.template-option b{grid-column:2;grid-row:1;min-width:0;font-size:var(--fs-read,13px);font-weight:650;line-height:1.35;overflow-wrap:anywhere}
+.template-option small{grid-column:2;grid-row:2;min-width:0;margin:0!important;font-size:var(--fs-meta,12px);line-height:1.45;overflow-wrap:anywhere}
+
+/* Working folder rows (Create project & Prepare working folders): compact, mature proportions on desktop & tablet */
+.wf-row{display:flex;gap:6px;align-items:center;min-width:0;width:100%;margin:4px 0}
+.wf-row .wf-path{flex:1 1 0!important;min-width:0!important;width:auto!important;height:34px!important;min-height:34px!important;padding:5px 10px!important;font-size:var(--fs-read,13px)!important;line-height:1.35!important}
+.wf-row .wf-code{flex:0 0 86px!important;width:86px!important;min-width:0!important;height:34px!important;min-height:34px!important;padding:5px 8px!important;font-size:var(--fs-meta,12px)!important;font-weight:600;letter-spacing:.04em;text-align:center;text-transform:uppercase;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;line-height:1.35!important}
+.wf-row .btn{flex:0 0 auto;width:auto!important;height:34px!important;min-height:34px!important;padding:0 11px!important;font-size:var(--fs-meta,12px)!important;line-height:1!important;display:inline-flex;align-items:center;justify-content:center;white-space:nowrap}
+.wf-row .wf-del{flex:0 0 34px!important;width:34px!important;padding:0!important}
+
+/* Document Hub (⋯ modal): 2-column Drive Hierarchy Journey carousel + compact Action column */
+.ocda-doc-hub{display:grid;grid-template-columns:minmax(0,1.55fr) minmax(168px,1fr);gap:14px;align-items:start}
+.ocda-journey-card{border:1px solid var(--line);border-radius:10px;background:var(--s2);padding:12px;min-width:0;display:flex;flex-direction:column;gap:8px}
+.ocda-journey-top{display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap}
+.ocda-journey-title{font-size:var(--fs-read,13px);font-weight:700;color:var(--t);line-height:1.35}
+.ocda-journey-stage{display:grid;grid-template-columns:28px minmax(0,1fr) 28px;gap:6px;align-items:center}
+.ocda-journey-nav{width:28px!important;height:32px!important;min-height:32px!important;padding:0!important;border:1px solid var(--line);border-radius:7px;background:var(--s);color:var(--t);font-size:18px;line-height:1;display:inline-flex;align-items:center;justify-content:center;cursor:pointer}
+.ocda-journey-nav:hover{border-color:var(--b)}
+.ocda-journey-body{min-width:0}
+.ocda-tree{border:1px solid var(--line);border-radius:8px;background:var(--s);padding:8px 10px;display:flex;flex-direction:column;gap:4px;min-width:0}
+.ocda-tree-row{display:flex;align-items:center;gap:6px;flex-wrap:wrap;font-size:var(--fs-meta,12px);line-height:1.35;color:var(--m);min-width:0}
+.ocda-tree-row.active{color:var(--t);font-weight:650}
+.ocda-tree-ico{flex:0 0 auto;font-size:13px}
+.ocda-tree-lbl{min-width:0;overflow-wrap:anywhere}
+.ocda-journey-note{margin:8px 0 0;font-size:var(--fs-meta,12px);line-height:1.45;color:var(--m)}
+.ocda-journey-dots{display:flex;justify-content:center;gap:6px;padding-top:2px}
+.ocda-journey-dot{width:8px!important;height:8px!important;min-height:0!important;padding:0!important;border:0;border-radius:99px;background:var(--line);cursor:pointer;transition:width .15s,background .15s}
+.ocda-journey-dot.current{background:var(--m)}
+.ocda-journey-dot.active{width:20px!important;background:var(--b)}
+.ocda-doc-actions-col{display:flex;flex-direction:column;gap:7px;min-width:0}
+.ocda-doc-actions-col .btn{width:100%;height:34px!important;min-height:34px!important;padding:0 12px!important;font-size:var(--fs-meta,12px)!important;display:inline-flex;align-items:center;justify-content:center;text-align:center;box-sizing:border-box;white-space:nowrap}
+.ocda-doc-actions-col .btn.danger{color:var(--red);border-color:var(--red)}
+@media (max-width:640px){
+  .ocda-doc-hub{grid-template-columns:1fr}
+  .ocda-doc-actions-col{order:-1}
+}
 
 /* Drop-down lists (role, reporting period): some phone browsers drew them as an empty white box,
    so the chosen value could not be read. Draw them dark with the value visible. */
@@ -15,11 +50,17 @@ select:not(.language-control select){-webkit-appearance:none;appearance:none;
   background-repeat:no-repeat;background-position:right 10px center;background-size:11px 8px;padding-right:30px!important}
 select option{background:#07121c;color:#eef4f8}
 
-/* Touch screens */
-@media (pointer:coarse),(max-width:680px){
-  /* text fields at 16 px: below that, iPhone and iPad zoom the page in when a field is tapped */
+/* Tablets (touch screens wider than phones): keep mature, balanced proportions matching ALSO's type scale */
+@media (pointer:coarse) and (min-width:681px){
+  input:not([type=checkbox]):not([type=radio]),textarea,select:not(.language-control select){font-size:var(--fs-read,13px)!important;line-height:1.4;min-height:36px;padding:7px 10px}
+  button:not(.chip button),.btn,a.btn{min-height:36px}
+  .btn.small,button.small{min-height:32px}
+  input[type=checkbox],input[type=radio]{width:18px!important;height:18px!important;flex:0 0 18px}
+}
+
+/* Phones (<= 680px): 16px prevents iOS Safari zoom on tap; 44px thumb targets */
+@media (max-width:680px){
   input:not([type=checkbox]):not([type=radio]),textarea,select:not(.language-control select){font-size:16px!important}
-  /* buttons and fields big enough for a finger (about 44 px) */
   button:not(.chip button),.btn,a.btn,input:not([type=checkbox]):not([type=radio]),select:not(.language-control select){min-height:44px}
   .btn.small,button.small{min-height:40px}
   input[type=checkbox],input[type=radio]{width:22px!important;height:22px!important;flex:0 0 22px}
