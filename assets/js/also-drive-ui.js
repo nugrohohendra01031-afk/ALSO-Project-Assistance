@@ -115,6 +115,74 @@
     return html + '</div>';
   };
 
+
+  /* ---------- lightweight project folder manager ---------- */
+  var projectBrowser = { opened: false, stack: [], items: [], loading: false, error: '' };
+  function browserCurrent() { return projectBrowser.stack.length ? projectBrowser.stack[projectBrowser.stack.length - 1] : null; }
+  function browserLoad(folderId, label) {
+    var d = D(); if (!d || !d.hasFolder()) return Promise.resolve();
+    projectBrowser.loading = true; projectBrowser.error = ''; rerender();
+    return d.browseProjectFolder(folderId || undefined).then(function (result) {
+      var node = { id: result.folder.id, name: result.folder.name || folderName(), rootId: result.rootId };
+      if (!folderId || !projectBrowser.stack.length) projectBrowser.stack = [node];
+      else {
+        var at = projectBrowser.stack.findIndex(function (x) { return x.id === node.id; });
+        if (at >= 0) projectBrowser.stack = projectBrowser.stack.slice(0, at + 1);
+        else projectBrowser.stack.push(node);
+      }
+      projectBrowser.items = result.items || [];
+    }).catch(function (e) {
+      projectBrowser.error = e && e.code === 'outside-folder'
+        ? T('This folder is outside the active project folder.', 'Folder ini berada di luar folder proyek aktif.')
+        : errText(e);
+      projectBrowser.items = [];
+    }).then(function () { projectBrowser.loading = false; rerender(); });
+  }
+  window.ocdaDriveBrowserOpen = function () {
+    projectBrowser.opened = true;
+    return run(T('Loading project folders…', 'Memuat folder proyek…'), function () {
+      return browserLoad(browserCurrent() && browserCurrent().id);
+    });
+  };
+  window.ocdaDriveBrowserClose = function () { projectBrowser.opened = false; projectBrowser.stack = []; projectBrowser.items = []; rerender(); };
+  window.ocdaDriveBrowserEnter = function (id) {
+    return run(T('Opening folder…', 'Membuka folder…'), function () { return browserLoad(id); });
+  };
+  window.ocdaDriveBrowserUp = function (index) {
+    var target = projectBrowser.stack[index]; if (!target) return;
+    return run(T('Opening folder…', 'Membuka folder…'), function () { return browserLoad(target.id); });
+  };
+  window.ocdaDriveBrowser = function () {
+    var d = D(); if (!d || !d.hasFolder()) return '';
+    var html = '<section class="ocda-project-browser" style="border:1px solid var(--line);border-radius:10px;padding:13px;margin:0 0 14px">';
+    html += '<div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap"><div><b>' + T('Project files', 'File proyek') + '</b><div class="tiny muted" style="margin-top:3px">' + T('Browse the active project folder. Files open in Google Drive.', 'Jelajahi folder proyek aktif. File dibuka di Google Drive.') + '</div></div>';
+    if (!projectBrowser.opened) {
+      html += '<button class="btn" onclick="ocdaDriveBrowserOpen()">' + T('Browse folders', 'Jelajahi folder') + '</button></div></section>';
+      return html;
+    }
+    html += '<button class="btn" onclick="ocdaDriveBrowserClose()">' + T('Close', 'Tutup') + '</button></div>';
+    if (projectBrowser.loading) html += '<p class="tiny muted" style="margin:12px 0 0">' + T('Loading folder contents…', 'Memuat isi folder…') + '</p>';
+    else if (projectBrowser.error) html += '<p class="tiny" style="color:var(--amber);margin:12px 0 0">' + esc(projectBrowser.error) + '</p>';
+    else {
+      html += '<div class="tiny muted" style="display:flex;gap:6px;flex-wrap:wrap;margin:12px 0">' +
+        projectBrowser.stack.map(function (x, i) { return (i ? '<span>›</span>' : '') + '<button class="link" style="border:0;background:none;padding:0;cursor:pointer" onclick="ocdaDriveBrowserUp(' + i + ')">' + esc(x.name) + '</button>'; }).join('') + '</div>';
+      if (!projectBrowser.items.length) html += '<p class="tiny muted" style="padding:12px 0;border-top:1px solid var(--line)">' + T('This folder is empty, or no items are currently visible to ALSO through Google Drive authorisation.', 'Folder ini kosong, atau belum ada item yang dapat dilihat ALSO melalui otorisasi Google Drive.') + '</p>';
+      else {
+        html += '<div style="border-top:1px solid var(--line)">';
+        projectBrowser.items.forEach(function (item) {
+          var folder = item.mimeType === 'application/vnd.google-apps.folder';
+          var icon = folder ? '📁' : item.mimeType === 'application/pdf' ? '📕' : item.mimeType && item.mimeType.indexOf('spreadsheet') >= 0 ? '📊' : item.mimeType && item.mimeType.indexOf('presentation') >= 0 ? '📽️' : '📄';
+          var url = item.webViewLink || ('https://drive.google.com/open?id=' + encodeURIComponent(item.id));
+          html += '<div style="display:flex;align-items:center;gap:10px;padding:10px 2px;border-bottom:1px solid var(--line)"><span aria-hidden="true" style="font-size:19px">' + icon + '</span><div style="min-width:0;flex:1"><div style="font-size:13px;overflow-wrap:anywhere">' + esc(item.name || T('Untitled', 'Tanpa judul')) + '</div><div class="tiny muted">' + (folder ? T('Folder', 'Folder') : esc((item.mimeType || 'File').replace('application/', '').replace('vnd.openxmlformats-officedocument.', '').toUpperCase())) + (item.size ? ' · ' + (Number(item.size) / 1048576 < 1 ? Math.max(1, Math.round(Number(item.size) / 1024)) + ' KB' : (Number(item.size) / 1048576).toFixed(1) + ' MB') : '') + (item.modifiedTime ? ' · ' + esc(when(item.modifiedTime)) : '') + '</div></div>' +
+            (folder ? '<button class="btn" onclick="ocdaDriveBrowserEnter(\'' + esc(item.id) + '\')">' + T('Open', 'Buka') + '</button>' : '<a class="btn" href="' + esc(url) + '" target="_blank" rel="noopener noreferrer">' + T('Open', 'Buka') + ' ↗</a>') + '</div>';
+        });
+        html += '</div>';
+      }
+    }
+    html += '</section>';
+    return html;
+  };
+
   /* ---------- ISO 19650 document life cycle (ADR-0002 §12) ---------- */
   window.ocdaIsoNote = function () {
     return '<div class="ocda-iso" style="border-left:2px solid var(--b);padding:8px 12px;margin:0 0 12px;line-height:1.55"><b class="tiny">' + T('ISO 19650 DOCUMENT LIFE CYCLE', 'SIKLUS HIDUP DOKUMEN ISO 19650') + '</b><div class="tiny" style="margin-top:3px">' +
