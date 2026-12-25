@@ -182,6 +182,7 @@ btn.onclick=function(){var u=new URL(location.href);u.searchParams.set("v",nb);l
 .review-thumb{position:relative;display:flex;flex-direction:column;align-items:stretch;gap:3px;padding:4px;border:1px solid transparent;border-radius:8px;cursor:pointer;background:transparent;-webkit-touch-callout:none;user-select:none;-webkit-user-select:none}
 .review-thumb canvas,.review-thumb-blank{display:block;width:100%;height:auto;max-width:100%;background:#fff;box-shadow:0 1px 4px #172b3a33}
 .review-thumb-blank{aspect-ratio:1/1.41}
+.review-thumb-kind{position:absolute;top:8px;left:8px;z-index:2;padding:3px 6px;border-radius:4px;background:#0b2346eF;color:#fff;font-size:9px;font-weight:800;letter-spacing:.55px;line-height:1.2;pointer-events:none}.review-thumb-kind.copy{background:#0879f9eF}.review-thumb-kind.original{background:#425466eF}
 .review-thumb:hover{background:var(--s2)}.review-thumb.active{border-color:var(--b);background:var(--s2)}
 .review-thumb.drop{outline:2px dashed var(--b);outline-offset:2px}.review-thumb.touch-dragging{opacity:.55;outline:2px solid var(--b)}.review-page-actions{display:inline-flex;align-items:center;gap:5px}.review-page-actions .review-ibtn{width:30px;height:30px;min-width:30px;padding:0}.review-page-actions .review-ibtn:disabled{opacity:.35;cursor:not-allowed}.review-page-actions .review-delete-sheet:not(:disabled){color:#c43b3b}.review-page-actions .review-delete-sheet:not(:disabled):hover{background:#c43b3b12}
 .review-thumb-num{font-size:var(--fs-label,11px);color:var(--m);font-weight:700;text-align:center;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.review-thumb-copy .review-thumb-num{color:var(--b)}
@@ -1771,7 +1772,7 @@ function reviewRenderThumbs(ed){
   var b=document.createElement('div'),lab=reviewPageLabel(pi,ed),copy=reviewIsCopy(pi,ed);
   b.className='review-thumb'+(copy?' review-thumb-copy':'');b.dataset.page=String(pi+1);b.tabIndex=0;b.draggable=true;
   b.setAttribute('role','button');b.setAttribute('aria-label',reviewT('Page ','Halaman ')+lab);
-  b.innerHTML=(pi<80+reviewCopies(ed).length?'<canvas></canvas>':'<div class="review-thumb-blank"></div>')+'<span class="review-thumb-num">'+reviewEsc(lab)+'</span>';
+  b.innerHTML=(pi<80+reviewCopies(ed).length?'<canvas></canvas>':'<div class="review-thumb-blank"></div>')+'<span class="review-thumb-kind '+(copy?'copy':'original')+'">'+(copy?reviewT('COPY','SALINAN'):reviewT('ORIGINAL','ASLI'))+'</span><span class="review-thumb-num">'+reviewEsc(lab)+'</span>';
   b.addEventListener('click',function(){if(Date.now()-(ed.lastPageDrag||0)<600)return;reviewGoPage(pi+1);if(reviewPanelFloats('pages'))reviewTogglePanel('left',false,true)});
   b.addEventListener('keydown',function(e){if(e.key==='Enter'||e.key===' '){e.preventDefault();reviewGoPage(pi+1)}});
   b.addEventListener('dragstart',function(e){ed.dragPage=pi;try{e.dataTransfer.effectAllowed='move';e.dataTransfer.setData('text/plain',String(pi))}catch(_){}});
