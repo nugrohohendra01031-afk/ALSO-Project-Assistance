@@ -51,10 +51,10 @@ Click **Save** at the bottom.
 **4c. Data Access** (left menu)
 
 1. Click **Add or remove scopes**.
-2. Add both scopes: `.../auth/drive.file` for explicitly selected/project files, and `.../auth/drive.metadata.readonly` for metadata-only browsing of the signed-in user's own Drive.
+2. Add only `.../auth/drive.file` (specific files the user creates or explicitly selects for ALSO).
 3. Click **Update**, then **Save** at the bottom of the page.
 
-IMPORTANT: `drive.metadata.readonly` is a restricted Google OAuth scope. Do not publish ALSO to general users until Google's restricted-scope verification and any required security assessment are complete. This scope does not permit reading or downloading file contents.
+Do not request `drive.metadata.readonly` or broader Drive scopes for the project-folder and local-device submission workflow. Members select local files explicitly; ALSO does not list or scan their personal Drive.
 
 **4d. Clients** (left menu)
 
