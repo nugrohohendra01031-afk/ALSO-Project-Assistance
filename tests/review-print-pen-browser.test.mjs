@@ -289,7 +289,9 @@ for (const [label, width, height] of [['tablet landscape', 1280, 800], ['phone p
   t(`${label}: delete icon removes the selected duplicate`, await page.evaluate(() => reviewPageCountNow()) === before);
   await page.evaluate(() => reviewUndo()); await sleep(300);
   t(`${label}: Undo restores the deleted duplicate`, await page.evaluate(() => reviewPageCountNow()) === before + 1);
-  await page.evaluate(() => reviewUndo());
+  await page.evaluate(() => document.querySelector('.review-delete-sheet').click());
+  await sleep(300);
+  t(`${label}: cleanup removes the restored test copy`, await page.evaluate(() => reviewPageCountNow()) === before);
   await sleep(350);
   const cards = await page.evaluate(() => [...document.querySelectorAll('#reviewThumbs .review-thumb')].map(x=>{const r=x.getBoundingClientRect();return [r.left+r.width/2,r.top+r.height/2]}));
   await touch(cdp, 'touchStart', [cards[2]]); await sleep(300);
