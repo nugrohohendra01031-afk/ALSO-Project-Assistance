@@ -415,6 +415,15 @@
     return run(label, job);
   };
 
+  // Native device picker: retain no File object, path, bytes, or metadata after the selection notice.
+  window.ocdaDeviceReferenceSelected = function (input) {
+    var file = input && input.files && input.files[0]; if (!file) return;
+    var status = input.parentNode && input.parentNode.querySelector('[data-local-reference-status]');
+    if (status) status.textContent = file.name || T('Selected locally', 'Dipilih secara lokal');
+    toast(T('This file stays on this device and is not registered or uploaded. To share it, place it in the Owner-authorised Google Drive folder, then register its reference.', 'File ini tetap di perangkat ini dan tidak didaftarkan atau diunggah. Untuk membagikannya, tempatkan di folder Google Drive yang diotorisasi Owner, lalu daftarkan referensinya.'));
+    input.value = '';
+  };
+
   // Register a source reference only. No bytes, hashes, previews, file sizes, or local copies are collected.
   window.ocdaDriveRegisterReference = function (source, fileId) {
     var d = D(); if (!d || !window.alsoDocs) return;
