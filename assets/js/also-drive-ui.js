@@ -138,7 +138,7 @@
     }).then(function () { projectBrowser.loading = false; rerender(); });
   }
   window.ocdaDriveBrowserEnsureOpen = function () {
-    if (projectBrowser.opened) return;
+    if (projectBrowser.opened || !D() || !D().connected()) return;
     projectBrowser.opened = true;
     browserLoad(browserCurrent() && browserCurrent().id);
   };
@@ -457,7 +457,7 @@
   /* ---------- a member's own copy of a registered file ---------- */
   window.ocdaDriveCopy = function (id, then) {
     var doc = ocdaDocs.find(function (x) { return x.id === id }); if (!doc || !D()) return;
-    return run(T('Opening Google Drive…', 'Membuka Google Drive…'), function () {
+    return run(T('Opening document in ALSO…', 'Membuka dokumen di ALSO…'), function () {
       return D().getCopy(doc).then(function (got) {
         if (!got) return;
         var blob = new Blob([got.bytes], { type: got.file.mimeType || '' });
