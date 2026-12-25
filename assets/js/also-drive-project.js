@@ -533,6 +533,18 @@ export function createProjectDrive({ drive, data, getProject, getUser, getRole, 
       return api.useFile(picked[0].id);
     },
 
+    // Explicit Google Picker selection returns a reference only. No file bytes are requested or transferred.
+    async pickPersonalDriveReference() {
+      if (!canRegister()) fail("not-contributor");
+      await ensureConnected();
+      const picked = await drive.pick({ lang: lang(), title: lang() === "id" ? "Pilih satu file dari Google Drive pribadi Anda" : "Choose one file from your personal Google Drive" });
+      if (!picked.length) return null;
+      const source = await drive.getFile(picked[0].id);
+      if (!source || source.trashed) fail("trashed");
+      if (source.mimeType === "application/vnd.google-apps.folder") fail("folder-picked");
+      return { id: source.id, name: source.name || "Document", mimeType: source.mimeType || "", webViewLink: source.webViewLink || ("https://drive.google.com/open?id=" + encodeURIComponent(source.id)), parentId: (source.parents || [])[0] || "" };
+    },
+
     // The member explicitly picks one file from their own Google Drive. ALSO copies only that file
     // into the existing project submission destination; the original personal Drive file is never moved or shared.
     async pickPersonalDriveFileForRegister() {\n      rejectDocumentContentOperation();
