@@ -276,25 +276,29 @@ export function createProjectDrive({ drive, data, getProject, getUser, getRole, 
       const rootId = S.config.folderId;
       const root = await drive.getFile(rootId);
       if (root.trashed || root.mimeType !== "application/vnd.google-apps.folder") fail("outside-folder");
-      let current = String(folderId), depth = 0;
-      // Walk live Drive metadata back to the configured root on every navigation; never trust a UI-supplied ID.
-      while (current !== rootId) {
-        if (++depth > 40) fail("outside-folder");
-        const node = await drive.getFile(current);
-        if (node.trashed || node.mimeType !== "application/vnd.google-apps.folder") fail("outside-folder");
-        const parents = (node.parents || []).filter(Boolean);
-        if (!parents.length) fail("outside-folder");
-        let next = "";
-        for (const parentId of parents) {
-          if (parentId === rootId) { next = rootId; break; }
-          try {
-            const parent = await drive.getFile(parentId);
-            if (!parent.trashed && parent.mimeType === "application/vnd.google-apps.folder") { next = parentId; break; }
-          } catch (e) { if (e.code === "auth") throw e }
+      const targetId = String(folderId), cache = new Map([[rootId, root]]);
+      // Verify a live folder ancestry path to this project's root. A caller-supplied ID is never trusted.
+      // Explore every parent path (with cycle/depth guards) instead of trusting the first parent returned by Drive.
+      async function reachesProjectRoot(id, visiting, depth) {
+        if (id === rootId) return true;
+        if (depth > 40 || visiting.has(id)) return false;
+        let node = cache.get(id);
+        if (!node) {
+          try { node = await drive.getFile(id); }
+          catch (e) { if (e && e.code === "auth") throw e; return false; }
+          cache.set(id, node);
         }
-        if (!next) fail("outside-folder");
-        current = next;
+        if (!node || node.trashed || node.mimeType !== "application/vnd.google-apps.folder") return false;
+        const parents = (node.parents || []).filter(Boolean);
+        if (!parents.length) return false;
+        const nextVisiting = new Set(visiting); nextVisiting.add(id);
+        for (const parentId of parents) {
+          if (parentId === rootId) return true;
+          if (await reachesProjectRoot(parentId, nextVisiting, depth + 1)) return true;
+        }
+        return false;
       }
+      if (!(await reachesProjectRoot(targetId, new Set(), 0))) fail("outside-folder");
       const items = await drive.listFolderContents(rootId === folderId ? rootId : folderId);
       return {
         folder: folderId === rootId ? root : await drive.getFile(folderId),
@@ -302,7 +306,6 @@ export function createProjectDrive({ drive, data, getProject, getUser, getRole, 
         items: (items || []).filter(item =>
           !item.trashed &&
           (item.parents || []).includes(folderId) &&
-          item.mimeType !== "application/vnd.google-apps.shortcut"
         ).sort((a, b) => {
           const af = a.mimeType === "application/vnd.google-apps.folder" ? 0 : 1;
           const bf = b.mimeType === "application/vnd.google-apps.folder" ? 0 : 1;
