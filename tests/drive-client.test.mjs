@@ -1,5 +1,5 @@
 // assets/js/also-drive.js against a stand-in for Google (sign-in window, Drive REST, Picker).
-// Checks the requests ALSO sends (scope drive.file only, folder settings, sharing, uploads), how Google's errors
+// Checks the requests ALSO sends (least-privilege drive.file scope, folder settings, sharing, uploads), how Google's errors
 // become plain words, where the picker opens, and the message when the Picker key is not pasted yet.
 // Run: node tests/drive-client.test.mjs
 import * as G from '../assets/js/also-drive.js';
@@ -15,7 +15,7 @@ const fetchFake = async (url, init = {}) => { reqs.push({ url, ...init }); const
 let tokenOpts = null, consent = { access_token: 'tok1', expires_in: 3599, scope: G.SCOPE };
 const google = { accounts: { oauth2: {
   initTokenClient: o => { tokenOpts = o; return { requestAccessToken: () => setTimeout(() => consent.error ? o.callback(consent) : o.callback(consent), 0) } },
-  hasGrantedAllScopes: (r, s) => (r.scope || '').split(' ').includes(s), revoke: () => {} } } };
+  hasGrantedAllScopes: (r, ...scopes) => scopes.every(s => (r.scope || '').split(' ').includes(s)), revoke: () => {} } } };
 let now = 1_000_000;
 G.__setEnvironment({ fetch: fetchFake, google: () => google, storage: (() => { const s = store(); return () => s })(), loadScript: async () => {}, now: () => now });
 
@@ -24,7 +24,7 @@ t('Drive is configured once the client id is set', G.configured());
 t('not connected before Allow', !G.connected());
 replies = [reply(200, { user: { emailAddress: 'hendra@gmail.com', displayName: 'Hendra' } })];
 const who = await G.connect({ hint: 'hendra@gmail.com' });
-t('Connect asks Google only for drive.file', tokenOpts.scope === 'https://www.googleapis.com/auth/drive.file' && tokenOpts.client_id === GOOGLE_CLIENT_ID);
+t('Connect requests only the file-specific Drive scope', tokenOpts.scope === 'https://www.googleapis.com/auth/drive.file' && tokenOpts.client_id === GOOGLE_CLIENT_ID);
 t('Connect tells Google which account to suggest', tokenOpts.login_hint === 'hendra@gmail.com');
 t('after Allow ALSO knows which Google account is connected', who.email === 'hendra@gmail.com' && G.connected() && G.connectedEmail() === 'hendra@gmail.com');
 t('requests carry the token', reqs[0].headers.Authorization === 'Bearer tok1' && reqs[0].url.includes('/drive/v3/about'));
@@ -59,6 +59,7 @@ replies = [
 const allItems = await G.listFolderContents('W12345678901');
 const pageCalls = reqs.slice(-2).map(x => new URL(x.url).searchParams);
 t('the project browser retrieves folders and files across every Drive results page', allItems.length === 2 && allItems.some(x => x.mimeType === 'application/vnd.google-apps.folder') && pageCalls[0].get('pageSize') === '1000' && pageCalls[1].get('pageToken') === 'page-2');
+
 
 replies = [reply(200, { id: 'perm1', role: 'reader' })];
 await G.addPermission('F12345678901', 'elfaza@gmail.com', 'reader', 'Hendra shared the folder');

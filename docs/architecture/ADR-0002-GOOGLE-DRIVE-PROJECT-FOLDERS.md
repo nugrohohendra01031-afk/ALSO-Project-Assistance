@@ -67,8 +67,8 @@ Owner (voice call, 2026-12-24 00:52 Jakarta): if every user who creates a projec
 ```
 Browser (owner / admin / member)
  ├─ Firebase Auth (existing Google / email sign-in)          → who the person is in ALSO
- ├─ Google Identity Services token client (scope drive.file) → a 1-hour Drive access token, kept in memory only
- ├─ Drive REST API v3 (fetch, from the browser)              → create folder, share, read file metadata, download bytes
+ ├─ Google Identity Services token client (drive.file only) → a short-lived Drive access token held in the user's browser session
+ ├─ Drive REST API v3 (fetch, from the browser)              → project-folder operations and explicit file submission
  ├─ Google Picker API                                        → choose a file (opens at the project folder)
  └─ Firestore (existing rules, new fields)                   → folder id, desired access, access record, requests, register refs
 ```
@@ -82,8 +82,9 @@ Browser (owner / admin / member)
 
 | Scope | Google class | Decision | Why |
 |---|---|---|---|
-| `https://www.googleapis.com/auth/drive.file` | Non-sensitive, recommended | **Use** | Access only to files the app created or the person picked in the Picker. No Google app review, no security assessment, no "unverified app" screen. |
-| `drive.readonly`, `drive.metadata.readonly`, `drive` | Restricted | Reject | Would need Google's restricted-scope verification with a paid third-party security assessment. Not compatible with the free, no-budget setup. |
+| `https://www.googleapis.com/auth/drive.file` | Non-sensitive, recommended | **Use** | Project-folder operations and access to a document only after the user explicitly opens, creates, or selects it for ALSO. |
+| `https://www.googleapis.com/auth/drive.metadata.readonly` | Restricted | **Reject for this workflow** | Personal Drive browsing is out of scope; local files are selected explicitly through the device picker. |
+| `drive.readonly`, `drive` | Restricted | **Reject** | Unnecessary: ALSO must not request broad personal-file content access or broad Drive management. |
 | `openid email profile` | Non-sensitive | Already used by sign-in | Unchanged. |
 
 **What `drive.file` means in practice (designed around it):**
@@ -253,3 +254,17 @@ The owner approved a lightweight folder-management interface inside ALSO Documen
 - Fetch all available pages of Drive metadata for a folder. Do not download file content merely to populate the browser.
 
 This decision supersedes the earlier out-of-scope statement about automatic project-folder mirroring only to the extent of this lightweight, metadata-only browser. It does not authorise replication of Google Drive, broader account access, or changes to the document lifecycle.
+
+
+## 14. Shared project folder and local-device submission (owner decision, 2026-12-25)
+
+The document workspace presents two independent panels:
+
+1. **Shared Project Folder** — the project folder explicitly shared by the Project Owner with authorised project members in Google Drive. ALSO displays only this configured project folder and its descendants. Google Drive remains the authority for membership and file permissions. A member must connect the Google account that received the share and explicitly authorise the project folder for ALSO when required by Google's file-specific access model.
+2. **My Devices** — a local file-selection panel using the browser/device file picker. The browser does not receive permission to enumerate or scan the user's device. A file becomes available to the project workflow only after the user explicitly selects and submits it.
+
+Use only the `drive.file` OAuth scope for this workflow. Do not request `drive.metadata.readonly`, `drive.readonly`, or full Drive access merely to show the shared project folder or accept a local file. Do not browse the member's personal Google Drive.
+
+A selected local file is transferred only as part of the explicit submission action and follows the existing document lifecycle, including the configured review destination and project permissions. The original local file remains under the user's control; ALSO does not silently synchronise or scan neighbouring files.
+
+Data minimisation applies to the submitted document as well: retain only metadata required by the document register, audit trail, security and lifecycle operations. Never collect unrelated device or personal Drive metadata.

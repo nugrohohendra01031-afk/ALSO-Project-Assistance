@@ -51,11 +51,10 @@ Click **Save** at the bottom.
 **4c. Data Access** (left menu)
 
 1. Click **Add or remove scopes**.
-2. In the filter box type `drive.file`.
-3. Tick the row `.../auth/drive.file` ("See, edit, create, and delete only the specific Google Drive files you use with this app").
-4. Click **Update**, then **Save** at the bottom of the page.
+2. Add only `.../auth/drive.file` (specific files the user creates or explicitly selects for ALSO).
+3. Click **Update**, then **Save** at the bottom of the page.
 
-Do **not** tick any other Drive row (they need a paid Google security review).
+Do not request `drive.metadata.readonly` or broader Drive scopes for the project-folder and local-device submission workflow. Members select local files explicitly; ALSO does not list or scan their personal Drive.
 
 **4d. Clients** (left menu)
 

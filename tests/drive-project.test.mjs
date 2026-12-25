@@ -61,8 +61,18 @@ t('a folder outside the project root is rejected', await rejects(h.pd.browseProj
 t('the separate review folder is rejected by the project browser', await rejects(h.pd.browseProjectFolder(store.config.review.folderId), 'outside-folder'));
 const memberBrowse = session(E);
 await memberBrowse.pd.load();
+// Simulate Drive's per-file app allowlist: the folder is shared with this member in Google Drive,
+// but the member has not yet picked it for ALSO. The browser must request confirmation of this folder only.
+const memberGetFile = memberBrowse.drive.getFile.bind(memberBrowse.drive);
+let firstRootRead = true;
+memberBrowse.drive.getFile = async id => {
+  if (id === folderId && firstRootRead) { firstRootRead = false; const e = new Error('File not found'); e.code = 'not-found'; throw e; }
+  return memberGetFile(id);
+};
+memberBrowse.drive.next.pick = [folderId];
 browse = await memberBrowse.pd.browseProjectFolder();
-t('a Member can browse the shared project root as a reader', browse.folder.id === folderId);
+t('a Member explicitly confirms the already-shared project folder in Picker when drive.file has not yet authorised it', browse.folder.id === folderId && memberBrowse.drive.calls.some(x => x[0] === 'pick' && x[1].fileIds[0] === folderId));
+t('after folder confirmation, the Member can browse the shared project root as a reader', browse.folder.id === folderId);
 
 t('setup also makes "ALSO - <project> - REVIEW" with 01 UNREVIEWED and 02 REVIEWED in the Owner\'s Drive', RV && world.files.get(RV.folderId)?.name === 'ALSO - Rusun Kuala Tungkal - REVIEW' && world.files.get(RV.unreviewedId)?.name === '01 UNREVIEWED' && world.files.get(RV.reviewedId)?.name === '02 REVIEWED' && world.files.get(RV.unreviewedId).parents[0] === RV.folderId && world.files.get(RV.folderId).owners[0].emailAddress === H.email);
 t('the review folder is not inside the project folder (Members and Viewers view the project folder)', world.files.get(RV.folderId).parents[0] === folder.parents[0] && world.files.get(RV.folderId).parents[0] !== folderId);
@@ -118,6 +128,14 @@ t('the owner never sends a request', (await h.pd.requestAccess('view')) === fals
 // ---- picking: from the Owner's folders (or an older own submissions folder) ----
 const inFolder = world.addFile({ name: 'DED STR Rev00.pdf', parents: [folderId], ownerEmail: H.email, bytes: new Uint8Array([7, 7, 7]) });
 const outside = world.addFile({ name: 'Personal.pdf', parents: ['root_' + H.email], ownerEmail: H.email });
+const personalSource = world.addFile({ name: 'My private drawing.pdf', parents: ['root_' + H.email], ownerEmail: H.email, bytes: new Uint8Array([8, 6, 4]) });
+t('another project member cannot inspect the Owner\'s unshared personal Drive file', await rejects(memberBrowse.drive.getFile(personalSource), 'not-found'));
+h.drive.next.pick = [personalSource];
+const personalSubmission = await h.pd.pickPersonalDriveFileForRegister();
+const personalCopy = personalSubmission && world.files.get(personalSubmission.file.id);
+t('personal Drive picker is not restricted to the project folder', world.calls.filter(c => c[0] === 'pick').slice(-1)[0][1].folderId === undefined);
+t('only the explicitly selected personal file is copied into the project review folder', personalCopy && personalCopy.id !== personalSource && personalCopy.parents.includes(RV.unreviewedId) && new Uint8Array(personalSubmission.bytes)[0] === 8);
+t('the original personal Drive file remains in its original folder and is not moved or shared', world.files.get(personalSource).parents[0] === 'root_' + H.email && !(world.perms.get(personalSource) || []).some(p => p.emailAddress !== H.email));
 const trashed = world.addFile({ name: 'Old.pdf', parents: [folderId], trashed: true, ownerEmail: H.email });
 const gdoc = world.addFile({ name: 'Notes', parents: [folderId], mimeType: 'application/vnd.google-apps.document', ownerEmail: H.email });
 h.drive.next.pick = [inFolder];
