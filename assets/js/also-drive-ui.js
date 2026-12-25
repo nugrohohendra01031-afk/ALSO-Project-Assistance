@@ -373,7 +373,7 @@
     var file = localDirectoryFiles[Number(index)];
     if (!file) return;
     var title = document.getElementById('ocdaTitle');
-    if (title && !title.value.trim()) title.value = String(file.name || '').replace(/\\.[A-Za-z0-9]{1,8}$/, '');
+    if (title && !title.value.trim()) title.value = String(file.name || '').replace(/\.[A-Za-z0-9]{1,8}$/, '');
     return window.ocdaDriveRegister('upload', null, '', file);
   };
 
