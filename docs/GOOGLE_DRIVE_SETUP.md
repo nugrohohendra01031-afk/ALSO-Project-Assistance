@@ -51,11 +51,10 @@ Click **Save** at the bottom.
 **4c. Data Access** (left menu)
 
 1. Click **Add or remove scopes**.
-2. In the filter box type `drive.file`.
-3. Tick the row `.../auth/drive.file` ("See, edit, create, and delete only the specific Google Drive files you use with this app").
-4. Click **Update**, then **Save** at the bottom of the page.
+2. Add both scopes: `.../auth/drive.file` for explicitly selected/project files, and `.../auth/drive.metadata.readonly` for metadata-only browsing of the signed-in user's own Drive.
+3. Click **Update**, then **Save** at the bottom of the page.
 
-Do **not** tick any other Drive row (they need a paid Google security review).
+IMPORTANT: `drive.metadata.readonly` is a restricted Google OAuth scope. Do not publish ALSO to general users until Google's restricted-scope verification and any required security assessment are complete. This scope does not permit reading or downloading file contents.
 
 **4d. Clients** (left menu)
 
