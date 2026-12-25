@@ -955,8 +955,9 @@ function documents(){
   var stageAct=window.ocdaStageActions?ocdaStageActions(d):'';
   var actionCell='';
   if(isDriveRow){
-   // Clean row actions: 1 primary action (no duplicate blue Open beside Open to approve / Open to review) + ⋯ menu.
-   var primary=stageAct||(d.blob?'<button class="btn primary" onclick="openRegisteredDocument('+q+')">'+T('Open','Buka')+'</button> ':'<button class="btn primary" data-drive-copy onclick="ocdaDriveCopy('+q+',function(x){return openDocumentReview(x,false)})">'+T('Open','Buka')+'</button> ');
+   // Clean row actions: 1 primary action (Open to approve / Open to review / Submit revision on Returned / Open) + ⋯ hub.
+   var revPrimary=(d.status==='returned'&&canAdd&&!d.localOnly&&!nw)?'<button type="button" class="btn primary" data-doc-revision onclick="ocdaNewRevision('+q+')">'+T('Submit revision','Ajukan revisi')+'</button> ':'';
+   var primary=stageAct||revPrimary||(d.blob?'<button class="btn primary" onclick="openRegisteredDocument('+q+')">'+T('Open','Buka')+'</button> ':'<button class="btn primary" data-drive-copy onclick="ocdaDriveCopy('+q+',function(x){return openDocumentReview(x,false)})">'+T('Open','Buka')+'</button> ');
    actionCell=primary+'<button type="button" class="btn" data-doc-more="'+ocdaEsc(d.id)+'" aria-label="'+T('More actions','Aksi lainnya')+'" onclick="ocdaDocActions('+q+')">⋯</button>';
   }else{
    actionCell=stageAct+
