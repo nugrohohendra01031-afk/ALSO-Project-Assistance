@@ -161,7 +161,7 @@ w.close();
 P = loadPage(people[3]);
 await P.start(); w = P.w;
 w.eval("go('folders')"); await sleep(50);
-t('a Member sees the project folder in ALSO with view-only access', /You can view this project folder in ALSO/.test(text(w, '.ocda-drive')) && !$(w, '[onclick="ocdaDriveBrowserNewFolder()"]'));
+t('a Member sees the shared project folder with view-only access', /You can view this project folder\./.test(text(w, '.ocda-drive')) && !$(w, '[onclick="ocdaDriveBrowserNewFolder()"]'));
 w.eval("go('documents')"); await sleep(40);
 t('a Member gets no upload or pick (Contributors submit, Admins review, the Owner approves)', !$(w, '#ocdaDriveFile') && !$(w, '[data-drive-pick]') && /Contributors submit documents, Admins review them and the Owner approves them/.test(text(w, '.card')));
 await until(() => $(w, '[data-drive-copy]'));
