@@ -42,6 +42,12 @@ Shared record for every contributor (Claude, ChatGPT/Codex, people). **Read this
 
 ## Log
 
+### 2026-12-26 06:16 — Antigravity — `fix/trash-modal-and-list-row-layout`
+- Fixed (All Projects in `project-management.html`):
+  - Fixed `Move to Trash` confirmation modal (`openTrashProjectModal`) where `JSON.stringify(p.name)` inside a double-quoted `oninput="..."` attribute broke the handler and left `#confirmTrashBtn` permanently disabled; replaced with a proper JS `input` + `Enter` listener (case-insensitive trim match) and autofocus.
+  - Fixed List view `.portfolio-list-row` layout where adding the `Archive` button created a 6th grid child and pushed `Open` onto a stretched 2nd row; grouped `Archive` + `Open` inside `<span class="portfolio-row-actions">` so `.portfolio-list-row` stays a crisp 5-column row with `Open` aligned on the far right on every row (desktop & mobile).
+- Live: pending owner approval to merge to `main`.
+
 ### 2026-12-26 06:05 — Antigravity — `feat/manage-channels-and-project-archive`
 - Changed (Chat / Manage Channels in `project-workspace-prototype.html` & `assets/js/also-data.js`):
   - Replaced the temporary `window.prompt()` flow with a proper in-app **Manage Channels** modal (`alsoChat.manageChannels()`) supporting Create (name + purpose), inline Edit (rename + update purpose), Archive (preserves message history), Restore (`restoreProjectChannel`), and a collapsible reference of the 5 built-in default channels. Kept a single `＋ Manage channels` button in the Channels sidebar (zero duplicate buttons).

@@ -164,7 +164,8 @@ btn.onclick=function(){var u=new URL(location.href);u.searchParams.set("v",nb);l
 .portfolio-category-option:hover,.portfolio-category-option[aria-current="true"]{background:#142b3c;color:#fff}
 .portfolio-category-option[aria-current="true"]:after{content:"✓";margin-left:auto;color:var(--c)}
 .portfolio-card-actions .btn{width:auto!important;flex:0 0 auto;min-height:32px;padding:8px 12px;font:600 12px/1.2 Inter,"Segoe UI",Arial,sans-serif}
-.portfolio-list-row>.btn{width:auto!important;min-height:30px;padding:7px 11px;font:600 11px/1.2 Inter,"Segoe UI",Arial,sans-serif}
+.portfolio-row-actions{display:inline-flex;align-items:center;justify-content:flex-end;gap:6px;flex:none}
+.portfolio-row-actions .btn,.portfolio-list-row>.btn{width:auto!important;min-height:30px;padding:7px 11px;font:600 11px/1.2 Inter,"Segoe UI",Arial,sans-serif;white-space:nowrap}
 .portfolio-empty{border:1px dashed #344b5d;border-radius:8px;padding:17px;color:var(--m);font-size:var(--fs-read,13px);text-align:center}
 .portfolio-list{display:grid;gap:7px}
 .portfolio-list-row{display:grid;grid-template-columns:minmax(0,1fr) auto auto auto auto;align-items:center;gap:10px;padding:10px 12px;border:1px solid var(--line);border-radius:8px;background:var(--s);cursor:grab}
@@ -172,7 +173,7 @@ btn.onclick=function(){var u=new URL(location.href);u.searchParams.set("v",nb);l
 .portfolio-list-row strong{display:block;font-size:var(--fs-meta,12px);overflow-wrap:anywhere}
 .portfolio-list-row small{display:block;color:var(--m);font-size:var(--fs-label,11px);margin-top:4px}
 .portfolio-invitations{margin-top:24px}
-@media(max-width:680px){.portfolio-category{padding:10px}.portfolio-category .portfolio-grid{grid-template-columns:1fr}.portfolio-list-row{grid-template-columns:minmax(0,1fr) auto;gap:8px}.portfolio-list-row>div{grid-column:1/-1}.portfolio-list-row .portfolio-category-picker{grid-column:1;grid-row:3}.portfolio-list-row .btn{grid-column:2;grid-row:3}.portfolio-toolbar{align-items:flex-start}.portfolio-card-actions{display:flex;flex-wrap:wrap}.portfolio-card-actions .btn{width:auto!important}}
+@media(max-width:680px){.portfolio-category{padding:10px}.portfolio-category .portfolio-grid{grid-template-columns:1fr}.portfolio-list-row{grid-template-columns:minmax(0,1fr) auto;gap:8px}.portfolio-list-row>div{grid-column:1/-1}.portfolio-list-row .portfolio-category-picker{grid-column:1;grid-row:3}.portfolio-list-row .portfolio-row-actions,.portfolio-list-row>.btn{grid-column:2;grid-row:3;justify-self:end}.portfolio-toolbar{align-items:flex-start}.portfolio-card-actions{display:flex;flex-wrap:wrap}.portfolio-card-actions .btn{width:auto!important}}
 </style>
 <style>
 .portfolio-shell{min-height:100vh;display:grid;grid-template-columns:238px minmax(0,1fr)}.portfolio-side{background:#09141e;border-right:1px solid var(--line);padding:20px 14px;display:flex;flex-direction:column}.portfolio-main{min-width:0}.portfolio-top{height:66px;border-bottom:1px solid var(--line);display:flex;align-items:center;justify-content:space-between;padding:0 26px}.portfolio-wrap{padding:26px 28px;max-width:1450px;margin:auto}.portfolio-hero{padding:25px;border:1px solid var(--line);border-radius:13px;background:linear-gradient(120deg,#0b1925,#0b1721 65%,#0b2230);margin-bottom:22px}.portfolio-hero h1{font-size:26px;margin:8px 0}.portfolio-hero p{color:var(--m);line-height:1.6;max-width:680px}.portfolio-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}.project-card{background:var(--s);border:1px solid var(--line);border-radius:11px;padding:17px;min-width:0}.project-card h3{margin:12px 0 5px;font-size:17px}.project-card p{color:var(--m);font-size:var(--fs-read,13px);line-height:1.55;min-height:36px}.project-card .project-meta{display:flex;gap:9px;flex-wrap:wrap;color:var(--m);font-size:var(--fs-label,11px);margin:12px 0}.project-card .btn{width:100%}.template-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px;margin:10px 0}.template-option{display:grid;grid-template-columns:22px minmax(0,1fr);align-items:start;column-gap:9px;row-gap:6px;min-width:0;border:1px solid var(--line);border-radius:9px;padding:12px;background:var(--s);cursor:pointer}.template-option:has(input:checked){border-color:var(--c);background:#0d2634}.template-option input{accent-color:var(--c);margin:2px 0 0}.template-option b{min-width:0;line-height:1.35;overflow-wrap:anywhere}.template-option small{display:block;min-width:0;color:var(--m);font-size:var(--fs-label,11px);line-height:1.5;margin:0;overflow-wrap:anywhere}.project-priority{display:flex;gap:8px;min-height:28px;margin:9px 0 12px}.project-unread{display:inline-flex;align-items:center;gap:6px;padding:5px 8px;border:1px solid #71383f;border-radius:7px;background:#321d24;color:#ffd5d6;font-size:var(--fs-label,11px)}.mention-bubble{border-color:#5a477c;background:#261f37;color:#e2d5ff}.eyebrow{font-size:var(--fs-label,11px);color:var(--c);letter-spacing:1.4px;font-weight:800}.portfolio-side .navlabel{margin-top:28px}.portfolio-side .sidefoot{margin-top:auto;border-top:1px solid var(--line);padding:14px 8px 0;color:var(--m);font-size:var(--fs-meta,12px);line-height:1.6}
@@ -407,7 +408,7 @@ function renderProjects(){
   };
   const categoryGroups=categories.map(c=>{
     const items=all.filter(p=>categoryFor(p)===c.id);
-    const content=items.length?(portfolioPrefs.mode==="board"?'<div class="portfolio-grid">'+items.map(card).join("")+'</div>':'<div class="portfolio-list">'+items.map(p=>'<div class="portfolio-list-row" draggable="true" data-project-id="'+esc(p.id)+'"><div><strong>'+esc(p.name)+'</strong><small>'+esc(p.code||"")+' · '+esc(p.location||t("Not specified","Belum ditentukan"))+'</small></div><span class="role-badge '+esc(D.projectRole(p,user.uid))+'">'+esc(roleLabel(D.projectRole(p,user.uid)))+'</span><span class="badge '+(p.ownerUid===user.uid?"amber":"blue")+'">'+(p.ownerUid===user.uid?t("Your project","Proyek Anda"):t("Shared project","Proyek bersama"))+'</span>'+categoryPicker(p.id,c.id)+(p.ownerUid===user.uid?'<button type="button" class="btn small" data-archive-project="'+esc(p.id)+'" onclick="openArchiveProjectModal(\''+esc(p.id)+'\')">'+t("Archive","Arsipkan")+'</button>':'')+'<button class="btn primary" onclick="openProject(\''+esc(p.id)+'\')">'+t("Open","Buka")+'</button></div>').join("")+'</div>')
+    const content=items.length?(portfolioPrefs.mode==="board"?'<div class="portfolio-grid">'+items.map(card).join("")+'</div>':'<div class="portfolio-list">'+items.map(p=>'<div class="portfolio-list-row" draggable="true" data-project-id="'+esc(p.id)+'"><div><strong>'+esc(p.name)+'</strong><small>'+esc(p.code||"")+' · '+esc(p.location||t("Not specified","Belum ditentukan"))+'</small></div><span class="role-badge '+esc(D.projectRole(p,user.uid))+'">'+esc(roleLabel(D.projectRole(p,user.uid)))+'</span><span class="badge '+(p.ownerUid===user.uid?"amber":"blue")+'">'+(p.ownerUid===user.uid?t("Your project","Proyek Anda"):t("Shared project","Proyek bersama"))+'</span>'+categoryPicker(p.id,c.id)+'<span class="portfolio-row-actions">'+(p.ownerUid===user.uid?'<button type="button" class="btn small" data-archive-project="'+esc(p.id)+'" onclick="openArchiveProjectModal(\''+esc(p.id)+'\')">'+t("Archive","Arsipkan")+'</button>':'')+'<button class="btn primary" onclick="openProject(\''+esc(p.id)+'\')">'+t("Open","Buka")+'</button></span></div>').join("")+'</div>')
       :'<div class="portfolio-empty">'+t("Drop projects here or move them using the category selector.","Letakkan proyek di sini atau pindahkan melalui pilihan kategori.")+'</div>';
     return '<section class="portfolio-category" data-category-id="'+esc(c.id)+'"><div class="sectiontop"><div><h2>'+esc(c.name)+'</h2><span class="tiny muted">'+count(items.length)+'</span></div><div class="category-actions">'+(c.id!=="uncategorized"?'<button class="btn small" onclick="renamePortfolioCategory(\''+esc(c.id)+'\')">'+t("Rename","Ubah nama")+'</button><button class="btn small" onclick="deletePortfolioCategory(\''+esc(c.id)+'\')">'+t("Delete","Hapus")+'</button>':"")+'</div></div>'+content+'</section>';
   }).join("");
@@ -571,24 +572,34 @@ window.openTrashProjectModal=pid=>{
   const p=(projects||[]).find(x=>x.id===pid);if(!p||p.ownerUid!==user.uid||!p.archived)return;
   openModal(t("Move archived project to Trash","Pindahkan proyek arsip ke Sampah"),`<div class="reportform">
     <div class="field full"><div class="notice warn" style="margin:0">${t(`This removes "${p.name}" from ALSO and moves its Google Drive folder to Google Drive Trash (recoverable in Google Drive Trash for 30 days).`,`Tindakan ini menghapus "${p.name}" dari ALSO dan memindahkan folder Google Drive-nya ke Sampah Google Drive (dapat dipulihkan di Sampah Drive selama 30 hari).`)}</div></div>
-    <div class="field full"><label>${t("TYPE THE PROJECT NAME TO CONFIRM","KETIK NAMA PROYEK UNTUK KONFIRMASI")}</label><input id="trashConfirmName" type="text" placeholder="${esc(p.name)}" oninput="const b=document.getElementById('confirmTrashBtn');if(b)b.disabled=this.value.trim()!==${JSON.stringify(p.name)}"></div>
+    <div class="field full"><label>${t("TYPE THE PROJECT NAME TO CONFIRM","KETIK NAMA PROYEK UNTUK KONFIRMASI")}</label><input id="trashConfirmName" type="text" autocomplete="off" placeholder="${esc(p.name)}"></div>
     <div class="field full" style="display:flex;justify-content:flex-end;gap:8px;flex-direction:row"><button type="button" class="btn" onclick="closeModal()">${t("Cancel","Batal")}</button><button type="button" class="btn danger" id="confirmTrashBtn" data-confirm-trash disabled onclick="confirmTrashProject('${esc(p.id)}')">${t("Move to Trash","Pindahkan ke Sampah")}</button></div>
   </div>`);
+  const inp=$("#trashConfirmName"),btn=$("#confirmTrashBtn"),expected=String(p.name||"").trim().toLowerCase();
+  if(inp&&btn){
+    const sync=()=>{btn.disabled=inp.value.trim().toLowerCase()!==expected};
+    inp.addEventListener("input",sync);
+    inp.addEventListener("keydown",e=>{if(e.key==="Enter"&&!btn.disabled){e.preventDefault();window.confirmTrashProject(p.id)}});
+    sync();
+    setTimeout(()=>inp.focus(),30);
+  }
 };
 window.confirmTrashProject=async pid=>{
   const p=(projects||[]).find(x=>x.id===pid),btn=$("#confirmTrashBtn");if(!p||p.ownerUid!==user.uid||!btn)return;
   btn.disabled=true;btn.textContent=t("Moving to Trash…","Memindahkan ke Sampah…");
+  let driveNote="";
   try{
     const cfg=await D.getDriveConfig(pid).catch(()=>null);
     if(cfg&&cfg.folderId&&G.configured()){
       try{
         if(!G.connected())await G.connect({hint:user.email||""});
-        await trashProjectInDrive({drive:G,config:cfg});
-      }catch(de){console.warn("ALSO trash Drive:",de?.code||de);}
+        const tr=await trashProjectInDrive({drive:G,config:cfg});
+        if(tr&&tr.trashedMain)driveNote=t(" Google Drive folder moved to Trash."," Folder Google Drive dipindahkan ke Sampah.");
+      }catch(de){console.warn("ALSO trash Drive:",de?.code||de);driveNote=t(" (Drive folder kept in ARCHIVED PROJECTS—remove it in Drive if desired.)"," (Folder Drive tetap di ARCHIVED PROJECTS—hapus langsung di Drive bila perlu.)");}
     }
     await D.deleteArchivedProject(p,user);
     closeModal();
-    toast(t(`Moved "${p.name}" to Trash.`,`"${p.name}" dipindahkan ke Sampah.`));
+    toast(t(`Moved "${p.name}" to Trash.${driveNote}`,`"${p.name}" dipindahkan ke Sampah.${driveNote}`));
   }catch(e){toast(D.errorText(e));btn.disabled=false;btn.textContent=t("Move to Trash","Pindahkan ke Sampah");}
 };
 
