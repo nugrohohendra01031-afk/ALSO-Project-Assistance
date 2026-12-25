@@ -5,18 +5,20 @@
       "id": "2026-12-25-flatten-stamps-only",
       "type": "update",
       "date": "2026-12-25T08:30:00+07:00",
-      "title": "What's new: Flatten is for stamps only",
-      "title_id": "Yang baru: Flatten hanya untuk stamp",
-      "body": "Clouds, boxes, arrows, text and other markups are never locked, and the label typing bar stays on screen.",
-      "body_id": "Cloud, box, arrow, teks dan markup lain tidak pernah dikunci, dan kotak ketik label tetap di layar.",
+      "title": "What's new: Lock and Flatten",
+      "title_id": "Yang baru: Lock dan Flatten",
+      "body": "Lock pins any mark in place and comes off again; Flatten makes a stamp permanent; the label typing bar stays on screen.",
+      "body_id": "Lock mengunci posisi markup apa pun dan bisa dibuka lagi; Flatten membuat stamp permanen; kotak ketik label tetap di layar.",
       "items": [
-        "Flatten is only for stamps. Clouds, boxes, highlights, arrows, text and every other markup stay editable by the person who placed them, and any markup that was locked before is editable again.",
-        "Close review locks the stamps only. The Owner's Close review prints the markups on the A1 or B1 PDF as they are.",
+        "Lock: tap a mark you placed and choose Lock to pin it in place. It can't be moved, resized, retyped or deleted until you tap Unlock. Nothing becomes permanent. Works on stamps, clouds, boxes, highlights, arrows and text.",
+        "Flatten is only for stamps: it makes the stamp permanent in the document, after a confirmation. It has its own icon, different from Lock.",
+        "Markups are never flattened. Any markup that was flattened before is editable again. The Owner's Close review prints the markups on the A1 or B1 PDF as they are.",
         "Typing a cloud's label: the typing bar stays inside the screen, also when zoomed in."
       ],
       "items_id": [
-        "Flatten hanya untuk stamp. Cloud, box, highlight, arrow, teks dan markup lain tetap bisa diubah oleh orang yang menaruhnya, dan markup yang sebelumnya terkunci bisa diubah lagi.",
-        "Close review hanya mengunci stamp. Close review oleh Owner mencetak markup ke PDF A1 atau B1 seperti adanya.",
+        "Lock: ketuk markup yang Anda taruh lalu pilih Lock untuk mengunci posisinya. Markup tidak bisa dipindah, diubah ukurannya, diketik ulang atau dihapus sampai Anda mengetuk Unlock. Tidak ada yang menjadi permanen. Berlaku untuk stamp, cloud, box, highlight, arrow dan teks.",
+        "Flatten hanya untuk stamp: membuat stamp permanen di dokumen, setelah konfirmasi. Ikonnya berbeda dari Lock.",
+        "Markup tidak pernah di-flatten. Markup yang sebelumnya di-flatten bisa diubah lagi. Close review oleh Owner mencetak markup ke PDF A1 atau B1 seperti adanya.",
         "Mengetik label cloud: kotak ketik tetap di dalam layar, juga saat diperbesar."
       ]
     },
