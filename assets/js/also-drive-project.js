@@ -525,6 +525,27 @@ export function createProjectDrive({ drive, data, getProject, getUser, getRole, 
       return api.useFile(picked[0].id);
     },
 
+    // The member explicitly picks one file from their own Google Drive. ALSO copies only that file
+    // into the existing project submission destination; the original personal Drive file is never moved or shared.
+    async pickPersonalDriveFileForRegister() {
+      if (!canRegister()) fail("not-contributor");
+      if (!S.config) fail("no-folder");
+      await ensureConnected();
+      const picked = await drive.pick({ lang: lang(), title: lang() === "id" ? "Pilih satu file dari Google Drive pribadi Anda" : "Choose one file from your personal Google Drive" });
+      if (!picked.length) return null;
+      const source = await drive.getFile(picked[0].id);
+      if (!source || source.trashed) fail("trashed");
+      if (source.mimeType === "application/vnd.google-apps.folder") fail("folder-picked");
+      if (GOOGLE_NATIVE.test(source.mimeType || "")) fail("google-native");
+      const bytes = await drive.download(source.id);
+      const blob = new Blob([bytes], { type: source.mimeType || "application/octet-stream" });
+      try { Object.defineProperty(blob, "name", { value: source.name || "Document" }); } catch (_) {}
+      const destination = reviewReady() ? review().unreviewedId : (await api.ensureSubmitFolder()).sharedId;
+      const copy = await drive.upload(blob, destination, source.name || "Document");
+      const file = await drive.getFile(copy.id);
+      return { file, bytes };
+    },
+
     // Google's picker showing only one folder, so this person confirms it once for ALSO. Returns true when confirmed.
     async grantFolder(folderId = "") {
       if (!S.config) fail("no-folder");
