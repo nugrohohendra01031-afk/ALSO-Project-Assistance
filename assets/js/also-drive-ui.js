@@ -433,6 +433,28 @@
     return run(label, job);
   };
 
+  // Register a source reference only. No bytes, hashes, previews, file sizes, or local copies are collected.
+  window.ocdaDriveRegisterReference = function (source, fileId) {
+    var d = D(); if (!d || !window.alsoDocs) return;
+    return run(T('Selecting document reference…', 'Memilih referensi dokumen…'), function () {
+      var resolve = source === 'personal' ? d.pickPersonalDriveReference() : d.projectFileReference(fileId);
+      return Promise.resolve(resolve).then(function (file) {
+        if (!file) return null;
+        var form = readForm(false), me = window.alsoCurrentUser || {}, p = window.alsoCurrentProject || {};
+        var rec = { id: 'D-' + Date.now() + '-' + Math.random().toString(36).slice(2, 7), projectId: p.id || '',
+          title: form.title || String(file.name || 'Document').replace(/\\.[A-Za-z0-9]{1,5}$/, ''), fileName: file.name,
+          type: ocdaType(file.name || ''), revision: form.revision || 'P01', ownerName: me.name || '', ownerUid: me.uid || '',
+          createdAt: new Date().toISOString(), fileLink: file.webViewLink, visibleTo: form.visibleTo || ['member'],
+          driveFileId: file.id, driveParentId: file.parentId || '', referenceOnly: true };
+        return window.alsoDocs.register({ id: rec.id, title: rec.title, fileName: rec.fileName, type: rec.type,
+          revision: rec.revision, fileLink: rec.fileLink, visibleTo: rec.visibleTo, driveFileId: rec.driveFileId,
+          driveParentId: rec.driveParentId, referenceOnly: true })
+          .then(function () { if (typeof ocdaNotifyRegistered === 'function') ocdaNotifyRegistered(rec); return ocdaLoad(); })
+          .then(function () { if (typeof render === 'function') render(); toast(T('Document reference registered. The original remains in its source location.', 'Referensi dokumen terdaftar. Dokumen asli tetap di lokasi sumber.')); });
+      });
+    });
+  };
+
   window.ocdaDriveRevision = function (id) {
     var doc = ocdaDocs.find(function (x) { return x.id === id }); if (!doc) return;
     var S = window.alsoSheets, next = S ? S.nextSubmission(doc).revCode : String(doc.revision || '00').replace(/\d+$/, function (n) { return String(Number(n) + 1).padStart(n.length, '0') });
