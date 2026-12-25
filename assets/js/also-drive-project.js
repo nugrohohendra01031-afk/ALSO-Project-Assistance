@@ -267,6 +267,49 @@ export function createProjectDrive({ drive, data, getProject, getUser, getRole, 
     connectedEmail: () => drive.connectedEmail(),
     folder: () => S.config,
     hasFolder: () => !!(S.config && S.config.folderId),
+    // Browse only the active project's shared root. Never reuse allowedParents(): it also includes
+    // the separate review and personal submission folders, which are intentionally outside this browser.
+    async browseProjectFolder(folderId = (S.config && S.config.folderId)) {
+      if (!S.config || !S.config.folderId) fail("no-folder");
+      if (!folderId) fail("outside-folder");
+      await ensureConnected();
+      const rootId = S.config.folderId;
+      const root = await drive.getFile(rootId);
+      if (root.trashed || root.mimeType !== "application/vnd.google-apps.folder") fail("outside-folder");
+      let current = String(folderId), depth = 0;
+      // Walk live Drive metadata back to the configured root on every navigation; never trust a UI-supplied ID.
+      while (current !== rootId) {
+        if (++depth > 40) fail("outside-folder");
+        const node = await drive.getFile(current);
+        if (node.trashed || node.mimeType !== "application/vnd.google-apps.folder") fail("outside-folder");
+        const parents = (node.parents || []).filter(Boolean);
+        if (!parents.length) fail("outside-folder");
+        let next = "";
+        for (const parentId of parents) {
+          if (parentId === rootId) { next = rootId; break; }
+          try {
+            const parent = await drive.getFile(parentId);
+            if (!parent.trashed && parent.mimeType === "application/vnd.google-apps.folder") { next = parentId; break; }
+          } catch (e) { if (e.code === "auth") throw e }
+        }
+        if (!next) fail("outside-folder");
+        current = next;
+      }
+      const items = await drive.listFolderContents(rootId === folderId ? rootId : folderId);
+      return {
+        folder: folderId === rootId ? root : await drive.getFile(folderId),
+        rootId,
+        items: (items || []).filter(item =>
+          !item.trashed &&
+          (item.parents || []).includes(folderId) &&
+          item.mimeType !== "application/vnd.google-apps.shortcut"
+        ).sort((a, b) => {
+          const af = a.mimeType === "application/vnd.google-apps.folder" ? 0 : 1;
+          const bf = b.mimeType === "application/vnd.google-apps.folder" ? 0 : 1;
+          return af - bf || String(a.name || "").localeCompare(String(b.name || ""));
+        })
+      };
+    },
     pending: () => isManager() && S.config ? pendingChanges(project(), S.access).filter(c => c.type !== "forget") : [],
     // Every waiting change, the review folder's included.
     pendingAll: () => isManager() && S.config ? targets().flatMap(t => pendingChanges(project(), S[t.key], t.want).filter(c => c.type !== "forget").map(c => ({ ...c, target: t.key }))) : [],
