@@ -560,7 +560,7 @@ export function createProjectDrive({ drive, data, getProject, getUser, getRole, 
       if (!canRegister()) fail("not-contributor");
       if (!S.config) fail("no-folder");
       await ensureConnected();
-      const picked = await drive.pick({ lang: lang(), title: lang() === "id" ? "Pilih satu file dari Google Drive pribadi Anda" : "Choose one file from your personal Google Drive" });
+      const picked = await drive.pick({ folderId: "root", showNav: true, lang: lang(), title: lang() === "id" ? "Pilih satu file dari Google Drive pribadi Anda" : "Choose one file from your personal Google Drive" });
       if (!picked.length) return null;
       const source = await drive.getFile(picked[0].id);
       if (!source || source.trashed) fail("trashed");

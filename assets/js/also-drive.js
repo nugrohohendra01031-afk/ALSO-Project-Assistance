@@ -255,15 +255,17 @@ const loadPicker = () => pickerReady || (pickerReady = (env.google()?.picker ? P
 // Resolves to [{id,name,mimeType,parentId}], or [] when the person closes the picker.
 // upload: also show Google's Upload tab, saving into folderId (only when uploadTabOn()).
 // selectFolder: let a folder be chosen (to confirm the project folder for ALSO).
-export async function pick({ folderId = "", fileIds = [], multi = false, title = "", lang = "en", upload = false, selectFolder = false } = {}) {
+export async function pick({ folderId = "", fileIds = [], multi = false, title = "", lang = "en", upload = false, selectFolder = false, showNav = false } = {}) {
   if (!pickerConfigured()) throw driveError("picker-not-configured");
   if (!connected()) throw driveError("auth", "Drive is not connected in this tab.");
   await loadPicker();
   const P = env.google()?.picker;
   if (!P) throw driveError("network", "Google Picker did not load.");
   return new Promise(resolve => {
-    let view = new P.DocsView(P.ViewId.DOCS).setIncludeFolders(true).setSelectFolderEnabled(!!selectFolder).setMode(selectFolder ? P.DocsViewMode.LIST : (P.DocsViewMode.GRID || P.DocsViewMode.LIST));
+    const mode = selectFolder ? P.DocsViewMode.LIST : (P.DocsViewMode.GRID || P.DocsViewMode.LIST);
+    let view = new P.DocsView(P.ViewId.DOCS).setIncludeFolders(true).setSelectFolderEnabled(!!selectFolder).setMode(mode);
     if (fileIds.length) view = view.setFileIds(fileIds.join(",")); else if (folderId) view = view.setParent(folderId);
+    if (showNav && !fileIds.length && typeof view.setLabel === "function") view = view.setLabel(lang === "id" ? "Drive Saya" : "My Drive");
     let b = new P.PickerBuilder().addView(view).setOAuthToken(token.value).setDeveloperKey(env.config.pickerKey).setAppId(env.config.appId)
       .setLocale(lang === "id" ? "id" : "en")
       .setCallback(data => {
@@ -274,9 +276,17 @@ export async function pick({ folderId = "", fileIds = [], multi = false, title =
     try { if (typeof location !== "undefined") b = b.setOrigin(location.protocol + "//" + location.host) } catch (e) {}
     // Fit Google's window inside the screen where Google allows it (on narrow phones Google still uses the full screen).
     try { if (typeof window !== "undefined" && window.innerWidth && typeof b.setSize === "function") b = b.setSize(Math.max(320, Math.min(1051, window.innerWidth - 24)), Math.max(320, Math.min(650, window.innerHeight - 48))) } catch (e) {}
-    // With the navigation pane hidden a person sees only the first view (the project folder). The Upload tab needs it shown.
+    if (showNav && !fileIds.length) {
+      let sharedView = new P.DocsView(P.ViewId.DOCS).setIncludeFolders(true).setSelectFolderEnabled(!!selectFolder).setMode(mode);
+      if (typeof sharedView.setOwnedByMe === "function") sharedView = sharedView.setOwnedByMe(false);
+      if (typeof sharedView.setLabel === "function") sharedView = sharedView.setLabel(lang === "id" ? "Dibagikan kepada saya" : "Shared with me");
+      let recentView = new P.DocsView(P.ViewId.DOCS).setMode(mode);
+      if (typeof recentView.setLabel === "function") recentView = recentView.setLabel(lang === "id" ? "Terbaru" : "Recent");
+      b = b.addView(sharedView).addView(recentView);
+    }
+    // With the navigation pane hidden a person sees only the first view (the project folder). The Upload tab and personal Drive views need it shown.
     if (upload && uploadTabOn() && folderId && !fileIds.length) b = b.addView(new P.DocsUploadView().setParent(folderId));
-    else b = b.enableFeature(P.Feature.NAV_HIDDEN);
+    else if (!showNav) b = b.enableFeature(P.Feature.NAV_HIDDEN);
     if (title) b = b.setTitle(title);
     if (multi) b = b.enableFeature(P.Feature.MULTISELECT_ENABLED);
     b.build().setVisible(true);

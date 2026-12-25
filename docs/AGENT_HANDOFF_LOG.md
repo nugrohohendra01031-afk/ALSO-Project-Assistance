@@ -42,6 +42,12 @@ Shared record for every contributor (Claude, ChatGPT/Codex, people). **Read this
 
 ## Log
 
+### 2026-12-25 23:58 — Antigravity — `fix/personal-drive-picker-root`
+- Changed (app): fixed personal Google Drive Picker (`pickPersonalDriveFileForRegister` in `assets/js/also-drive-project.js` + `pick` in `assets/js/also-drive.js`) to pass `folderId: "root"` and `showNav: true`, opening directly at the user's real `My Drive` root folder hierarchy (instead of Google Picker's flat all-folders dump) with `My Drive`, `Shared with me`, and `Recent` navigation tabs.
+- Live: pending owner approval to merge to `main`.
+- Decided: owner 2026-12-25 23:55 — personal Google Drive picker should show the user's real `My Drive` folder hierarchy (matching Google Drive's `My Drive` view) rather than a flat list of subfolders.
+- Open: owner yes to merge & deploy to `main`.
+
 ### 2026-12-25 22:50 — Antigravity — `feat/folders-three-sources`
 - Changed (app): simplified Folders into three symmetrical, zero-form document sources (`Shared Folder`, `My Google Drive`, `My Local Files`) and left `Documents` purely for the ISO 19650 rules, document register, reviews, and approvals. Replaced inline buttons in `Shared Folder` with clean clickable rows opening a universal File Actions modal (`Open in ALSO`, `View in Documents`, `Register to project`, `Download locally`, `Open in Google Drive`, `Copy link`), removed `New folder`, and added `downloadProjectFile` / `registerProjectFile` (with live project-root ancestry checks) in `assets/js/also-drive-project.js`. Registration from all three sources assigns title, revision code (`P01`), and role-based access automatically without manual forms; full PDF markup, per-sheet review, stamping, and Lifecycle Record workflows remain 100% intact.
 - Changed (announcements/tests): added bilingual What's New entry in `announcements.json`; updated `tests/drive-documents-page.test.mjs` for zero-form registration, clean clickable Shared Folder rows, universal File Actions modal, and Documents register-only view.

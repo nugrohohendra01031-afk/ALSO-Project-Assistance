@@ -124,6 +124,9 @@ t('with the Upload tab on, it saves into the project folder', built.views.some(v
 built.views = []; built.features = [];
 await G.pick({ fileIds: ['X12345678901'] });
 t('getting a copy shows just that file', built.views[0].ids === 'X12345678901' && !built.views[0].parent && !built.views.some(v => v.upload));
+built.views = []; built.features = [];
+await G.pick({ folderId: 'root', showNav: true });
+t('personal Drive picker opens at My Drive root with navigation tabs (My Drive, Shared with me, Recent)', built.views[0].parent === 'root' && built.views.length === 3 && !built.features.includes('nav'));
 
 // Google's sign-in code not loaded yet at the tap: ALSO loads it and asks for one more tap instead of opening a
 // window the browser would block ("Required parameter is missing: response_type" when the browser re-opens it)
