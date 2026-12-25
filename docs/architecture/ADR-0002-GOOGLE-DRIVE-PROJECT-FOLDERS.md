@@ -67,8 +67,8 @@ Owner (voice call, 2026-12-24 00:52 Jakarta): if every user who creates a projec
 ```
 Browser (owner / admin / member)
  ├─ Firebase Auth (existing Google / email sign-in)          → who the person is in ALSO
- ├─ Google Identity Services token client (scope drive.file) → a 1-hour Drive access token, kept in memory only
- ├─ Drive REST API v3 (fetch, from the browser)              → create folder, share, read file metadata, download bytes
+ ├─ Google Identity Services token client (drive.file + drive.metadata.readonly) → a short-lived Drive access token held in the user's browser session
+ ├─ Drive REST API v3 (fetch, from the browser)              → project-folder operations, private personal-Drive metadata listing, explicit file submission
  ├─ Google Picker API                                        → choose a file (opens at the project folder)
  └─ Firestore (existing rules, new fields)                   → folder id, desired access, access record, requests, register refs
 ```
@@ -82,8 +82,9 @@ Browser (owner / admin / member)
 
 | Scope | Google class | Decision | Why |
 |---|---|---|---|
-| `https://www.googleapis.com/auth/drive.file` | Non-sensitive, recommended | **Use** | Access only to files the app created or the person picked in the Picker. No Google app review, no security assessment, no "unverified app" screen. |
-| `drive.readonly`, `drive.metadata.readonly`, `drive` | Restricted | Reject | Would need Google's restricted-scope verification with a paid third-party security assessment. Not compatible with the free, no-budget setup. |
+| `https://www.googleapis.com/auth/drive.file` | Non-sensitive, recommended | **Use** | Project-folder operations and access to a document only after the user explicitly opens, creates, or selects it for ALSO. |
+| `https://www.googleapis.com/auth/drive.metadata.readonly` | Restricted | **Use for private personal browser only** | Lists the signed-in user's Drive metadata; Google states it strictly prohibits file-content access. Restricted-scope verification is required before public rollout. |
+| `drive.readonly`, `drive` | Restricted | **Reject** | Unnecessary: ALSO must not request broad personal-file content access or broad Drive management. |
 | `openid email profile` | Non-sensitive | Already used by sign-in | Unchanged. |
 
 **What `drive.file` means in practice (designed around it):**
@@ -253,3 +254,12 @@ The owner approved a lightweight folder-management interface inside ALSO Documen
 - Fetch all available pages of Drive metadata for a folder. Do not download file content merely to populate the browser.
 
 This decision supersedes the earlier out-of-scope statement about automatic project-folder mirroring only to the extent of this lightweight, metadata-only browser. It does not authorise replication of Google Drive, broader account access, or changes to the document lifecycle.
+
+
+## 14. Private personal Google Drive panel (owner decision, 2026-12-25)
+
+ALSO must show two independent Drive panels: (1) the Owner's permission-controlled Shared Project Folder and (2) the authenticated member's private My Google Drive. The latter is the member's own Drive, not a project folder. Even the Project Owner, project Admins, Contributors, Members, ALSO developers and platform administrators must not be able to browse or access it.
+
+The personal panel may list metadata only (file and folder names, hierarchy, MIME type, size and modified time) using `drive.metadata.readonly`. No personal file content may be read, downloaded, previewed, indexed, uploaded, or copied during browsing. Only an explicit action by the account holder to submit one selected document may make that document available to the project workflow. The rest of the personal Drive remains private.
+
+This is a strict data-flow rule: no personal Drive listing, metadata, OAuth token, or personal folder ID may be persisted to project Firestore documents, project logs, analytics, or ALSO backend services. Terms of Service and Privacy Policy disclosure and affirmative user acknowledgement are required before enabling this scope.
