@@ -276,7 +276,17 @@ export function createProjectDrive({ drive, data, getProject, getUser, getRole, 
       if (!folderId) fail("outside-folder");
       await ensureConnected();
       const rootId = S.config.folderId;
-      const root = await drive.getFile(rootId);
+      let root;
+      try {
+        root = await drive.getFile(rootId);
+      } catch (e) {
+        // A Drive folder shared directly with this member may not yet be in drive.file's per-file allowlist.
+        // Ask the member to confirm this exact project folder in Google Picker; never broaden the OAuth scope.
+        if (!e || (e.code !== "no-access" && e.code !== "not-found")) throw e;
+        const confirmed = await api.grantFolder(rootId);
+        if (!confirmed) throw e;
+        root = await drive.getFile(rootId);
+      }
       if (root.trashed || root.mimeType !== "application/vnd.google-apps.folder") fail("outside-folder");
       const targetId = String(folderId), cache = new Map([[rootId, root]]);
       // Verify a live folder ancestry path to this project's root. A caller-supplied ID is never trusted.
