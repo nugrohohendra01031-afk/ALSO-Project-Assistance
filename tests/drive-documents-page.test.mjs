@@ -117,11 +117,12 @@ w.eval('render()'); await sleep(30);
 t('Documents keeps the ISO lifecycle and register without the folder browser', /ISO 19650 DOCUMENT LIFE CYCLE/.test(text(w, '.ocda-iso')) && !$(w, '.ocda-drive') && !!$(w, '#ocdaDriveFile'));
 w.eval("go('folders')");
 t('the native Folders page shows the project folder and Folder health without Drive redirects', await until(() => /ALSO - Rusun Kuala Tungkal/.test(text(w, '.ocda-drive')) && !!$(w, '[data-drive-health]') && !/Open in Google Drive|Review folder/.test(text(w, '.ocda-drive')) && !$(w, '.ocda-drive a[href*="drive.google.com"]')));
+t('personal Google Drive import is in a collapsed expandable Folders card', !!$(w, '[data-drive-personal-import]') && !!$(w, '.ocda-personal-drive-panel summary') && !$(w, '.ocda-personal-drive-panel').open && /does not scan, list, or index your personal Drive/.test(text(w, '.ocda-personal-drive-panel')));
 t('Owner can create a subfolder from the ALSO folder browser', !!$(w, '[onclick="ocdaDriveBrowserNewFolder()"]'));
 w.ocdaDriveBrowserNewFolder(); await sleep(20); $(w, '#ocdaNewProjectFolder').value = 'Structural Drawings'; w.ocdaDriveBrowserCreateFolder();
 t('new subfolder is created inside the active project folder', await until(() => [...world.files.values()].some(f => f.name === 'Structural Drawings' && f.parents[0] === folderId)));
 w.eval("go('documents')"); await sleep(40);
-t('the register form offers Upload from this device and Choose from your submissions folder only', !!$(w, '#ocdaDriveFile') && !!$(w, '[data-drive-pick]') && !$(w, '#ocdaFile') && !$(w, '#ocdaLink'));
+t('Documents register offers device upload and prior submissions without a personal Drive picker', !!$(w, '#ocdaDriveFile') && !!$(w, '[data-drive-pick]') && !$(w, '[data-drive-personal-import]') && !/Browse My Google Drive/.test(text(w, '.ocda-personal-drive-panel')) && !$(w, '#ocdaFile') && !$(w, '#ocdaLink'));
 
 // ---- 2. Upload a drawing from the device: it goes into the Owner's 01 UNREVIEWED and is submitted ----
 const RV = store.config.review;
