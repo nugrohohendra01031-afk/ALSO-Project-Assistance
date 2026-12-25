@@ -114,12 +114,18 @@ const folderId = store.config.folderId, publishedId = store.config.stages.publis
 const perm = em => (world.perms.get(folderId) || []).find(p => p.emailAddress === em);
 t('the team is shared automatically: Admin edits, Contributor and Member view', perm('ari@gmail.com')?.role === 'writer' && perm('citra@gmail.com')?.role === 'reader' && perm('elfaza@gmail.com')?.role === 'reader');
 w.eval('render()'); await sleep(30);
-t('the folder bar shows the folder, Open in Google Drive and Folder health', /ALSO - Rusun Kuala Tungkal/.test(text(w, '.ocda-drive')) && /Open in Google Drive/.test(text(w, '.ocda-drive')) && !!$(w, '[data-drive-health]'));
+t('Documents keeps the ISO lifecycle and register without the folder browser', /ISO 19650 DOCUMENT LIFE CYCLE/.test(text(w, '.ocda-iso')) && !$(w, '.ocda-drive') && !!$(w, '#ocdaDriveFile'));
+w.eval("go('folders')"); await sleep(60);
+t('the native Folders page shows the project folder and Folder health without Drive redirects', /ALSO - Rusun Kuala Tunggal/.test(text(w, '.ocda-drive')) && !!$(w, '[data-drive-health]') && !/Open in Google Drive|Review folder/.test(text(w, '.ocda-drive')) && !$(w, '.ocda-drive a[href*="drive.google.com"]'));
+t('Owner can create a subfolder from the ALSO folder browser', !!$(w, '[onclick="ocdaDriveBrowserNewFolder()"]'));
+w.ocdaDriveBrowserNewFolder(); await sleep(20); $(w, '#ocdaNewProjectFolder').value = 'Structural Drawings'; w.ocdaDriveBrowserCreateFolder();
+t('new subfolder is created inside the active project folder', await until(() => [...world.files.values()].some(f => f.name === 'Structural Drawings' && f.parents[0] === folderId)));
+w.eval("go('documents')"); await sleep(40);
 t('the register form offers Upload from this device and Choose from your submissions folder only', !!$(w, '#ocdaDriveFile') && !!$(w, '[data-drive-pick]') && !$(w, '#ocdaFile') && !$(w, '#ocdaLink'));
 
 // ---- 2. Upload a drawing from the device: it goes into the Owner's 01 UNREVIEWED and is submitted ----
 const RV = store.config.review;
-t('the review folder (01 UNREVIEWED, 02 REVIEWED) is made with the project folder, and the bar links it', RV && world.files.get(RV.unreviewedId).name === '01 UNREVIEWED' && !!$(w, '[data-drive-review-folder]'));
+t('the review folder (01 UNREVIEWED, 02 REVIEWED) is made separately from the shared project browser', RV && world.files.get(RV.unreviewedId).name === '01 UNREVIEWED' && !$(w, '[data-drive-review-folder]'));
 const dwg = new Uint8Array([68, 87, 71, 1, 2, 3, 4]);
 $(w, '#ocdaTitle').value = 'Column detail';
 Object.defineProperty($(w, '#ocdaDriveFile'), 'files', { configurable: true, value: [fileOf(w, dwg, 'K2 column detail.dwg')] });
@@ -154,12 +160,17 @@ w.close();
 // ---- 3. A Member: views, can't add, gets her copy from Drive, asks for edit access ----
 P = loadPage(people[3]);
 await P.start(); w = P.w;
-t('a Member sees that she can view the folder', /You can view this folder in Google Drive/.test(text(w, '.ocda-drive')));
+w.eval("go('folders')"); await sleep(50);
+t('a Member sees the project folder in ALSO with view-only access', /You can view this project folder in ALSO/.test(text(w, '.ocda-drive')) && !$(w, '[onclick="ocdaDriveBrowserNewFolder()"]'));
+w.eval("go('documents')"); await sleep(40);
+t('a Member gets no upload or pick (Contributors submit, Admins review, the Owner approves)', !$(w, '#ocdaDriveFile') && !$(w, '[data-drive-pick]') && /Contributors submit documents, Admins review them and the Owner approves them/.test(text(w, '.card')));
+await until(() => $(w, '[data-drive-copy]'));
 t('a Member gets no upload or pick (Contributors submit, Admins review, the Owner approves)', !$(w, '#ocdaDriveFile') && !$(w, '[data-drive-pick]') && /Contributors submit documents, Admins review them and the Owner approves them/.test(text(w, '.card')));
 await until(() => $(w, '[data-drive-copy]'));
 const entry = [...register.values()][0];
 w.ocdaDriveCopy(entry.id);
 t('a Member cannot open a document before the Owner approves it', await until(() => /waiting for the Owner's approval/.test(toast(w))));
+w.eval("go('folders')"); await sleep(40);
 $(w, '[data-request-access]').click();
 await until(() => $(w, '#ocdaReqSend'));
 $(w, '#ocdaReqWant').value = 'edit'; $(w, '#ocdaReqNote').value = 'I update the drawings';
@@ -227,6 +238,7 @@ w.close();
 
 // ---- 4. The owner's folder health: people, the request, files; Approve ----
 P = loadPage(people[0], { connected: true });
+w.eval("go('folders')"); await sleep(40);
 await P.start(); w = P.w;
 t('the owner sees the access request on the folder bar', /1 access request/.test(text(w, '.ocda-drive')));
 w.ocdaDriveHealth();
@@ -249,8 +261,10 @@ t('the Contributor has no Review or Approve button', !$(w, '[data-doc-review]') 
 w.close();
 const beam = [...register.values()].find(d => d.title === 'Beam schedule');
 P = loadPage(people[1]); await P.start(); w = P.w;
+w.eval("go('folders')"); await sleep(40);
 await until(() => $(w, '[data-doc-review]'));
 t('the Admin never gets a Request access button (the Owner\'s second hand; access follows the role)', !$(w, '[data-request-access]') && /comes with your role|added by itself/.test(text(w, '.ocda-drive')) || !$(w, '[data-request-access]'));
+w.eval("go('documents')"); await sleep(40);
 t('the Admin sees "Reviewed: pass to Owner", and no Approve or Return', !!$(w, '[data-doc-review]') && !$(w, '[data-doc-approve]') && !/Return/.test(text(w, 'table')));
 w.ocdaDriveReview(beam.id);
 t('the Admin passes it to the Owner', await until(() => register.get(beam.id).status === 'reviewed' && register.get(beam.id).reviewedBy === 'uA'));
@@ -527,6 +541,7 @@ w.close();
 // ---- 5. Waiting sharing changes: an Admin's app applies them ----
 project = { ...project, roles: { ...project.roles, uB: 'member' }, memberInfo: { ...project.memberInfo, uB: { name: 'Budi', email: 'budi@gmail.com' } } };
 P = loadPage(people[1]);
+w.eval("go('folders')"); await sleep(40);
 await P.start(); w = P.w;
 t('an Admin sees a waiting sharing change with Apply now', /1 sharing change is waiting/.test(text(w, '.ocda-drive')) && !!$(w, '[data-drive-apply]'));
 $(w, '[data-drive-apply]').click();
