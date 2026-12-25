@@ -149,7 +149,7 @@
       return;
     }
     box.innerHTML = wfDraft.map(function (x, i) {
-      return '<div style="display:flex;gap:6px;margin:5px 0;align-items:center;min-width:0"><input type="text" value="' + esc(x.path) + '" maxlength="120" oninput="ocdaWfEdit(' + i + ',\'path\',this.value)" style="flex:1 1 0;min-width:0;width:auto"><input type="text" value="' + esc(x.code) + '" maxlength="16" oninput="ocdaWfEdit(' + i + ',\'code\',this.value)" style="flex:0 0 92px;width:92px;min-width:0;text-transform:uppercase;font-family:monospace" placeholder="CODE"><button type="button" class="btn" style="flex:0 0 auto;width:auto" onclick="ocdaWfDel(' + i + ')">✕</button></div>';
+      return '<div class="wf-row"><input class="wf-path" type="text" value="' + esc(x.path) + '" maxlength="120" oninput="ocdaWfEdit(' + i + ',\'path\',this.value)"><input class="wf-code" type="text" value="' + esc(x.code) + '" maxlength="16" oninput="ocdaWfEdit(' + i + ',\'code\',this.value)" placeholder="CODE"><button type="button" class="btn wf-del" onclick="ocdaWfDel(' + i + ')">✕</button></div>';
     }).join('');
   }
   window.ocdaWfPreset = function (name) {
@@ -185,7 +185,7 @@
       '<div class="reportform">' +
       (presetOpts ? '<div class="field full"><label>' + T('LOAD STARTER PRESET (EDITABLE)', 'MUAT TEMPLAT AWAL (DAPAT DIUBAH)') + '</label><select id="ocdaWfPresetSel" onchange="ocdaWfPreset(this.value)">' + presetOpts + '</select></div>' : '') +
       '<div class="field full"><label>' + T('WORKING FOLDERS & CODES', 'FOLDER KERJA & KODE') + '</label><div id="ocdaWfDraftList"></div>' +
-      '<div style="display:flex;gap:6px;margin-top:8px;align-items:center;min-width:0"><input id="ocdaWfPath" type="text" maxlength="120" placeholder="' + T('Add folder (e.g. 04. Gambar DED/Struktur)', 'Tambah folder (mis. 04. Gambar DED/Struktur)') + '" style="flex:1 1 0;min-width:0;width:auto" onkeydown="if(event.key===\'Enter\'){event.preventDefault();ocdaWfAdd()}"><input id="ocdaWfCode" type="text" maxlength="16" placeholder="' + T('Code', 'Kode') + '" style="flex:0 0 92px;width:92px;min-width:0;text-transform:uppercase;font-family:monospace" onkeydown="if(event.key===\'Enter\'){event.preventDefault();ocdaWfAdd()}"><button type="button" class="btn" style="flex:0 0 auto;width:auto;white-space:nowrap" onclick="ocdaWfAdd()">＋ ' + T('Add', 'Tambah') + '</button></div></div>' +
+      '<div class="wf-row" style="margin-top:8px"><input class="wf-path" id="ocdaWfPath" type="text" maxlength="120" placeholder="' + T('Add folder (e.g. 04. Gambar DED/Struktur)', 'Tambah folder (mis. 04. Gambar DED/Struktur)') + '" onkeydown="if(event.key===\'Enter\'){event.preventDefault();ocdaWfAdd()}"><input class="wf-code" id="ocdaWfCode" type="text" maxlength="16" placeholder="' + T('Code', 'Kode') + '" onkeydown="if(event.key===\'Enter\'){event.preventDefault();ocdaWfAdd()}"><button type="button" class="btn" onclick="ocdaWfAdd()">＋ ' + T('Add', 'Tambah') + '</button></div></div>' +
       '<div class="field full"><p class="tiny muted" style="margin:0">' + T('Documents registered inside a working folder automatically carry its folder code (e.g. DED-STR) and stay linked to that folder even if it is later renamed.', 'Dokumen yang didaftarkan di folder kerja otomatis membawa kode foldernya (mis. DED-STR) dan tetap terikat ke folder tersebut meski namanya diubah.') + '</p></div>' +
       '<div class="field full" style="display:flex;justify-content:flex-end;gap:8px;flex-direction:row"><button type="button" class="btn" onclick="closeModal()">' + T('Cancel', 'Batal') + '</button><button type="button" class="btn primary" data-wf-save onclick="ocdaDriveSaveWorkingFolders()">' + T('Save & create folders', 'Simpan & buat folder') + '</button></div></div>');
     drawWfModalList();
@@ -569,7 +569,7 @@
     if (!active) return '';
     return '<div class="ocda-target-wf" style="border:1px solid var(--line);border-radius:10px;padding:10px 13px;margin:0 0 14px;display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap">' +
       '<div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap"><span class="tiny muted">' + T('TARGET WORKING FOLDER', 'FOLDER KERJA TUJUAN') + '</span>' + badge(active.code, 'blue') + '</div>' +
-      '<select id="ocdaTargetFolder" aria-label="' + T('Target working folder', 'Folder kerja tujuan') + '" onchange="ocdaSelectWorkingFolder(this.value)" style="flex:1 1 200px;min-width:0;max-width:100%">' +
+      '<select id="ocdaTargetFolder" aria-label="' + T('Target working folder', 'Folder kerja tujuan') + '" onchange="ocdaSelectWorkingFolder(this.value)" style="flex:1 1 200px;min-width:0;max-width:100%;height:34px;padding:5px 10px;font-size:var(--fs-read,13px)">' +
       list.map(function (wf) { return '<option value="' + esc(wf.id) + '"' + (wf.id === active.id ? ' selected' : '') + '>' + esc(wf.path) + ' (' + esc(wf.code) + ')</option>'; }).join('') +
       '</select></div>';
   }

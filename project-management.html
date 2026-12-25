@@ -493,7 +493,7 @@ function drawBlueprint(){
     box.innerHTML=`<p class="field-help" style="color:var(--amber);margin:6px 0">${t("Define at least one working folder before creating the project (use / for subfolders, e.g. 04. Gambar DED/Struktur).","Tentukan minimal satu folder kerja sebelum membuat proyek (gunakan / untuk subfolder, mis. 04. Gambar DED/Struktur).")}</p>`;
     return;
   }
-  box.innerHTML=draftFolders.map((f,i)=>`<div class="wf-row"><input class="wf-path" type="text" value="${esc(f.path)}" maxlength="120" aria-label="Folder path" oninput="updateDraftFolder(${i},'path',this.value)"><input class="wf-code" type="text" value="${esc(f.code)}" maxlength="16" aria-label="Folder code" oninput="updateDraftFolder(${i},'code',this.value)" placeholder="CODE"><button type="button" class="btn" aria-label="Remove folder" onclick="removeDraftFolder(${i})">✕</button></div>`).join("");
+  box.innerHTML=draftFolders.map((f,i)=>`<div class="wf-row"><input class="wf-path" type="text" value="${esc(f.path)}" maxlength="120" aria-label="Folder path" oninput="updateDraftFolder(${i},'path',this.value)"><input class="wf-code" type="text" value="${esc(f.code)}" maxlength="16" aria-label="Folder code" oninput="updateDraftFolder(${i},'code',this.value)" placeholder="CODE"><button type="button" class="btn wf-del" aria-label="Remove folder" onclick="removeDraftFolder(${i})">✕</button></div>`).join("");
 }
 window.onTemplatePicked=name=>{draftFolders=FT.presetFolders(name);drawBlueprint()};
 window.updateDraftFolder=(i,k,v)=>{if(!draftFolders[i])return;draftFolders[i][k]=k==="code"?String(v||"").toUpperCase():v;if(k==="path"&&!draftFolders[i]._customCode)draftFolders[i].code=FT.makeFolderCode(v);if(k==="code")draftFolders[i]._customCode=true};
