@@ -480,8 +480,8 @@
   /* ---------- owner: one tap ---------- */
   window.ocdaDriveSetup = function () {
     markResume('setup');
-    return run(T('Connecting Google Drive…', 'Menghubungkan Google Drive…'), function () {
-      return D().setupFolder().then(function (r) { closeModal(); rerender(); toast(T('Project folder ready in your Google Drive. ', 'Folder proyek siap di Google Drive Anda. ') + sharedSummary(r)) });
+    return run(T('Connecting to Google Drive…', 'Menghubungkan Google Drive…'), function () {
+      return D().selectProjectFolderReference().then(function (r) { if (!r) return; closeModal(); rerender(); toast(T('Existing project folder connected by reference.', 'Folder proyek yang sudah ada terhubung melalui referensi.')) });
     }).then(rerender);
   };
   window.ocdaDriveApply = function () {
