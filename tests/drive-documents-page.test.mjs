@@ -165,8 +165,6 @@ t('a Member sees the project folder in ALSO with view-only access', /You can vie
 w.eval("go('documents')"); await sleep(40);
 t('a Member gets no upload or pick (Contributors submit, Admins review, the Owner approves)', !$(w, '#ocdaDriveFile') && !$(w, '[data-drive-pick]') && /Contributors submit documents, Admins review them and the Owner approves them/.test(text(w, '.card')));
 await until(() => $(w, '[data-drive-copy]'));
-t('a Member gets no upload or pick (Contributors submit, Admins review, the Owner approves)', !$(w, '#ocdaDriveFile') && !$(w, '[data-drive-pick]') && /Contributors submit documents, Admins review them and the Owner approves them/.test(text(w, '.card')));
-await until(() => $(w, '[data-drive-copy]'));
 const entry = [...register.values()][0];
 w.ocdaDriveCopy(entry.id);
 t('a Member cannot open a document before the Owner approves it', await until(() => /waiting for the Owner's approval/.test(toast(w))));
@@ -238,8 +236,8 @@ w.close();
 
 // ---- 4. The owner's folder health: people, the request, files; Approve ----
 P = loadPage(people[0], { connected: true });
-w.eval("go('folders')"); await sleep(40);
 await P.start(); w = P.w;
+w.eval("go('folders')"); await sleep(40);
 t('the owner sees the access request on the folder bar', /1 access request/.test(text(w, '.ocda-drive')));
 w.ocdaDriveHealth();
 t('folder health lists the folder, people with their Drive access, the request and the files', await until(() => $(w, '.ocda-health')) && /Folder OK/.test(text(w, '.ocda-health')) && /Elfaza Athika/.test(text(w, '.ocda-health')) && /Asks to edit/.test(text(w, '.ocda-health')) && /Column detail/.test(text(w, '.ocda-health')));
@@ -261,9 +259,10 @@ t('the Contributor has no Review or Approve button', !$(w, '[data-doc-review]') 
 w.close();
 const beam = [...register.values()].find(d => d.title === 'Beam schedule');
 P = loadPage(people[1]); await P.start(); w = P.w;
+await P.start(); w = P.w;
 w.eval("go('folders')"); await sleep(40);
-await until(() => $(w, '[data-doc-review]'));
 t('the Admin never gets a Request access button (the Owner\'s second hand; access follows the role)', !$(w, '[data-request-access]') && /comes with your role|added by itself/.test(text(w, '.ocda-drive')) || !$(w, '[data-request-access]'));
+w.eval("go('documents')"); await sleep(40);
 w.eval("go('documents')"); await sleep(40);
 t('the Admin sees "Reviewed: pass to Owner", and no Approve or Return', !!$(w, '[data-doc-review]') && !$(w, '[data-doc-approve]') && !/Return/.test(text(w, 'table')));
 w.ocdaDriveReview(beam.id);
