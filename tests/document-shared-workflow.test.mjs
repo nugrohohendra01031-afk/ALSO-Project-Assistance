@@ -111,8 +111,13 @@ const H = people[0], E = people[1], V = people[2];
 let idbH = new IDBFactory();
 let { w, errors } = loadPage(H, { idb: idbH });
 w.eval('render()');
-await until(() => w.document.getElementById('ocdaFile'));
-t('the register form offers who may see the document and a file link', !!w.document.getElementById('ocdaVisible') && !!w.document.getElementById('ocdaLink'));
+await until(() => !!w.document.getElementById('view'));
+t('Documents shows the register without the retired upload form', !w.document.getElementById('ocdaFile') && !w.document.getElementById('ocdaLink'));
+// Exercise the shared-register submission handler with an isolated test fixture. The actual upload controls now live
+// in Folders; this fixture does not add controls back to the Documents UI.
+const fixture = w.document.createElement('div');
+fixture.innerHTML = '<input id="ocdaFile" type="file"><input id="ocdaTitle"><input id="ocdaRevision"><input id="ocdaLink"><select id="ocdaVisible"><option value="member" selected>Members</option></select>';
+w.document.body.appendChild(fixture);
 setFiles(w.document.getElementById('ocdaFile'), [fileOf(w, pdfBytes, 'DED KANIM KERINCI REV 23 JULI 2026.pdf')]);
 w.document.getElementById('ocdaTitle').value = 'DRAFT DED STR';
 w.document.getElementById('ocdaRevision').value = '00';
