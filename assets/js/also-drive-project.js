@@ -434,7 +434,10 @@ export function createProjectDrive({ drive, data, getProject, getUser, getRole, 
     // Validate a file against the Owner-authorised project tree and return only a source reference + minimal metadata.
     async projectFileReference(fileId) {
       if (!S.config) fail("no-folder");
-      const file = await api.checkPicked(fileId);
+      const file = await drive.getFile(fileId); // metadata only; never requests media/content bytes
+      if (!file || file.trashed) fail("trashed");
+      if (file.mimeType === "application/vnd.google-apps.folder") fail("folder-picked");
+      if (!(file.parents || []).some(p => allowedParents().includes(p))) fail("outside-folder");
       return { id: file.id, name: file.name || "Document", mimeType: file.mimeType || "", webViewLink: file.webViewLink || ("https://drive.google.com/open?id=" + encodeURIComponent(file.id)), parentId: (file.parents || [])[0] || "" };
     },
 
