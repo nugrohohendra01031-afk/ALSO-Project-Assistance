@@ -61,8 +61,18 @@ t('a folder outside the project root is rejected', await rejects(h.pd.browseProj
 t('the separate review folder is rejected by the project browser', await rejects(h.pd.browseProjectFolder(store.config.review.folderId), 'outside-folder'));
 const memberBrowse = session(E);
 await memberBrowse.pd.load();
+// Simulate Drive's per-file app allowlist: the folder is shared with this member in Google Drive,
+// but the member has not yet picked it for ALSO. The browser must request confirmation of this folder only.
+const memberGetFile = memberBrowse.drive.getFile.bind(memberBrowse.drive);
+let firstRootRead = true;
+memberBrowse.drive.getFile = async id => {
+  if (id === folderId && firstRootRead) { firstRootRead = false; const e = new Error('File not found'); e.code = 'not-found'; throw e; }
+  return memberGetFile(id);
+};
+memberBrowse.drive.next.pick = [folderId];
 browse = await memberBrowse.pd.browseProjectFolder();
-t('a Member can browse the shared project root as a reader', browse.folder.id === folderId);
+t('a Member explicitly confirms the already-shared project folder in Picker when drive.file has not yet authorised it', browse.folder.id === folderId && memberBrowse.drive.calls.some(x => x[0] === 'pick' && x[1].fileIds[0] === folderId));
+t('after folder confirmation, the Member can browse the shared project root as a reader', browse.folder.id === folderId);
 
 t('setup also makes "ALSO - <project> - REVIEW" with 01 UNREVIEWED and 02 REVIEWED in the Owner\'s Drive', RV && world.files.get(RV.folderId)?.name === 'ALSO - Rusun Kuala Tungkal - REVIEW' && world.files.get(RV.unreviewedId)?.name === '01 UNREVIEWED' && world.files.get(RV.reviewedId)?.name === '02 REVIEWED' && world.files.get(RV.unreviewedId).parents[0] === RV.folderId && world.files.get(RV.folderId).owners[0].emailAddress === H.email);
 t('the review folder is not inside the project folder (Members and Viewers view the project folder)', world.files.get(RV.folderId).parents[0] === folder.parents[0] && world.files.get(RV.folderId).parents[0] !== folderId);
