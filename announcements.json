@@ -2,6 +2,25 @@
   "note": "App-wide notices shown in every account's bell (software updates, terms and policy changes). Newest first. The newest \"update\" entry is also shown once to each account as a What's new card the first time the app opens after it is deployed. Every pull request with a change users will notice adds its entry here (id unique, never reused; items and items_id are the short lines of the card, technical terms in English in both languages).",
   "items": [
     {
+      "id": "2026-12-25-flatten-stamps-only",
+      "type": "update",
+      "date": "2026-12-25T08:30:00+07:00",
+      "title": "What's new: Flatten is for stamps only",
+      "title_id": "Yang baru: Flatten hanya untuk stamp",
+      "body": "Clouds, boxes, arrows, text and other markups are never locked, and the label typing bar stays on screen.",
+      "body_id": "Cloud, box, arrow, teks dan markup lain tidak pernah dikunci, dan kotak ketik label tetap di layar.",
+      "items": [
+        "Flatten is only for stamps. Clouds, boxes, highlights, arrows, text and every other markup stay editable by the person who placed them, and any markup that was locked before is editable again.",
+        "Close review locks the stamps only. The Owner's Close review prints the markups on the A1 or B1 PDF as they are.",
+        "Typing a cloud's label: the typing bar stays inside the screen, also when zoomed in."
+      ],
+      "items_id": [
+        "Flatten hanya untuk stamp. Cloud, box, highlight, arrow, teks dan markup lain tetap bisa diubah oleh orang yang menaruhnya, dan markup yang sebelumnya terkunci bisa diubah lagi.",
+        "Close review hanya mengunci stamp. Close review oleh Owner mencetak markup ke PDF A1 atau B1 seperti adanya.",
+        "Mengetik label cloud: kotak ketik tetap di dalam layar, juga saat diperbesar."
+      ]
+    },
+    {
       "id": "2026-12-25-per-sheet-review",
       "type": "update",
       "date": "2026-12-25T09:00:00+07:00",

@@ -208,6 +208,11 @@ for (const [label, width, height] of [['tablet landscape', 1280, 800], ['phone p
   t(`${label}: one finger drags the picked cloud, and the page stays put`, Math.abs(c2.x - (c0.x - 0.08)) < 0.012 && Math.abs(c2.y - (c0.y - 0.04)) < 0.012 && f2.sl === f.sl && f2.st === f.st && Math.abs(f2.x - f.x) < 1 && Math.abs(f2.y - f.y) < 1, JSON.stringify({ c0, c2, hitDesc, dragAt, f: [f.x, f.y, f.sl, f.st], f2: [f2.x, f2.y, f2.sl, f2.st] }));
   await page.evaluate(() => { reviewUndo(); reviewClosePop(); reviewSetTool('pin'); reviewSetTool('select') });
   t(`${label}: Undo puts the cloud back`, Math.abs((await cl()).x - c0.x) < 1e-9);
+  // The label typing bar stays on screen when zoomed in (owner's tablet screenshot, 2026-12-25)
+  const tb = await page.evaluate(async () => { const m = reviewEditor.markups.find(x => x.kind === 'cloud'); Object.assign(m.geometry, { cx: 0.97, cy: 0.12, label: 'Check the column grid at the right edge of the sheet' }); reviewZoom(1); reviewZoom(1); reviewZoom(1); await new Promise(r => setTimeout(r, 900)); reviewSetTool('select'); reviewDrawMarkups(); const sc = document.getElementById('reviewPageScroll'), n = document.querySelector(`#reviewOverlay [data-markup-id="${m.id}"] .review-callout`); if (n) { const r = n.getBoundingClientRect(), v = sc.getBoundingClientRect(); sc.scrollLeft += r.left - v.left - v.width * 0.6 } await new Promise(r => setTimeout(r, 300)); reviewStartTextEdit(m.id); const i = document.getElementById('reviewTextEdit'); if (!i) return null; const b = i.getBoundingClientRect(); return { l: b.left, r: b.right, w: b.width, vw: innerWidth } });
+  t(`${label}: the label typing bar stays inside the screen when zoomed in`, tb && tb.l >= 0 && tb.r <= tb.vw && tb.w >= 140, JSON.stringify(tb));
+  await page.evaluate(() => { reviewEndTextEdit(false); reviewZoom(0) });
+  await settle(page);
   // A stamp is placed where the finger taps
   await page.evaluate(() => { reviewSetTool('select'); reviewStampStart('approved') });
   await page.waitForSelector('#reviewStampPlace');
