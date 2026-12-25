@@ -149,16 +149,6 @@
     });
   };
   window.ocdaDriveBrowserClose = function () { projectBrowser.opened = false; projectBrowser.stack = []; projectBrowser.items = []; rerender(); };
-  window.ocdaDriveBrowserNewFolder = function () {
-    if (!isMgr() || !D() || !D().hasFolder()) return;
-    openModal(T('Create project folder', 'Buat folder proyek'), '<div class="field"><label for="ocdaNewProjectFolder">' + T('FOLDER NAME', 'NAMA FOLDER') + '</label><input id="ocdaNewProjectFolder" maxlength="100" placeholder="' + T('e.g. Structural Drawings', 'mis. Gambar Struktur') + '"></div><div style="display:flex;justify-content:flex-end;gap:8px;margin-top:14px"><button class="btn" onclick="closeModal()">' + T('Cancel', 'Batal') + '</button><button class="btn primary" onclick="ocdaDriveBrowserCreateFolder()">' + T('Create folder', 'Buat folder') + '</button></div>');
-    setTimeout(function(){ var input=document.getElementById('ocdaNewProjectFolder'); if(input)input.focus(); },0);
-  };
-  window.ocdaDriveBrowserCreateFolder = function () {
-    var input=document.getElementById('ocdaNewProjectFolder'), name=input ? input.value.trim() : '', currentFolder=browserCurrent();
-    if (!name || name.length > 100 || /[\\/]/.test(name)) { toast(T('Enter a folder name of up to 100 characters, without slashes.', 'Masukkan nama folder maksimal 100 karakter tanpa garis miring.')); if(input)input.focus(); return; }
-    return run(T('Creating folder…', 'Membuat folder…'), function(){ return D().createProjectSubfolder(name, currentFolder && currentFolder.id).then(function(){ closeModal(); return browserLoad(currentFolder && currentFolder.id).then(function(){ toast(T('Folder created.', 'Folder berhasil dibuat.')); }); }); });
-  };
   window.ocdaDriveBrowserOpenFile = function (fileId) {
     var doc=(window.ocdaDocs || []).find(function(d){ return d.driveFileId===fileId; });
     if(!doc){ toast(T('Register this file in Documents before opening it in ALSO.', 'Daftarkan file ini di Dokumen sebelum membukanya di ALSO.')); return; }
