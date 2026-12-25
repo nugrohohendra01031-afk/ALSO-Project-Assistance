@@ -34,7 +34,7 @@ jobs:
         run: node tests/document-collaboration-prototype.test.mjs
 
       - name: Test the Google Drive client (requests, errors, picker) and project folder logic
-        run: node tests/drive-client.test.mjs && node tests/drive-project.test.mjs && node tests/signin-popup.test.mjs && node tests/drive-return.test.mjs
+        run: node tests/sheet-status.test.mjs && node tests/drive-client.test.mjs && node tests/drive-project.test.mjs && node tests/signin-popup.test.mjs && node tests/drive-return.test.mjs
 
       - name: Test notifications when ALSO is closed (Apps Script sender, device side, sw.js)
         run: node tests/push-sender.test.mjs && node tests/push-client.test.mjs

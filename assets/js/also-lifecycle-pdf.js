@@ -4,11 +4,16 @@
 //
 //   1. The approved copy, A1_<name>.pdf: the document with the stamps (the Admin's Reviewed stamp, the Owner's Approved
 //      stamp) drawn into the page itself (vector, part of the page). Nothing else is added to it.
-//   2. The Document Lifecycle Record, a separate PDF next to it ("A1_<name> - Lifecycle Record.pdf"): every markup and
-//      comment of the review, transcribed, at most two pages (owner: "we need to treat the document revision notes as
-//      separated files from the reviewed document"). It is an ordinary PDF; it stays off paper because it is its own file.
+//   2. The Document Lifecycle Record, a separate PDF next to it ("A1_<name>_C01 - Lifecycle Record.pdf"): the decision on
+//      each sheet, then every markup and comment of the review, transcribed (owner: "we need to treat the document revision
+//      notes as separated files from the reviewed document"). A long set simply runs to more pages (per-sheet review plan:
+//      the two-page limit was for the appended pages dropped in PR #78), text never under 9 pt.
+//   Per-sheet review (owner's plan, 2026-12-25): the Owner's Close review flattens every mark into the copy: the stamps
+//   (vector), the other markups (a see-through picture over their sheet, as drawn on screen), and on a B1 (partial
+//   sign-off) a red "NOT APPROVED" band on each sheet that is not approved. A superseded copy in 04 ARCHIVE gets a grey
+//   SUPERSEDED stamp on page 1 (buildSupersededPdf).
 
-export const RECORD_PAGES_MAX = 2;
+export const RECORD_PAGES_MAX = 60;
 export const A4 = [595.28, 841.89];
 export const TEXT_MIN = 9; // owner's rule: no text under 9 pt in a generated PDF
 
@@ -109,9 +114,30 @@ export function layoutRecord(fonts, { title, subtitle = "", items = [], more = n
   return { pages: res.slice(0, pages), shown, total: items.length, truncated, lead, margin };
 }
 
-// source: {kind: 'pdf', bytes} or {kind: 'image', png (bytes), width, height (points)}; stamps: [{pageIndex, box, type, lines}]
-// Returns {bytes}: the approved copy with the stamps drawn in, nothing appended.
-export async function buildApprovedPdf(lib, { source, stamps = [] }) {
+// A see-through picture laid over the whole sheet, as the sheet is shown (rotation included). png: PNG bytes.
+export async function drawOverlay(lib, doc, page, png) {
+  const { degrees } = lib, img = await doc.embedPng(png);
+  const box = page.getCropBox(), rot = (page.getRotation() && page.getRotation().angle) || 0, shown = displaySize(box, rot);
+  const at = displayToPdf(0, 1, box, rot); // the picture's bottom-left corner as shown
+  page.drawImage(img, { x: at.x, y: at.y, width: shown.width, height: shown.height, rotate: degrees(rot) });
+}
+// A red band across the top of a sheet that a B1 (partial sign-off) does not approve.
+export function drawBand(lib, page, fonts, text) {
+  const { rgb, degrees } = lib, col = rgb(...COLORS.red);
+  const box = page.getCropBox(), rot = (page.getRotation() && page.getRotation().angle) || 0, shown = displaySize(box, rot);
+  const hPts = Math.max(22, Math.min(40, shown.height * 0.04)), v = hPts / shown.height;
+  const corners = [[0, 0], [1, 0], [1, v], [0, v]].map(([u, w]) => displayToPdf(u, w, box, rot));
+  const xs = corners.map(p => p.x), ys = corners.map(p => p.y);
+  page.drawRectangle({ x: Math.min(...xs), y: Math.min(...ys), width: Math.max(...xs) - Math.min(...xs), height: Math.max(...ys) - Math.min(...ys), color: col, opacity: 0.14, borderColor: col, borderWidth: 1.2, borderOpacity: 0.85 });
+  const size = Math.max(TEXT_MIN, Math.min(16, hPts * 0.5)), t = cleanText(text), tw = fonts.bold.widthOfTextAtSize(t, size);
+  const ux = Math.max(0.01, (shown.width - tw) / 2 / shown.width), at = displayToPdf(ux, (hPts * 0.5 + size * 0.35) / shown.height, box, rot);
+  page.drawText(t, { x: at.x, y: at.y, size, font: fonts.bold, color: col, opacity: 0.9, rotate: degrees(rot) });
+}
+
+// source: {kind: 'pdf', bytes} or {kind: 'image', png (bytes), width, height (points)}; stamps: [{pageIndex, box, type, lines}];
+// overlays: [{pageIndex, png}] (the other markups); bands: [{pageIndex, text}] (B1 sheets not approved).
+// Returns {bytes}: the copy with the marks drawn in, nothing appended.
+export async function buildApprovedPdf(lib, { source, stamps = [], overlays = [], bands = [] }) {
   const { PDFDocument, StandardFonts } = lib;
   let doc;
   if (source.kind === "pdf") doc = await PDFDocument.load(source.bytes, { updateMetadata: false });
@@ -121,9 +147,22 @@ export async function buildApprovedPdf(lib, { source, stamps = [] }) {
     doc.addPage([w, h]).drawImage(img, { x: 0, y: 0, width: w, height: h });
   }
   const fonts = { regular: await doc.embedFont(StandardFonts.Helvetica), bold: await doc.embedFont(StandardFonts.HelveticaBold) };
-  const count = doc.getPageCount();
-  for (const s of stamps) drawStamp(lib, doc.getPage(Math.min(Math.max(0, s.pageIndex | 0), count - 1)), fonts, s);
+  const count = doc.getPageCount(), pageOf = i => doc.getPage(Math.min(Math.max(0, i | 0), count - 1));
+  for (const o of overlays) if (o && o.png && (o.pageIndex | 0) < count) await drawOverlay(lib, doc, pageOf(o.pageIndex), o.png);
+  for (const b of bands) if (b && (b.pageIndex | 0) < count) drawBand(lib, pageOf(b.pageIndex), fonts, b.text || "NOT APPROVED");
+  for (const s of stamps) drawStamp(lib, pageOf(s.pageIndex), fonts, s);
   return { bytes: await doc.save() };
+}
+
+// The superseded copy in 04 ARCHIVE: a grey SUPERSEDED stamp top right of page 1 ("by C02, date"). lines: the stamp's text.
+export async function buildSupersededPdf(lib, bytes, { lines = ["SUPERSEDED"] } = {}) {
+  const { PDFDocument, StandardFonts } = lib;
+  const doc = await PDFDocument.load(bytes, { updateMetadata: false });
+  const fonts = { regular: await doc.embedFont(StandardFonts.Helvetica), bold: await doc.embedFont(StandardFonts.HelveticaBold) };
+  const page = doc.getPage(0), box = page.getCropBox(), rot = (page.getRotation() && page.getRotation().angle) || 0, shown = displaySize(box, rot);
+  const bw = Math.min(220, shown.width * 0.5), bh = Math.min(76, shown.height * 0.3), m = 18;
+  drawStamp(lib, page, fonts, { box: { x: (shown.width - bw - m) / shown.width, y: (m + Math.min(76, shown.height * 0.3) + 10) / shown.height, w: bw / shown.width, h: bh / shown.height }, type: "superseded", color: "grey", lines });
+  return doc.save();
 }
 
 // The Document Lifecycle Record as its own PDF, A4, at most RECORD_PAGES_MAX pages (the rest is counted).

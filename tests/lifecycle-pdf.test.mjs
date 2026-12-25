@@ -1,6 +1,6 @@
 // The files the Owner's Approved stamp writes (assets/js/also-lifecycle-pdf.js, owner's decisions 2026-12-24 22:06 and
 // 2026-12-25 01:32 Jakarta): the approved copy with the Reviewed and Approved stamps drawn into the page (nothing else
-// added), and the Document Lifecycle Record as its own PDF, at most two pages. Checked with pdf-lib (reading the files
+// added), and the Document Lifecycle Record as its own PDF (per-sheet review: as many pages as it needs). Checked with pdf-lib (reading the files
 // back) and with PDF.js 6.5.438 rendering on a real canvas.
 // Needs: npm i --no-save pdf-lib@1.17.1 pdfjs-dist@6.5.438 @napi-rs/canvas
 // Run: node tests/lifecycle-pdf.test.mjs
@@ -9,7 +9,7 @@ import { createRequire } from 'node:module';
 import { dirname } from 'node:path';
 import { createCanvas } from '@napi-rs/canvas';
 import * as pdfjs from 'pdfjs-dist/legacy/build/pdf.mjs';
-import { buildApprovedPdf, buildRecordPdf, displayToPdf, displaySize, cleanText, layoutRecord, RECORD_PAGES_MAX } from '../assets/js/also-lifecycle-pdf.js';
+import { buildApprovedPdf, buildRecordPdf, buildSupersededPdf, displayToPdf, displaySize, cleanText, layoutRecord, RECORD_PAGES_MAX } from '../assets/js/also-lifecycle-pdf.js';
 
 let pass = 0, fail = 0;
 const t = (n, c, extra = '') => { if (c) { pass++; console.log('PASS', n, extra) } else { fail++; console.log('FAIL', n, extra) } };
@@ -62,14 +62,47 @@ const rpdf = await pdfjs.getDocument({ data: new Uint8Array(recOut.bytes), stand
 t('the record file is an ordinary PDF: it shows and prints like any document', (await ink(rpdf, 1, 'display')).dark > 500 && (await ink(rpdf, 1, 'print')).dark > 500);
 await rpdf.loadingTask.destroy();
 
-// ---- a long review: at most two pages, the rest named ----
+// ---- a long review runs to more pages (per-sheet review plan: the two-page limit was for the appended pages dropped in PR #78) ----
 const many = Array.from({ length: 300 }, (_, i) => ({ text: `24 Dec 2026 21:${String(i % 60).padStart(2, '0')} WIB · Elfaza Athika (Admin) · Cloud ${i + 1} · page 1: please check the rebar spacing at grid A–C` }));
 const long = await buildRecordPdf(lib, { title: 'DOCUMENT LIFECYCLE RECORD', items: many, more: n => n + ' more entries are kept in ALSO.' });
 const lb = await lib.PDFDocument.load(long.bytes);
-t('a long record stops at two pages', long.pages === RECORD_PAGES_MAX && lb.getPageCount() === RECORD_PAGES_MAX);
-t('and says how many entries are kept in ALSO instead', long.truncated && long.shown < 300 && long.total === 300);
+t('a long record keeps every entry and simply runs to more pages', !long.truncated && long.shown === 300 && lb.getPageCount() > 2 && lb.getPageCount() === long.pages);
+const huge = Array.from({ length: 4000 }, (_, i) => ({ text: 'entry ' + i }));
+const capped = await buildRecordPdf(lib, { title: 'X', items: huge, more: n => n + ' more entries are kept in ALSO.' });
+t('only an extreme record stops at ' + RECORD_PAGES_MAX + ' pages and says how many entries are kept in ALSO', capped.pages === RECORD_PAGES_MAX && capped.truncated && capped.total === 4000);
 const lay = layoutRecord({ regular: await lb.embedFont(lib.StandardFonts.Helvetica), bold: await lb.embedFont(lib.StandardFonts.HelveticaBold) }, { title: 'X', items: many, more: n => n + ' more' });
-t('no text in the record is under 9 pt (owner\'s rule)', lay.pages.flat().every(l => l.size >= 9) && lay.pages[lay.pages.length - 1].slice(-1)[0].text === (300 - lay.shown) + ' more');
+t('no text in the record is under 9 pt (owner\'s rule)', lay.pages.flat().every(l => l.size >= 9));
+
+// ---- per-sheet review: markups as a see-through picture over their sheet, the B1 band, SUPERSEDED on the archived copy ----
+{
+  const ov = (() => { const c = createCanvas(842, 595), x = c.getContext('2d'); x.clearRect(0, 0, 842, 595); x.fillStyle = 'rgba(185,75,80,1)'; x.fillRect(600, 50, 120, 80); return new Uint8Array(c.toBuffer('image/png')) })();
+  const two = await lib.PDFDocument.create(); two.addPage([842, 595]); two.addPage([595, 842]);
+  const twoBytes = await two.save();
+  const outB = await buildApprovedPdf(lib, { source: { kind: 'pdf', bytes: twoBytes }, stamps: [], overlays: [{ pageIndex: 0, png: ov }], bands: [{ pageIndex: 1, text: 'NOT APPROVED — REVISE AND RESUBMIT' }] });
+  const bk = await lib.PDFDocument.load(outB.bytes);
+  t('the B1 copy keeps its two sheets: nothing appended', bk.getPageCount() === 2);
+  const pdfB = await pdfjs.getDocument({ data: new Uint8Array(outB.bytes), standardFontDataUrl: PDFJS_DIR + 'standard_fonts/' }).promise;
+  const px = async (pg, u, v) => { const page = await pdfB.getPage(pg), vp = page.getViewport({ scale: 1 }), c = createCanvas(Math.ceil(vp.width), Math.ceil(vp.height)), x = c.getContext('2d'); await page.render({ canvasContext: x, viewport: vp, canvas: c }).promise; const d = x.getImageData(Math.round(u * vp.width), Math.round(v * vp.height), 1, 1).data; return [d[0], d[1], d[2]] };
+  const red = await px(1, 660 / 842, 90 / 595), blank = await px(1, 100 / 842, 400 / 595);
+  t('a markup is flattened into its sheet where it was drawn', red[0] > 150 && red[1] < 120 && red[2] < 120, JSON.stringify(red));
+  t('the rest of the sheet is untouched (the picture is see-through)', blank.every(v => v > 240), JSON.stringify(blank));
+  const band = await px(2, 0.5, 0.012);
+  t('a sheet a B1 does not approve carries a red band at the top', band[0] > band[2] + 10, JSON.stringify(band));
+  t('the band reads NOT APPROVED — REVISE AND RESUBMIT', /NOT APPROVED/.test((await (await pdfB.getPage(2)).getTextContent()).items.map(i => i.str).join(' ')));
+  await pdfB.loadingTask.destroy();
+  const rot = await lib.PDFDocument.create(); const rp = rot.addPage([842, 595]); rp.setRotation(lib.degrees(90));
+  const outR = await buildApprovedPdf(lib, { source: { kind: 'pdf', bytes: await rot.save() }, overlays: [{ pageIndex: 0, png: (() => { const c = createCanvas(595, 842), x = c.getContext('2d'); x.fillStyle = 'rgba(185,75,80,1)'; x.fillRect(20, 20, 100, 100); return new Uint8Array(c.toBuffer('image/png')) })() }] });
+  const pdfR = await pdfjs.getDocument({ data: new Uint8Array(outR.bytes), standardFontDataUrl: PDFJS_DIR + 'standard_fonts/' }).promise;
+  const pR = await pdfR.getPage(1), vR = pR.getViewport({ scale: 1 }), cR = createCanvas(Math.ceil(vR.width), Math.ceil(vR.height)), xR = cR.getContext('2d'); await pR.render({ canvasContext: xR, viewport: vR, canvas: cR }).promise;
+  const tl = xR.getImageData(70, 70, 1, 1).data, br = xR.getImageData(Math.round(vR.width) - 70, Math.round(vR.height) - 70, 1, 1).data;
+  t('on a sheet turned a quarter, the markup picture lands where it was drawn as shown', tl[0] > 150 && tl[1] < 120 && br[0] > 240 && br[1] > 240, JSON.stringify([...tl, ...br]));
+  await pdfR.loadingTask.destroy();
+  const sup = await buildSupersededPdf(lib, twoBytes, { lines: ['SUPERSEDED', 'by C02', '27 Dec 2026'] });
+  const ps = await pdfjs.getDocument({ data: new Uint8Array(sup), standardFontDataUrl: PDFJS_DIR + 'standard_fonts/' }).promise;
+  const st = (await (await ps.getPage(1)).getTextContent()).items.map(i => i.str).join(' ');
+  t('the archived copy gets a SUPERSEDED stamp with the revision that replaced it on page 1', /SUPERSEDED/.test(st) && /by C02/.test(st) && (await lib.PDFDocument.load(sup)).getPageCount() === 2);
+  await ps.loadingTask.destroy();
+}
 
 // ---- a picture (JPG/PNG submission) becomes a one-page PDF with the stamp ----
 const png = await (async () => { const c = createCanvas(400, 300), x = c.getContext('2d'); x.fillStyle = '#ccc'; x.fillRect(0, 0, 400, 300); return new Uint8Array(c.toBuffer('image/png')) })();

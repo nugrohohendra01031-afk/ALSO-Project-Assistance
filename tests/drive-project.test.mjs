@@ -220,6 +220,33 @@ await h.pd.archiveCopy({ ...photoEntry, publishedFileId: ap2.copy.id });
 t('when the revision is superseded, its record moves to 04 ARCHIVE with it', world.files.get(ap2.copy.id).parents[0] === store.config.stages.archive && world.files.get(ap2.record.id).parents[0] === store.config.stages.archive);
 const published = { ...entry, status: 'published', publishedFileId: ap.copy.id };
 
+// ---- per-sheet review (owner's plan, 2026-12-25): revision codes in the names, B1, reopen, SUPERSEDED on the archived copy ----
+{
+  const fid = world.addFile({ name: 'Denah Pondasi_P02.pdf', parents: [RV.unreviewedId], ownerEmail: C.email, byApp: true, bytes: new Uint8Array([37, 80, 68, 70, 1]) });
+  const e2 = { id: 'D-9', title: 'Denah Pondasi', fileName: 'Denah Pondasi_P02.pdf', driveFileId: fid, driveParentId: RV.unreviewedId, ownerUid: C.uid, status: 'shared', revCode: 'P02', pNo: 2, cNo: 0 };
+  const r9 = await a.pd.review(e2, { rev: 'P02' });
+  t('Admin closes review: S4-<initials>_<name>_P02 in 02 REVIEWED', r9 && world.files.get(fid).name === 'S4-AA_Denah Pondasi_P02.pdf' && world.files.get(fid).parents[0] === RV.reviewedId);
+  t('only an Admin reopens a closed review', await rejects(h.pd.reopen({ ...e2, reviewedFileId: fid }), 'not-admin'));
+  await a.pd.reopen({ ...e2, reviewedFileId: fid });
+  t('Admin reopens: the file goes back to 01 UNREVIEWED with its submitted name', world.files.get(fid).name === 'Denah Pondasi_P02.pdf' && world.files.get(fid).parents[0] === RV.unreviewedId);
+  world.onlyOwnerMoves = true;
+  const r9b = await a.pd.review(e2, { rev: 'P02' });
+  world.onlyOwnerMoves = false;
+  await a.pd.reopen({ ...e2, reviewedFileId: r9b.file.id });
+  t('a copy ALSO made in place of a move goes to the trash on reopen; the submission stays', world.files.get(r9b.file.id).trashed && !world.files.get(fid).trashed && world.files.get(fid).parents[0] === RV.unreviewedId);
+  const pdf = new Blob([new Uint8Array([37, 80, 68, 70, 2])], { type: 'application/pdf' }), rec = new Blob([new Uint8Array([37, 80, 68, 70, 3])], { type: 'application/pdf' });
+  const b1 = await h.pd.approve(e2, { pdf, recordPdf: rec, prefix: 'B1', rev: 'P02' });
+  t('partial sign-off: B1_<name>_P02.pdf and its Lifecycle Record in 03 PUBLISHED', world.files.get(b1.copy.id).name === 'B1_Denah Pondasi_P02.pdf' && world.files.get(b1.copy.id).parents[0] === publishedId && world.files.get(b1.record.id).name === 'B1_Denah Pondasi_P02 - Lifecycle Record.pdf');
+  const a1 = await h.pd.approve({ ...e2, fileName: 'S4-AA_Denah Pondasi_P03.pdf' }, { pdf, recordPdf: rec, prefix: 'A1', rev: 'C01' });
+  t('approval: A1_<name>_C01.pdf and A1_<name>_C01 - Lifecycle Record.pdf', world.files.get(a1.copy.id).name === 'A1_Denah Pondasi_C01.pdf' && world.files.get(a1.record.id).name === 'A1_Denah Pondasi_C01 - Lifecycle Record.pdf');
+  let seen = null;
+  await h.pd.archiveCopy({ ...e2, status: 'partial', publishedFileId: b1.copy.id }, { stamp: async bytes => { seen = new Uint8Array(bytes); return new Uint8Array([37, 80, 68, 70, 9, 9]) } });
+  t('the superseded B1 goes to 04 ARCHIVE with its record', world.files.get(b1.copy.id).parents[0] === store.config.stages.archive && world.files.get(b1.record.id).parents[0] === store.config.stages.archive);
+  t('the archived copy is stamped SUPERSEDED in place (same file, new content)', seen && seen[4] === 2 && world.files.get(b1.copy.id).bytes.length === 6 && world.calls.some(x => x[0] === 'updateContent' && x[1] === b1.copy.id));
+  await h.pd.archiveCopy({ ...e2, status: 'published', revCode: 'C01', publishedFileId: a1.copy.id }, { stamp: async () => { throw new Error('broken PDF') } });
+  t('a copy that can\'t be stamped is still archived', world.files.get(a1.copy.id).parents[0] === store.config.stages.archive);
+}
+
 // ---- a Member opens documents ----
 e.drive.expire();
 t('a Member cannot open a submission that is not published yet', await rejects(e.pd.getCopy(entry), 'not-published'));
