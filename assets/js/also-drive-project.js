@@ -325,6 +325,35 @@ export function createProjectDrive({ drive, data, getProject, getUser, getRole, 
         })
       };
     },
+    // Download any file inside the active project's shared folder tree (validated against the live project root).
+    async downloadProjectFile(fileId) {
+      if (!S.config || !S.config.folderId) fail("no-folder");
+      await ensureConnected();
+      const file = await drive.getFile(fileId);
+      if (!file || file.trashed) fail("trashed");
+      if (file.mimeType === "application/vnd.google-apps.folder") fail("folder-picked");
+      if (GOOGLE_NATIVE.test(file.mimeType || "")) fail("google-native");
+      const parents = (file.parents || []).filter(Boolean);
+      let inside = false;
+      for (const pid of parents) {
+        try { await api.browseProjectFolder(pid); inside = true; break; }
+        catch (e) { if (e && e.code === "auth") throw e; }
+      }
+      if (!inside) fail("outside-folder");
+      const bytes = await drive.download(file.id);
+      return { file, bytes };
+    },
+    // Register an unregistered file from the active project's shared folder tree into the submission workflow.
+    async registerProjectFile(fileId) {
+      if (!canRegister()) fail("not-contributor");
+      const { file: source, bytes } = await api.downloadProjectFile(fileId);
+      const blob = new Blob([bytes], { type: source.mimeType || "application/octet-stream" });
+      try { Object.defineProperty(blob, "name", { value: source.name || "Document" }); } catch (_) {}
+      const destination = reviewReady() ? review().unreviewedId : (await api.ensureSubmitFolder()).sharedId;
+      const copy = await drive.upload(blob, destination, source.name || "Document");
+      const file = await drive.getFile(copy.id);
+      return { file, bytes };
+    },
     // Create a child folder only inside the active project's shared folder tree. Owner/Admin are Editors;
     // Contributors, Members and Viewers cannot create folders.
     async createProjectSubfolder(name, parentId = (S.config && S.config.folderId)) {

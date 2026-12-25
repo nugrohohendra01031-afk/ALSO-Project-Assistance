@@ -10,14 +10,16 @@
       "body": "The Folders workspace now groups all three document sources in one place so you can register documents from Google Drive or your device directly.",
       "body_id": "Ruang Folder kini menampilkan ketiga sumber dokumen dalam satu tempat agar Anda dapat mendaftarkan dokumen dari Google Drive atau perangkat Anda dengan mudah.",
       "items": [
-        "Folders now displays all three main document sources in one place: Shared Folder, My Google Drive, and My Local Files.",
-        "Removed My Google Drive and My Devices upload cards from Documents so Documents stays a clean document register and ISO 19650 lifecycle view.",
-        "Submit and register documents directly from Shared Folder, My Google Drive, or My Local Files in Folders; the full PDF markup, review, and stamping workflow stays intact."
+        "Folders now displays all three main document sources in one clean view: Shared Folder, My Google Drive, and My Local Files.",
+        "Shared Folder uses clean clickable rows—tap any file to Open in ALSO, Register to project, Download locally, Open in Google Drive, or Copy link.",
+        "One-step automatic registration from Shared Folder, My Google Drive, or My Local Files with automatic labeling and role-based access (no manual forms).",
+        "Documents now stays focused on the ISO 19650 lifecycle rules, document register, reviews, and approvals."
       ],
       "items_id": [
-        "Halaman Folder kini menampilkan ketiga sumber dokumen utama dalam satu tempat: Folder Bersama, Google Drive Saya, dan File Lokal Saya.",
-        "Menghapus kartu unggah Google Drive Saya dan Perangkat Saya dari halaman Dokumen agar Dokumen tetap ringkas sebagai register dokumen dan tampilan siklus hidup ISO 19650.",
-        "Ajukan dan daftarkan dokumen langsung dari Folder Bersama, Google Drive Saya, atau File Lokal Saya di halaman Folder; seluruh alur markup PDF, review, dan stempel tetap berjalan seperti biasa."
+        "Halaman Folder kini menampilkan ketiga sumber dokumen utama secara ringkas: Folder Bersama, Google Drive Saya, dan File Lokal Saya.",
+        "Folder Bersama memakai baris yang dapat diklik langsung—ketuk file untuk Buka di ALSO, Daftarkan ke proyek, Unduh ke perangkat, Buka di Google Drive, atau Salin tautan.",
+        "Pendaftaran dokumen satu langkah secara otomatis dari Folder Bersama, Google Drive Saya, atau File Lokal Saya dengan pelabelan dan akses peran otomatis (tanpa formulir manual).",
+        "Halaman Dokumen kini tetap fokus pada aturan siklus hidup ISO 19650, register dokumen, pemeriksaan, dan persetujuan."
       ]
     },
     {

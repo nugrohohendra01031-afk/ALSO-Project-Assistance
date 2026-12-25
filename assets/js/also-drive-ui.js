@@ -149,6 +149,52 @@
     });
   };
   window.ocdaDriveBrowserClose = function () { projectBrowser.opened = false; projectBrowser.stack = []; projectBrowser.items = []; rerender(); };
+  window.ocdaDriveBrowserFileMenu = function (fileId) {
+    var item = projectBrowser.items.find(function (x) { return x.id === fileId; });
+    if (!item) return;
+    var doc = (window.ocdaDocs || []).find(function (d) { return d.driveFileId === fileId; });
+    var sizeTxt = item.size ? (Number(item.size) / 1048576 < 1 ? Math.max(1, Math.round(Number(item.size) / 1024)) + ' KB' : (Number(item.size) / 1048576).toFixed(1) + ' MB') : '';
+    var typeTxt = (item.mimeType || 'File').replace('application/', '').replace('vnd.openxmlformats-officedocument.', '').toUpperCase();
+    var meta = [typeTxt, sizeTxt, item.modifiedTime ? when(item.modifiedTime) : '', doc ? T('Registered', 'Terdaftar') + (doc.revCode || doc.revision ? ' · ' + (doc.revCode || doc.revision) : '') : T('Not yet registered', 'Belum terdaftar')].filter(Boolean).join(' · ');
+    var link = (doc && doc.fileLink) || item.webViewLink || ('https://drive.google.com/open?id=' + encodeURIComponent(item.id));
+    var q = '\'' + esc(item.id) + '\'';
+    var btns = '';
+    if (doc) {
+      btns += '<button type="button" class="btn primary" data-fa-open style="width:100%" onclick="closeModal();ocdaDriveBrowserOpenFile(' + q + ')">' + T('Open in ALSO (markup & review)', 'Buka di ALSO (markup & review)') + '</button>';
+      btns += '<button type="button" class="btn" data-fa-docs style="width:100%" onclick="closeModal();go(\'documents\')">' + T('View in Documents register', 'Lihat di register Dokumen') + '</button>';
+    } else if (ocdaCanAdd()) {
+      btns += '<button type="button" class="btn primary" data-fa-register style="width:100%" onclick="closeModal();ocdaDriveRegister(\'shared\',null,' + q + ')">' + T('Register to project', 'Daftarkan ke proyek') + '</button>';
+    }
+    btns += '<button type="button" class="btn" data-fa-download style="width:100%" onclick="closeModal();ocdaDriveBrowserDownload(' + q + ')">' + T('Download locally', 'Unduh ke perangkat') + '</button>';
+    if (link) {
+      btns += '<a class="btn" data-fa-drive style="width:100%;text-align:center;box-sizing:border-box" href="' + esc(link) + '" target="_blank" rel="noopener noreferrer">' + T('Open in Google Drive', 'Buka di Google Drive') + ' ↗</a>';
+      btns += '<button type="button" class="btn" data-fa-copy style="width:100%" onclick="ocdaDriveCopyLink(\'' + esc(link) + '\')">' + T('Copy link', 'Salin tautan') + '</button>';
+    }
+    openModal(item.name || T('File options', 'Opsi file'), '<div class="ocda-file-actions" style="display:flex;flex-direction:column;gap:8px"><div class="tiny muted" style="margin-bottom:4px">' + esc(meta) + '</div>' + btns + '</div>');
+  };
+  window.ocdaDriveBrowserDownload = function (fileId) {
+    var doc = (window.ocdaDocs || []).find(function (d) { return d.driveFileId === fileId; });
+    if (doc && doc.blob && typeof ocdaDownload === 'function') { ocdaDownload(doc.id); return; }
+    var d = D(); if (!d) return;
+    return run(T('Downloading file…', 'Mengunduh file…'), function () {
+      return d.downloadProjectFile(fileId).then(function (got) {
+        if (!got) return;
+        var blob = new Blob([got.bytes], { type: (got.file && got.file.mimeType) || 'application/octet-stream' });
+        var url = URL.createObjectURL(blob), a = document.createElement('a');
+        a.href = url; a.download = (got.file && got.file.name) || 'document';
+        document.body.appendChild(a); a.click(); a.remove();
+        setTimeout(function () { URL.revokeObjectURL(url); }, 1000);
+        toast(T('Downloaded: ', 'Diunduh: ') + ((got.file && got.file.name) || 'document'));
+      });
+    });
+  };
+  window.ocdaDriveCopyLink = function (url) {
+    if (!url) return;
+    var done = function () { closeModal(); toast(T('Link copied.', 'Tautan disalin.')); };
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(url).then(done).catch(function () { closeModal(); toast(url); });
+    } else { done(); }
+  };
   window.ocdaDriveBrowserOpenFile = function (fileId) {
     var doc=(window.ocdaDocs || []).find(function(d){ return d.driveFileId===fileId; });
     if(!doc){ toast(T('Register this file in Documents before opening it in ALSO.', 'Daftarkan file ini di Dokumen sebelum membukanya di ALSO.')); return; }
@@ -182,8 +228,10 @@
         projectBrowser.items.forEach(function (item) {
           var folder = item.mimeType === 'application/vnd.google-apps.folder';
           var icon = folder ? '📁' : item.mimeType === 'application/pdf' ? '📕' : item.mimeType && item.mimeType.indexOf('spreadsheet') >= 0 ? '📊' : item.mimeType && item.mimeType.indexOf('presentation') >= 0 ? '📽️' : '📄';
-                    html += '<div style="display:flex;align-items:center;gap:10px;padding:10px 2px;border-bottom:1px solid var(--line)"><span aria-hidden="true" style="font-size:19px">' + icon + '</span><div style="min-width:0;flex:1"><div style="font-size:13px;overflow-wrap:anywhere">' + esc(item.name || T('Untitled', 'Tanpa judul')) + '</div><div class="tiny muted">' + (folder ? T('Folder', 'Folder') : esc((item.mimeType || 'File').replace('application/', '').replace('vnd.openxmlformats-officedocument.', '').toUpperCase())) + (item.size ? ' · ' + (Number(item.size) / 1048576 < 1 ? Math.max(1, Math.round(Number(item.size) / 1024)) + ' KB' : (Number(item.size) / 1048576).toFixed(1) + ' MB') : '') + (item.modifiedTime ? ' · ' + esc(when(item.modifiedTime)) : '') + '</div></div>' +
-            (folder ? '<button class="btn" onclick="ocdaDriveBrowserEnter(\'' + esc(item.id) + '\')">' + T('Open', 'Buka') + '</button>' : (function(){ var registered = (window.ocdaDocs || []).some(function(d){ return d.driveFileId === item.id; }); return registered ? '<button class="btn primary" onclick="ocdaDriveBrowserOpenFile(\'' + esc(item.id) + '\')">' + T('Open in ALSO', 'Buka di ALSO') + '</button>' : (ocdaCanAdd() ? '<button class="btn" onclick="ocdaDriveRegister(\'file\',null,\'' + esc(item.id) + '\')">' + T('Register', 'Daftarkan') + '</button>' : '<span class="tiny muted">' + T('Not registered', 'Belum terdaftar') + '</span>'); })()) + '</div>';
+          var regDoc = !folder ? (window.ocdaDocs || []).find(function (d) { return d.driveFileId === item.id; }) : null;
+          var chip = regDoc ? '<span class="badge blue" style="flex:none">' + T('Registered', 'Terdaftar') + (regDoc.revCode || regDoc.revision ? ' · ' + esc(regDoc.revCode || regDoc.revision) : '') + '</span>' : '';
+          var action = folder ? 'ocdaDriveBrowserEnter(\'' + esc(item.id) + '\')' : 'ocdaDriveBrowserFileMenu(\'' + esc(item.id) + '\')';
+          html += '<button type="button" class="ocda-browser-row" data-browser-' + (folder ? 'folder' : 'file') + '="' + esc(item.id) + '" onclick="' + action + '" style="width:100%;text-align:left;background:none;border:0;border-bottom:1px solid var(--line);color:inherit;display:flex;align-items:center;gap:10px;padding:10px 6px;cursor:pointer"><span aria-hidden="true" style="font-size:19px;flex:none">' + icon + '</span><span style="min-width:0;flex:1"><span style="display:block;font-size:13px;overflow-wrap:anywhere">' + esc(item.name || T('Untitled', 'Tanpa judul')) + '</span><span class="tiny muted" style="display:block">' + (folder ? T('Folder', 'Folder') : esc((item.mimeType || 'File').replace('application/', '').replace('vnd.openxmlformats-officedocument.', '').toUpperCase())) + (item.size ? ' · ' + (Number(item.size) / 1048576 < 1 ? Math.max(1, Math.round(Number(item.size) / 1024)) + ' KB' : (Number(item.size) / 1048576).toFixed(1) + ' MB') : '') + (item.modifiedTime ? ' · ' + esc(when(item.modifiedTime)) : '') + '</span></span>' + chip + '<span class="tiny muted" aria-hidden="true" style="flex:none;font-size:15px">' + (folder ? '›' : '⋯') + '</span></button>';
         });
         html += '</div>';
       }
@@ -329,23 +377,21 @@
   };
 
   /* ---------- folder source panels (My Google Drive & My Local Files) ---------- */
+  // Zero-form automatic registration: labeling (file name + P01) and authority/visibility follow the submitter's role automatically.
   window.ocdaDrivePersonalPanel = function () {
     var d = D(); if (!d || !d.hasFolder() || !ocdaCanAdd()) return '';
-    return '<section class="ocda-personal-drive-panel" style="border:1px solid var(--line);border-radius:10px;padding:13px;margin:0 0 14px"><div style="margin:0 0 8px"><b>' + T('My Google Drive', 'Google Drive Saya') + '</b><div class="tiny muted" style="margin-top:3px">' + T('Browse your own Google Drive using Google Picker. ALSO does not list, scan, or index your personal Drive. Only a file you explicitly select is copied into this project.', 'Jelajahi Google Drive Anda sendiri melalui Google Picker. ALSO tidak membuat daftar, memindai, atau mengindeks Drive pribadi Anda. Hanya file yang Anda pilih secara eksplisit yang disalin ke proyek ini.') + '</div></div><button class="btn" data-drive-personal onclick="ocdaDriveRegister(\'personal\')">' + T('Browse My Google Drive', 'Jelajahi Google Drive Saya') + '</button></section>';
+    return '<section class="ocda-personal-drive-panel" style="border:1px solid var(--line);border-radius:10px;padding:13px;margin:0 0 14px;display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap"><div style="min-width:200px;flex:1"><b>' + T('My Google Drive', 'Google Drive Saya') + '</b><div class="tiny muted" style="margin-top:3px">' + T('Select a file from your Google Drive to register it directly to this project. Labeling and access are assigned automatically; your original stays private.', 'Pilih file dari Google Drive Anda untuk langsung didaftarkan ke proyek ini. Label dan akses ditetapkan otomatis; file asli Anda tetap privat.') + '</div></div><button type="button" class="btn primary" data-drive-personal onclick="ocdaDriveRegister(\'personal\')">' + T('Select from My Google Drive', 'Pilih dari Google Drive Saya') + '</button></section>';
   };
 
   window.ocdaDriveLocalPanel = function (headingEn, headingId) {
     var d = D(); if (!d || !d.hasFolder() || !ocdaCanAdd()) return '';
     var titleText = T(headingEn || 'My Local Files', headingId || 'File Lokal Saya');
-    return '<section class="ocda-device-panel" style="border:1px solid var(--line);border-radius:10px;padding:13px;margin:0 0 14px"><div style="margin:0 0 10px"><b>' + titleText + '</b><div class="tiny muted" style="margin-top:3px">' + T('Select a file from this device. ALSO receives only the file you explicitly submit; it does not browse your device.', 'Pilih file dari perangkat ini. ALSO hanya menerima file yang Anda ajukan secara eksplisit; ALSO tidak menjelajahi perangkat Anda.') + '</div></div><div class="reportform ocda-drive-form"><div class="field full"><label>' + T('DOCUMENT TITLE', 'JUDUL DOKUMEN') + '</label><input id="ocdaTitle" placeholder="' + T('e.g. DED Structure (leave empty to use the file name)', 'contoh: DED Struktur (kosongkan untuk memakai nama file)') + '"></div>' +
-      '<div class="field"><label>' + T('REVISION', 'REVISI') + '</label><input id="ocdaRevision" value="P01" maxlength="12" readonly title="' + T('ALSO gives the revision code', 'ALSO memberi kode revisi') + '"></div>' +
-      '<div class="field"><label>' + T('VISIBLE TO', 'DAPAT DILIHAT OLEH') + '</label><select id="ocdaVisible">' + ocdaVisOptions(['member']) + '</select></div>' +
-      '<div class="field full"><label>' + T('SUBMIT THE FILE', 'AJUKAN FILE') + '</label><div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">' +
-      '<label class="btn primary" style="cursor:pointer">' + T('Select a file from this device', 'Pilih file dari perangkat ini') + '<input id="ocdaDriveFile" type="file" accept=".pdf,image/*,.dwg,.dxf,.xlsx,.xls,.docx,.doc" style="display:none" onchange="ocdaDriveRegister(\'upload\')"></label>' +
-      '<button class="btn" data-drive-pick onclick="ocdaDriveFiles(false)">' + T('Choose a previously submitted file', 'Pilih file yang pernah diajukan') + '</button>' +
-      '</div>' +
+    return '<section class="ocda-device-panel ocda-drive-form" style="border:1px solid var(--line);border-radius:10px;padding:13px;margin:0 0 14px"><div style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap"><div style="min-width:200px;flex:1"><b>' + titleText + '</b><div class="tiny muted" style="margin-top:3px">' + T('Select a file from this device to register it directly to this project. Labeling and access are assigned automatically.', 'Pilih file dari perangkat ini untuk langsung didaftarkan ke proyek ini. Label dan akses ditetapkan otomatis.') + '</div></div><div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">' +
+      '<label class="btn primary" style="cursor:pointer">' + T('Select from this device', 'Pilih dari perangkat ini') + '<input id="ocdaDriveFile" type="file" accept=".pdf,image/*,.dwg,.dxf,.xlsx,.xls,.docx,.doc" style="display:none" onchange="ocdaDriveRegister(\'upload\')"></label>' +
+      '<button type="button" class="btn" data-drive-pick onclick="ocdaDriveFiles(false)">' + T('Previously submitted', 'Pernah diajukan') + '</button>' +
+      '</div></div>' +
       '<div id="ocdaFileList" class="ocda-file-list">' + listHtml + '</div>' +
-      '<p class="tiny muted" style="margin:6px 0 0;line-height:1.5">' + (d.reviewReady && d.reviewReady() ? T('Your file goes into the Owner\'s Google Drive (' + esc(folderName()) + ' - REVIEW › 01 UNREVIEWED) with its own name. The Owner, the Admins and the Contributors can open it. An Admin\'s Reviewed stamp moves it to 02 REVIEWED; the Owner\'s Approved stamp publishes it. Only the selected file is copied into the project submission workflow. Your original remains in your personal Drive, and other files remain private.', 'File Anda masuk ke Google Drive Owner (' + esc(folderName()) + ' - REVIEW › 01 UNREVIEWED) dengan namanya sendiri. Owner, Admin, dan Contributor dapat membukanya. Stempel Reviewed dari Admin memindahkannya ke 02 REVIEWED; stempel Approved dari Owner menerbitkannya. Hanya file yang dipilih yang disalin ke alur pengajuan proyek. File asli tetap berada di Google Drive pribadi Anda dan file lainnya tetap privat.') : T('Your file goes into your own Google Drive (' + esc(folderName()) + ' - SUBMISSIONS › 02 SHARED) for now, shared with the Owner, the Admins and the Contributors: the Owner\'s review folder is shared with you the next time the Owner or an Admin opens ALSO. Only the file you select is uploaded; other device files remain inaccessible.', 'Untuk sementara file Anda masuk ke Google Drive Anda sendiri (' + esc(folderName()) + ' - SUBMISSIONS › 02 SHARED), dibagikan ke Owner, Admin, dan Contributor: folder review milik Owner dibagikan ke Anda saat Owner atau Admin membuka ALSO berikutnya. Hanya file yang Anda pilih yang diunggah; file lain di perangkat tetap tidak dapat diakses.')) + '</p></div></div></section>';
+      '<p class="tiny muted" style="margin:8px 0 0;line-height:1.5">' + (d.reviewReady && d.reviewReady() ? T('Submitted files go to the Owner\'s Google Drive (' + esc(folderName()) + ' - REVIEW › 01 UNREVIEWED) with automatic revision codes and role-based access.', 'File yang diajukan masuk ke Google Drive Owner (' + esc(folderName()) + ' - REVIEW › 01 UNREVIEWED) dengan kode revisi dan akses sesuai peran secara otomatis.') : T('Submitted files go to your Google Drive (' + esc(folderName()) + ' - SUBMISSIONS › 02 SHARED) with automatic revision codes and role-based access.', 'File yang diajukan masuk ke Google Drive Anda (' + esc(folderName()) + ' - SUBMISSIONS › 02 SHARED) dengan kode revisi dan akses sesuai peran secara otomatis.')) + '</p></section>';
   };
 
   /* ---------- register note on Documents (file sources live in Folders) ---------- */
@@ -404,7 +450,7 @@
     var job = function () {
       return Promise.resolve(mode === 'upload' ? sheetsFor(local) : null).then(function (pre) {
         if (pre === false) { if (input) input.value = ''; toast(T('Not submitted.', 'Tidak diajukan.')); return null }
-        return mode === 'upload' ? d.uploadForRegister(local, { name: nx ? S.revName(local.name, { rev: nx.revCode }) : local.name }) : mode === 'file' ? d.useFile(fileId) : mode === 'personal' ? d.pickPersonalDriveFileForRegister() : d.pickForRegister();
+        return mode === 'upload' ? d.uploadForRegister(local, { name: nx ? S.revName(local.name, { rev: nx.revCode }) : local.name }) : mode === 'file' ? d.useFile(fileId) : mode === 'shared' ? d.registerProjectFile(fileId) : mode === 'personal' ? d.pickPersonalDriveFileForRegister() : d.pickForRegister();
       }).then(function (got) {
         if (input) input.value = '';
         if (!got) return;
@@ -417,7 +463,8 @@
           if (!sha) return;
           if (over && over.sha256 === sha) throw new Error(T('This is the same file as the current revision. Pick the updated file.', 'Ini file yang sama dengan revisi saat ini. Pilih file yang diperbarui.'));
           var me = window.alsoCurrentUser || {}, p = window.alsoCurrentProject || {};
-          var rec = { id: 'D-' + Date.now() + '-' + Math.random().toString(36).slice(2, 7), projectId: p.id || '', projectName: p.name || '', title: form.title || String(file.name || 'Document').replace(/\.[A-Za-z0-9]{1,5}$/, ''),
+          var autoTitle = String((local && local.name) || file.name || 'Document').replace(/\.[A-Za-z0-9]{1,5}$/, '').replace(/_[PC][0-9]{2,3}$/, '');
+          var rec = { id: 'D-' + Date.now() + '-' + Math.random().toString(36).slice(2, 7), projectId: p.id || '', projectName: p.name || '', title: form.title || autoTitle,
             fileName: file.name, type: ocdaType(file.name || ''), size: Number(file.size) || blob.size || 0, revision: form.revision, owner: me.name || '', ownerName: me.name || '', ownerUid: me.uid || '',
             createdAt: new Date().toISOString(), blob: blob, sha256: sha, fileLink: file.webViewLink || '', visibleTo: form.visibleTo, driveFileId: file.id, driveParentId: parentOf(file),
             driveOwnerEmail: (file.owners && file.owners[0] && file.owners[0].emailAddress) || '', driveStatus: 'ok' };
