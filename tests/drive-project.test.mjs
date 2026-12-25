@@ -129,6 +129,7 @@ t('the owner never sends a request', (await h.pd.requestAccess('view')) === fals
 const inFolder = world.addFile({ name: 'DED STR Rev00.pdf', parents: [folderId], ownerEmail: H.email, bytes: new Uint8Array([7, 7, 7]) });
 const outside = world.addFile({ name: 'Personal.pdf', parents: ['root_' + H.email], ownerEmail: H.email });
 const personalSource = world.addFile({ name: 'My private drawing.pdf', parents: ['root_' + H.email], ownerEmail: H.email, bytes: new Uint8Array([8, 6, 4]) });
+t('another project member cannot inspect the Owner\'s unshared personal Drive file', await rejects(memberBrowse.drive.getFile(personalSource), 'not-found'));
 h.drive.next.pick = [personalSource];
 const personalSubmission = await h.pd.pickPersonalDriveFileForRegister();
 const personalCopy = personalSubmission && world.files.get(personalSubmission.file.id);
