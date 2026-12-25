@@ -520,7 +520,7 @@ w.eval("go('folders')"); await sleep(40);
   $(w, '[data-close-review]').click();
   t('Close review with a REJECTED sheet: the document goes back to the Contributor', /1 of 2 sheets need changes/.test(askedR) && await until(() => register.get(pile.id).status === 'returned' && register.get(pile.id).returnedBy === 'uA'));
   t('the file keeps its name and stays in 01 UNREVIEWED; the REVIEWED sheet keeps its decision', world.files.get(pile.driveFileId).name === pileName && world.files.get(pile.driveFileId).parents[0] === store.config.review.unreviewedId && register.get(pile.id).sheets[0].ad === 'rejected' && register.get(pile.id).sheets[1].ad === 'reviewed');
-  w.reviewClose(); w.eval('render()'); await sleep(30);
+  w.reviewClose(); w.eval("go('documents')"); await sleep(40); w.eval('render()'); await sleep(30);
   t('Documents shows Returned for changes and 1 of 2 sheets to change', /Returned for changes/.test(text(w, 'table')) && /1 of 2 sheets to change/.test(text(w, 'table')));
   w.close();
   // ---- APPROVED AS NOTED (Owner, Admin review skipped) on every sheet: A1 ----
