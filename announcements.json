@@ -2,6 +2,27 @@
   "note": "App-wide notices shown in every account's bell (software updates, terms and policy changes). Newest first. The newest \"update\" entry is also shown once to each account as a What's new card the first time the app opens after it is deployed. Every pull request with a change users will notice adds its entry here (id unique, never reused; items and items_id are the short lines of the card, technical terms in English in both languages).",
   "items": [
     {
+      "id": "2026-12-25-flatten-stamps-only",
+      "type": "update",
+      "date": "2026-12-25T08:30:00+07:00",
+      "title": "What's new: Lock and Flatten",
+      "title_id": "Yang baru: Lock dan Flatten",
+      "body": "Lock pins any mark in place and comes off again; Flatten makes a stamp permanent; the label typing bar stays on screen.",
+      "body_id": "Lock mengunci posisi markup apa pun dan bisa dibuka lagi; Flatten membuat stamp permanen; kotak ketik label tetap di layar.",
+      "items": [
+        "Lock: tap a mark you placed and choose Lock to pin it in place. It can't be moved, resized, retyped or deleted until you tap Unlock. Nothing becomes permanent. Works on stamps, clouds, boxes, highlights, arrows and text.",
+        "Flatten is only for stamps: it makes the stamp permanent in the document, after a confirmation. It has its own icon, different from Lock.",
+        "Markups are never flattened. Any markup that was flattened before is editable again. The Owner's Close review prints the markups on the A1 or B1 PDF as they are.",
+        "Typing a cloud's label: the typing bar stays inside the screen, also when zoomed in."
+      ],
+      "items_id": [
+        "Lock: ketuk markup yang Anda taruh lalu pilih Lock untuk mengunci posisinya. Markup tidak bisa dipindah, diubah ukurannya, diketik ulang atau dihapus sampai Anda mengetuk Unlock. Tidak ada yang menjadi permanen. Berlaku untuk stamp, cloud, box, highlight, arrow dan teks.",
+        "Flatten hanya untuk stamp: membuat stamp permanen di dokumen, setelah konfirmasi. Ikonnya berbeda dari Lock.",
+        "Markup tidak pernah di-flatten. Markup yang sebelumnya di-flatten bisa diubah lagi. Close review oleh Owner mencetak markup ke PDF A1 atau B1 seperti adanya.",
+        "Mengetik label cloud: kotak ketik tetap di dalam layar, juga saat diperbesar."
+      ]
+    },
+    {
       "id": "2026-12-25-per-sheet-review",
       "type": "update",
       "date": "2026-12-25T09:00:00+07:00",

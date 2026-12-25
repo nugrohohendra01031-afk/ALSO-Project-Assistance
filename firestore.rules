@@ -426,10 +426,11 @@ service cloud.firestore {
             return m.geometry.diff(resource.data.geometry).affectedKeys().hasOnly(['flat', 'flatBy', 'flatAt', 'flatAuto'])
               && (resource.data.authorUid == me() || dRole() in ['owner', 'admin']);
           }
-          // A flattened mark can't be moved, changed or deleted any more (comments and status still can). Only the person
-          // who placed a mark flattens it (or Close review, run by the Owner or an Admin).
+          // A flattened stamp can't be moved, changed or deleted any more (comments and status still can). Only the person
+          // who placed it flattens it (or Close review, run by the Owner or an Admin). Flatten is for stamps only (owner,
+          // 2026-12-25): a markup is never locked, even one an earlier version stored as flat.
           function lockKept(m) {
-            return (!resource.data.geometry.get('flat', false) || m.geometry == resource.data.geometry || flatOnly(m))
+            return (resource.data.kind != 'stamp' || !resource.data.geometry.get('flat', false) || m.geometry == resource.data.geometry || flatOnly(m))
               && (!m.geometry.diff(resource.data.geometry).affectedKeys().hasAny(['flat', 'flatBy', 'flatAt', 'flatAuto']) || resource.data.authorUid == me() || dRole() in ['owner', 'admin']);
           }
           function validMarkup(m) {
@@ -463,7 +464,7 @@ service cloud.firestore {
           // The person who placed a mark deletes it while it is live; the Owner, an Admin or the person who registered the
           // document clear the review (approval, or removing the document).
           allow delete: if serviceOpen() && (signedIn() && canWriteMarkups()
-            && ((resource.data.authorUid == me() && !resource.data.geometry.get('flat', false)) || dRole() in ['owner', 'admin'] || parentDoc().ownerUid == me()));
+            && ((resource.data.authorUid == me() && (resource.data.kind != 'stamp' || !resource.data.geometry.get('flat', false))) || dRole() in ['owner', 'admin'] || parentDoc().ownerUid == me()));
         }
         // Document discussion (the revision record): one message per record, written as yourself, never edited.
         // Owner/Admin or the person who registered the document can delete (used when the document itself is removed).

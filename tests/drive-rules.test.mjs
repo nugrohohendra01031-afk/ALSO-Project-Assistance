@@ -169,17 +169,22 @@ t('a normal approval (after review) is not marked as skipped',(await st('D-C')).
   t('the Owner returns a document with a rejected sheet',(await st('PS-3')).status==='returned');
   t('an Admin cannot reopen a return the Owner made',await denied(A.ari.D.setDocumentStatus(P,A.ari.u,'PS-3','shared')));
 
-  // Flatten: the lock fields only, by the person who placed it (or Close review); a flattened mark stays as it is
+  // Flatten: stamps only (owner, 2026-12-25); the lock fields only, by the person who placed it (or Close review)
   await A.citra.D.registerDocument(P,A.citra.u,'Citra',R('PS-4',{revCode:'P01'}));
-  const cloud={id:'mk-1',kind:'cloud',pageIndex:0,geometry:{x:.1,y:.1,x2:.2,y2:.2},comments:[],events:[],status:'open',authorUid:uid('elfaza'),authorName:'Elfaza',createdAt:'2026-12-26T01:00:00Z'};
+  const mark={id:'mk-3',kind:'stamp',pageIndex:0,geometry:{x:.1,y:.5,w:.3,h:.1,type:'under_review',name:'Ari',role:'Admin',at:'2026-12-26T01:00:00Z'},comments:[],events:[],status:'open',authorUid:uid('ari'),authorName:'Ari',createdAt:'2026-12-26T01:00:00Z'};
+  await A.ari.D.saveMarkup(P,'PS-4',A.ari.u,mark);
+  t('someone else cannot flatten a stamp they did not place',await denied(A.citra.D.saveMarkup(P,'PS-4',A.citra.u,{...mark,geometry:{...mark.geometry,flat:true,flatBy:uid('citra'),flatAt:'2026-12-26T02:00:00Z'}})));
+  const flat={...mark,geometry:{...mark.geometry,flat:true,flatBy:uid('ari'),flatAt:'2026-12-26T02:00:00Z'}};
+  await A.ari.D.saveMarkup(P,'PS-4',A.ari.u,flat);
+  t('the person who placed a stamp can flatten it',true);
+  t('a flattened stamp can\'t be moved any more',await denied(A.ari.D.saveMarkup(P,'PS-4',A.ari.u,{...flat,geometry:{...flat.geometry,x:.5}})));
+  // A markup is never locked: a cloud an earlier version stored as flat still moves and can be deleted by its author
+  const cloud={id:'mk-1',kind:'cloud',pageIndex:0,geometry:{x:.1,y:.1,x2:.2,y2:.2,flat:true,flatBy:uid('elfaza'),flatAt:'2026-12-26T02:00:00Z'},comments:[],events:[],status:'open',authorUid:uid('elfaza'),authorName:'Elfaza',createdAt:'2026-12-26T01:00:00Z'};
   await A.elfaza.D.saveMarkup(P,'PS-4',A.elfaza.u,cloud);
-  t('someone else cannot flatten a mark they did not place',await denied(A.citra.D.saveMarkup(P,'PS-4',A.citra.u,{...cloud,geometry:{...cloud.geometry,flat:true,flatBy:uid('citra'),flatAt:'2026-12-26T02:00:00Z'}})));
-  await A.elfaza.D.saveMarkup(P,'PS-4',A.elfaza.u,{...cloud,geometry:{...cloud.geometry,flat:true,flatBy:uid('elfaza'),flatAt:'2026-12-26T02:00:00Z'}});
-  const flat={...cloud,geometry:{...cloud.geometry,flat:true,flatBy:uid('elfaza'),flatAt:'2026-12-26T02:00:00Z'}};
-  t('a flattened mark can\'t be moved any more',await denied(A.elfaza.D.saveMarkup(P,'PS-4',A.elfaza.u,{...flat,geometry:{...flat.geometry,x:.5}})));
-  t('a flattened mark can\'t be deleted by the person who placed it',await denied(A.elfaza.D.deleteMarkup(P,'PS-4','mk-1')));
-  await A.citra.D.saveMarkup(P,'PS-4',A.citra.u,{...flat,comments:[{id:'c1',text:'ok',authorUid:uid('citra'),createdAt:'2026-12-26T03:00:00Z'}]});
-  t('comments can still be added to a flattened mark',true);
+  await A.elfaza.D.saveMarkup(P,'PS-4',A.elfaza.u,{...cloud,geometry:{...cloud.geometry,x:.15}});
+  t('a cloud stored as flat by an earlier version can still be moved by its author',true);
+  await A.elfaza.D.deleteMarkup(P,'PS-4','mk-1');
+  t('…and its author can delete it',true);
   const stamp={id:'mk-2',kind:'stamp',pageIndex:0,geometry:{x:.6,y:.1,w:.3,h:.1,type:'reviewed',sheet:true,stage:'admin',code:'',name:'Ari',role:'Admin',at:'2026-12-26T01:00:00Z'},comments:[],events:[],status:'resolved',authorUid:uid('ari'),authorName:'Ari',createdAt:'2026-12-26T01:00:00Z'};
   await A.ari.D.saveMarkup(P,'PS-4',A.ari.u,stamp);
   await A.hendra.D.saveMarkup(P,'PS-4',A.hendra.u,{...stamp,geometry:{...stamp.geometry,flat:true,flatBy:uid('hendra'),flatAt:'2026-12-27T01:00:00Z',flatAuto:true}});

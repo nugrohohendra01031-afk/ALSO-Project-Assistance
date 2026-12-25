@@ -208,6 +208,11 @@ for (const [label, width, height] of [['tablet landscape', 1280, 800], ['phone p
   t(`${label}: one finger drags the picked cloud, and the page stays put`, Math.abs(c2.x - (c0.x - 0.08)) < 0.012 && Math.abs(c2.y - (c0.y - 0.04)) < 0.012 && f2.sl === f.sl && f2.st === f.st && Math.abs(f2.x - f.x) < 1 && Math.abs(f2.y - f.y) < 1, JSON.stringify({ c0, c2, hitDesc, dragAt, f: [f.x, f.y, f.sl, f.st], f2: [f2.x, f2.y, f2.sl, f2.st] }));
   await page.evaluate(() => { reviewUndo(); reviewClosePop(); reviewSetTool('pin'); reviewSetTool('select') });
   t(`${label}: Undo puts the cloud back`, Math.abs((await cl()).x - c0.x) < 1e-9);
+  // The label typing bar stays on screen when zoomed in (owner's tablet screenshot, 2026-12-25)
+  const tb = await page.evaluate(async () => { const m = reviewEditor.markups.find(x => x.kind === 'cloud'); Object.assign(m.geometry, { cx: 0.97, cy: 0.12, label: 'Check the column grid at the right edge of the sheet' }); reviewZoom(1); reviewZoom(1); reviewZoom(1); await new Promise(r => setTimeout(r, 900)); reviewSetTool('select'); reviewDrawMarkups(); const sc = document.getElementById('reviewPageScroll'), n = document.querySelector(`#reviewOverlay [data-markup-id="${m.id}"] .review-callout`); if (n) { const r = n.getBoundingClientRect(), v = sc.getBoundingClientRect(); sc.scrollLeft += r.left - v.left - v.width * 0.6 } await new Promise(r => setTimeout(r, 300)); reviewStartTextEdit(m.id); const i = document.getElementById('reviewTextEdit'); if (!i) return null; const b = i.getBoundingClientRect(); return { l: b.left, r: b.right, w: b.width, vw: innerWidth } });
+  t(`${label}: the label typing bar stays inside the screen when zoomed in`, tb && tb.l >= 0 && tb.r <= tb.vw && tb.w >= 140, JSON.stringify(tb));
+  await page.evaluate(() => { reviewEndTextEdit(false); reviewZoom(0) });
+  await settle(page);
   // A stamp is placed where the finger taps
   await page.evaluate(() => { reviewSetTool('select'); reviewStampStart('approved') });
   await page.waitForSelector('#reviewStampPlace');
@@ -235,7 +240,7 @@ for (const [label, width, height] of [['tablet landscape', 1280, 800], ['phone p
   t(`${label}: tapping FOR CONSTRUCTION closes the list and starts placing that stamp`, await page.evaluate(() => !document.getElementById('reviewStampMenu') && reviewEditor.placing && reviewEditor.placing.type === 'for_construction' && /FOR CONSTRUCTION/.test(document.getElementById('reviewStampPlace').textContent)));
   await page.evaluate(() => reviewStampCancel());
   // Per-sheet review (owner's plan, 2026-12-25): a decision goes on one sheet; the header counts the open sheets;
-  // a tap on the placed stamp opens its box with Delete and Flatten; a flattened stamp shows a lock and can't be moved.
+  // a tap on the placed stamp opens its box with Delete and Flatten; a flattened stamp shows the Flatten mark and can't be moved.
   const bar0 = await page.evaluate(() => { const b = document.getElementById('reviewCloseBar'), c = b && b.querySelector('.review-sheet-chip'); if (!c) return null; const r = c.getBoundingClientRect(); return { text: c.textContent.trim(), fs: parseFloat(getComputedStyle(c).fontSize), l: r.left, r: r.right, vw: innerWidth } });
   t(`${label}: the header counts the sheets still open, readable and on screen`, bar0 && /^3 \/ 3 open$/.test(bar0.text) && bar0.fs >= 11 && bar0.l >= 0 && bar0.r <= bar0.vw, JSON.stringify(bar0));
   await page.evaluate(() => { reviewGoPage(1); reviewStampStart('approved') });
@@ -255,12 +260,12 @@ for (const [label, width, height] of [['tablet landscape', 1280, 800], ['phone p
   t(`${label}: the Flatten button is big enough to tap (32 px or more)`, pop && pop.fw >= 32 && pop.fh >= 32, JSON.stringify(pop && [pop.fw, pop.fh]));
   if (pop) { await touch(cdp, 'touchStart', [[pop.fx, pop.fy]]); await touch(cdp, 'touchEnd', []) }
   await sleep(300);
-  const fl = await page.evaluate(id => { const m = reviewEditor.markups.find(x => x.id === id); return { flat: !!(m && m.geometry.flat), lock: !!document.querySelector(`#reviewOverlay [data-markup-id="${id}"] [data-lock]`), x: m && m.geometry.x } }, st.id);
-  t(`${label}: after the confirmation the stamp is flattened and shows a lock`, fl.flat && fl.lock, JSON.stringify(fl));
+  const fl = await page.evaluate(id => { const m = reviewEditor.markups.find(x => x.id === id); return { flat: !!(m && m.geometry.flat), lock: !!document.querySelector(`#reviewOverlay [data-markup-id="${id}"] [data-flat]`), x: m && m.geometry.x } }, st.id);
+  t(`${label}: after the confirmation the stamp is flattened and shows the Flatten mark`, fl.flat && fl.lock, JSON.stringify(fl));
   await touch(cdp, 'touchStart', [sc0]); for (let i = 1; i <= 8; i++) { await touch(cdp, 'touchMove', [[sc0[0] - i * 6, sc0[1] - i * 4]]); await sleep(16) } await touch(cdp, 'touchEnd', []); await sleep(300);
   t(`${label}: a flattened stamp can't be dragged`, await page.evaluate(([id, x]) => reviewEditor.markups.find(m => m.id === id).geometry.x === x, [st.id, fl.x]));
   await page.evaluate(() => { reviewSetInput('pen'); reviewClosePop() });
-  const tick = await page.evaluate(() => { const r = document.querySelector('#reviewOverlay [data-lock]').getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2] });
+  const tick = await page.evaluate(() => { const r = document.querySelector('#reviewOverlay [data-flat]').getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2] });
   await pen(cdp, [tick, tick]); await sleep(300);
   t(`${label}: in Pen mode a stylus tap on the flattened stamp opens its box: no Delete, no Flatten`, await page.evaluate(() => { const p = document.getElementById('reviewPop'); return !!p && !p.querySelector('[data-pop-act="delete"]') && !p.querySelector('[data-pop-act="flatten"]') }));
   await page.evaluate(() => { reviewSetInput('finger'); reviewClosePop(); reviewGoPage(1); window.alsoDocs = window.__realDocs; Object.assign(reviewEditor.record, { shared: false, localOnly: true }); reviewRefreshStampBar() });
