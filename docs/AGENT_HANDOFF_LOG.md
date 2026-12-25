@@ -42,6 +42,13 @@ Shared record for every contributor (Claude, ChatGPT/Codex, people). **Read this
 
 ## Log
 
+### 2026-12-25 21:00 — ChatGPT — PR pending (chat emulator regression)
+- Changed (CI/tests): replaced the extra simultaneous `#ideas` listener assertion with point reads that verify the message exists only in the intended channel; replaced the unsupported expectation that a parent project membership change automatically cancels an already-open listener with a fresh read that must be denied after Bob is removed. Added the Firestore rules path at the top level of the emulator config to eliminate the allow-all startup warning.
+- ALSO requirements: preserve existing real-time chat behaviour; retain member/viewer role restrictions; no production chat code or Firestore security rules changed.
+- External provider requirements: Firebase Emulator only; no live Firestore data, production rules, Auth configuration, or provider settings changed. The test emulator now loads the repository rules file explicitly, and the test helper still applies its maintenance-off test rules.
+- Live: nothing; isolated branch only. No merge or deployment.
+- Open: run the multi-account chat test and the complete Firebase emulator regression workflow; inspect all results before requesting merge.
+
 ### 2026-12-25 08:56 — ChatGPT — UI: native project folder workspace
 - Changed (app): moved the active-project folder browser out of Documents into a dedicated Folders workspace page; the Documents page retains the document register, ISO 19650 lifecycle explanation, revision and review workflow. The folder browser stays inside ALSO; unregistered file rows route users to Documents rather than Google Drive.
 - Changed (app/Drive): added Owner/Admin-only subfolder creation, with the target folder validated as a descendant of the active project's shared folder. Members and Viewers remain view-only; the browser remains restricted to the active project root.
