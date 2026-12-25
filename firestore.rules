@@ -542,7 +542,13 @@ service cloud.firestore {
         && request.resource.data.name.size() <= 120
         && request.resource.data.createdAt == request.time
         && (
-          (request.resource.data.keys().hasOnly(['text','uid','name','createdAt']) && request.resource.data.keys().hasAll(['text','uid','name','createdAt']))
+          (request.resource.data.keys().hasOnly(['text','uid','name','createdAt','replyTo']) && request.resource.data.keys().hasAll(['text','uid','name','createdAt'])
+            && (!('replyTo' in request.resource.data) || (request.resource.data.replyTo is map
+              && request.resource.data.replyTo.keys().hasOnly(['id','authorName','text'])
+              && request.resource.data.replyTo.keys().hasAll(['id','authorName','text'])
+              && request.resource.data.replyTo.id is string && request.resource.data.replyTo.id.size() >= 1 && request.resource.data.replyTo.id.size() <= 80
+              && request.resource.data.replyTo.authorName is string && request.resource.data.replyTo.authorName.size() <= 120
+              && request.resource.data.replyTo.text is string && request.resource.data.replyTo.text.size() <= 200)))
           ||
           (channel == 'updates'
             && request.resource.data.keys().hasOnly(['text','uid','name','createdAt','kind','reportId','reportType','reportTitle','reportDate','reportSummary'])

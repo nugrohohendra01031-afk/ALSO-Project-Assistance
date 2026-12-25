@@ -42,6 +42,12 @@ Shared record for every contributor (Claude, ChatGPT/Codex, people). **Read this
 
 ## Log
 
+### 2026-12-25 — ChatGPT — General Chat replies integration
+- Changed (app): ported the existing PR #82 personal-reply and @all changes onto a clean branch based on current `main`, rather than merging the stale, diverged source branch.
+- Scope: quoted reply preview, reply quote on sent messages, navigation to the original message (including lookup outside the loaded page), and @all mention highlighting/notification routing; bounded `replyTo` Firestore validation; focused chat tests.
+- Status: integration branch prepared; automated checks and device QA pending. Not merged or deployed.
+
+
 ### 2026-12-25 08:30 — Claude — PR #90 (Lock and Flatten separated; Flatten for stamps only; label typing bar)
 - Changed (Lock, owner 08:16 "lock and flatten should be described as two different things... Flatten is make it permanent in the document, and lock is not movable"; 08:16 "Lock on markups too"): `geometry.locked/lockedBy`, a toggle in the element's box (padlock icon) for the person who placed it, on stamps and markups; locked = no move, resize, text change or delete until Unlock; logged `locked`/`unlocked`; never permanent. Flatten keeps its own icon (`flatten`, pressed-down mark) and drawn glyph `data-flat`; the padlock glyph `data-lock` now means Lock only.
 - Changed (app): Flatten is offered and works for stamps only; markups (cloud, box, highlight, arrow, pin, text, measure...) are never flattened or locked. `reviewIsFlat` returns false for non-stamps, so markups an earlier version stored with `geometry.flat` are editable again with no data rewrite. Close review auto-flattens stamps only; its messages say markups stay editable and are printed on the A1/B1 as they are. The cloud label typing bar is sized and placed inside the visible part of the drawing (140-420 px) at any zoom.

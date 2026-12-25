@@ -85,8 +85,29 @@ await admin(async db=>setDoc(doc(collection(db,'projects/P1/channels/general/mes
 t('a new message after loading older: 71 shown, no gap', await until(()=>msgs().length===71&&msgs()[70]==='live after older'&&msgs()[0]==='general 0'&&new Set(msgs()).size===71), `(${msgs().length})`);
 {const ci=$('#chatInput');ci.value='my own message';await w.alsoChat.send()}   // the page's own Send
 t('your own message appears live', await until(()=>msgs()[msgs().length-1]==='my own message'));
+const replyTarget=[...w.document.querySelectorAll('#messages [data-chat-message]')].find(el=>el.textContent.includes('general 69'));
+const replyTargetId=replyTarget?.getAttribute('data-chat-message');
+w.alsoChat.startReply(replyTargetId);
+const replyPreview=$('#chatReplySlot')?.textContent||'';
+t('Reply action opens a quoted preview above the composer', !!replyTargetId&&replyPreview.includes('general 69'), `(${replyPreview})`);
+$('#chatInput').value='Replying to Andi about the drawing.';
+await w.alsoChat.send();
+t('a reply is stored and displayed with its original message quote', await until(()=>{const last=[...w.document.querySelectorAll('#messages .msg')].pop();return !!last?.querySelector('.chat-reply-quote')&&last.querySelector('.chat-reply-quote').textContent.includes('general 69')&&last.textContent.includes('Replying to Andi about the drawing.')}));
+const quote=[...w.document.querySelectorAll('#messages .chat-reply-quote')].pop();
+if(quote)await w.alsoChat.jumpToMessage(replyTargetId);
+t('tapping a reply quote locates and highlights the original message', !!w.document.querySelector('[data-chat-message="'+replyTargetId+'"].chat-msg-highlight'));
+const mentionOptions=w.alsoChat.mentionOptions();
+t('@all is offered alongside actual project-member mentions',mentionOptions.some(x=>x.value==='all'&&x.label.includes('all project members'))&&mentionOptions.some(x=>x.value==='Andi')&&mentionOptions.some(x=>x.value==='Budi'));
+$('#chatInput').value='@all Please review the revised structural drawing.';
+await w.alsoChat.send();
+t('@all message is posted to the project chat', await until(()=>msgs().some(x=>x.includes('@all Please review the revised structural drawing.'))));
+await sleep(1200);
+const allInbox=async uid=>{let rows=[];await admin(async db=>{const {getDocs}=await import('firebase/firestore');rows=(await getDocs(collection(db,'inbox',uid,'items'))).docs.map(d=>d.data())});return rows};
+const allA=await allInbox('uA'),allB=await allInbox('uB');
+t('@all creates a mention notification for every other project member',allA.some(x=>x.kind==='mention'&&x.text.includes('@all'))&&allB.some(x=>x.kind==='mention'&&x.text.includes('@all')));
+
 let aItem=null;await sleep(1500);aItem=await inboxItem('uA','P1_general');
-t("posting puts an unread item in the other members' inboxes through the real rules", !!aItem&&aItem.read===false&&aItem.fromUid===H&&aItem.text==='my own message'&&aItem.kind==='chat', JSON.stringify(aItem||{}).slice(0,120));
+t("posting puts an unread item in the other members' inboxes through the real rules", !!aItem&&aItem.read===false&&aItem.fromUid===H&&aItem.text==='Replying to Andi about the drawing.'&&aItem.kind==='chat', JSON.stringify(aItem||{}).slice(0,120));
 w.confirm=()=>true;
 // delete the oldest message (it came from "Show older")
 const firstDel=w.document.querySelector('#messages .msg .chat-del');
@@ -115,7 +136,7 @@ const reviewPost='@Andi you were mentioned in a document markup.\nDocument: S-10
 await w.alsoChat.postReviewMention(reviewPost);
 t('a markup @mention is posted to #general through the real chat rules', await until(()=>msgs()[msgs().length-1]===reviewPost));
 t('…with @Andi highlighted as a mention and the link clickable', await until(()=>{const b=[...w.document.querySelectorAll('#messages .bubble')].pop();return !!b&&!!b.querySelector('.mention')&&/@Andi/.test(b.querySelector('.mention').textContent)&&!!b.querySelector('a[href*="review=D-1"]')}));
-let mention=null;await sleep(1200);await admin(async db=>{const {getDocs}=await import('firebase/firestore');mention=(await getDocs(collection(db,'inbox','uA','items'))).docs.map(d=>d.data()).find(x=>x.kind==='mention')||null});
+let mention=null;await sleep(1200);await admin(async db=>{const {getDocs}=await import('firebase/firestore');mention=(await getDocs(collection(db,'inbox','uA','items'))).docs.map(d=>d.data()).find(x=>x.kind==='mention'&&/review=D-1/.test(x.link||''))||null});
 t('the mentioned member gets an @mention item that links to the markup', !!mention&&/review=D-1/.test(mention.link)&&mention.fromUid===H, JSON.stringify(mention||{}).slice(0,160));
 console.log(`\n${pass}/${pass+fail} passed`);
 await env.cleanup();process.exit(fail?1:0);

@@ -36,6 +36,9 @@ await t('cannot post to an unknown channel', no(addDoc(col(M, 'secret'), msg('me
 await t('empty message refused', no(addDoc(col(M), msg('member', ''))));
 await t('blank message refused', no(addDoc(col(M), msg('member', '  \n '))));
 await t('multi-line message accepted', ok(addDoc(col(M), msg('member', 'line one\nline two'))));
+await t('message reply with bounded quote accepted', ok(addDoc(col(M), msg('member', 'A reply', { replyTo: { id: 'original-1', authorName: 'Owner', text: 'Please check the drawing.' } }))));
+await t('message reply rejects an extra quote field', no(addDoc(col(M), msg('member', 'Bad reply', { replyTo: { id: 'original-2', authorName: 'Owner', text: 'Quoted text', uid: 'owner' } }))));
+await t('message reply rejects quote text over 200 characters', no(addDoc(col(M), msg('member', 'Bad reply', { replyTo: { id: 'original-3', authorName: 'Owner', text: 'x'.repeat(201) } }))));
 await t('4000 characters accepted', ok(addDoc(col(M), msg('member', 'a'.repeat(4000)))));
 await t('4001 characters refused', no(addDoc(col(M), msg('member', 'a'.repeat(4001)))));
 await t('backdated time refused', no(addDoc(col(M), msg('member', 'x', { createdAt: Timestamp.fromMillis(Date.now() - 864e5) }))));
