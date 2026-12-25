@@ -12,7 +12,7 @@ export const SCOPE = "https://www.googleapis.com/auth/drive.file";
 export const FOLDER_MIME = "application/vnd.google-apps.folder";
 const API = "https://www.googleapis.com/drive/v3";
 const TOKEN_KEY = "also.drive.token";
-const FILE_FIELDS = "id,name,mimeType,parents,trashed,webViewLink,size,md5Checksum,ownedByMe,owners(emailAddress,displayName)";
+const FILE_FIELDS = "id,name,mimeType,parents,trashed,webViewLink,ownedByMe,owners(emailAddress,displayName)";
 
 // Replaceable in tests.
 const env = {
@@ -160,7 +160,7 @@ export async function findTaggedFolder(tag, parentId = "") {
 // Google's picker (drive.file). Newest first.
 export async function listFolder(folderId) {
   const q = `'${String(folderId).replace(/[\\']/g, "")}' in parents and trashed=false and mimeType!='${FOLDER_MIME}'`;
-  const r = await call("/files", { query: { q, spaces: "drive", pageSize: "100", orderBy: "modifiedTime desc", fields: "files(id,name,mimeType,parents,modifiedTime,size,webViewLink)" } });
+  const r = await call("/files", { query: { q, spaces: "drive", pageSize: "100", orderBy: "modifiedTime desc", fields: "files(id,name,mimeType,parents,modifiedTime,webViewLink)" } });
   return (r && r.files) || [];
 }
 // Lists immediate child folders and files. Callers must validate the requested folder's ancestry before using this.
@@ -171,7 +171,7 @@ export async function listFolderContents(folderId) {
   // Fetch every page: Drive's API caps each response at 1000 items, and a project folder may contain more.
   // This lists metadata only; it does not download or preview document contents.
   do {
-    const query = { q, spaces: "drive", pageSize: "1000", orderBy: "folder,name", fields: "nextPageToken,files(id,name,mimeType,parents,trashed,modifiedTime,size,webViewLink)" };
+    const query = { q, spaces: "drive", pageSize: "1000", orderBy: "folder,name", fields: "nextPageToken,files(id,name,mimeType,parents,trashed,modifiedTime,webViewLink)" };
     if (pageToken) query.pageToken = pageToken;
     const r = await call("/files", { query });
     files.push(...((r && r.files) || []));
