@@ -65,6 +65,7 @@ function docsDb(me) {
       if (m.kind === 'stamp' && !flatOnly && !((st === 'reviewed' && me.role === 'admin') || (['approved', 'approved_as_noted', 'for_construction'].includes(st) && me.role === 'owner') || (['under_review', 'revise_resubmit', 'rejected', 'superseded'].includes(st) && ['owner', 'admin'].includes(me.role)) || (['draft', 'for_review'].includes(st) && ['owner', 'admin', 'contributor'].includes(me.role)))) throw deny(); const l = markups.get(id) || []; markups.set(id, l.filter(x => x.id !== m.id).concat([clone(m)])) },
     deleteMarkup: async (id, mid) => { markups.set(id, (markups.get(id) || []).filter(x => x.id !== mid)) }, saveState: async () => {},
     saveLifecycle: async (id, r) => { if (me.role !== 'owner' || !['shared', 'reviewed'].includes(register.get(id).status)) throw deny(); lifecycle.set(id, clone(r)) },
+    getLifecycle: async id => lifecycle.has(id) ? clone(lifecycle.get(id)) : null,
     clearReview: async id => { if (me.role !== 'owner') throw deny(); cleared.push(id); markups.delete(id) },
     folderLink: () => store.folderLink || '', ownerName: () => 'Hendra Nugroho', requestAccess: async () => true, setFolderLink: async l => { store.folderLink = l }
   };
@@ -314,7 +315,7 @@ await until(() => $(w, '[data-doc-approve]'));
 t('the Owner sees Approve and the trail so far', !!$(w, '[data-doc-approve]') && /Reviewed by Ari Admin/.test(text(w, 'table')));
 w.ocdaDriveApprove(beam.id);
 const off = () => register.get(beam.id).publishedFileId && world.files.get(register.get(beam.id).publishedFileId);
-t('Approve copies it into 03 PUBLISHED in the Owner\'s Drive; the Owner owns the official copy', await until(() => off() && /Approved/.test(toast(w))) && off().parents[0] === publishedId && off().owners[0].emailAddress === 'hendra@gmail.com' && off().name === 'A1_DED-STR_Beam schedule_C01.dwg' && register.get(beam.id).revCode === 'C01');
+t('Approve copies it into its home working folder (01. Gambar DED/Struktur) in the Owner\'s Drive; the Owner owns the official copy', await until(() => off() && /Approved/.test(toast(w))) && off().parents[0] === wfStrId && off().owners[0].emailAddress === 'hendra@gmail.com' && off().name === 'A1_DED-STR_Beam schedule_C01.dwg' && register.get(beam.id).revCode === 'C01');
 w.eval('render()'); await sleep(30);
 t('the row shows Published and the full trail: submitted, reviewed, approved', /Published · approved by Owner/.test(text(w, 'table')) && /Submitted by Citra Drafter[\s\S]*Reviewed by Ari Admin[\s\S]*Approved by Hendra Nugroho/.test(text(w, 'table')));
 // The Owner's own upload (still Shared) can be approved without the Admin, recorded as such
@@ -510,7 +511,7 @@ w.close();
   w.confirm = () => true;
   await w.reviewStampRemaining('approved');
   await until(() => !!$(w, '[data-close-review]')); $(w, '[data-close-review]').click();
-  t('the Owner\'s close publishes A1_<code_name>_C01.pdf (first approval: C01)', await until(() => register.get(plan2.id).status === 'published', 15000) && world.files.get(register.get(plan2.id).publishedFileId).name === 'A1_DED-STR_Foundation plan_C01.pdf' && register.get(plan2.id).revCode === 'C01' && register.get(plan2.id).cNo === 1, toast(w));
+  t('the Owner\'s close publishes A1_<code_name>_C01.pdf (first approval: C01) into its home working folder', await until(() => register.get(plan2.id).status === 'published', 15000) && world.files.get(register.get(plan2.id).publishedFileId).name === 'A1_DED-STR_Foundation plan_C01.pdf' && world.files.get(register.get(plan2.id).publishedFileId).parents[0] === wfStrId && register.get(plan2.id).revCode === 'C01' && register.get(plan2.id).cNo === 1, toast(w));
   t('the carried sheet keeps "carried from P01" and the revision it was first approved in', register.get(plan2.id).sheets[0].from === 'P01' && register.get(plan2.id).sheets[0].rv === 'P01' && register.get(plan2.id).sheets[1].rv === 'C01');
   t('the older B1 moves to 04 ARCHIVE, stamped SUPERSEDED by C01', await until(() => register.get(plan.id).status === 'archived') && (() => { const f = world.files.get(register.get(plan.id).publishedFileId); return f.parents[0] === store.config.stages.archive && world.calls.some(c => c[0] === 'updateContent' && c[1] === f.id) })());
   const supText = (await (await pdfjs.getDocument({ data: new Uint8Array(world.files.get(register.get(plan.id).publishedFileId).bytes) }).promise).getPage(1).then(p => p.getTextContent())).items.map(i => i.str).join(' ');
@@ -577,8 +578,8 @@ w.close();
   const beamS = [...register.values()].find(d => d.title === 'Column schedule');
   P = loadPage(people[0], { connected: true }); await P.start(); w = P.w;
   await openStamp(P, beamS.id);
-  let askedN = '', writtenN = null; w.confirm = q => { askedN = q; return true };
-  w.alsoLifecyclePdf = { ...LifecyclePdf, buildApprovedPdf: (lib, o) => { writtenN = o.stamps; return LifecyclePdf.buildApprovedPdf(lib, o) } };
+  let askedN = '', writtenN = null, overlaysN = null, screenOnlyN = null; w.confirm = q => { askedN = q; return true };
+  w.alsoLifecyclePdf = { ...LifecyclePdf, buildApprovedPdf: (lib, o) => { writtenN = o.stamps; overlaysN = o.overlays; screenOnlyN = o.screenOnlyStamps; return LifecyclePdf.buildApprovedPdf(lib, o) } };
   await pick(w, 'approved_as_noted');
   Object.assign(w.reviewEditor.placing, { pageIndex: 0, x: 0.5, y: 0.1 });
   $(w, '#reviewStampPlace [data-stamp-confirm]').click();
@@ -586,11 +587,92 @@ w.close();
   await w.reviewStampRemaining('approved');
   await until(() => !!$(w, '[data-close-review]')); $(w, '[data-close-review]').click();
   t('the Owner\'s close with the Admin review skipped says so', /Admin review skipped/.test(askedN) && /A1_DED-STR_Column schedule_C01\.pdf/.test(askedN));
-  t('every sheet approved: A1_<code_name>_C01.pdf, recorded as Admin review skipped', await until(() => register.get(beamS.id).status === 'published', 15000) && world.files.get(register.get(beamS.id).publishedFileId).name === 'A1_DED-STR_Column schedule_C01.pdf' && register.get(beamS.id).reviewSkipped === true, toast(w));
+  t('every sheet approved: A1_<code_name>_C01.pdf in home working folder, clean (0 overlays, View-ON/Print-OFF), recorded as Admin review skipped', await until(() => register.get(beamS.id).status === 'published', 15000) && world.files.get(register.get(beamS.id).publishedFileId).name === 'A1_DED-STR_Column schedule_C01.pdf' && world.files.get(register.get(beamS.id).publishedFileId).parents[0] === wfStrId && register.get(beamS.id).reviewSkipped === true && Array.isArray(overlaysN) && overlaysN.length === 0 && screenOnlyN === true, toast(w));
   t('…with the APPROVED AS NOTED stamp in green, showing C01, where it was placed', writtenN && writtenN.some(x => x.type === 'approved_as_noted' && x.color === 'green' && x.lines[0] === 'APPROVED AS NOTED  C01' && Math.abs(x.box.x - 0.5) < 1e-9), JSON.stringify(writtenN && writtenN.map(x => x.lines[0])));
   t('the record names APPROVED AS NOTED on sheet 1', /Owner: APPROVED AS NOTED, Hendra Nugroho/.test((lifecycle.get(beamS.id) || {}).text || ''), ((lifecycle.get(beamS.id) || {}).text || '').split('\n').slice(0, 6).join(' | '));
+  w.close();
+  // ---- Owner single-hit APPROVE ALL SHEETS: place once -> mirrors all pages -> single Flatten publishes clean A1 ----
+  P = loadPage(people[2], { connected: true }); await P.start(); w = P.w;
+  w.eval("go('folders')"); await sleep(30);
+  Object.defineProperty($(w, '#ocdaDriveFile'), 'files', { configurable: true, value: [fileOf(w, pdfBytes, 'Roof truss.pdf', 'application/pdf')] });
+  w.ocdaDriveRegister('upload');
+  await until(() => [...register.values()].some(d => d.title === 'Roof truss'));
+  await until(() => w.reviewEditor && w.reviewEditor.record); await until(() => (w.__toasts || []).some(m => /^Submitted:/.test(m))); w.reviewClose(); await sleep(50); w.close();
+  const roof = [...register.values()].find(d => d.title === 'Roof truss');
+  // Admin reviews & leaves a cloud markup (confirming Admin has NO APPROVE ALL SHEETS option)
+  P = loadPage(people[1], { connected: true }); await P.start(); w = P.w;
+  await openStamp(P, roof.id);
+  w.reviewStampMenu(true);
+  t('Admin does NOT see Owner-only APPROVE ALL SHEETS in the stamp menu', !$(w, '#reviewStampMenu [data-review-stamp-all]'));
+  w.reviewStampMenu(false);
+  w.confirm = () => true;
+  w.reviewEditor.markups.push({ id: 'MK-CLOUD-ROOF', kind: 'cloud', pageIndex: 0, geometry: { x: .1, y: .1, x2: .3, y2: .3 }, comments: [{ id: 'CR1', text: 'Check weld size', authorUid: 'uA', authorName: 'Ari Admin', createdAt: '2026-12-26T01:30:00Z' }], events: [], status: 'resolved', authorUid: 'uA', authorName: 'Ari Admin', createdAt: '2026-12-26T01:29:00Z' });
+  await w.reviewStampRemaining('reviewed');
+  await until(() => !!$(w, '[data-close-review]')); $(w, '[data-close-review]').click();
+  await until(() => register.get(roof.id).status === 'reviewed');
+  w.reviewClose(); w.close();
+  // Owner opens Roof truss, picks APPROVE ALL SHEETS, places once -> mirrors to both sheets -> Flatten on sheet 1 publishes clean A1!
+  P = loadPage(people[0], { connected: true }); await P.start(); w = P.w;
+  await openStamp(P, roof.id);
+  let stampsAll = null, overlaysAll = null, screenOnlyAll = null;
+  w.confirm = () => true;
+  w.alsoLifecyclePdf = { ...LifecyclePdf, buildApprovedPdf: (lib, o) => { stampsAll = o.stamps; overlaysAll = o.overlays; screenOnlyAll = o.screenOnlyStamps; return LifecyclePdf.buildApprovedPdf(lib, o) } };
+  $(w, '#reviewStampBtn').click(); await until(() => $(w, '#reviewStampMenu [data-review-stamp-all="approved"]'));
+  $(w, '#reviewStampMenu [data-review-stamp-all="approved"]').click();
+  t('Owner APPROVE ALL SHEETS placement bar offers both "Stamp all 2 sheets" and 1-hit "Stamp & Publish A1 now"', await until(() => $(w, '#reviewStampPlace [data-stamp-confirm]') && $(w, '#reviewStampPlace [data-stamp-publish-now]')));
+  Object.assign(w.reviewEditor.placing, { pageIndex: 0, x: 0.45, y: 0.65 });
+  $(w, '#reviewStampPlace [data-stamp-confirm]').click();
+  await until(() => w.reviewEditor.markups.filter(m => m.geometry && m.geometry.type === 'approved' && m.geometry.allSheets).length === 2);
+  const mirrored = w.reviewEditor.markups.filter(m => m.geometry && m.geometry.type === 'approved' && m.geometry.allSheets);
+  t('placing APPROVE ALL SHEETS once mirrors the stamp to every sheet at the same position with a shared docGroup', mirrored.length === 2 && mirrored[0].geometry.docGroup === mirrored[1].geometry.docGroup && mirrored[0].pageIndex === 0 && mirrored[1].pageIndex === 1 && Math.abs(mirrored[1].geometry.x - 0.45) < 1e-9);
+  w.reviewFlattenMarkup(mirrored[0].id);
+  t('flattening one mirrored stamp flattens all sheets & publishes clean A1 directly into the home working folder', await until(() => register.get(roof.id).status === 'published', 15000) && world.files.get(register.get(roof.id).publishedFileId).parents[0] === wfStrId && world.files.get(register.get(roof.id).publishedFileId).name === 'A1_DED-STR_Roof truss_C01.pdf', toast(w));
+  t('clean A1 PDF wipes 100% of Admin REVIEWED stamps and review markups, keeping ONLY Owner APPROVED stamps as View-ON / Print-OFF',
+    screenOnlyAll === true && Array.isArray(overlaysAll) && overlaysAll.length === 0 &&
+    Array.isArray(stampsAll) && stampsAll.length === 2 && stampsAll.every(s => s.type === 'approved'),
+    JSON.stringify({ screenOnlyAll, overlays: overlaysAll && overlaysAll.length, stamps: stampsAll && stampsAll.map(s => s.type) }));
+  const roofRec = [...world.files.values()].find(f => f.name === 'A1_DED-STR_Roof truss_C01 - Lifecycle Record.pdf');
+  t('Lifecycle Record PDF is archived in 04 ARCHIVE (keeping the home working folder clean) and preserves Admin stamp & cloud comment',
+    roofRec && roofRec.parents[0] === store.config.stages.archive && /Check weld size/.test((lifecycle.get(roof.id) || {}).text || '') && /Reviewed stamp/.test((lifecycle.get(roof.id) || {}).text || ''));
   const realErr = P.errors.filter(e => !/ALSO PDF preview: Error: no review in this test/.test(e)); // pdf.js is stubbed out on purpose here
   t('no page errors (per-sheet review)', realErr.length === 0, realErr.join(' | ').slice(0, 300));
+  w.close();
+}
+
+// ---- 4d. Workspace -> Documents redesign: collapsible ISO guide, Folder/Stage/search filters, 1 primary action + ⋯ menu, Move to folder & Lifecycle Record ----
+{
+  P = loadPage(people[0], { connected: true }); await P.start(); w = P.w;
+  w.eval("go('documents')"); await sleep(40);
+  t('Documents keeps full verbatim ISO 19650 guide inside a collapsible details element', !!$(w, 'details.ocda-iso summary') && /ISO 19650 DOCUMENT LIFE CYCLE/.test(text(w, 'details.ocda-iso')) && /UK National Annex/.test(text(w, '.ocda-codes')));
+  t('Documents provides Search, Working Folder filter, and ISO Stage filter above the register table', !!$(w, '#ocdaDocSearch') && !!$(w, '#ocdaDocFolderFilter') && !!$(w, '#ocdaDocStageFilter'));
+  // Every row in Drive mode has at most 1 primary button (no duplicate blue Open beside Open to approve) + 1 ⋯ button
+  const rows = [...w.document.querySelectorAll('table tbody tr')];
+  t('every Drive register row has 1 primary action button and a ⋯ menu (zero duplicate blue Open buttons)', rows.length > 0 && rows.every(tr => tr.querySelectorAll('td:last-child .btn.primary').length <= 1 && !!tr.querySelector('td:last-child [data-doc-more]')));
+  // Filter by ISO stage = published
+  w.ocdaSetDocFilter('stage', 'published'); await sleep(20);
+  const pubRows = [...w.document.querySelectorAll('table tbody tr')];
+  t('ISO Stage filter narrows the register to Published documents only', pubRows.length > 0 && pubRows.every(tr => /Published/.test(tr.textContent)));
+  w.ocdaClearDocFilters(); await sleep(20);
+  // Open ⋯ Document actions modal on Roof truss (published): View Lifecycle Record + Move to working folder
+  const roofDoc = [...register.values()].find(d => d.title === 'Roof truss');
+  $(w, `[data-doc-more="${roofDoc.id}"]`).click();
+  t('⋯ button opens universal Document actions modal (Open, Download, Drive, Lifecycle Record, Move to folder, Sharing, Remove)',
+    await until(() => !!$(w, '#modal.show [data-da-open]') && !!$(w, '#modal.show [data-da-download]') && !!$(w, '#modal.show [data-da-lifecycle]') && !!$(w, '#modal.show [data-da-move]') && !!$(w, '#modal.show [data-da-sharing]') && !!$(w, '#modal.show [data-da-remove]')));
+  $(w, '#modal.show [data-da-lifecycle]').click();
+  t('View Lifecycle Record displays the stored audit record inside ALSO', await until(() => /Check weld size/.test(text(w, '#modal.show .ocda-lifecycle-view'))));
+  w.closeModal();
+  const wfArsId = Object.keys(store.config.workingFolders).find(id => store.config.workingFolders[id].code === 'DED-ARS');
+  $(w, `[data-doc-more="${roofDoc.id}"]`).click();
+  await until(() => $(w, '#modal.show [data-da-move]'));
+  $(w, '#modal.show [data-da-move]').click();
+  await until(() => $(w, '#ocdaMoveWfSel'));
+  $(w, '#ocdaMoveWfSel').value = wfArsId;
+  $(w, '#modal.show [data-move-wf-save]').click();
+  t('Move to working folder updates the document\'s sourceFolderId, sourceFolderPath, and folderCode', await until(() => register.get(roofDoc.id).folderCode === 'DED-ARS' && register.get(roofDoc.id).sourceFolderId === wfArsId));
+  w.ocdaSetDocFilter('folder', wfArsId); await sleep(20);
+  t('Working Folder filter shows only documents bound to DED-ARS', w.document.querySelectorAll('table tbody tr').length === 1 && /Roof truss/.test(text(w, 'table')));
+  w.ocdaClearDocFilters();
+  t('no page errors (Documents redesign)', P.errors.length === 0, P.errors.join(' | ').slice(0, 300));
   w.close();
 }
 

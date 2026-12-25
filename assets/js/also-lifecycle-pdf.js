@@ -2,16 +2,16 @@
 // Jakarta). Pure logic; `lib` is pdf-lib (https://pdf-lib.js.org), loaded by the page from the CDN, or from node_modules
 // in the tests.
 //
-//   1. The approved copy, A1_<name>.pdf: the document with the stamps (the Admin's Reviewed stamp, the Owner's Approved
-//      stamp) drawn into the page itself (vector, part of the page). Nothing else is added to it.
-//   2. The Document Lifecycle Record, a separate PDF next to it ("A1_<name>_C01 - Lifecycle Record.pdf"): the decision on
+//   1. The approved copy, A1_<name>.pdf: clean drawing with review markups and Admin stamps wiped out, keeping ONLY
+//      the Owner's Approved / Approved As Noted stamp as a locked, read-only, non-printing PDF Stamp Annotation
+//      (View-ON / Print-OFF via /F Print=0 and an Optional Content Group with /PrintState /OFF).
+//   2. The Document Lifecycle Record, a separate PDF ("A1_<name>_C01 - Lifecycle Record.pdf"): the decision on
 //      each sheet, then every markup and comment of the review, transcribed (owner: "we need to treat the document revision
 //      notes as separated files from the reviewed document"). A long set simply runs to more pages (per-sheet review plan:
 //      the two-page limit was for the appended pages dropped in PR #78), text never under 9 pt.
-//   Per-sheet review (owner's plan, 2026-12-25): the Owner's Close review flattens every mark into the copy: the stamps
-//   (vector), the other markups (a see-through picture over their sheet, as drawn on screen), and on a B1 (partial
-//   sign-off) a red "NOT APPROVED" band on each sheet that is not approved. A superseded copy in 04 ARCHIVE gets a grey
-//   SUPERSEDED stamp on page 1 (buildSupersededPdf).
+//   3. A partial sign-off (B1) keeps all stamps, markups (as a see-through picture over their sheet) and a red
+//      "NOT APPROVED" band on each sheet that is not approved. A superseded copy in 04 ARCHIVE gets a grey SUPERSEDED
+//      stamp on page 1 (buildSupersededPdf).
 
 export const RECORD_PAGES_MAX = 60;
 export const A4 = [595.28, 841.89];
@@ -134,10 +134,126 @@ export function drawBand(lib, page, fonts, text) {
   page.drawText(t, { x: at.x, y: at.y, size, font: fonts.bold, color: col, opacity: 0.9, rotate: degrees(rot) });
 }
 
+// Creates (or returns) a PDF Optional Content Group (layer) configured for View=ON, Print=OFF.
+function ensureScreenOnlyOcg(lib, doc) {
+  const { PDFName, PDFString, PDFArray } = lib;
+  const ctx = doc.context;
+  const ocgDict = ctx.obj({
+    Type: "OCG",
+    Name: PDFString.of("ALSO Approval Stamp (Screen Only)"),
+    Usage: {
+      View: { ViewState: "ON" },
+      Print: { PrintState: "OFF" }
+    }
+  });
+  const ocgRef = ctx.register(ocgDict);
+  const existing = doc.catalog.lookup(PDFName.of("OCProperties"));
+  if (!existing) {
+    const ocProps = ctx.obj({
+      OCGs: [ocgRef],
+      D: {
+        BaseState: "ON",
+        ON: [ocgRef],
+        AS: [
+          { Event: "View", OCGs: [ocgRef], Category: ["View"] },
+          { Event: "Print", OCGs: [ocgRef], Category: ["Print"] }
+        ]
+      }
+    });
+    doc.catalog.set(PDFName.of("OCProperties"), ocProps);
+  } else {
+    const ocgs = existing.lookup(PDFName.of("OCGs"));
+    if (ocgs instanceof PDFArray) ocgs.push(ocgRef);
+  }
+  return ocgRef;
+}
+
+// Draws one stamp as a locked, read-only, non-printing PDF Stamp Annotation (View-ON / Print-OFF).
+// Uses BOTH Annotation Flags /F 192 (ReadOnly=64 | Locked=128, Print=0) AND an OCG (/PrintState /OFF)
+// so PDF.js, Adobe Acrobat, Chrome/Edge PDFium, Preview, and Foxit show the stamp on screen and omit it on print.
+export function drawScreenOnlyStamp(lib, doc, page, fonts, stamp, ocgRef) {
+  const { PDFName, PDFArray, PDFNumber, PDFString } = lib;
+  const ctx = doc.context;
+  const box = page.getCropBox(), rot = (((page.getRotation() && page.getRotation().angle) || 0) % 360 + 360) % 360;
+  const shown = displaySize(box, rot), b = stamp.box || {};
+  const rgbArr = COLORS[stamp.color] || COLORS[stamp.type] || COLORS.approved;
+  const [r, g, bl] = rgbArr.map(v => Number(v.toFixed(4)));
+  const corners = [[b.x, b.y], [b.x + b.w, b.y], [b.x + b.w, b.y + b.h], [b.x, b.y + b.h]].map(([u, v]) => displayToPdf(u, v, box, rot));
+  const xs = corners.map(p => p.x), ys = corners.map(p => p.y);
+  const rx1 = Math.min(...xs), ry1 = Math.min(...ys), rx2 = Math.max(...xs), ry2 = Math.max(...ys);
+
+  const wPts = Math.max(10, b.w * shown.width), hPts = Math.max(10, b.h * shown.height);
+  const lines = (stamp.lines || []).map(cleanText);
+  const lw = Math.max(1, hPts * 0.035), ins = hPts * 0.07;
+  const n = Math.max(1, lines.length), pad = ins + Math.max(3, hPts * 0.05);
+  const size = Math.max(TEXT_MIN, Math.min(14, (hPts - 2 * pad) / (n * 1.18)));
+
+  const ops = [
+    "q",
+    "/GS1 gs",
+    `${r} ${g} ${bl} RG`,
+    `${r} ${g} ${bl} rg`,
+    `${lw.toFixed(3)} w`,
+    `${(lw / 2).toFixed(3)} ${(lw / 2).toFixed(3)} ${Math.max(0, wPts - lw).toFixed(3)} ${Math.max(0, hPts - lw).toFixed(3)} re S`,
+    `${(lw * 0.5).toFixed(3)} w`,
+    `${ins.toFixed(3)} ${ins.toFixed(3)} ${Math.max(0, wPts - 2 * ins).toFixed(3)} ${Math.max(0, hPts - 2 * ins).toFixed(3)} re S`
+  ];
+  lines.forEach((t, i) => {
+    const big = i === 0, sz = big ? size * 1.15 : size, font = big ? fonts.bold : fonts.regular;
+    let txt = t;
+    while (txt.length > 1 && font.widthOfTextAtSize(txt, sz) > wPts - 2 * pad) txt = txt.slice(0, -1);
+    const ty = hPts - (pad + size * 1.18 * (i + 1) - size * 0.25);
+    const hex = font.encodeText(txt).toString();
+    ops.push(`BT /${big ? "F2" : "F1"} ${sz.toFixed(2)} Tf ${pad.toFixed(2)} ${ty.toFixed(2)} Td ${hex} Tj ET`);
+  });
+  ops.push("Q");
+
+  const matrix = rot === 90 ? [0, 1, -1, 0, hPts, 0]
+    : rot === 180 ? [-1, 0, 0, -1, wPts, hPts]
+    : rot === 270 ? [0, -1, 1, 0, 0, wPts]
+    : [1, 0, 0, 1, 0, 0];
+
+  const gsRef = ctx.register(ctx.obj({ Type: "ExtGState", ca: STAMP_OPACITY, CA: STAMP_OPACITY }));
+  const streamBytes = new TextEncoder().encode(ops.join("\n"));
+  const apStream = ctx.stream(streamBytes, {
+    Type: "XObject",
+    Subtype: "Form",
+    FormType: 1,
+    BBox: [0, 0, Number(wPts.toFixed(3)), Number(hPts.toFixed(3))],
+    Matrix: matrix.map(v => Number(v.toFixed(3))),
+    Resources: {
+      Font: { F1: fonts.regular.ref, F2: fonts.bold.ref },
+      ExtGState: { GS1: gsRef }
+    }
+  });
+  const apRef = ctx.register(apStream);
+
+  // /F 192 = ReadOnly (64) + Locked (128), Print bit (4) = 0, Hidden (2) = 0, NoView (32) = 0.
+  const annotDict = ctx.obj({
+    Type: "Annot",
+    Subtype: "Stamp",
+    Rect: [Number(rx1.toFixed(3)), Number(ry1.toFixed(3)), Number(rx2.toFixed(3)), Number(ry2.toFixed(3))],
+    F: PDFNumber.of(192),
+    Name: PDFName.of("Approved"),
+    Contents: PDFString.of(lines.join(" · ")),
+    T: PDFString.of("ALSO Project Assistant"),
+    AP: { N: apRef },
+    OC: ocgRef
+  });
+  const annotRef = ctx.register(annotDict);
+  let annots = page.node.lookup(PDFName.of("Annots"));
+  if (!(annots instanceof PDFArray)) {
+    annots = ctx.obj([]);
+    page.node.set(PDFName.of("Annots"), annots);
+  }
+  annots.push(annotRef);
+}
+
 // source: {kind: 'pdf', bytes} or {kind: 'image', png (bytes), width, height (points)}; stamps: [{pageIndex, box, type, lines}];
-// overlays: [{pageIndex, png}] (the other markups); bands: [{pageIndex, text}] (B1 sheets not approved).
+// overlays: [{pageIndex, png}] (the other markups); bands: [{pageIndex, text}] (B1 sheets not approved);
+// screenOnlyStamps: when true (finalized A1), stamps are embedded as View-ON / Print-OFF non-printing PDF annotations.
 // Returns {bytes}: the copy with the marks drawn in, nothing appended.
-export async function buildApprovedPdf(lib, { source, stamps = [], overlays = [], bands = [] }) {
+export async function buildApprovedPdf(lib, { source, stamps = [], overlays = [], bands = [], screenOnlyStamps = false }) {
   const { PDFDocument, StandardFonts } = lib;
   let doc;
   if (source.kind === "pdf") doc = await PDFDocument.load(source.bytes, { updateMetadata: false });
@@ -150,7 +266,12 @@ export async function buildApprovedPdf(lib, { source, stamps = [], overlays = []
   const count = doc.getPageCount(), pageOf = i => doc.getPage(Math.min(Math.max(0, i | 0), count - 1));
   for (const o of overlays) if (o && o.png && (o.pageIndex | 0) < count) await drawOverlay(lib, doc, pageOf(o.pageIndex), o.png);
   for (const b of bands) if (b && (b.pageIndex | 0) < count) drawBand(lib, pageOf(b.pageIndex), fonts, b.text || "NOT APPROVED");
-  for (const s of stamps) drawStamp(lib, pageOf(s.pageIndex), fonts, s);
+  if (screenOnlyStamps && stamps.length) {
+    const ocgRef = ensureScreenOnlyOcg(lib, doc);
+    for (const s of stamps) drawScreenOnlyStamp(lib, doc, pageOf(s.pageIndex), fonts, s, ocgRef);
+  } else {
+    for (const s of stamps) drawStamp(lib, pageOf(s.pageIndex), fonts, s);
+  }
   return { bytes: await doc.save() };
 }
 

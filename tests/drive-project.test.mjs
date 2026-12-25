@@ -451,6 +451,25 @@ t('if the owner closes Google\'s window, nothing changes and the change keeps wa
     movedSup === true && stampedBytes && stampedBytes[4] === 6 &&
     w5.files.get(regPersonal.file.id).bytes.length === 6 &&
     w5.files.get(regPersonal.file.id).parents[0] === st5.config.stages.archive);
+
+  // Finalized A1 publishes directly into its home working folder (sourceFolderId), with Lifecycle Record in 04 ARCHIVE.
+  const a1Pdf5 = new Blob([new Uint8Array([37, 80, 68, 70, 1, 2])], { type: 'application/pdf' });
+  const a1Rec5 = new Blob([new Uint8Array([37, 80, 68, 70, 3, 4])], { type: 'application/pdf' });
+  const homeEntry5 = { id: 'D-HOME', title: 'Denah Balok', fileName: 'DED-STR_Denah Balok_P01.pdf', driveFileId: regShared.file.id, status: 'reviewed', sourceFolderId: strEntry[0], sourceFolderPath: '04. Gambar DED/Struktur', folderCode: 'DED-STR' };
+  const apHome = await o5.pd.approve(homeEntry5, { pdf: a1Pdf5, recordPdf: a1Rec5, prefix: 'A1', rev: 'C01' });
+  t('A1 approval publishes directly into its home working folder (sourceFolderId) and puts Lifecycle Record in 04 ARCHIVE',
+    apHome && apHome.toHomeFolder === true &&
+    w5.files.get(apHome.copy.id).parents[0] === strEntry[0] &&
+    w5.files.get(apHome.copy.id).name === 'A1_DED-STR_Denah Balok_C01.pdf' &&
+    w5.files.get(apHome.record.id).parents[0] === st5.config.stages.archive);
+  const healthHome = await o5.pd.checkFiles([{ ...homeEntry5, publishedFileId: apHome.copy.id }]);
+  t('Folder health recognizes an A1 file stored in its home working folder as OK (not moved)', healthHome[0]?.status === 'ok');
+  // Safe fallback to 03 PUBLISHED if the home working folder was trashed in Drive
+  w5.files.get(arsEntry[0]).trashed = true;
+  const apFallback = await o5.pd.approve({ ...homeEntry5, sourceFolderId: arsEntry[0] }, { pdf: a1Pdf5, recordPdf: a1Rec5, prefix: 'A1', rev: 'C01' });
+  t('A1 approval falls back safely to 03 PUBLISHED if the home working folder was trashed',
+    apFallback && apFallback.toHomeFolder === false &&
+    w5.files.get(apFallback.copy.id).parents[0] === st5.config.stages.published);
 }
 
 console.log(`${pass} PASS, ${fail} FAIL`);

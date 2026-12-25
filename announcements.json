@@ -2,6 +2,27 @@
   "note": "App-wide notices shown in every account's bell (software updates, terms and policy changes). Newest first. The newest \"update\" entry is also shown once to each account as a What's new card the first time the app opens after it is deployed. Every pull request with a change users will notice adds its entry here (id unique, never reused; items and items_id are the short lines of the card, technical terms in English in both languages).",
   "items": [
     {
+      "id": "2026-12-26-single-hit-a1-and-documents-redesign",
+      "type": "update",
+      "date": "2026-12-26T02:35:00+07:00",
+      "title": "What's new: Single-hit Owner A1 approval (Print-OFF stamp) and cleaner Documents",
+      "title_id": "Yang baru: Persetujuan A1 satu kali klik oleh Owner (stempel tidak tercetak) dan tampilan Dokumen lebih rapi",
+      "body": "Owners can now approve all sheets in one step into a clean print-ready A1 PDF stored directly in the document's home working folder, and Documents now includes folder/stage filters and a clean actions menu.",
+      "body_id": "Owner kini dapat menyetujui seluruh lembar dalam satu langkah menjadi PDF A1 bersih yang tersimpan langsung di folder kerjanya, dan halaman Dokumen kini dilengkapi filter folder/tahap serta menu aksi yang rapi.",
+      "items": [
+        "Owner-only APPROVE ALL SHEETS and APPROVE ALL AS NOTED stamps: place once on any page to mirror across every sheet; flatten once (or click Stamp & Publish A1 now) to publish clean A1 in a single hit.",
+        "Finalized A1 PDFs automatically wipe all review markups and Admin stamps, keeping only the Owner's APPROVED stamp as visible on screen and hidden when printed.",
+        "Approved A1 documents return directly to their permanent home working folder in Google Drive, while the Document Lifecycle Record is archived in 04 ARCHIVE.",
+        "Documents register redesigned: collapsible ISO 19650 guide, Search + Working Folder + ISO Stage filters, 1 primary action per row, and a clean ⋯ menu (Download, Open in Drive, Lifecycle Record, New revision, Move to folder, Sharing, Remove)."
+      ],
+      "items_id": [
+        "Stempel khusus Owner APPROVE ALL SHEETS dan APPROVE ALL AS NOTED: taruh sekali di halaman mana saja untuk diterapkan ke semua lembar; flatten sekali (atau klik Stempel & Terbitkan A1 sekarang) untuk menerbitkan A1 bersih dalam satu langkah.",
+        "PDF A1 final otomatis membersihkan seluruh markup review dan stempel Admin, hanya menyisakan stempel APPROVED milik Owner yang tampil di layar dan tersembunyi saat dicetak.",
+        "Dokumen A1 yang disetujui langsung kembali ke folder kerja asalnya di Google Drive, sedangkan Document Lifecycle Record diarsipkan di 04 ARCHIVE.",
+        "Tampilan Register Dokumen lebih rapi: panduan ISO 19650 yang dapat dilipat, filter Pencarian + Folder Kerja + Tahap ISO, 1 tombol aksi utama per baris, dan menu ⋯ (Unduh, Buka di Drive, Lifecycle Record, Revisi baru, Pindah folder, Berbagi, Hapus)."
+      ]
+    },
+    {
       "id": "2026-12-26-working-folders-and-superseded",
       "type": "update",
       "date": "2026-12-26T02:10:00+07:00",

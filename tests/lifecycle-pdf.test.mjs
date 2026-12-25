@@ -128,5 +128,36 @@ t('a picture becomes a one-page PDF of its own size, with the stamp', ib.getPage
   await doc.loadingTask.destroy();
 }
 
+// ---- Finalized A1 View-ON / Print-OFF approval stamp (owner's decision, 2026-12-26) ----
+{
+  const a1Doc = await lib.PDFDocument.create(), a1Font = await a1Doc.embedFont(lib.StandardFonts.Helvetica);
+  const ap1 = a1Doc.addPage([842, 595]); ap1.setRotation(lib.degrees(90)); ap1.drawText('STRUCTURAL PLAN', { x: 40, y: 40, size: 20, font: a1Font });
+  const ap2 = a1Doc.addPage([595, 842]); ap2.drawText('SECTION A-A', { x: 40, y: 40, size: 20, font: a1Font });
+  const a1Src = await a1Doc.save();
+  const sA1_1 = { pageIndex: 0, box: { x: 0.55, y: 0.05, w: 0.38, h: 0.1 }, type: 'approved', color: 'green', lines: ['APPROVED  C01', 'Hendra Nugroho (Owner)', '26 Dec 2026 02:30 WIB', 'ISO 19650 · ALSO Project Assistant'] };
+  const sA1_2 = { pageIndex: 1, box: { x: 0.55, y: 0.05, w: 0.38, h: 0.1 }, type: 'approved', color: 'green', lines: ['APPROVED  C01', 'Hendra Nugroho (Owner)', '26 Dec 2026 02:30 WIB', 'ISO 19650 · ALSO Project Assistant'] };
+  const outA1 = await buildApprovedPdf(lib, { source: { kind: 'pdf', bytes: a1Src }, stamps: [sA1_1, sA1_2], overlays: [], bands: [], screenOnlyStamps: true });
+  const backA1 = await lib.PDFDocument.load(outA1.bytes);
+  t('A1 screen-only PDF defines OCProperties layer for View=ON / Print=OFF', !!backA1.catalog.lookup(lib.PDFName.of('OCProperties')));
+  const flagsOk = backA1.getPages().every(pg => {
+    const arr = pg.node.lookup(lib.PDFName.of('Annots'));
+    if (!arr || arr.size() !== 1) return false;
+    const annot = arr.lookup(0);
+    const f = annot.lookup(lib.PDFName.of('F'));
+    const val = f && typeof f.asNumber === 'function' ? f.asNumber() : 0;
+    return val === 192 && (val & 4) === 0; // Print bit = 0, ReadOnly (64) + Locked (128)
+  });
+  t('each A1 page carries a locked non-printing Stamp annotation (/F 192, Print bit = 0)', flagsOk);
+  const pdfA1 = await pdfjs.getDocument({ data: new Uint8Array(outA1.bytes), standardFontDataUrl: PDFJS_DIR + 'standard_fonts/' }).promise;
+  const areaA1 = v => [Math.floor(v.width * 0.55), Math.floor(v.height * 0.05), Math.floor(v.width * 0.38), Math.floor(v.height * 0.1)];
+  const p1Disp = await ink(pdfA1, 1, 'display', areaA1), p1Prt = await ink(pdfA1, 1, 'print', areaA1);
+  const p2Disp = await ink(pdfA1, 2, 'display', areaA1), p2Prt = await ink(pdfA1, 2, 'print', areaA1);
+  t('A1 rotated sheet 1: approval stamp is visible on screen (green pixels)', p1Disp.color > 300, `(display=${p1Disp.color})`);
+  t('A1 rotated sheet 1: approval stamp is hidden when printed (0 green pixels)', p1Prt.color === 0, `(print=${p1Prt.color})`);
+  t('A1 upright sheet 2: approval stamp is visible on screen and hidden when printed', p2Disp.color > 300 && p2Prt.color === 0, `(display=${p2Disp.color}, print=${p2Prt.color})`);
+  t('A1 underlying drawing ink still prints cleanly', (await ink(pdfA1, 2, 'print')).dark > 200);
+  await pdfA1.loadingTask.destroy();
+}
+
 console.log(`\n${pass} PASS, ${fail} FAIL`);
 process.exit(fail ? 1 : 0);
