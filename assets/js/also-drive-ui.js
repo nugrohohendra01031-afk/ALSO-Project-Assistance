@@ -175,7 +175,7 @@
   window.ocdaDriveBrowser = function () {
     var d = D(); if (!d || !d.hasFolder()) return '';
     var html = '<section class="ocda-project-browser" style="border:1px solid var(--line);border-radius:10px;padding:13px;margin:0 0 14px">';
-    html += '<div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap"><div><b>' + T('Shared Project Folder', 'Folder Proyek Bersama') + '</b><div class="tiny muted" style="margin-top:3px">' + T('Browse only the project folder shared with this project. Google Drive permissions control access.', 'Jelajahi hanya folder proyek yang dibagikan kepada proyek ini. Akses mengikuti izin Google Drive.') + '</div></div>' + (isMgr() && projectBrowser.opened ? '<button class="btn primary" onclick="ocdaDriveBrowserNewFolder()">＋ ' + T('New folder', 'Folder baru') + '</button>' : '');
+    html += '<div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap"><div><b>' + T('Shared Project Folder', 'Folder Proyek Bersama') + '</b><div class="tiny muted" style="margin-top:3px">' + T('Browse only the project folder shared with this project. Google Drive permissions control access.', 'Jelajahi hanya folder proyek yang dibagikan kepada proyek ini. Akses mengikuti izin Google Drive.') + '</div></div>';
     if (!projectBrowser.opened) {
       html += '<button class="btn" onclick="ocdaDriveBrowserOpen()">' + T('Browse folders', 'Jelajahi folder') + '</button></div></section>';
       return html;
