@@ -79,6 +79,21 @@ body.side-collapsed .app>.side{display:none!important}
   .side-toggle-btn{display:none!important}
 }
 
+/* Desktop & tablet workspace expansion: remove restrictive max-width and 430px chat cap so the working section fills the window cleanly */
+@media (min-width:681px){
+  .app>.main>.top{height:54px;padding:0 18px}
+  .app>.main>.wrap{max-width:none;width:100%;margin:0;padding:12px 18px 16px}
+  .app>.main>.wrap>.head{margin-bottom:10px}
+  .app>.main>.wrap>.head h1{font-size:20px;margin:0 0 2px}
+  .app>.main>.wrap>.tabs{margin-bottom:10px}
+  .app>.main>.wrap>.tabs button{padding:8px 13px}
+  .app>.main>.wrap .chatlayout{height:calc(100dvh - 168px);min-height:520px;grid-template-columns:220px minmax(0,1fr)}
+  .app>.main>.wrap .chatlayout .channels{height:100%;max-height:100%}
+  .app>.main>.wrap .chatlayout .chatmain{height:100%;min-height:0;overflow:hidden}
+  .app>.main>.wrap .chatlayout .messages{flex:1 1 auto;min-height:0;max-height:none;overflow-y:auto}
+  .app>.main>.wrap .ocda-cde-sidebar{max-height:calc(100dvh - 250px);min-height:360px}
+}
+
 /* Drop-down lists (role, reporting period): some phone browsers drew them as an empty white box,
    so the chosen value could not be read. Draw them dark with the value visible. */
 select:not(.language-control select){-webkit-appearance:none;appearance:none;
