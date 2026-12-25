@@ -126,7 +126,7 @@ const localFolderBytes = new Uint8Array([76, 79, 67, 65, 76, 1]);
 const localFolderFile = fileOf(w, localFolderBytes, 'Local beam detail.dwg');
 Object.defineProperty(localFolderFile, 'webkitRelativePath', { value: 'Structural/Details/Local beam detail.dwg' });
 w.ocdaDriveDirectoryChanged([localFolderFile]);
-t('local directory selection lists the selected file path without uploading it', /Structural\\/Details\\/Local beam detail\\.dwg/.test(text(w, '#ocdaLocalDirectoryList')) && ![...world.files.values()].some(f => f.name === 'Local beam detail_P01.dwg'));
+t('local directory selection lists the selected file path without uploading it', /Structural\/Details\/Local beam detail\.dwg/.test(text(w, '#ocdaLocalDirectoryList')) && ![...world.files.values()].some(f => f.name === 'Local beam detail_P01.dwg'));
 $(w, '#ocdaTitle').value = 'Local beam detail';
 $(w, '#ocdaLocalDirectoryList button').click();
 t('a file selected from the local directory uploads only after Submit', await until(() => [...world.files.values()].some(f => f.name === 'Local beam detail_P01.dwg' && f.parents[0] === store.config.review.unreviewedId)));
