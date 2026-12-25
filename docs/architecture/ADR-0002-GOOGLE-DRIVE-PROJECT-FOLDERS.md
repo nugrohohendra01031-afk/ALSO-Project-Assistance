@@ -67,8 +67,8 @@ Owner (voice call, 2026-12-24 00:52 Jakarta): if every user who creates a projec
 ```
 Browser (owner / admin / member)
  ├─ Firebase Auth (existing Google / email sign-in)          → who the person is in ALSO
- ├─ Google Identity Services token client (drive.file + drive.metadata.readonly) → a short-lived Drive access token held in the user's browser session
- ├─ Drive REST API v3 (fetch, from the browser)              → project-folder operations, private personal-Drive metadata listing, explicit file submission
+ ├─ Google Identity Services token client (drive.file only) → a short-lived Drive access token held in the user's browser session
+ ├─ Drive REST API v3 (fetch, from the browser)              → project-folder operations and explicit file submission
  ├─ Google Picker API                                        → choose a file (opens at the project folder)
  └─ Firestore (existing rules, new fields)                   → folder id, desired access, access record, requests, register refs
 ```
@@ -83,7 +83,7 @@ Browser (owner / admin / member)
 | Scope | Google class | Decision | Why |
 |---|---|---|---|
 | `https://www.googleapis.com/auth/drive.file` | Non-sensitive, recommended | **Use** | Project-folder operations and access to a document only after the user explicitly opens, creates, or selects it for ALSO. |
-| `https://www.googleapis.com/auth/drive.metadata.readonly` | Restricted | **Use for private personal browser only** | Lists the signed-in user's Drive metadata; Google states it strictly prohibits file-content access. Restricted-scope verification is required before public rollout. |
+| `https://www.googleapis.com/auth/drive.metadata.readonly` | Restricted | **Reject for this workflow** | Personal Drive browsing is out of scope; local files are selected explicitly through the device picker. |
 | `drive.readonly`, `drive` | Restricted | **Reject** | Unnecessary: ALSO must not request broad personal-file content access or broad Drive management. |
 | `openid email profile` | Non-sensitive | Already used by sign-in | Unchanged. |
 
