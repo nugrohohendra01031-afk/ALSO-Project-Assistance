@@ -101,7 +101,7 @@
     }
     if (!isOwner()) {
       var me = d.myAccess(), rq = d.myRequest(), line;
-      if (me && me.state === 'shared') line = me.role === 'writer' ? T('You can edit this folder in Google Drive.', 'Anda dapat mengedit folder ini di Google Drive.') : T('You can view this folder in Google Drive.', 'Anda dapat melihat folder ini di Google Drive.');
+      if (me && me.state === 'shared') line = me.role === 'writer' ? T('You can edit this project folder in ALSO.', 'Anda dapat mengedit folder proyek ini di ALSO.') : T('You can view this project folder in ALSO.', 'Anda dapat melihat folder proyek ini di ALSO.');
       else if (me && me.state === 'needs-google-account') line = T('Google Drive could not share with your ALSO email because it has no Google account. Ask for access with the Google address you use.', 'Google Drive tidak dapat berbagi ke email ALSO Anda karena tidak memiliki akun Google. Minta akses dengan alamat Google yang Anda gunakan.');
       else line = isMgr() || role() === 'contributor'
         ? T('Your access to this folder comes with your role. It is added by itself the next time the Owner or an Admin has ALSO open.', 'Akses Anda ke folder ini mengikuti peran Anda. Akses ditambahkan otomatis saat Owner atau Admin berikutnya membuka ALSO.')
