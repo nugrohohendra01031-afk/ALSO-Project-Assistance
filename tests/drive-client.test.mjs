@@ -15,7 +15,7 @@ const fetchFake = async (url, init = {}) => { reqs.push({ url, ...init }); const
 let tokenOpts = null, consent = { access_token: 'tok1', expires_in: 3599, scope: G.SCOPE };
 const google = { accounts: { oauth2: {
   initTokenClient: o => { tokenOpts = o; return { requestAccessToken: () => setTimeout(() => consent.error ? o.callback(consent) : o.callback(consent), 0) } },
-  hasGrantedAllScopes: (r, s) => (r.scope || '').split(' ').includes(s), revoke: () => {} } } };
+  hasGrantedAllScopes: (r, ...scopes) => scopes.every(s => (r.scope || '').split(' ').includes(s)), revoke: () => {} } } };
 let now = 1_000_000;
 G.__setEnvironment({ fetch: fetchFake, google: () => google, storage: (() => { const s = store(); return () => s })(), loadScript: async () => {}, now: () => now });
 
