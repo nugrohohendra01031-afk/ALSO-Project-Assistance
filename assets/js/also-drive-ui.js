@@ -12,7 +12,7 @@
   var isMgr = function () { var r = role(); return r === 'owner' || r === 'admin' };
   var errText = function (e) { return (window.alsoDriveText && window.alsoDriveText(e)) || (e && e.message) || String(e) };
   var busy = false;
-  function rerender() { if (typeof render === 'function' && current === 'documents' && !document.querySelector('#modal.show')) render() }
+  function rerender() { if (typeof render === 'function' && (current === 'documents' || current === 'folders') && !document.querySelector('#modal.show')) render() }
   // A browser opens Google's window only straight from a tap. When it blocks it (the step came after a file was chosen,
   // or after a wait), ALSO asks for one more tap on its own button, opens Google's window from that tap, and then
   // carries on with the same step (the chosen file is kept). No browser setting to change.
@@ -90,10 +90,9 @@
       else html += '<span class="tiny muted">' + T('The project owner has not created the project folder yet.', 'Pemilik proyek belum membuat folder proyek.') + '</span>';
       return html + '</div>';
     }
-    html += '<b class="tiny">' + esc(f.folderName || folderName()) + '</b><a class="btn" href="' + esc(f.folderLink) + '" target="_blank" rel="noopener noreferrer">' + T('Open in Google Drive', 'Buka di Google Drive') + ' ↗</a>';
+    html += '<b class="tiny">' + esc(f.folderName || folderName()) + '</b>';
     // The review folder (01 UNREVIEWED, 02 REVIEWED): Owner, Admins and Contributors only.
-    var rv = d.reviewFolder && d.reviewFolder();
-    if (rv && rv.folderLink && (isMgr() || role() === 'contributor')) html += '<a class="btn" data-drive-review-folder href="' + esc(rv.folderLink) + '" target="_blank" rel="noopener noreferrer">' + T('Review folder', 'Folder review') + ' ↗</a>';
+    // The review folder is deliberately outside the shared project-folder browser. Review actions remain in Documents.
     if (isMgr()) html += '<button class="btn" data-drive-health onclick="ocdaDriveHealth()">' + T('Folder health', 'Kesehatan folder') + '</button>';
     if (isMgr()) {
       var n = (d.pendingAll ? d.pendingAll() : d.pending()).length, reqs = d.requests().filter(function (r) { return r.state === 'pending' }).length;
@@ -102,7 +101,7 @@
     }
     if (!isOwner()) {
       var me = d.myAccess(), rq = d.myRequest(), line;
-      if (me && me.state === 'shared') line = me.role === 'writer' ? T('You can edit this folder in Google Drive.', 'Anda dapat mengedit folder ini di Google Drive.') : T('You can view this folder in Google Drive.', 'Anda dapat melihat folder ini di Google Drive.');
+      if (me && me.state === 'shared') line = me.role === 'writer' ? T('You can edit this project folder in ALSO.', 'Anda dapat mengedit folder proyek ini di ALSO.') : T('You can view this project folder in ALSO.', 'Anda dapat melihat folder proyek ini di ALSO.');
       else if (me && me.state === 'needs-google-account') line = T('Google Drive could not share with your ALSO email because it has no Google account. Ask for access with the Google address you use.', 'Google Drive tidak dapat berbagi ke email ALSO Anda karena tidak memiliki akun Google. Minta akses dengan alamat Google yang Anda gunakan.');
       else line = isMgr() || role() === 'contributor'
         ? T('Your access to this folder comes with your role. It is added by itself the next time the Owner or an Admin has ALSO open.', 'Akses Anda ke folder ini mengikuti peran Anda. Akses ditambahkan otomatis saat Owner atau Admin berikutnya membuka ALSO.')
@@ -138,6 +137,11 @@
       projectBrowser.items = [];
     }).then(function () { projectBrowser.loading = false; rerender(); });
   }
+  window.ocdaDriveBrowserEnsureOpen = function () {
+    if (projectBrowser.opened || !D() || !D().connected()) return;
+    projectBrowser.opened = true;
+    browserLoad(browserCurrent() && browserCurrent().id);
+  };
   window.ocdaDriveBrowserOpen = function () {
     projectBrowser.opened = true;
     return run(T('Loading project folders…', 'Memuat folder proyek…'), function () {
@@ -145,6 +149,22 @@
     });
   };
   window.ocdaDriveBrowserClose = function () { projectBrowser.opened = false; projectBrowser.stack = []; projectBrowser.items = []; rerender(); };
+  window.ocdaDriveBrowserNewFolder = function () {
+    if (!isMgr() || !D() || !D().hasFolder()) return;
+    openModal(T('Create project folder', 'Buat folder proyek'), '<div class="field"><label for="ocdaNewProjectFolder">' + T('FOLDER NAME', 'NAMA FOLDER') + '</label><input id="ocdaNewProjectFolder" maxlength="100" placeholder="' + T('e.g. Structural Drawings', 'mis. Gambar Struktur') + '"></div><div style="display:flex;justify-content:flex-end;gap:8px;margin-top:14px"><button class="btn" onclick="closeModal()">' + T('Cancel', 'Batal') + '</button><button class="btn primary" onclick="ocdaDriveBrowserCreateFolder()">' + T('Create folder', 'Buat folder') + '</button></div>');
+    setTimeout(function(){ var input=document.getElementById('ocdaNewProjectFolder'); if(input)input.focus(); },0);
+  };
+  window.ocdaDriveBrowserCreateFolder = function () {
+    var input=document.getElementById('ocdaNewProjectFolder'), name=input ? input.value.trim() : '', currentFolder=browserCurrent();
+    if (!name || name.length > 100 || /[\\/]/.test(name)) { toast(T('Enter a folder name of up to 100 characters, without slashes.', 'Masukkan nama folder maksimal 100 karakter tanpa garis miring.')); if(input)input.focus(); return; }
+    return run(T('Creating folder…', 'Membuat folder…'), function(){ return D().createProjectSubfolder(name, currentFolder && currentFolder.id).then(function(){ closeModal(); return browserLoad(currentFolder && currentFolder.id).then(function(){ toast(T('Folder created.', 'Folder berhasil dibuat.')); }); }); });
+  };
+  window.ocdaDriveBrowserOpenFile = function (fileId) {
+    var doc=(window.ocdaDocs || []).find(function(d){ return d.driveFileId===fileId; });
+    if(!doc){ toast(T('Register this file in Documents before opening it in ALSO.', 'Daftarkan file ini di Dokumen sebelum membukanya di ALSO.')); return; }
+    if(doc.blob) return openDocumentReview(doc,false);
+    return window.ocdaDriveCopy(doc.id,function(copy){ return openDocumentReview(copy,false); });
+  };
   window.ocdaDriveBrowserEnter = function (id) {
     return run(T('Opening folder…', 'Membuka folder…'), function () { return browserLoad(id); });
   };
@@ -155,7 +175,7 @@
   window.ocdaDriveBrowser = function () {
     var d = D(); if (!d || !d.hasFolder()) return '';
     var html = '<section class="ocda-project-browser" style="border:1px solid var(--line);border-radius:10px;padding:13px;margin:0 0 14px">';
-    html += '<div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap"><div><b>' + T('Project files', 'File proyek') + '</b><div class="tiny muted" style="margin-top:3px">' + T('Browse the active project folder. Files open in Google Drive.', 'Jelajahi folder proyek aktif. File dibuka di Google Drive.') + '</div></div>';
+    html += '<div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap"><div><b>' + T('Project folders and files', 'Folder dan file proyek') + '</b><div class="tiny muted" style="margin-top:3px">' + T('Browse the active project folder inside ALSO. Files remain in the authorised Google Drive storage.', 'Jelajahi folder proyek aktif langsung di ALSO. File tetap berada di penyimpanan Google Drive yang diotorisasi.') + '</div></div>' + (isMgr() && projectBrowser.opened ? '<button class="btn primary" onclick="ocdaDriveBrowserNewFolder()">＋ ' + T('New folder', 'Folder baru') + '</button>' : '');
     if (!projectBrowser.opened) {
       html += '<button class="btn" onclick="ocdaDriveBrowserOpen()">' + T('Browse folders', 'Jelajahi folder') + '</button></div></section>';
       return html;
@@ -172,9 +192,8 @@
         projectBrowser.items.forEach(function (item) {
           var folder = item.mimeType === 'application/vnd.google-apps.folder';
           var icon = folder ? '📁' : item.mimeType === 'application/pdf' ? '📕' : item.mimeType && item.mimeType.indexOf('spreadsheet') >= 0 ? '📊' : item.mimeType && item.mimeType.indexOf('presentation') >= 0 ? '📽️' : '📄';
-          var url = item.webViewLink || ('https://drive.google.com/open?id=' + encodeURIComponent(item.id));
-          html += '<div style="display:flex;align-items:center;gap:10px;padding:10px 2px;border-bottom:1px solid var(--line)"><span aria-hidden="true" style="font-size:19px">' + icon + '</span><div style="min-width:0;flex:1"><div style="font-size:13px;overflow-wrap:anywhere">' + esc(item.name || T('Untitled', 'Tanpa judul')) + '</div><div class="tiny muted">' + (folder ? T('Folder', 'Folder') : esc((item.mimeType || 'File').replace('application/', '').replace('vnd.openxmlformats-officedocument.', '').toUpperCase())) + (item.size ? ' · ' + (Number(item.size) / 1048576 < 1 ? Math.max(1, Math.round(Number(item.size) / 1024)) + ' KB' : (Number(item.size) / 1048576).toFixed(1) + ' MB') : '') + (item.modifiedTime ? ' · ' + esc(when(item.modifiedTime)) : '') + '</div></div>' +
-            (folder ? '<button class="btn" onclick="ocdaDriveBrowserEnter(\'' + esc(item.id) + '\')">' + T('Open', 'Buka') + '</button>' : '<a class="btn" href="' + esc(url) + '" target="_blank" rel="noopener noreferrer">' + T('Open', 'Buka') + ' ↗</a>') + '</div>';
+                    html += '<div style="display:flex;align-items:center;gap:10px;padding:10px 2px;border-bottom:1px solid var(--line)"><span aria-hidden="true" style="font-size:19px">' + icon + '</span><div style="min-width:0;flex:1"><div style="font-size:13px;overflow-wrap:anywhere">' + esc(item.name || T('Untitled', 'Tanpa judul')) + '</div><div class="tiny muted">' + (folder ? T('Folder', 'Folder') : esc((item.mimeType || 'File').replace('application/', '').replace('vnd.openxmlformats-officedocument.', '').toUpperCase())) + (item.size ? ' · ' + (Number(item.size) / 1048576 < 1 ? Math.max(1, Math.round(Number(item.size) / 1024)) + ' KB' : (Number(item.size) / 1048576).toFixed(1) + ' MB') : '') + (item.modifiedTime ? ' · ' + esc(when(item.modifiedTime)) : '') + '</div></div>' +
+            (folder ? '<button class="btn" onclick="ocdaDriveBrowserEnter(\'' + esc(item.id) + '\')">' + T('Open', 'Buka') + '</button>' : (function(){ var registered = (window.ocdaDocs || []).some(function(d){ return d.driveFileId === item.id; }); return registered ? '<button class="btn primary" onclick="ocdaDriveBrowserOpenFile(\'' + esc(item.id) + '\')">' + T('Open in ALSO', 'Buka di ALSO') + '</button>' : '<button class="btn" onclick="go(\'documents\')">' + T('Register in Documents', 'Daftarkan di Dokumen') + '</button>'; })()) + '</div>';
         });
         html += '</div>';
       }
@@ -438,7 +457,7 @@
   /* ---------- a member's own copy of a registered file ---------- */
   window.ocdaDriveCopy = function (id, then) {
     var doc = ocdaDocs.find(function (x) { return x.id === id }); if (!doc || !D()) return;
-    return run(T('Opening Google Drive…', 'Membuka Google Drive…'), function () {
+    return run(T('Opening document in ALSO…', 'Membuka dokumen di ALSO…'), function () {
       return D().getCopy(doc).then(function (got) {
         if (!got) return;
         var blob = new Blob([got.bytes], { type: got.file.mimeType || '' });

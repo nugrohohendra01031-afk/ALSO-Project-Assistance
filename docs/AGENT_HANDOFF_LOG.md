@@ -42,6 +42,14 @@ Shared record for every contributor (Claude, ChatGPT/Codex, people). **Read this
 
 ## Log
 
+### 2026-12-25 08:56 — ChatGPT — UI: native project folder workspace
+- Changed (app): moved the active-project folder browser out of Documents into a dedicated Folders workspace page; the Documents page retains the document register, ISO 19650 lifecycle explanation, revision and review workflow. The folder browser stays inside ALSO; unregistered file rows route users to Documents rather than Google Drive.
+- Changed (app/Drive): added Owner/Admin-only subfolder creation, with the target folder validated as a descendant of the active project's shared folder. Members and Viewers remain view-only; the browser remains restricted to the active project root.
+- Changed (announcements): added the user-facing What's New entry in English and Indonesian.
+- Live: nothing; branch/PR only. App maintenance pause unchanged. No merge or deployment.
+- Decided: owner 2026-12-25 01:01 — build native ALSO folder management, not a Google Drive copy/embed or redirect; replace Jadwal & Laporan area; keep Dokumen as register/lifecycle.
+- Open: run the full browser and Firestore emulator regression suites; verify both themes and tablet layout; review folder creation and registered-file opening with Owner, Admin, Contributor, Member and Viewer accounts.
+
 ### 2026-12-25 — ChatGPT — General Chat replies integration
 - Changed (app): ported the existing PR #82 personal-reply and @all changes onto a clean branch based on current `main`, rather than merging the stale, diverged source branch.
 - Scope: quoted reply preview, reply quote on sent messages, navigation to the original message (including lookup outside the loaded page), and @all mention highlighting/notification routing; bounded `replyTo` Firestore validation; focused chat tests.

@@ -315,6 +315,17 @@ export function createProjectDrive({ drive, data, getProject, getUser, getRole, 
         })
       };
     },
+    // Create a child folder only inside the active project's shared folder tree. Owner/Admin are Editors;
+    // Contributors, Members and Viewers cannot create folders.
+    async createProjectSubfolder(name, parentId = (S.config && S.config.folderId)) {
+      if (!isManager()) fail("not-manager");
+      if (!S.config || !parentId) fail("no-folder");
+      const clean = String(name || "").trim();
+      if (!clean || clean.length > 100 || /[\\/]/.test(clean)) fail("bad-folder-name");
+      await api.browseProjectFolder(parentId); // validates that the target is a live descendant of this project's root
+      return drive.createFolder(clean, parentId);
+    },
+
     pending: () => isManager() && S.config ? pendingChanges(project(), S.access).filter(c => c.type !== "forget") : [],
     // Every waiting change, the review folder's included.
     pendingAll: () => isManager() && S.config ? targets().flatMap(t => pendingChanges(project(), S[t.key], t.want).filter(c => c.type !== "forget").map(c => ({ ...c, target: t.key }))) : [],
