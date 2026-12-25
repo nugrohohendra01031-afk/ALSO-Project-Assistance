@@ -11,6 +11,7 @@ import { IDBFactory, IDBKeyRange } from 'fake-indexeddb';
 import { PDFDocument, StandardFonts, rgb } from 'pdf-lib';
 import { createCanvas } from '@napi-rs/canvas';
 import * as pdfjs from 'pdfjs-dist/legacy/build/pdf.mjs';
+import * as SheetStatus from '../assets/js/also-sheet-status.js';
 import { createRequire } from 'node:module';
 import { dirname } from 'node:path';
 const PDFJS_DIR = dirname(createRequire(import.meta.url).resolve('pdfjs-dist/package.json')) + '/';
@@ -102,6 +103,7 @@ function loadPage({ width = 1280, lang = 'en', query = '' } = {}) {
   w.eval('current="documents";activeProject={id:"P1",name:"Rusun",description:"",memberUids:["uH","uA","uB"]};projects=[activeProject]');
   // The page loads PDF.js from the CDN with import(); here the same release comes from node_modules.
   w.reviewEnsurePdfJs = async () => pagePdfjs;
+  w.alsoSheets = SheetStatus;
   // jsdom has no Web Crypto digest; the page fingerprints files with SHA-256 (crypto.subtle), as every current browser can.
   if (!(w.crypto && w.crypto.subtle)) Object.defineProperty(w, 'crypto', { configurable: true, value: globalThis.crypto });
   return { w, errors };
@@ -605,7 +607,7 @@ t('no page script errors after reload', errors.length === 0, errors.slice(0, 3).
   const sbtn = w.document.getElementById('reviewStampBtn');
   t('a shared document shows one stamp icon button in the header', !!sbtn && !!sbtn.querySelector('svg.review-icon') && sbtn.textContent.trim() === '' && w.document.querySelectorAll('#reviewStampBar button').length === 1);
   sbtn && sbtn.click();
-  t('the stamp button opens the Owner\'s list of nine stamps', [...w.document.querySelectorAll('#reviewStampMenu [data-review-stamp]')].map(b => b.dataset.reviewStamp).join() === 'draft,for_review,under_review,approved,approved_as_noted,revise_resubmit,rejected,for_construction,superseded');
+  t('the stamp button opens the Owner\'s list: four sheet decisions, then four document marks (SUPERSEDED is drawn by the system on an archived copy)', [...w.document.querySelectorAll('#reviewStampMenu [data-review-stamp]')].map(b => b.dataset.reviewStamp).join() === 'approved,approved_as_noted,revise_resubmit,rejected,draft,for_review,under_review,for_construction' && /SHEET DECISION · SHEET \d/.test(w.document.getElementById('reviewStampMenu').textContent) && /DOCUMENT MARK/.test(w.document.getElementById('reviewStampMenu').textContent));
   w.document.querySelector('#reviewStampMenu [data-review-stamp="for_construction"]').click();
   t('a stamp from the list starts placing it', !w.document.getElementById('reviewStampMenu') && await until(() => w.eval("reviewEditor.placing && reviewEditor.placing.type") === 'for_construction'));
   w.eval("reviewStampCancel(); window.alsoDocs = window.__realDocs; Object.assign(reviewEditor.record, { shared: false, localOnly: true }); reviewRefreshStampBar()");

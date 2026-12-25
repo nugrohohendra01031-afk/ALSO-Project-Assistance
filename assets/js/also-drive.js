@@ -208,6 +208,26 @@ export const moveFile = (id, toFolder, fromFolder) => call("/files/" + encodeURI
 // Renames a file (ISO 19650 status code prefix: S3 on submit, S4-<initials> on review). Needs edit access to the file.
 export const renameFile = (id, name) => call("/files/" + encodeURIComponent(id), { method: "PATCH", query: { fields: FILE_FIELDS }, body: { name: String(name).slice(0, 250) } });
 export const download = id => call("/files/" + encodeURIComponent(id), { query: { alt: "media" }, raw: true });
+// Puts the trash on a file ALSO made (a copy that is no longer wanted). Google keeps it in the trash for 30 days.
+export const trashFile = id => call("/files/" + encodeURIComponent(id), { method: "PATCH", query: { fields: "id,trashed" }, body: { trashed: true } });
+// Replaces the content of a file ALSO made, keeping its id, name and folder (the archived copy gets its SUPERSEDED stamp).
+export async function updateContent(id, file) {
+  if (!connected()) throw driveError("auth", "Drive is not connected in this tab.");
+  const q = "supportsAllDrives=true&fields=" + encodeURIComponent(FILE_FIELDS), auth = { Authorization: "Bearer " + token.value }, type = file.type || "application/pdf";
+  let res;
+  try {
+    if ((file.size || 0) <= 5 * 1024 * 1024) res = await env.fetch(UPLOAD + "/" + encodeURIComponent(id) + "?uploadType=media&" + q, { method: "PATCH", headers: { ...auth, "Content-Type": type }, body: file });
+    else {
+      const start = await env.fetch(UPLOAD + "/" + encodeURIComponent(id) + "?uploadType=resumable&" + q, { method: "PATCH", headers: { ...auth, "Content-Type": "application/json; charset=UTF-8", "X-Upload-Content-Type": type, "X-Upload-Content-Length": String(file.size) }, body: "{}" });
+      if (!start.ok) { let j = null; try { j = await start.json() } catch (e) {} throw mapError(start.status, j) }
+      const at = start.headers.get("Location");
+      if (!at) throw driveError("other", "Google did not return an upload address.");
+      res = await env.fetch(at, { method: "PUT", headers: { "Content-Type": type }, body: file });
+    }
+  } catch (e) { if (e instanceof DriveError) throw e; throw driveError("network", e && e.message) }
+  if (!res.ok) { let j = null; try { j = await res.json() } catch (e) {} throw mapError(res.status, j) }
+  return res.json();
+}
 
 // ---------- Google Picker ----------
 let pickerReady = null;

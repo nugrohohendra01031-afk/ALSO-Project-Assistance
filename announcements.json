@@ -2,6 +2,33 @@
   "note": "App-wide notices shown in every account's bell (software updates, terms and policy changes). Newest first. The newest \"update\" entry is also shown once to each account as a What's new card the first time the app opens after it is deployed. Every pull request with a change users will notice adds its entry here (id unique, never reused; items and items_id are the short lines of the card, technical terms in English in both languages).",
   "items": [
     {
+      "id": "2026-12-25-per-sheet-review",
+      "type": "update",
+      "date": "2026-12-25T09:00:00+07:00",
+      "title": "What's new: review sheet by sheet",
+      "title_id": "Yang baru: review per lembar",
+      "body": "Each sheet gets its own decision, revision codes P01 and C01 in the file name, partial sign-off as B1, unchanged sheets keep their approval, and Flatten on each placed mark.",
+      "body_id": "Setiap lembar punya keputusannya sendiri, kode revisi P01 dan C01 di nama file, partial sign-off sebagai B1, lembar yang tidak berubah tetap disetujui, dan Flatten pada setiap markup yang ditaruh.",
+      "items": [
+        "Sheet decisions: REVIEWED, APPROVED, APPROVED AS NOTED, REVISE AND RESUBMIT and REJECTED go on one sheet each. \"Stamp remaining sheets\" puts one decision on every open sheet.",
+        "Close review: the header counts the open sheets. When every sheet has your decision, Close review renames and moves the file. The Admin can reopen the review until the Owner has placed a decision.",
+        "Results: every sheet approved gives A1. Some approved and none rejected gives B1 (partial sign-off): only the approved sheets may be used, the others carry a red NOT APPROVED band. Any sheet REJECTED or to revise sends it back for a new revision.",
+        "Revision codes: ALSO names each file with its code, for example S4-HT_Foundation plan_P02.pdf and A1_Foundation plan_C01.pdf. P01, P02 for each submission, C01 at the first approval, never reset.",
+        "Resubmitting: ALSO compares each sheet with the last revision. Unchanged sheets keep their decision (a reviewer can reopen one), changed areas are boxed on the drawing, and only the changed sheets need a decision.",
+        "Flatten: tap or hold a mark you placed to Delete or Flatten it. A flattened mark shows a lock and can't be moved, deleted or undone. The Owner's Close review flattens everything into the A1 or B1 PDF.",
+        "The older published copy moves to 04 ARCHIVE, stamped SUPERSEDED. Each revision stays one PDF, and the submitted original is never changed."
+      ],
+      "items_id": [
+        "Keputusan lembar: REVIEWED, APPROVED, APPROVED AS NOTED, REVISE AND RESUBMIT dan REJECTED ditaruh pada satu lembar masing-masing. \"Stamp remaining sheets\" menaruh satu keputusan pada semua lembar yang masih terbuka.",
+        "Close review: header menghitung lembar yang masih terbuka. Setelah semua lembar punya keputusan Anda, Close review mengganti nama dan memindahkan file. Admin dapat membuka kembali review selama Owner belum menaruh keputusan.",
+        "Hasil: semua lembar disetujui menjadi A1. Sebagian disetujui dan tidak ada yang ditolak menjadi B1 (partial sign-off): hanya lembar yang disetujui yang boleh dipakai, lembar lain diberi pita merah NOT APPROVED. Ada lembar REJECTED atau harus direvisi berarti dikembalikan untuk revisi baru.",
+        "Kode revisi: ALSO memberi nama file dengan kodenya, misalnya S4-HT_Foundation plan_P02.pdf dan A1_Foundation plan_C01.pdf. P01, P02 untuk setiap pengajuan, C01 saat pertama disetujui, tidak pernah diulang.",
+        "Pengajuan ulang: ALSO membandingkan setiap lembar dengan revisi terakhir. Lembar yang tidak berubah tetap dengan keputusannya (pemeriksa dapat membukanya kembali), area yang berubah diberi kotak di gambar, dan hanya lembar yang berubah yang perlu keputusan.",
+        "Flatten: ketuk atau tahan markup yang Anda taruh untuk Delete atau Flatten. Markup yang sudah di-flatten menampilkan gembok dan tidak dapat dipindah, dihapus atau di-undo. Close review oleh Owner mem-flatten semuanya ke PDF A1 atau B1.",
+        "Salinan terbit sebelumnya pindah ke 04 ARCHIVE dengan stamp SUPERSEDED. Setiap revisi tetap satu PDF, dan file asli yang diajukan tidak pernah diubah."
+      ]
+    },
+    {
       "id": "2026-12-25-review-upgrades",
       "type": "update",
       "date": "2026-12-25T06:30:00+07:00",

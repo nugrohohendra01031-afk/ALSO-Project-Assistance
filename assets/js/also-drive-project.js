@@ -20,6 +20,8 @@
 // record says what Drive has. The difference is the list of waiting changes, applied by the owner's or an Admin's app.
 // Applying twice does no harm.
 
+import { revName, recordFileName } from "./also-sheet-status.js";
+
 export const FOLDER_PREFIX = "ALSO - ";
 // Owner's decision (2026-12-24): nothing loose in My Drive. Every ALSO folder lives in one "ALSO" folder with one child
 // folder that holds the project folders: My Drive / ALSO / ALSO PROJECT ASSISTANT / "ALSO - <project>" (and each person's
@@ -467,14 +469,15 @@ export function createProjectDrive({ drive, data, getProject, getUser, getRole, 
 
     // Owner, Admin or Contributor: a file from this device (phone, tablet or laptop) is submitted: it goes into 02 SHARED
     // of their own submissions folder in Drive, never stays only on the device. Returns {file, bytes}.
-    async uploadForRegister(localFile) {
+    // o.name: the name the file gets in Drive (per-sheet review: "<name>_P01.pdf", the revision code ALSO gives it).
+    async uploadForRegister(localFile, o = {}) {
       if (!canRegister()) fail("not-contributor");
       if (!S.config) fail("no-folder");
       if (!localFile) return null;
       await ensureConnected();
       // The Owner's 01 UNREVIEWED (owner's decision, 22:06 Jakarta), with the name it was submitted with.
       const folder = reviewReady() ? review().unreviewedId : (await api.ensureSubmitFolder()).sharedId;
-      const up = await drive.upload(localFile, folder, localFile.name);
+      const up = await drive.upload(localFile, folder, (o && o.name) || localFile.name);
       const file = await api.checkPicked(up.id);
       const bytes = typeof localFile.arrayBuffer === "function" ? await localFile.arrayBuffer() : await drive.download(file.id);
       return { file, bytes };
@@ -486,7 +489,9 @@ export function createProjectDrive({ drive, data, getProject, getUser, getRole, 
     // With `pdf` (the Approved stamp: the document with its stamps drawn in), that PDF is uploaded as A1_<name>.pdf
     // instead of copying the file; `recordPdf` (the Document Lifecycle Record) goes next to it as its own file,
     // "A1_<name> - Lifecycle Record.pdf". Returns {copy, record, from}.
-    async approve(entry, { pdf = null, recordPdf = null } = {}) {
+    // Per-sheet review (owner's plan, 2026-12-25): o.prefix "A1" (every sheet approved) or "B1" (partial sign-off), o.rev the
+    // revision code ("C01" for A1, the submission's "P02" for B1): A1_<name>_C01.pdf and its Lifecycle Record next to it.
+    async approve(entry, { pdf = null, recordPdf = null, prefix = "A1", rev = "" } = {}) {
       if (!isOwner()) fail("not-reviewed-yet");
       if (!S.config) fail("no-folder");
       if (!entry || !entry.driveFileId) fail("no-folder");
@@ -494,12 +499,13 @@ export function createProjectDrive({ drive, data, getProject, getUser, getRole, 
       const to = (S.config.stages && S.config.stages.published) || S.config.folderId;
       const asBlob = b => typeof Blob !== "undefined" && b instanceof Blob ? b : new Blob([b], { type: "application/pdf" });
       if (pdf) {
-        const copy = await drive.upload(asBlob(pdf), to, codeName("A1", pdfName(entry.fileName || entry.title || "Document")));
-        const record = recordPdf ? await drive.upload(asBlob(recordPdf), to, recordName(entry.fileName || entry.title || "Document")) : null;
+        const nm = entry.fileName || entry.title || "Document", pre = prefix === "B1" ? "B1" : "A1";
+        const copy = await drive.upload(asBlob(pdf), to, rev ? revName(nm, { prefix: pre, rev, ext: ".pdf" }) : codeName(pre, pdfName(nm)));
+        const record = recordPdf ? await drive.upload(asBlob(recordPdf), to, rev ? recordFileName(nm, { prefix: pre, rev }) : recordName(nm)) : null;
         return { copy, record, from: entry.status || "shared" };
       }
       // The Admin's reviewed file (S4) when there is one, otherwise the submission itself (review skipped).
-      const src = entry.reviewedFileId || entry.driveFileId, name = codeName("A1", entry.fileName || entry.title || "Document");
+      const src = entry.reviewedFileId || entry.driveFileId, nm0 = entry.fileName || entry.title || "Document", name = rev ? revName(nm0, { prefix: prefix === "B1" ? "B1" : "A1", rev }) : codeName("A1", nm0);
       let copy;
       try { copy = await drive.copyFile(src, to, name) }
       catch (e) {
@@ -516,12 +522,14 @@ export function createProjectDrive({ drive, data, getProject, getUser, getRole, 
     // Owner's 02 REVIEWED and is renamed
     // S4-<the Admin's initials>_<name>. If Google refuses the move (another person's file), ALSO puts a copy with that
     // name there instead and the submission stays where it was. Returns {file, moved}.
-    async review(entry) {
+    // o.rev: the submission's revision code (per-sheet review): S4-<initials>_<name>_P01.
+    async review(entry, o = {}) {
       if (role() !== "admin") fail("not-admin");
       if (!S.config) fail("no-folder");
       if (!entry || !entry.driveFileId) fail("no-folder");
       await ensureConnected();
-      const to = await reviewedFolder(), name = codeName("S4", entry.fileName || entry.title || "Document", initialsOf(user().name, user().email));
+      const ini = initialsOf(user().name, user().email), nm = entry.fileName || entry.title || "Document";
+      const to = await reviewedFolder(), name = o && o.rev ? revName(nm, { prefix: "S4", initials: ini, rev: o.rev }) : codeName("S4", nm, ini);
       const from = entry.driveParentId || "";
       try {
         await drive.moveFile(entry.driveFileId, to, from);
@@ -541,19 +549,48 @@ export function createProjectDrive({ drive, data, getProject, getUser, getRole, 
       }
     },
 
-    // A superseded published copy moves to 04 ARCHIVE. Returns true when moved.
-    async archiveCopy(entry) {
+    // An Admin reopens the review they closed (per-sheet review, decision 6), while the Owner has placed nothing: the S4
+    // file goes back to 01 UNREVIEWED with the name it was submitted with. A copy ALSO made instead of moving is put in the
+    // trash. Returns true.
+    async reopen(entry) {
+      if (role() !== "admin") fail("not-admin");
+      if (!S.config) fail("no-folder");
+      if (!entry || !entry.driveFileId) fail("no-folder");
+      await ensureConnected();
+      const r = review(), id = entry.reviewedFileId || "";
+      if (id && id === entry.driveFileId) {
+        const f = await drive.getFile(id), from = (f.parents || [])[0] || "", to = (r && r.unreviewedId) || entry.driveParentId || "";
+        if (to && from !== to) await drive.moveFile(id, to, from);
+        if (drive.renameFile && entry.fileName && f.name !== entry.fileName) await drive.renameFile(id, entry.fileName);
+      } else if (id && drive.trashFile) {
+        try { await drive.trashFile(id) } catch (e) { if (e.code === "auth") throw e }
+      }
+      return true;
+    },
+
+    // A superseded published copy moves to 04 ARCHIVE. Returns true when moved. o.stamp(bytes) -> bytes: the archived
+    // copy gets the grey SUPERSEDED stamp ("by C02, date") on page 1 (per-sheet review); a copy that can't be stamped is
+    // still moved.
+    async archiveCopy(entry, o = {}) {
       if (!isManager()) fail("not-manager");
       const to = S.config && S.config.stages && S.config.stages.archive, id = entry && (entry.publishedFileId || "");
       if (!to || !id) return false;
       await ensureConnected();
       const f = await drive.getFile(id);
       const from = (f.parents || [])[0] || "";
+      if (o && typeof o.stamp === "function" && drive.download && drive.updateContent && /\.pdf$/i.test(f.name || "")) {
+        try {
+          const bytes = await o.stamp(await drive.download(id));
+          if (bytes) await drive.updateContent(id, typeof Blob !== "undefined" && bytes instanceof Blob ? bytes : new Blob([bytes], { type: "application/pdf" }));
+        } catch (e) { if (e.code === "auth") throw e }
+      }
       if (from !== to) await drive.moveFile(id, to, from);
       // Its Document Lifecycle Record goes with it.
       if (from && from !== to && drive.listFolder) {
         try {
-          const want = recordName(entry.fileName || entry.title || "Document"), rec = (await drive.listFolder(from)).find(x => x.name === want);
+          const nm = entry.fileName || entry.title || "Document", pre = entry.status === "partial" ? "B1" : "A1";
+          const names = [recordName(nm)].concat(entry.revCode ? [recordFileName(nm, { prefix: pre, rev: entry.revCode })] : []);
+          const rec = (await drive.listFolder(from)).find(x => names.includes(x.name));
           if (rec) await drive.moveFile(rec.id, to, from);
         } catch (e) { if (e.code === "auth") throw e }
       }

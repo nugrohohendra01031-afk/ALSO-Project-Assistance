@@ -62,6 +62,8 @@ export function createDriveWorld({ noGoogle = [] } = {}) {
         async renameFile(id, name) { need(); const f = see(id); if (!canEdit(id)) throw new FakeDriveError('no-access'); calls.push(['renameFile', id, name]); f.name = name; return api.getFile(id) },
         async moveFile(id, to, from) { need(); const f = see(id); see(to); if (!canEdit(id) || (world.onlyOwnerMoves && f.owners[0].emailAddress !== email)) throw new FakeDriveError('no-access'); calls.push(['moveFile', id, to, from]); f.parents = f.parents.filter(p => p !== from).concat([to]); return { id, parents: f.parents } },
         async download(id) { need(); const f = see(id); return f.bytes.buffer ? f.bytes.buffer.slice(0) : f.bytes },
+        async updateContent(id, file) { need(); const f = see(id); if (!canEdit(id)) throw new FakeDriveError('no-access'); calls.push(['updateContent', id]); f.bytes = new Uint8Array(await file.arrayBuffer()); return api.getFile(id) },
+        async trashFile(id) { need(); const f = see(id); if (!canEdit(id)) throw new FakeDriveError('no-access'); calls.push(['trashFile', id]); f.trashed = true; return { id, trashed: true } },
         async upload(file, folderId, name) {
           need(); see(folderId); const bytes = new Uint8Array(await file.arrayBuffer());
           const id = world.addFile({ name: name || file.name, parents: [folderId], mimeType: file.type || 'application/pdf', bytes, ownerEmail: email, byApp: world.appCreatesVisible }); seen.add(id); perms.set(id, [{ id: nid('perm'), type: 'user', role: 'owner', emailAddress: email }]); calls.push(['upload', name || file.name, folderId]);

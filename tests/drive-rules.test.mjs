@@ -111,7 +111,7 @@ let x=await st('D-C');
 t('an Admin reviews it (passes it to the Owner)',x.status==='reviewed'&&x.reviewedBy===uid('ari'));
 t('the review records the reviewed file (S4 in 02 REVIEWED)',x.reviewedFileId==='R1234567890abcdef'&&/R1234567890abcdef/.test(x.reviewedLink));
 t('the Owner does not do the Admin review',await denied(A.hendra.D.setDocumentStatus(P,A.hendra.u,'D-2','reviewed')));
-t('an Admin cannot return a submission (review passes it on)',await denied(A.ari.D.setDocumentStatus(P,A.ari.u,'D-2','returned',{note:'x'})));
+t('a Contributor cannot return a submission',await denied(A.citra.D.setDocumentStatus(P,A.citra.u,'D-2','returned',{note:'x'})));
 t('an approval must name the official copy in the Owner\'s folder',await A.hendra.D.setDocumentStatus(P,A.hendra.u,'D-C','published',{}).then(()=>false,()=>true)&&await denied(updateDoc(doc(env.authenticatedContext(uid('hendra')).firestore(),'projects',P,'documents','D-C'),{status:'published',approvedBy:uid('hendra'),approvedAt:serverTimestamp(),updatedAt:serverTimestamp()})));
 await A.hendra.D.setDocumentStatus(P,A.hendra.u,'D-C','published',{publishedFileId:'O1234567890abcdef',publishedLink:'https://drive.google.com/file/d/O1234567890abcdef/view'});
 x=await st('D-C');
@@ -126,7 +126,71 @@ x=await st('D-2');
 t('the Owner may approve without the Admin review; the document records "Admin review skipped" with who and when',x.status==='published'&&x.reviewSkipped===true&&x.approvedBy===uid('hendra')&&!!x.approvedAt);
 t('a normal approval (after review) is not marked as skipped',(await st('D-C')).reviewSkipped!==true);
 
-// The Owner's review folder (01 UNREVIEWED, 02 REVIEWED) and its access records
+// ---- Per-sheet review (owner's plan, 2026-12-25): revision codes, sheets, returned, partial (B1), reopen, flatten ----
+{
+  const R=(id,extra={})=>rec(id,{driveFileId:'Z1234567890abcdef',driveParentId:FOLDER,revCode:'P01',pNo:1,cNo:0,sheets:[{k:'s-1',p:0,l:'S-101',fp:'b'.repeat(64),cls:''},{k:'s-2',p:1,l:'S-102',fp:'c'.repeat(64),cls:''}],...extra});
+  await A.citra.D.registerDocument(P,A.citra.u,'Citra',R('PS-1'));
+  let y=await st('PS-1');
+  t('a submission carries its revision code (P01) and its sheets',y.revCode==='P01'&&y.pNo===1&&y.cNo===0&&y.sheets.length===2&&y.sheets[0].fp==='b'.repeat(64));
+  t('the app writes no decisions with a submission',!('ad' in y.sheets[0])&&!('od' in y.sheets[0]));
+  t('a submission cannot carry a C revision code',await denied(setDoc(doc(env.authenticatedContext(uid('citra')).firestore(),'projects',P,'documents','PS-X'),{title:'x',fileName:'x.pdf',type:'PDF',size:1,revision:'00',sha256:SHA,fileLink:'',visibleTo:['member'],ownerUid:uid('citra'),ownerName:'C',createdAt:serverTimestamp(),updatedAt:serverTimestamp(),driveFileId:'P1234567890abcdef',driveParentId:FOLDER,status:'shared',revCode:'C01'})));
+  const closed=[{k:'s-1',p:0,l:'S-101',ad:'reviewed',ab:'Ari',at:'2026-12-26'},{k:'s-2',p:1,l:'S-102',ad:'revise_resubmit',ab:'Ari',at:'2026-12-26'}];
+  t('a Contributor cannot close the review',await denied(A.citra.D.setDocumentStatus(P,A.citra.u,'PS-1','returned',{sheets:closed})));
+  await A.ari.D.setDocumentStatus(P,A.ari.u,'PS-1','returned',{sheets:closed});
+  y=await st('PS-1');
+  t('Admin closes with a sheet to revise: Returned, with each sheet\'s decision',y.status==='returned'&&y.returnedBy===uid('ari')&&y.sheets[1].ad==='revise_resubmit'&&y.sheets[0].ad==='reviewed');
+  t('a returned entry cannot be approved',await denied(A.hendra.D.setDocumentStatus(P,A.hendra.u,'PS-1','published',{from:'returned',publishedFileId:'O1234567890abcdef',publishedLink:'https://drive.google.com/file/d/O1234567890abcdef/view'})));
+  t('the Owner cannot reopen the Admin\'s review',await denied(A.hendra.D.setDocumentStatus(P,A.hendra.u,'PS-1','shared')));
+  await A.ari.D.setDocumentStatus(P,A.ari.u,'PS-1','shared');
+  y=await st('PS-1');
+  t('an Admin reopens a review an Admin returned: waiting for review again',y.status==='shared'&&y.reopenedBy===uid('ari')&&!y.returnedBy);
+  await A.ari.D.setDocumentStatus(P,A.ari.u,'PS-1','reviewed',{reviewedFileId:'R1234567890abcdef',reviewedLink:'https://drive.google.com/file/d/R1234567890abcdef/view',sheets:closed.map(x=>({...x,ad:'reviewed'}))});
+  t('an Admin cannot give the C revision code',await denied(updateDoc(doc(env.authenticatedContext(uid('ari')).firestore(),'projects',P,'documents','PS-1'),{revCode:'C01',updatedAt:serverTimestamp()})));
+  await A.ari.D.setDocumentStatus(P,A.ari.u,'PS-1','shared');
+  y=await st('PS-1');
+  t('an Admin reopens a passed-on review: the S4 file is forgotten',y.status==='shared'&&!y.reviewedFileId&&!y.reviewedLink);
+  await A.ari.D.setDocumentStatus(P,A.ari.u,'PS-1','reviewed',{reviewedFileId:'R1234567890abcdef',reviewedLink:'https://drive.google.com/file/d/R1234567890abcdef/view',sheets:closed.map(x=>({...x,ad:'reviewed'}))});
+  const ownerPart=closed.map((x,i)=>({...x,ad:'reviewed',od:i?'revise_resubmit':'approved',ob:'Hendra',ot:'2026-12-27',...(i?{}:{rv:'P01'})}));
+  t('only the Owner gives a partial sign-off',await denied(A.ari.D.setDocumentStatus(P,A.ari.u,'PS-1','partial',{publishedFileId:'B1234567890abcdef',publishedLink:'https://drive.google.com/file/d/B1234567890abcdef/view',sheets:ownerPart})));
+  t('a partial sign-off (B1) must name its copy in 03 PUBLISHED',await A.hendra.D.setDocumentStatus(P,A.hendra.u,'PS-1','partial',{sheets:ownerPart}).then(()=>false,()=>true));
+  t('B1 keeps the P revision code (no C code with a partial sign-off)',await denied(A.hendra.D.setDocumentStatus(P,A.hendra.u,'PS-1','partial',{revCode:'C01',cNo:1,publishedFileId:'B1234567890abcdef',publishedLink:'https://drive.google.com/file/d/B1234567890abcdef/view',sheets:ownerPart})));
+  await A.hendra.D.setDocumentStatus(P,A.hendra.u,'PS-1','partial',{publishedFileId:'B1234567890abcdef',publishedLink:'https://drive.google.com/file/d/B1234567890abcdef/view',sheets:ownerPart});
+  y=await st('PS-1');
+  t('the Owner\'s partial sign-off: Partly approved (B1), with the sheet decisions',y.status==='partial'&&y.approvedBy===uid('hendra')&&y.sheets[0].od==='approved'&&y.sheets[0].rv==='P01'&&y.revCode==='P01');
+  t('an Admin cannot reopen once the Owner has signed off',await denied(A.ari.D.setDocumentStatus(P,A.ari.u,'PS-1','shared')));
+  await A.ari.D.setDocumentStatus(P,A.ari.u,'PS-1','archived');
+  t('a superseded B1 is archived',(await st('PS-1')).status==='archived');
+  await A.citra.D.registerDocument(P,A.citra.u,'Citra',R('PS-2',{revCode:'P02',pNo:2,supersedes:'PS-1'}));
+  await A.hendra.D.setDocumentStatus(P,A.hendra.u,'PS-2','published',{from:'shared',revCode:'C01',cNo:1,publishedFileId:'A1234567890abcdef',publishedLink:'https://drive.google.com/file/d/A1234567890abcdef/view',sheets:ownerPart.map(x=>({...x,od:'approved'}))});
+  y=await st('PS-2');
+  t('the Owner\'s approval gives the C revision code: A1 C01',y.status==='published'&&y.revCode==='C01'&&y.cNo===1);
+  await A.citra.D.registerDocument(P,A.citra.u,'Citra',R('PS-3',{revCode:'P03',pNo:3}));
+  await A.hendra.D.setDocumentStatus(P,A.hendra.u,'PS-3','returned',{sheets:ownerPart.map(x=>({...x,od:'rejected'}))});
+  t('the Owner returns a document with a rejected sheet',(await st('PS-3')).status==='returned');
+  t('an Admin cannot reopen a return the Owner made',await denied(A.ari.D.setDocumentStatus(P,A.ari.u,'PS-3','shared')));
+
+  // Flatten: the lock fields only, by the person who placed it (or Close review); a flattened mark stays as it is
+  await A.citra.D.registerDocument(P,A.citra.u,'Citra',R('PS-4',{revCode:'P01'}));
+  const cloud={id:'mk-1',kind:'cloud',pageIndex:0,geometry:{x:.1,y:.1,x2:.2,y2:.2},comments:[],events:[],status:'open',authorUid:uid('elfaza'),authorName:'Elfaza',createdAt:'2026-12-26T01:00:00Z'};
+  await A.elfaza.D.saveMarkup(P,'PS-4',A.elfaza.u,cloud);
+  t('someone else cannot flatten a mark they did not place',await denied(A.citra.D.saveMarkup(P,'PS-4',A.citra.u,{...cloud,geometry:{...cloud.geometry,flat:true,flatBy:uid('citra'),flatAt:'2026-12-26T02:00:00Z'}})));
+  await A.elfaza.D.saveMarkup(P,'PS-4',A.elfaza.u,{...cloud,geometry:{...cloud.geometry,flat:true,flatBy:uid('elfaza'),flatAt:'2026-12-26T02:00:00Z'}});
+  const flat={...cloud,geometry:{...cloud.geometry,flat:true,flatBy:uid('elfaza'),flatAt:'2026-12-26T02:00:00Z'}};
+  t('a flattened mark can\'t be moved any more',await denied(A.elfaza.D.saveMarkup(P,'PS-4',A.elfaza.u,{...flat,geometry:{...flat.geometry,x:.5}})));
+  t('a flattened mark can\'t be deleted by the person who placed it',await denied(A.elfaza.D.deleteMarkup(P,'PS-4','mk-1')));
+  await A.citra.D.saveMarkup(P,'PS-4',A.citra.u,{...flat,comments:[{id:'c1',text:'ok',authorUid:uid('citra'),createdAt:'2026-12-26T03:00:00Z'}]});
+  t('comments can still be added to a flattened mark',true);
+  const stamp={id:'mk-2',kind:'stamp',pageIndex:0,geometry:{x:.6,y:.1,w:.3,h:.1,type:'reviewed',sheet:true,stage:'admin',code:'',name:'Ari',role:'Admin',at:'2026-12-26T01:00:00Z'},comments:[],events:[],status:'resolved',authorUid:uid('ari'),authorName:'Ari',createdAt:'2026-12-26T01:00:00Z'};
+  await A.ari.D.saveMarkup(P,'PS-4',A.ari.u,stamp);
+  await A.hendra.D.saveMarkup(P,'PS-4',A.hendra.u,{...stamp,geometry:{...stamp.geometry,flat:true,flatBy:uid('hendra'),flatAt:'2026-12-27T01:00:00Z',flatAuto:true}});
+  t('the Owner\'s Close review flattens the Admin\'s REVIEWED stamp (lock fields only)',true);
+  t('the Owner still cannot change the Admin\'s stamp itself',await denied(A.hendra.D.saveMarkup(P,'PS-4',A.hendra.u,{...stamp,geometry:{...stamp.geometry,flat:true,flatBy:uid('hendra'),flatAt:'2026-12-27T01:00:00Z',flatAuto:true,x:.1}})));
+  await A.ari.D.saveMarkup(P,'PS-4',A.ari.u,{...stamp,geometry:{...stamp.geometry,flat:false,flatBy:'',flatAt:'',flatAuto:false}});
+  t('an Admin\'s reopen unlocks a mark Close review flattened',true);
+  await A.ari.D.saveReviewState(P,'PS-4',A.ari.u,{scales:{},pageOrder:null,pageCopies:[],log:[],reopen:{admin:['s-1'],owner:[]}});
+  t('a reviewer keeps the carried sheets they opened again with the review',(await A.hendra.D.loadDocumentReview(P,'PS-4')).reopen.admin[0]==='s-1');
+}
+
 const RV={folderId:'G1234567890abcdef',unreviewedId:'U1234567890abcdef',reviewedId:'R1234567890abcdef',folderLink:'https://drive.google.com/drive/folders/G1234567890abcdef'};
 await A.hendra.D.saveDriveConfig(P,A.hendra.u,{...cfg,review:RV});
 t('the owner records the review folder with the project folder; every member reads it',(await A.vina.D.getDriveConfig(P))?.review?.unreviewedId==='U1234567890abcdef');
