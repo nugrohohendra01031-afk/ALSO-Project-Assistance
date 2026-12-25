@@ -42,6 +42,20 @@ Shared record for every contributor (Claude, ChatGPT/Codex, people). **Read this
 
 ## Log
 
+### 2026-12-26 05:45 — Antigravity — `feat/manage-channels-and-project-archive`
+- Changed (Chat / Manage Channels in `project-workspace-prototype.html` & `assets/js/also-data.js`):
+  - Replaced the temporary `window.prompt()` flow with a proper in-app **Manage Channels** modal (`alsoChat.manageChannels()`) supporting Create (name + purpose), inline Edit (rename + update purpose), Archive (preserves message history), Restore (`restoreProjectChannel`), and a collapsible reference of the 5 built-in default channels. Kept a single `＋ Manage channels` button in the Channels sidebar (zero duplicate buttons).
+  - Updated `.chatbar` to display each channel's purpose/description clearly for both default and custom channels.
+- Changed (Owner-only Project Archiving in `firestore.rules`, `assets/js/also-data.js`, `assets/js/also-inbox.js`, `assets/js/also-drive-project.js`, `project-management.html`, `project-workspace-prototype.html`):
+  - Added Owner-only `ownerArchiveUpdate()` rule and `kind: 'archive'` inbox notice rule in `firestore.rules` (Admins and other roles cannot archive, unarchive, or delete projects; archived members immediately lose project read access).
+  - Added `ARCHIVE_REASONS` (Completed/Handover, On Hold/Pending, Cancelled, Superseded, Other — informed by ISO 19650 closeout principles), `archiveReasonMessage()`, `archiveProject()` (notifies all members with reason-specific message, snapshots removed members, strips `memberUids`/`roles` to Owner only), `unarchiveProject()` (optionally restoring saved former members), and `deleteArchivedProject()`.
+  - Added `packProjectArchiveInDrive()` (moves working & review folders into `ALSO › ALSO PROJECT ASSISTANT › ARCHIVED PROJECTS`, adds `[ARCHIVED] ` prefix, uploads `Project Archive Summary_<date>.txt` into `04 ARCHIVE`, and revokes all non-Owner Drive permissions), `unpackProjectArchiveInDrive()`, and `trashProjectInDrive()`.
+  - Built **Archive project** (reason selector + live member notification preview), **Archived projects** section (Owner-only), **Unarchive** (with optional member restore checkbox), and **Move to Trash** (typed project-name confirmation) in `project-management.html`, plus an archived-project guard in `project-workspace-prototype.html`.
+- Changed (tests/announcements): expanded `tests/drive-project.test.mjs`, `tests/firestore-rules.test.mjs`, `tests/workspace-chat-page.test.mjs`, and added a bilingual entry in `announcements.json`.
+- Live: pending owner approval to merge to `main`.
+- Decided: owner 2026-12-26 05:31–05:38 — no duplicate Manage Channels buttons; Project Archiving must require an ISO 19650-informed reason, notify every member automatically with a reason-specific message, kick members out automatically, pack the Drive working folder, and allow only the Project Owner to unarchive or move to Trash.
+- Open: owner yes to merge & deploy to `main`.
+
 ### 2026-12-26 04:58 — Antigravity — `feat/cde-explorer-stable-loading`
 - Changed (CDE File Explorer UX in `assets/js/also-drive-ui.js` and `assets/css/also-mobile.css`):
   - Locked `.ocda-cde-split` to a stable, consistent height (`clamp(380px, 54dvh, 560px)` on desktop/tablet, `clamp(300px, 48dvh, 440px)` on phones) with independent scrolling in `.ocda-cde-sidebar` and `.ocda-cde-pane` so navigating folders never makes the explorer jump or collapse.

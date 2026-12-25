@@ -261,6 +261,7 @@ import * as B from "./assets/js/also-badge.js";
 import * as P from "./assets/js/also-push.js";
 import * as G from "./assets/js/also-drive.js";
 import * as FT from "./assets/js/also-folder-templates.js";
+import { packProjectArchiveInDrive, unpackProjectArchiveInDrive, trashProjectInDrive } from "./assets/js/also-drive-project.js";
 import { sendEmailVerification } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-auth.js";
 
 const uiLanguage=new URLSearchParams(location.search).get("lang")||"en";document.documentElement.lang=uiLanguage;
@@ -394,25 +395,32 @@ function renderProjects(){
   if(projects===null){$("#projectGrid").innerHTML=projectError?'<div class="notice warn">'+esc(projectError)+'</div>':'<p class="muted">'+t("Loading your projects…","Memuat proyek…")+'</p>';return}
   if(!portfolioPrefsReady){$("#projectSections").innerHTML='<p class="muted">'+t("Loading your portfolio preferences…","Memuat pengaturan portofolio…")+'</p>';return}
   const count=n=>n+(isID?" proyek":n===1?" project":" projects");
-  const all=[...projects];
+  const all=projects.filter(p=>!p.archived);
+  const archived=projects.filter(p=>p.archived===true&&p.ownerUid===user.uid);
+  const reasonLabel=id=>{const r=D.ARCHIVE_REASONS.find(x=>x.id===id);return r?t(r.label,r.labelId):t("Archived","Diarsipkan")};
   const categories=[{id:"uncategorized",name:t("Uncategorized","Tanpa kategori")},...portfolioPrefs.categories.filter(c=>c.id!=="uncategorized")];
   // Shared by the Board cards and the List rows (List view broke when this lived inside card()).
   const categoryPicker=(projectId,selectedId)=>{const selected=categories.find(x=>x.id===selectedId)||categories[0];return '<details class="portfolio-category-picker"><summary aria-label="'+t("Move to category","Pindahkan ke kategori")+'">'+esc(selected.name)+'</summary><div class="portfolio-category-menu">'+categories.map(x=>'<button type="button" class="portfolio-category-option" data-project-id="'+esc(projectId)+'" data-category-id="'+esc(x.id)+'" aria-current="'+(x.id===selected.id?'true':'false')+'" onclick="moveProjectToCategory(this.dataset.projectId,this.dataset.categoryId);this.closest(\'details\').removeAttribute(\'open\')">'+esc(x.name)+'</button>').join("")+'</div></details>'};
   const card=p=>{
-    const role=D.projectRole(p,user.uid),n=(p.memberUids||[]).length,a=activity[p.id]||{},owner=p.memberInfo?.[p.ownerUid]?.name;
-    return '<article class="project-card portfolio-project" draggable="true" data-project-id="'+esc(p.id)+'"><div class="row" style="border:0;padding:0;flex-wrap:wrap"><span class="badge blue">'+esc(p.template||"Custom Project")+'</span><span class="role-badge '+esc(role)+'">'+esc(roleLabel(role))+'</span></div><h3>'+esc(p.name)+'</h3><p>'+esc(p.description||"")+'</p><div class="project-meta"><span>'+esc(p.code||"")+'</span><span>· '+esc(p.location||t("Not specified","Belum ditentukan"))+'</span><span>· '+n+' '+t(n===1?"member":"members","anggota")+'</span>'+(role!=="owner"&&owner?'<span>· '+t("by","oleh")+' '+esc(owner)+'</span>':"")+'</div><div class="project-priority"><span class="project-unread">● '+Number(a.unreadMessages||0)+' '+t("unread","belum dibaca")+'</span><span class="project-unread mention-bubble">@ '+Number(a.unreadMentions||0)+' '+t("mentions","sebutan")+'</span></div><div class="portfolio-card-actions"><span class="badge '+(p.ownerUid===user.uid?"amber":"blue")+'">'+(p.ownerUid===user.uid?t("Your project","Proyek Anda"):t("Shared project","Proyek bersama"))+'</span>'+categoryPicker(p.id,categoryFor(p))+'<button class="btn primary" onclick="openProject(\''+esc(p.id)+'\')">'+t("Open project →","Buka proyek →")+'</button></div></article>';
+    const role=D.projectRole(p,user.uid),n=(p.memberUids||[]).length,a=activity[p.id]||{},owner=p.memberInfo?.[p.ownerUid]?.name,isOwn=p.ownerUid===user.uid;
+    return '<article class="project-card portfolio-project" draggable="true" data-project-id="'+esc(p.id)+'"><div class="row" style="border:0;padding:0;flex-wrap:wrap"><span class="badge blue">'+esc(p.template||"Custom Project")+'</span><span class="role-badge '+esc(role)+'">'+esc(roleLabel(role))+'</span></div><h3>'+esc(p.name)+'</h3><p>'+esc(p.description||"")+'</p><div class="project-meta"><span>'+esc(p.code||"")+'</span><span>· '+esc(p.location||t("Not specified","Belum ditentukan"))+'</span><span>· '+n+' '+t(n===1?"member":"members","anggota")+'</span>'+(role!=="owner"&&owner?'<span>· '+t("by","oleh")+' '+esc(owner)+'</span>':"")+'</div><div class="project-priority"><span class="project-unread">● '+Number(a.unreadMessages||0)+' '+t("unread","belum dibaca")+'</span><span class="project-unread mention-bubble">@ '+Number(a.unreadMentions||0)+' '+t("mentions","sebutan")+'</span></div><div class="portfolio-card-actions"><span class="badge '+(isOwn?"amber":"blue")+'">'+(isOwn?t("Your project","Proyek Anda"):t("Shared project","Proyek bersama"))+'</span>'+categoryPicker(p.id,categoryFor(p))+(isOwn?'<button type="button" class="btn small" data-archive-project="'+esc(p.id)+'" onclick="openArchiveProjectModal(\''+esc(p.id)+'\')">'+t("Archive","Arsipkan")+'</button>':'')+'<button class="btn primary" onclick="openProject(\''+esc(p.id)+'\')">'+t("Open project →","Buka proyek →")+'</button></div></article>';
   };
   const categoryGroups=categories.map(c=>{
     const items=all.filter(p=>categoryFor(p)===c.id);
-    const content=items.length?(portfolioPrefs.mode==="board"?'<div class="portfolio-grid">'+items.map(card).join("")+'</div>':'<div class="portfolio-list">'+items.map(p=>'<div class="portfolio-list-row" draggable="true" data-project-id="'+esc(p.id)+'"><div><strong>'+esc(p.name)+'</strong><small>'+esc(p.code||"")+' · '+esc(p.location||t("Not specified","Belum ditentukan"))+'</small></div><span class="role-badge '+esc(D.projectRole(p,user.uid))+'">'+esc(roleLabel(D.projectRole(p,user.uid)))+'</span><span class="badge '+(p.ownerUid===user.uid?"amber":"blue")+'">'+(p.ownerUid===user.uid?t("Your project","Proyek Anda"):t("Shared project","Proyek bersama"))+'</span>'+categoryPicker(p.id,c.id)+'<button class="btn primary" onclick="openProject(\''+esc(p.id)+'\')">'+t("Open","Buka")+'</button></div>').join("")+'</div>')
+    const content=items.length?(portfolioPrefs.mode==="board"?'<div class="portfolio-grid">'+items.map(card).join("")+'</div>':'<div class="portfolio-list">'+items.map(p=>'<div class="portfolio-list-row" draggable="true" data-project-id="'+esc(p.id)+'"><div><strong>'+esc(p.name)+'</strong><small>'+esc(p.code||"")+' · '+esc(p.location||t("Not specified","Belum ditentukan"))+'</small></div><span class="role-badge '+esc(D.projectRole(p,user.uid))+'">'+esc(roleLabel(D.projectRole(p,user.uid)))+'</span><span class="badge '+(p.ownerUid===user.uid?"amber":"blue")+'">'+(p.ownerUid===user.uid?t("Your project","Proyek Anda"):t("Shared project","Proyek bersama"))+'</span>'+categoryPicker(p.id,c.id)+(p.ownerUid===user.uid?'<button type="button" class="btn small" data-archive-project="'+esc(p.id)+'" onclick="openArchiveProjectModal(\''+esc(p.id)+'\')">'+t("Archive","Arsipkan")+'</button>':'')+'<button class="btn primary" onclick="openProject(\''+esc(p.id)+'\')">'+t("Open","Buka")+'</button></div>').join("")+'</div>')
       :'<div class="portfolio-empty">'+t("Drop projects here or move them using the category selector.","Letakkan proyek di sini atau pindahkan melalui pilihan kategori.")+'</div>';
     return '<section class="portfolio-category" data-category-id="'+esc(c.id)+'"><div class="sectiontop"><div><h2>'+esc(c.name)+'</h2><span class="tiny muted">'+count(items.length)+'</span></div><div class="category-actions">'+(c.id!=="uncategorized"?'<button class="btn small" onclick="renamePortfolioCategory(\''+esc(c.id)+'\')">'+t("Rename","Ubah nama")+'</button><button class="btn small" onclick="deletePortfolioCategory(\''+esc(c.id)+'\')">'+t("Delete","Hapus")+'</button>':"")+'</div></div>'+content+'</section>';
   }).join("");
+  const archivedCard=p=>{
+    const saved=Object.keys((p.archivedMembers&&p.archivedMembers.roles)||{}).length;
+    return '<article class="project-card" style="opacity:.92" data-archived-project="'+esc(p.id)+'"><div class="row" style="border:0;padding:0;flex-wrap:wrap"><span class="badge amber">'+esc(reasonLabel(p.archiveReason))+'</span><span class="role-badge owner">'+esc(roleLabel("owner"))+'</span></div><h3>'+esc(p.name)+'</h3>'+(p.archiveNote?'<p style="margin:4px 0 8px">'+esc(p.archiveNote)+'</p>':'<p>'+esc(p.description||"")+'</p>')+'<div class="project-meta"><span>'+esc(p.code||"")+'</span><span>· '+t("Archived · Owner only","Diarsipkan · Khusus Owner")+'</span>'+(saved?'<span>· '+saved+' '+t(saved===1?"former member":"former members","mantan anggota")+'</span>':'')+'</div><div class="portfolio-card-actions" style="margin-top:10px"><button type="button" class="btn primary small" data-unarchive-project="'+esc(p.id)+'" onclick="openUnarchiveProjectModal(\''+esc(p.id)+'\')">'+t("Unarchive","Buka arsip")+'</button><button type="button" class="btn small danger" data-trash-project="'+esc(p.id)+'" onclick="openTrashProjectModal(\''+esc(p.id)+'\')">'+t("Move to Trash","Pindah ke Sampah")+'</button></div></article>';
+  };
+  const archivedSection=archived.length?'<section class="portfolio-invitations" id="archivedProjectsSection" style="margin-top:22px"><div class="sectiontop"><div><h2>'+t("Archived projects","Proyek diarsipkan")+'</h2><span class="tiny muted">'+t("Packed in your Google Drive (ARCHIVED PROJECTS). Only you as Owner can unarchive or move to Trash.","Tersimpan di Google Drive Anda (ARCHIVED PROJECTS). Hanya Anda sebagai Owner yang dapat membuka arsip atau memindahkan ke Sampah.")+'</span></div><span class="tiny muted">'+count(archived.length)+'</span></div><div class="portfolio-grid">'+archived.map(archivedCard).join("")+'</div></section>':"";
   const pending=(v,i)=>'<article class="project-card pending"><div class="row" style="border:0;padding:0"><span class="badge">'+t("Invitation","Undangan")+'</span><span class="role-badge '+esc(v.role)+'">'+esc(roleLabel(v.role))+'</span></div><h3>'+esc(v.projectName||t("A project","Sebuah proyek"))+'</h3><p>'+esc(v.invitedByName||t("Someone","Seseorang"))+' '+t("invited you to join as","mengundang Anda bergabung sebagai")+' '+esc(roleLabel(v.role))+'.</p><div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px"><button class="btn primary" onclick="acceptInvite('+i+')">'+t("Accept","Terima")+'</button><button class="btn" onclick="declineInvite('+i+')">'+t("Decline","Tolak")+'</button></div></article>';
   const unconfirmed=!user.emailVerified?'<div class="notice warn" style="grid-column:1/-1">'+t("Your email address is not confirmed yet, so invitations sent to it can't show here.","Alamat email Anda belum dikonfirmasi, jadi undangan ke email ini belum dapat tampil di sini.")+' <button type="button" class="btn small" onclick="sendConfirm()">'+t("Send confirmation email","Kirim email konfirmasi")+'</button></div>':"";
   const invErr=inviteError?'<div class="notice warn" style="grid-column:1/-1">'+t("Invitations could not be loaded:","Undangan tidak dapat dimuat:")+' '+esc(inviteError)+'</div>':"";
   const inviteCards=myInvites.map(pending).join("");
-  $("#projectSections").innerHTML='<div class="portfolio-toolbar"><div class="portfolio-view-switch"><button class="btn '+(portfolioPrefs.mode==="board"?"active":"")+'" onclick="setPortfolioMode(\'board\')">▦ '+t("Board","Papan")+'</button><button class="btn '+(portfolioPrefs.mode==="list"?"active":"")+'" onclick="setPortfolioMode(\'list\')">☷ '+t("List","Daftar")+'</button></div><button class="btn primary" onclick="addPortfolioCategory()">＋ '+t("Add category","Tambah kategori")+'</button><span class="tiny muted">'+count(all.length)+'</span></div>'+categoryGroups+'<section class="portfolio-invitations"><div class="sectiontop"><h2>'+t("Shared project invitations","Undangan proyek bersama")+'</h2><span class="tiny muted">'+myInvites.length+'</span></div><div class="portfolio-grid">'+invErr+unconfirmed+(inviteCards||'<p class="muted">'+t("No pending invitations.","Tidak ada undangan tertunda.")+'</p>')+'</div></section>';
+  $("#projectSections").innerHTML='<div class="portfolio-toolbar"><div class="portfolio-view-switch"><button class="btn '+(portfolioPrefs.mode==="board"?"active":"")+'" onclick="setPortfolioMode(\'board\')">▦ '+t("Board","Papan")+'</button><button class="btn '+(portfolioPrefs.mode==="list"?"active":"")+'" onclick="setPortfolioMode(\'list\')">☷ '+t("List","Daftar")+'</button></div><button class="btn primary" onclick="addPortfolioCategory()">＋ '+t("Add category","Tambah kategori")+'</button><span class="tiny muted">'+count(all.length)+'</span></div>'+categoryGroups+archivedSection+'<section class="portfolio-invitations"><div class="sectiontop"><h2>'+t("Shared project invitations","Undangan proyek bersama")+'</h2><span class="tiny muted">'+myInvites.length+'</span></div><div class="portfolio-grid">'+invErr+unconfirmed+(inviteCards||'<p class="muted">'+t("No pending invitations.","Tidak ada undangan tertunda.")+'</p>')+'</div></section>';
   $$(".portfolio-category").forEach(section=>{
     section.addEventListener("dragover",e=>{e.preventDefault();section.classList.add("drop-target")});
     section.addEventListener("dragleave",e=>{if(!section.contains(e.relatedTarget))section.classList.remove("drop-target")});
@@ -484,6 +492,105 @@ window.moveLocal=async()=>{const list=localProjects();if(!list.length)return;
     try{const all=JSON.parse(localStorage.getItem("also.projects.v1")||"[]");localStorage.setItem("also.projects.v1",JSON.stringify(all.filter(p=>String(p.id||"").startsWith("DEMO-"))))}catch(e){}
     toast(t(`${n} moved to your account.`,`${n} proyek dipindahkan.`));render()}catch(e){toast(D.errorText(e))}};
 window.openProject=(id,setup)=>{location.href="project-workspace-prototype.html?project="+encodeURIComponent(id)+"&lang="+uiLanguage+(setup?"&setup=folder":"")+"&build=15a9e1c#connect"};
+
+// ---------- Owner-only Project Archiving, Unarchiving & Move to Trash ----------
+window.updateArchivePreview=pid=>{
+  const p=(projects||[]).find(x=>x.id===pid),box=$("#archMsgPreview");if(!p||!box)return;
+  const r=document.querySelector('input[name="archReason"]:checked')?.value||"completed";
+  const note=String(($("#archNote")||{}).value||"").trim();
+  const ownerName=(p.memberInfo&&p.memberInfo[user.uid]&&p.memberInfo[user.uid].name)||displayName(user)||user.email||"Owner";
+  box.textContent=D.archiveReasonMessage({projectName:p.name,ownerName,reason:r,note,lang:uiLanguage});
+};
+window.openArchiveProjectModal=pid=>{
+  const p=(projects||[]).find(x=>x.id===pid);if(!p||p.ownerUid!==user.uid)return;
+  const others=(p.memberUids||[]).filter(uid=>uid&&uid!==user.uid).length;
+  G.preload();
+  openModal(t("Archive project","Arsipkan proyek"),`<div class="reportform">
+    <div class="field full"><b>${esc(p.name)}</b> <span class="tiny muted">${esc(p.code||"")}</span></div>
+    <div class="field full"><label>${t("ARCHIVE REASON (INFORMED BY ISO 19650 CLOSEOUT)","ALASAN ARSIP (TERINSPIRASI PENUTUPAN ISO 19650)")}</label>
+      <div class="template-grid">${D.ARCHIVE_REASONS.map((r,i)=>`<label class="template-option"><input type="radio" name="archReason" value="${esc(r.id)}" ${i===0?"checked":""} onchange="updateArchivePreview('${esc(p.id)}')"><b>${esc(t(r.label,r.labelId))}</b><small>${esc(t(r.desc,r.descId))}</small></label>`).join("")}</div>
+    </div>
+    <div class="field full"><label>${t("OPTIONAL CLOSEOUT NOTE","CATATAN PENUTUPAN (OPSIONAL)")}</label><input id="archNote" type="text" maxlength="300" placeholder="${t("e.g. Final handover BA signed on 26 Dec","mis. BA Serah Terima ditandatangani 26 Des")}" oninput="updateArchivePreview('${esc(p.id)}')"></div>
+    <div class="field full"><label>${t("AUTOMATIC MESSAGE TO ALL MEMBERS","PESAN OTOMATIS KE SEMUA ANGGOTA")} (${others})</label><div id="archMsgPreview" class="notice" style="margin:0;font-size:12px"></div></div>
+    <div class="field full"><p class="field-help" style="margin:0">${t("Archiving automatically notifies all project members, removes their access to this project, packs the Google Drive working folder into ARCHIVED PROJECTS with an archive summary, and revokes team Drive access. Only you as Owner can unarchive or move it to Trash.","Pengarsipan otomatis mengirim notifikasi ke seluruh anggota proyek, mencabut akses mereka, mengemas folder kerja Google Drive ke ARCHIVED PROJECTS beserta ringkasan arsip, dan mencabut izin Drive tim. Hanya Anda sebagai Owner yang dapat membuka arsip atau memindahkan ke Sampah.")}</p></div>
+    <div class="field full" style="display:flex;justify-content:flex-end;gap:8px;flex-direction:row"><button type="button" class="btn" onclick="closeModal()">${t("Cancel","Batal")}</button><button type="button" class="btn primary" id="confirmArchiveBtn" data-confirm-archive onclick="confirmArchiveProject('${esc(p.id)}')">${t("Archive project","Arsipkan proyek")}</button></div>
+  </div>`);
+  window.updateArchivePreview(p.id);
+};
+window.confirmArchiveProject=async pid=>{
+  const p=(projects||[]).find(x=>x.id===pid),btn=$("#confirmArchiveBtn");if(!p||p.ownerUid!==user.uid||!btn)return;
+  const reason=document.querySelector('input[name="archReason"]:checked')?.value||"completed";
+  const note=String(($("#archNote")||{}).value||"").trim();
+  btn.disabled=true;btn.textContent=t("Archiving & packing…","Mengarsipkan & mengemas…");
+  let driveMsg="";
+  try{
+    const cfg=await D.getDriveConfig(pid).catch(()=>null);
+    if(cfg&&cfg.folderId&&G.configured()){
+      try{
+        if(!G.connected())await G.connect({hint:user.email||""});
+        const docs=await D.listDocuments(pid).catch(()=>[]);
+        const packed=await packProjectArchiveInDrive({drive:G,config:cfg,project:p,ownerEmail:user.email||"",reason,note,docs});
+        if(packed.packed)driveMsg=t(" Google Drive folder packed into ARCHIVED PROJECTS."," Folder Google Drive dikemas ke ARCHIVED PROJECTS.");
+      }catch(de){console.warn("ALSO archive Drive pack:",de?.code||de);driveMsg=t(" (Google Drive packing skipped—connect Drive later if needed.)"," (Pengemasan Google Drive dilewati—hubungkan Drive nanti jika perlu.)");}
+    }
+    const res=await D.archiveProject(p,user,{reason,note,lang:uiLanguage});
+    closeModal();
+    toast(t(`Archived "${p.name}". ${res.notified} member(s) notified and removed.${driveMsg}`,`"${p.name}" diarsipkan. ${res.notified} anggota diberitahu dan dikeluarkan.${driveMsg}`));
+  }catch(e){toast(D.errorText(e));btn.disabled=false;btn.textContent=t("Archive project","Arsipkan proyek");}
+};
+window.openUnarchiveProjectModal=pid=>{
+  const p=(projects||[]).find(x=>x.id===pid);if(!p||p.ownerUid!==user.uid||!p.archived)return;
+  const saved=Object.keys((p.archivedMembers&&p.archivedMembers.roles)||{}).length;
+  const defRestore=p.archiveReason==="pending";
+  openModal(t("Unarchive project","Buka arsip proyek"),`<div class="reportform">
+    <div class="field full"><b>${esc(p.name)}</b> <span class="tiny muted">${esc(p.code||"")}</span></div>
+    ${saved?`<div class="field full"><label style="display:flex;align-items:center;gap:8px;cursor:pointer;text-transform:none;letter-spacing:0;color:var(--t)"><input type="checkbox" id="unarchRestoreMembers" ${defRestore?"checked":""} style="width:18px;height:18px;accent-color:var(--b)"><span>${t(`Restore previous team members (${saved}) and their Google Drive access`,`Pulihkan anggota tim sebelumnya (${saved}) beserta akses Google Drive mereka`)}</span></label></div>`:""}
+    <div class="field full"><p class="field-help" style="margin:0">${t("Unarchiving moves the Google Drive folder back out of ARCHIVED PROJECTS and returns this project to your active portfolio.","Membuka arsip memindahkan folder Google Drive kembali dari ARCHIVED PROJECTS dan mengembalikan proyek ke daftar aktif Anda.")}</p></div>
+    <div class="field full" style="display:flex;justify-content:flex-end;gap:8px;flex-direction:row"><button type="button" class="btn" onclick="closeModal()">${t("Cancel","Batal")}</button><button type="button" class="btn primary" id="confirmUnarchiveBtn" data-confirm-unarchive onclick="confirmUnarchiveProject('${esc(p.id)}')">${t("Unarchive project","Buka arsip")}</button></div>
+  </div>`);
+};
+window.confirmUnarchiveProject=async pid=>{
+  const p=(projects||[]).find(x=>x.id===pid),btn=$("#confirmUnarchiveBtn");if(!p||p.ownerUid!==user.uid||!btn)return;
+  const restore=!!($("#unarchRestoreMembers")&&$("#unarchRestoreMembers").checked);
+  btn.disabled=true;btn.textContent=t("Unarchiving…","Membuka arsip…");
+  try{
+    const cfg=await D.getDriveConfig(pid).catch(()=>null);
+    if(cfg&&cfg.folderId&&G.configured()){
+      try{
+        if(!G.connected())await G.connect({hint:user.email||""});
+        const restorePeople=restore&&p.archivedMembers&&p.archivedMembers.roles?Object.entries(p.archivedMembers.roles).map(([uid,role])=>({email:p.archivedMembers.memberInfo?.[uid]?.email||"",role})).filter(x=>x.email):[];
+        await unpackProjectArchiveInDrive({drive:G,config:cfg,restorePeople});
+      }catch(de){console.warn("ALSO unarchive Drive unpack:",de?.code||de);}
+    }
+    const res=await D.unarchiveProject(p,user,{restoreMembers:restore});
+    closeModal();
+    toast(t(`Unarchived "${p.name}"${res.restored?` (${res.restored} member(s) restored)`:""}.`,`Arsip "${p.name}" dibuka${res.restored?` (${res.restored} anggota dipulihkan)`:""}.`));
+  }catch(e){toast(D.errorText(e));btn.disabled=false;btn.textContent=t("Unarchive project","Buka arsip");}
+};
+window.openTrashProjectModal=pid=>{
+  const p=(projects||[]).find(x=>x.id===pid);if(!p||p.ownerUid!==user.uid||!p.archived)return;
+  openModal(t("Move archived project to Trash","Pindahkan proyek arsip ke Sampah"),`<div class="reportform">
+    <div class="field full"><div class="notice warn" style="margin:0">${t(`This removes "${p.name}" from ALSO and moves its Google Drive folder to Google Drive Trash (recoverable in Google Drive Trash for 30 days).`,`Tindakan ini menghapus "${p.name}" dari ALSO dan memindahkan folder Google Drive-nya ke Sampah Google Drive (dapat dipulihkan di Sampah Drive selama 30 hari).`)}</div></div>
+    <div class="field full"><label>${t("TYPE THE PROJECT NAME TO CONFIRM","KETIK NAMA PROYEK UNTUK KONFIRMASI")}</label><input id="trashConfirmName" type="text" placeholder="${esc(p.name)}" oninput="const b=document.getElementById('confirmTrashBtn');if(b)b.disabled=this.value.trim()!==${JSON.stringify(p.name)}"></div>
+    <div class="field full" style="display:flex;justify-content:flex-end;gap:8px;flex-direction:row"><button type="button" class="btn" onclick="closeModal()">${t("Cancel","Batal")}</button><button type="button" class="btn danger" id="confirmTrashBtn" data-confirm-trash disabled onclick="confirmTrashProject('${esc(p.id)}')">${t("Move to Trash","Pindahkan ke Sampah")}</button></div>
+  </div>`);
+};
+window.confirmTrashProject=async pid=>{
+  const p=(projects||[]).find(x=>x.id===pid),btn=$("#confirmTrashBtn");if(!p||p.ownerUid!==user.uid||!btn)return;
+  btn.disabled=true;btn.textContent=t("Moving to Trash…","Memindahkan ke Sampah…");
+  try{
+    const cfg=await D.getDriveConfig(pid).catch(()=>null);
+    if(cfg&&cfg.folderId&&G.configured()){
+      try{
+        if(!G.connected())await G.connect({hint:user.email||""});
+        await trashProjectInDrive({drive:G,config:cfg});
+      }catch(de){console.warn("ALSO trash Drive:",de?.code||de);}
+    }
+    await D.deleteArchivedProject(p,user);
+    closeModal();
+    toast(t(`Moved "${p.name}" to Trash.`,`"${p.name}" dipindahkan ke Sampah.`));
+  }catch(e){toast(D.errorText(e));btn.disabled=false;btn.textContent=t("Move to Trash","Pindahkan ke Sampah");}
+};
 
 // Create project: like creating a group chat. Pick contacts (they go straight in) or invite by email.
 let pendingEmails=[],draftFolders=[];

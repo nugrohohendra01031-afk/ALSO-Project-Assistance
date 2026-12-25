@@ -138,5 +138,31 @@ t('a markup @mention is posted to #general through the real chat rules', await u
 t('…with @Andi highlighted as a mention and the link clickable', await until(()=>{const b=[...w.document.querySelectorAll('#messages .bubble')].pop();return !!b&&!!b.querySelector('.mention')&&/@Andi/.test(b.querySelector('.mention').textContent)&&!!b.querySelector('a[href*="review=D-1"]')}));
 let mention=null;await sleep(1200);await admin(async db=>{const {getDocs}=await import('firebase/firestore');mention=(await getDocs(collection(db,'inbox','uA','items'))).docs.map(d=>d.data()).find(x=>x.kind==='mention'&&/review=D-1/.test(x.link||''))||null});
 t('the mentioned member gets an @mention item that links to the markup', !!mention&&/review=D-1/.test(mention.link)&&mention.fromUid===H, JSON.stringify(mention||{}).slice(0,160));
+
+// ---- Manage Channels modal (no browser prompt) & Channel Purpose in Chat Header ----
+const mgrBtn=w.document.querySelector('[data-manage-channels]');
+t('Chat sidebar shows a single Manage channels button and displays default channel purpose in header',
+  !!mgrBtn && w.document.querySelectorAll('[data-manage-channels]').length===1 && /Main project team chat/.test(w.document.querySelector('.chatbar')?.textContent||''));
+mgrBtn.click();
+t('Manage channels opens an in-app modal (never window.prompt)', !!w.document.getElementById('alsoChannelMgrBody') && !!w.document.getElementById('chNewName'));
+w.document.getElementById('chNewName').value='structural';
+w.document.getElementById('chNewDesc').value='Foundation drawings and pile cap coordination';
+await w.alsoChat.createChannel();
+t('Creating a custom channel displays it in the modal and shows its purpose in the chat header',
+  await until(()=>!!w.document.querySelector('[data-ch-row="structural"]') && /Foundation drawings and pile cap coordination/.test(w.document.querySelector('.chatbar')?.textContent||'')));
+w.alsoChat.startEditChannel('structural');
+w.document.getElementById('chEditName').value='structural-ded';
+w.document.getElementById('chEditDesc').value='Structural DED & rebar checks';
+await w.alsoChat.saveEditChannel('structural');
+t('Editing a custom channel updates its name and purpose live',
+  await until(()=>/Structural DED & rebar checks/.test(w.document.querySelector('.chatbar')?.textContent||'')));
+await w.alsoChat.archiveChannel('structural');
+t('Archiving a custom channel moves it into Archived channels inside the modal while keeping history',
+  await until(()=>!!w.document.querySelector('[data-ch-archived="structural"]') && !w.document.querySelector('.channels [data-channel="structural"]')));
+await w.alsoChat.restoreChannel('structural');
+t('Restoring an archived channel brings it right back into the active channel list',
+  await until(()=>!!w.document.querySelector('[data-ch-row="structural"]') && !!w.document.querySelector('.channels [data-channel="structural"]')));
+w.closeModal();
+
 console.log(`\n${pass}/${pass+fail} passed`);
 await env.cleanup();process.exit(fail?1:0);

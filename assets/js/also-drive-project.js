@@ -1160,3 +1160,156 @@ export function createProjectDrive({ drive, data, getProject, getUser, getRole, 
   };
   return api;
 }
+
+// ---------- Owner-only Project Archive packing / unpacking / Drive Trash (informed by ISO 19650 handover) ----------
+export const ARCHIVED_PROJECTS_FOLDER = ["ARCHIVED PROJECTS", "also-archived-projects"];
+
+async function ensureAppProjectsRoot(drive) {
+  let home = drive.findTaggedFolder ? await drive.findTaggedFolder(HOME_FOLDER[1]) : null;
+  if (!home) home = await drive.createFolder(HOME_FOLDER[0], "", HOME_FOLDER[1]);
+  let pf = drive.findTaggedFolder ? await drive.findTaggedFolder(PROJECTS_FOLDER[1], home.id) : null;
+  if (!pf) pf = await drive.createFolder(PROJECTS_FOLDER[0], home.id, PROJECTS_FOLDER[1]);
+  return pf.id;
+}
+async function ensureArchivedProjectsRoot(drive) {
+  const pfId = await ensureAppProjectsRoot(drive);
+  let ar = drive.findTaggedFolder ? await drive.findTaggedFolder(ARCHIVED_PROJECTS_FOLDER[1], pfId) : null;
+  if (!ar) ar = await drive.createFolder(ARCHIVED_PROJECTS_FOLDER[0], pfId, ARCHIVED_PROJECTS_FOLDER[1]);
+  return ar.id;
+}
+function stripArchivePrefix(name) {
+  return String(name || "").replace(/^\[ARCHIVED\]\s*/i, "").trim();
+}
+function addArchivePrefix(name) {
+  const clean = stripArchivePrefix(name);
+  return clean ? `[ARCHIVED] ${clean}` : "[ARCHIVED] ALSO Project";
+}
+function buildArchiveSummaryText({ project = {}, config = {}, reason = "completed", note = "", docs = [] }) {
+  const when = new Date().toLocaleString("en-GB", { day: "2-digit", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit", timeZone: "Asia/Jakarta" }) + " WIB";
+  const members = Object.entries(project.roles || {}).map(([uid, role]) => {
+    const info = (project.memberInfo && project.memberInfo[uid]) || {};
+    return `  - ${info.name || info.email || uid} (${role})${info.email ? " · " + info.email : ""}`;
+  });
+  const wfs = Object.values((config && config.workingFolders) || {}).map(w => `  - [${w.code || "DOC"}] ${w.path || ""}`);
+  const docLines = (docs || []).map(d => `  - [${d.status || "shared"}] ${d.folderCode ? "[" + d.folderCode + "] " : ""}${d.title || d.fileName || d.id} (${d.revCode || "Rev " + (d.revision || "00")})`);
+  return [
+    "ALSO PROJECT ASSISTANT — PROJECT ARCHIVE PACK",
+    "Informed by ISO 19650 project closeout & handover principles",
+    "================================================================",
+    `Project Name   : ${project.name || "Untitled"}`,
+    `Project Code   : ${project.code || "—"}`,
+    `Template       : ${project.template || "Custom Project"}`,
+    `Archived At    : ${when}`,
+    `Archive Reason : ${String(reason || "completed").toUpperCase()}`,
+    note ? `Owner Note     : ${note}` : "",
+    "",
+    `TEAM ROSTER AT ARCHIVE (${members.length})`,
+    ...(members.length ? members : ["  (Owner only)"]),
+    "",
+    `WORKING FOLDERS (${wfs.length})`,
+    ...(wfs.length ? wfs : ["  (No custom working folders defined)"]),
+    "",
+    `DOCUMENT REGISTER INDEX (${docLines.length})`,
+    ...(docLines.length ? docLines : ["  (No registered documents)"]),
+    ""
+  ].filter(v => v !== "").join("\n");
+}
+async function revokeNonOwnerDriveAccess(drive, folderIds, ownerEmail) {
+  const owner = normEmail(ownerEmail);
+  let revoked = 0;
+  for (const fid of folderIds.filter(Boolean)) {
+    try {
+      const perms = await drive.listPermissions(fid);
+      for (const p of (perms || [])) {
+        if (p.role === "owner") continue;
+        if (owner && normEmail(p.emailAddress) === owner) continue;
+        try { await drive.removePermission(fid, p.id); revoked++; } catch (e) { if (e && e.code === "auth") throw e; }
+      }
+    } catch (e) { if (e && e.code === "auth") throw e; }
+  }
+  return revoked;
+}
+
+// Packs the project's Google Drive folders into ALSO › ALSO PROJECT ASSISTANT › ARCHIVED PROJECTS,
+// writes a Project Archive Summary inside 04 ARCHIVE (or root), and revokes all non-Owner Drive permissions.
+export async function packProjectArchiveInDrive({ drive, config, project = {}, ownerEmail = "", reason = "completed", note = "", docs = [] }) {
+  if (!drive || !config || !config.folderId) return { packed: false, revokedCount: 0, summaryFileId: "" };
+  const archivedRootId = await ensureArchivedProjectsRoot(drive);
+  const moveAndMark = async fid => {
+    if (!fid) return false;
+    try {
+      const f = await drive.getFile(fid);
+      if (!f || f.trashed) return false;
+      const from = (f.parents || [])[0] || "";
+      if (from !== archivedRootId) await drive.moveFile(fid, archivedRootId, from);
+      const nextName = addArchivePrefix(f.name);
+      if (drive.renameFile && f.name !== nextName) await drive.renameFile(fid, nextName);
+      return true;
+    } catch (e) { if (e && e.code === "auth") throw e; return false; }
+  };
+  const movedMain = await moveAndMark(config.folderId);
+  const revId = config.review && config.review.folderId;
+  const movedReview = revId ? await moveAndMark(revId) : false;
+  const targetSummaryDir = (config.stages && config.stages.archive) || config.folderId;
+  let summaryFileId = "";
+  try {
+    const txt = buildArchiveSummaryText({ project, config, reason, note, docs });
+    const blob = new Blob([txt], { type: "text/plain;charset=utf-8" });
+    const stamp = new Date().toISOString().slice(0, 10);
+    const up = await drive.upload(blob, targetSummaryDir, `Project Archive Summary_${stamp}.txt`);
+    summaryFileId = (up && up.id) || "";
+  } catch (e) { if (e && e.code === "auth") throw e; }
+  const revokedCount = await revokeNonOwnerDriveAccess(drive, [config.folderId, revId, config.review && config.review.unreviewedId], ownerEmail);
+  return { packed: movedMain, archivedRootId, movedMain, movedReview, revokedCount, summaryFileId };
+}
+
+// Unpacks the project's Google Drive folders back into ALSO › ALSO PROJECT ASSISTANT and optionally restores team permissions.
+export async function unpackProjectArchiveInDrive({ drive, config, restorePeople = [] }) {
+  if (!drive || !config || !config.folderId) return { unpacked: false, restoredCount: 0 };
+  const projectsRootId = await ensureAppProjectsRoot(drive);
+  const restoreOne = async fid => {
+    if (!fid) return false;
+    try {
+      const f = await drive.getFile(fid);
+      if (!f || f.trashed) return false;
+      const from = (f.parents || [])[0] || "";
+      if (from !== projectsRootId) await drive.moveFile(fid, projectsRootId, from);
+      const cleanName = stripArchivePrefix(f.name);
+      if (drive.renameFile && cleanName && f.name !== cleanName) await drive.renameFile(fid, cleanName);
+      return true;
+    } catch (e) { if (e && e.code === "auth") throw e; return false; }
+  };
+  const movedMain = await restoreOne(config.folderId);
+  const revId = config.review && config.review.folderId;
+  const movedReview = revId ? await restoreOne(revId) : false;
+  let restoredCount = 0;
+  for (const person of (restorePeople || [])) {
+    const email = normEmail(person && person.email);
+    const dr = wantedDriveRole(person && person.role);
+    if (!email || !dr) continue;
+    try {
+      await drive.addPermission(config.folderId, email, dr, "");
+      if (revId) {
+        const rr = wantedReviewRole(person.role);
+        if (rr) await drive.addPermission(revId, email, rr, "");
+      }
+      if (config.review && config.review.unreviewedId) {
+        const ur = wantedUploadRole(person.role);
+        if (ur) await drive.addPermission(config.review.unreviewedId, email, ur, "");
+      }
+      restoredCount++;
+    } catch (e) { if (e && e.code === "auth") throw e; }
+  }
+  return { unpacked: movedMain, projectsRootId, movedMain, movedReview, restoredCount };
+}
+
+// Moves the archived project's Google Drive folders into the Owner's Google Drive Trash (recoverable for 30 days).
+export async function trashProjectInDrive({ drive, config }) {
+  if (!drive || !config || !config.folderId) return { trashedMain: false, trashedReview: false };
+  let trashedMain = false, trashedReview = false;
+  try { await drive.trashFile(config.folderId); trashedMain = true; } catch (e) { if (e && e.code === "auth") throw e; }
+  if (config.review && config.review.folderId) {
+    try { await drive.trashFile(config.review.folderId); trashedReview = true; } catch (e) { if (e && e.code === "auth") throw e; }
+  }
+  return { trashedMain, trashedReview };
+}

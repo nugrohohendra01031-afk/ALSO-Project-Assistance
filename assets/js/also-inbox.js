@@ -9,6 +9,7 @@ export const inboxUnread = items => (items || []).filter(x => x && x.read === fa
 
 // Where an item leads: a document markup link from this app, or the project chat channel.
 export function inboxTarget(item, origin = location.origin) {
+  if (item && item.kind === "archive") return "";
   if (item && item.kind === "notice") { try { const u = new URL(item.link, origin); if (u.protocol === "https:" || u.origin === origin) return u.toString() } catch (e) {} return "" }
   if (item && item.link) { try { const u = new URL(item.link); if (u.origin === origin && /\/project-workspace-prototype\.html$/.test(u.pathname)) return u.toString() } catch (e) {} }
   const u = new URL(origin + "/project-workspace-prototype.html");
@@ -25,6 +26,7 @@ function ago(ms, lang) {
 }
 export function inboxTitle(item, lang = "en") {
   if (item.kind === "notice") return item.title || T(lang, "ALSO notice", "Pemberitahuan ALSO");
+  if (item.kind === "archive") return T(lang, `Project archived: ${item.projectName || "a project"}`, `Proyek diarsipkan: ${item.projectName || "proyek"}`);
   if (item.kind === "mention") return T(lang, `${item.fromName || "Someone"} mentioned you in ${item.projectName || "a project"}`, `${item.fromName || "Seseorang"} menyebut Anda di ${item.projectName || "proyek"}`);
   if (item.kind === "request") return T(lang, `${item.fromName || "A member"} asks for file access in ${item.projectName || "a project"}`, `${item.fromName || "Anggota"} meminta akses file di ${item.projectName || "proyek"}`);
   if (item.kind === "update") return T(lang, `Document update in ${item.projectName || "a project"}`, `Pembaruan dokumen di ${item.projectName || "proyek"}`);

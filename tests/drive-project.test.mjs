@@ -4,7 +4,7 @@
 // without a Google account, requests for access, picking only from the folder, uploads into the folder,
 // getting a copy, folder health, and what happens without a Drive connection.
 // Run: node tests/drive-project.test.mjs
-import { createProjectDrive, pendingChanges, wantedDriveRole, wantedReviewRole, wantedUploadRole, folderNameFor, reviewFolderNameFor, projectDriveErrorText, SUBMIT_FOLDERS, baseName, initialsOf, codeName, pdfName, recordName } from '../assets/js/also-drive-project.js';
+import { createProjectDrive, pendingChanges, wantedDriveRole, wantedReviewRole, wantedUploadRole, folderNameFor, reviewFolderNameFor, projectDriveErrorText, SUBMIT_FOLDERS, baseName, initialsOf, codeName, pdfName, recordName, packProjectArchiveInDrive, unpackProjectArchiveInDrive, trashProjectInDrive } from '../assets/js/also-drive-project.js';
 import { createDriveWorld, createDriveData } from './fake-drive.mjs';
 
 let pass = 0, fail = 0;
@@ -542,6 +542,36 @@ t('if the owner closes Google\'s window, nothing changes and the change keeps wa
     batchPicked[0].file.parents[0] === st5.config.review.unreviewedId &&
     batchPicked[1].ok === true && batchPicked[1].file.name === 'DED-STR2_Slab Detail_P01.pdf' &&
     batchPicked[2].ok === false && batchPicked[2].code === 'google-native');
+
+  // ---- Owner-only Project Archiving: Drive pack, Summary upload, permission revoke, Unarchive & Trash ----
+  const packed = await packProjectArchiveInDrive({
+    drive: o5.drive, config: st5.config, project: pj5, ownerEmail: H.email,
+    reason: 'completed', note: 'Final BA handed over', docs: [{ id: 'D-1', title: 'Pile Cap', status: 'published', folderCode: 'DED-STR2', revCode: 'C01' }]
+  });
+  t('packProjectArchiveInDrive moves working & review folders into ARCHIVED PROJECTS, adds [ARCHIVED] prefix, uploads summary in 04 ARCHIVE, and revokes non-owner Drive access',
+    packed.packed === true && packed.movedMain && packed.movedReview && !!packed.summaryFileId &&
+    w5.files.get(st5.config.folderId).parents[0] === packed.archivedRootId &&
+    w5.files.get(st5.config.folderId).name.startsWith('[ARCHIVED] ') &&
+    w5.files.get(st5.config.review.folderId).parents[0] === packed.archivedRootId &&
+    w5.files.get(packed.summaryFileId).parents[0] === st5.config.stages.archive &&
+    (w5.perms.get(st5.config.folderId) || []).every(p => p.role === 'owner'));
+
+  const unpacked = await unpackProjectArchiveInDrive({
+    drive: o5.drive, config: st5.config,
+    restorePeople: [{ email: A.email, role: 'admin' }, { email: 'c@gmail.com', role: 'contributor' }]
+  });
+  t('unpackProjectArchiveInDrive restores folders back to ALSO PROJECT ASSISTANT, removes [ARCHIVED] prefix, and restores team Drive roles',
+    unpacked.unpacked === true && unpacked.restoredCount === 2 &&
+    w5.files.get(st5.config.folderId).parents[0] === unpacked.projectsRootId &&
+    !w5.files.get(st5.config.folderId).name.startsWith('[ARCHIVED]') &&
+    (w5.perms.get(st5.config.folderId) || []).some(p => p.emailAddress === A.email && p.role === 'writer') &&
+    (w5.perms.get(st5.config.folderId) || []).some(p => p.emailAddress === 'c@gmail.com' && p.role === 'reader'));
+
+  const trashed = await trashProjectInDrive({ drive: o5.drive, config: st5.config });
+  t('trashProjectInDrive moves both the project folder and review folder to Google Drive Trash',
+    trashed.trashedMain && trashed.trashedReview &&
+    w5.files.get(st5.config.folderId).trashed === true &&
+    w5.files.get(st5.config.review.folderId).trashed === true);
 }
 
 console.log(`${pass} PASS, ${fail} FAIL`);
