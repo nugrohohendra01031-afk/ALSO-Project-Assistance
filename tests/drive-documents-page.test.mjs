@@ -259,7 +259,6 @@ t('the Contributor has no Review or Approve button', !$(w, '[data-doc-review]') 
 w.close();
 const beam = [...register.values()].find(d => d.title === 'Beam schedule');
 P = loadPage(people[1]); await P.start(); w = P.w;
-await P.start(); w = P.w;
 w.eval("go('folders')"); await sleep(40);
 t('the Admin never gets a Request access button (the Owner\'s second hand; access follows the role)', !$(w, '[data-request-access]') && /comes with your role|added by itself/.test(text(w, '.ocda-drive')) || !$(w, '[data-request-access]'));
 w.eval("go('documents')"); await sleep(40);
@@ -540,6 +539,7 @@ w.close();
 // ---- 5. Waiting sharing changes: an Admin's app applies them ----
 project = { ...project, roles: { ...project.roles, uB: 'member' }, memberInfo: { ...project.memberInfo, uB: { name: 'Budi', email: 'budi@gmail.com' } } };
 P = loadPage(people[1]);
+await P.start(); w = P.w;
 w.eval("go('folders')"); await sleep(40);
 await P.start(); w = P.w;
 t('an Admin sees a waiting sharing change with Apply now', /1 sharing change is waiting/.test(text(w, '.ocda-drive')) && !!$(w, '[data-drive-apply]'));
