@@ -256,10 +256,15 @@ The owner approved a lightweight folder-management interface inside ALSO Documen
 This decision supersedes the earlier out-of-scope statement about automatic project-folder mirroring only to the extent of this lightweight, metadata-only browser. It does not authorise replication of Google Drive, broader account access, or changes to the document lifecycle.
 
 
-## 14. Private personal Google Drive panel (owner decision, 2026-12-25)
+## 14. Shared project folder and local-device submission (owner decision, 2026-12-25)
 
-ALSO must show two independent Drive panels: (1) the Owner's permission-controlled Shared Project Folder and (2) the authenticated member's private My Google Drive. The latter is the member's own Drive, not a project folder. Even the Project Owner, project Admins, Contributors, Members, ALSO developers and platform administrators must not be able to browse or access it.
+The document workspace presents two independent panels:
 
-The personal panel may list metadata only (file and folder names, hierarchy, MIME type, size and modified time) using `drive.metadata.readonly`. No personal file content may be read, downloaded, previewed, indexed, uploaded, or copied during browsing. Only an explicit action by the account holder to submit one selected document may make that document available to the project workflow. The rest of the personal Drive remains private.
+1. **Shared Project Folder** — the project folder explicitly shared by the Project Owner with authorised project members in Google Drive. ALSO displays only this configured project folder and its descendants. Google Drive remains the authority for membership and file permissions. A member must connect the Google account that received the share and explicitly authorise the project folder for ALSO when required by Google's file-specific access model.
+2. **My Devices** — a local file-selection panel using the browser/device file picker. The browser does not receive permission to enumerate or scan the user's device. A file becomes available to the project workflow only after the user explicitly selects and submits it.
 
-This is a strict data-flow rule: no personal Drive listing, metadata, OAuth token, or personal folder ID may be persisted to project Firestore documents, project logs, analytics, or ALSO backend services. Terms of Service and Privacy Policy disclosure and affirmative user acknowledgement are required before enabling this scope.
+Use only the `drive.file` OAuth scope for this workflow. Do not request `drive.metadata.readonly`, `drive.readonly`, or full Drive access merely to show the shared project folder or accept a local file. Do not browse the member's personal Google Drive.
+
+A selected local file is transferred only as part of the explicit submission action and follows the existing document lifecycle, including the configured review destination and project permissions. The original local file remains under the user's control; ALSO does not silently synchronise or scan neighbouring files.
+
+Data minimisation applies to the submitted document as well: retain only metadata required by the document register, audit trail, security and lifecycle operations. Never collect unrelated device or personal Drive metadata.
