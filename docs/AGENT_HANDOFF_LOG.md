@@ -43,7 +43,7 @@ Shared record for every contributor (Claude, ChatGPT/Codex, people). **Read this
 ## Log
 
 ### 2026-12-25 21:00 — ChatGPT — PR pending (chat emulator regression)
-- Changed (CI/tests): replaced the extra simultaneous `#ideas` listener assertion with point reads that verify the message exists only in the intended channel; replaced the unsupported expectation that a parent project membership change automatically cancels an already-open listener with a fresh read that must be denied after Bob is removed. Added the Firestore rules path at the top level of the emulator config to eliminate the allow-all startup warning.
+- Changed (CI/tests): replaced the extra simultaneous `#ideas` listener assertion with point reads that verify the message exists only in the intended channel; replaced the unsupported expectation that a parent project membership change automatically cancels an already-open listener with a fresh read that must be denied after Bob is removed. Moved the emulator config to the repository root and pointed all emulator workflow steps to it, so Firebase resolves the authoritative `firestore.rules` file inside the project directory instead of falling back to allow-all.
 - ALSO requirements: preserve existing real-time chat behaviour; retain member/viewer role restrictions; no production chat code or Firestore security rules changed.
 - External provider requirements: Firebase Emulator only; no live Firestore data, production rules, Auth configuration, or provider settings changed. The test emulator now loads the repository rules file explicitly, and the test helper still applies its maintenance-off test rules.
 - Live: nothing; isolated branch only. No merge or deployment.
