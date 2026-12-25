@@ -111,7 +111,7 @@ const TEXT = {
   "google-native": ["Google Docs, Sheets and Slides files can't be registered. Save a PDF copy into the project folder and pick that.", "File Google Dokumen, Spreadsheet, dan Slide tidak dapat didaftarkan. Simpan salinan PDF ke folder proyek lalu pilih itu."],
   "not-reviewed-yet": ["Only the project Owner approves documents.", "Hanya pemilik proyek yang menyetujui dokumen."],
   "not-published": ["This document is waiting for the Owner's approval. It can be opened once it is published.", "Dokumen ini menunggu persetujuan Owner. Dokumen dapat dibuka setelah diterbitkan."],
-  "wrong-google-account": ["Google Drive is connected to a different Google account than the one associated with your project access. Switch to the Google account that has access to the project files.", "Google Drive terhubung ke akun Google yang berbeda dari akun yang memiliki akses ke proyek ini. Ganti ke akun Google yang memiliki akses ke file proyek."],
+  "wrong-google-account": ["Google Drive is connected to another Google account than the one associated with your project access. Switch to the Google account that has access to the project files.", "Google Drive terhubung ke akun Google lain dari akun yang memiliki akses ke proyek ini. Ganti ke akun Google yang memiliki akses ke file proyek."],
   "not-admin": ["Only a project Admin reviews submissions.", "Hanya Admin proyek yang memeriksa pengajuan."],
   "folder-picked": ["That is a folder. Pick a file inside the project folder.", "Itu sebuah folder. Pilih file di dalam folder proyek."]
 };
