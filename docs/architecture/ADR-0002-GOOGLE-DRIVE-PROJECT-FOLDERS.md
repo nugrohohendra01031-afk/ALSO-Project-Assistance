@@ -238,3 +238,18 @@ Members are Viewers in Drive, so they can pick files that are already in the fol
 - Data: `setDocumentStatus(pid, user, id, status, note)` in `assets/js/also-data.js`.
 - Built: Admin "Reviewed: pass to Owner", Owner "Approve" (with a warning when no Admin has reviewed it), copy into `03 PUBLISHED`, archiving the superseded published revision, bell notices to the people who can see the document, the trail on each row.
 - Not built: Owner Return (waiting for the owner's answer); a chat post for review and approval (bell only for now).
+
+
+## 13. Project folder browser (owner decision, 2026-12-25)
+
+The owner approved a lightweight folder-management interface inside ALSO Documents. This is a navigation layer over the active project's designated Google Drive folder, not a replica or synchronisation of the Google Drive application.
+
+- Show immediate child folders and files, with nested folder navigation and breadcrumbs. Folder entries appear before file entries.
+- Show simple file metadata only (name, type, size and modified date when Google provides them). Do not render thumbnails, previews, or document contents in the browser.
+- Open files through their Google Drive link. A Drive shortcut may be listed as an item, but ALSO does not follow its target or import the target's contents into the project browser.
+- All project members, including Members and Viewers, receive the same browsing interface. Their ability to open or modify an item remains subject to the existing ALSO role model and Google's actual Drive permissions. The interface does not grant or elevate permissions.
+- The browser is strictly rooted at the active project's configured `folderId`. It must reject folders outside that root, including the separate REVIEW folder and personal submission folders. Every navigation request validates a live folder ancestry path back to that root.
+- Retain the existing OAuth `drive.file` scope. Do not broaden Drive access scopes as part of this feature. Consequently, the browser can list only items visible to ALSO under that scope (items created by ALSO or explicitly opened/picked for ALSO). A folder can therefore appear empty or incomplete even when the Google Drive application shows additional items. This limitation must be communicated honestly; do not imply that ALSO has a complete inventory of the user's Drive.
+- Fetch all available pages of Drive metadata for a folder. Do not download file content merely to populate the browser.
+
+This decision supersedes the earlier out-of-scope statement about automatic project-folder mirroring only to the extent of this lightweight, metadata-only browser. It does not authorise replication of Google Drive, broader account access, or changes to the document lifecycle.

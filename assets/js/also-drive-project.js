@@ -269,6 +269,52 @@ export function createProjectDrive({ drive, data, getProject, getUser, getRole, 
     connectedEmail: () => drive.connectedEmail(),
     folder: () => S.config,
     hasFolder: () => !!(S.config && S.config.folderId),
+    // Browse only the active project's shared root. Never reuse allowedParents(): it also includes
+    // the separate review and personal submission folders, which are intentionally outside this browser.
+    async browseProjectFolder(folderId = (S.config && S.config.folderId)) {
+      if (!S.config || !S.config.folderId) fail("no-folder");
+      if (!folderId) fail("outside-folder");
+      await ensureConnected();
+      const rootId = S.config.folderId;
+      const root = await drive.getFile(rootId);
+      if (root.trashed || root.mimeType !== "application/vnd.google-apps.folder") fail("outside-folder");
+      const targetId = String(folderId), cache = new Map([[rootId, root]]);
+      // Verify a live folder ancestry path to this project's root. A caller-supplied ID is never trusted.
+      // Explore every parent path (with cycle/depth guards) instead of trusting the first parent returned by Drive.
+      async function reachesProjectRoot(id, visiting, depth) {
+        if (id === rootId) return true;
+        if (depth > 40 || visiting.has(id)) return false;
+        let node = cache.get(id);
+        if (!node) {
+          try { node = await drive.getFile(id); }
+          catch (e) { if (e && e.code === "auth") throw e; return false; }
+          cache.set(id, node);
+        }
+        if (!node || node.trashed || node.mimeType !== "application/vnd.google-apps.folder") return false;
+        const parents = (node.parents || []).filter(Boolean);
+        if (!parents.length) return false;
+        const nextVisiting = new Set(visiting); nextVisiting.add(id);
+        for (const parentId of parents) {
+          if (parentId === rootId) return true;
+          if (await reachesProjectRoot(parentId, nextVisiting, depth + 1)) return true;
+        }
+        return false;
+      }
+      if (!(await reachesProjectRoot(targetId, new Set(), 0))) fail("outside-folder");
+      const items = await drive.listFolderContents(targetId);
+      return {
+        folder: targetId === rootId ? root : await drive.getFile(targetId),
+        rootId,
+        items: (items || []).filter(item =>
+          !item.trashed &&
+          (item.parents || []).includes(targetId)
+        ).sort((a, b) => {
+          const af = a.mimeType === "application/vnd.google-apps.folder" ? 0 : 1;
+          const bf = b.mimeType === "application/vnd.google-apps.folder" ? 0 : 1;
+          return af - bf || String(a.name || "").localeCompare(String(b.name || ""));
+        })
+      };
+    },
     pending: () => isManager() && S.config ? pendingChanges(project(), S.access).filter(c => c.type !== "forget") : [],
     // Every waiting change, the review folder's included.
     pendingAll: () => isManager() && S.config ? targets().flatMap(t => pendingChanges(project(), S[t.key], t.want).filter(c => c.type !== "forget").map(c => ({ ...c, target: t.key }))) : [],

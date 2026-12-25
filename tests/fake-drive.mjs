@@ -42,6 +42,11 @@ export function createDriveWorld({ noGoogle = [] } = {}) {
           return [...files.values()].filter(f => f.parents.includes(folderId) && !f.trashed && f.mimeType !== 'application/vnd.google-apps.folder' && (seen.has(f.id) || (f.byApp && canOpen(f.id))))
             .map(f => ({ id: f.id, name: f.name, mimeType: f.mimeType, parents: f.parents.slice(), modifiedTime: f.modifiedTime || '', size: String(f.bytes ? f.bytes.length : 0) }));
         },
+        async listFolderContents(folderId) {
+          need(); see(folderId); calls.push(['listFolderContents', folderId]);
+          return [...files.values()].filter(f => f.parents.includes(folderId) && !f.trashed && (seen.has(f.id) || (f.byApp && canOpen(f.id))))
+            .map(f => ({ id: f.id, name: f.name, mimeType: f.mimeType, parents: f.parents.slice(), trashed: !!f.trashed, modifiedTime: f.modifiedTime || '', size: String(f.bytes ? f.bytes.length : 0) }));
+        },
         async getFile(id) { need(); const f = see(id); return { id: f.id, name: f.name, mimeType: f.mimeType, parents: f.parents.slice(), trashed: !!f.trashed, webViewLink: 'https://drive.google.com/file/d/' + f.id + '/view', size: String(f.bytes ? f.bytes.length : 0), owners: f.owners } },
         async listPermissions(id) { need(); see(id); return (perms.get(id) || []).map(p => ({ ...p })) },
         async addPermission(id, em, role) {

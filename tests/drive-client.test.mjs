@@ -51,6 +51,15 @@ const lf = await G.listFolder('W12345678901');
 q = new URL(reqs.slice(-1)[0].url).searchParams.get('q');
 t('ALSO\'s own file list asks only for files in that folder, not folders or trash', lf.length === 1 && /'W12345678901' in parents/.test(q) && /trashed=false/.test(q) && /mimeType!='application\/vnd\.google-apps\.folder'/.test(q));
 
+
+replies = [
+  reply(200, { files: [{ id: 'FOLDER1', name: '01 Drawings', mimeType: 'application/vnd.google-apps.folder', parents: ['W12345678901'] }], nextPageToken: 'page-2' }),
+  reply(200, { files: [{ id: 'FILE2', name: 'Structure.pdf', mimeType: 'application/pdf', parents: ['W12345678901'] }] })
+];
+const allItems = await G.listFolderContents('W12345678901');
+const pageCalls = reqs.slice(-2).map(x => new URL(x.url).searchParams);
+t('the project browser retrieves folders and files across every Drive results page', allItems.length === 2 && allItems.some(x => x.mimeType === 'application/vnd.google-apps.folder') && pageCalls[0].get('pageSize') === '1000' && pageCalls[1].get('pageToken') === 'page-2');
+
 replies = [reply(200, { id: 'perm1', role: 'reader' })];
 await G.addPermission('F12345678901', 'elfaza@gmail.com', 'reader', 'Hendra shared the folder');
 let last = reqs.slice(-1)[0];

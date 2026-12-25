@@ -47,6 +47,23 @@ t('Admin gets Editor, Member and Viewer get Viewer, automatically', perm(A.email
 t('a person without a Google account is recorded, not retried forever', store.access.people.uV.state === 'needs-google-account' && !perm(V.email));
 t('setup reports what was done (the Admin also gets the review folder)', setup.done === 3 && setup.failed === 1, JSON.stringify(setup));
 const RV = store.config.review, rperm = (id, em) => (world.perms.get(id) || []).find(p => p.emailAddress === em);
+const nested = await h.drive.createFolder("01 DESIGN", folderId);
+world.addFile({ name: "Structural.pdf", parents: [nested.id], ownerEmail: H.email, byApp: true });
+let browse = await h.pd.browseProjectFolder();
+t('the browser lists only immediate children of the project root', browse.folder.id === folderId && browse.items.some(x => x.id === nested.id) && browse.items.every(x => x.parents.includes(folderId)));
+browse = await h.pd.browseProjectFolder(nested.id);
+t('nested navigation is allowed for a verified descendant folder', browse.folder.id === nested.id && browse.items.some(x => x.name === 'Structural.pdf'));
+world.addFile({ name: "Linked specification", parents: [nested.id], mimeType: "application/vnd.google-apps.shortcut", byApp: true, ownerEmail: H.email });
+browse = await h.pd.browseProjectFolder(nested.id);
+t('the browser lists Drive shortcuts as ordinary file entries without following external targets', browse.items.some(x => x.name === 'Linked specification' && x.mimeType === 'application/vnd.google-apps.shortcut'));
+const foreignFolder = await h.drive.createFolder("Personal", "");
+t('a folder outside the project root is rejected', await rejects(h.pd.browseProjectFolder(foreignFolder.id), 'outside-folder'));
+t('the separate review folder is rejected by the project browser', await rejects(h.pd.browseProjectFolder(store.config.review.folderId), 'outside-folder'));
+const memberBrowse = session(E);
+await memberBrowse.pd.load();
+browse = await memberBrowse.pd.browseProjectFolder();
+t('a Member can browse the shared project root as a reader', browse.folder.id === folderId);
+
 t('setup also makes "ALSO - <project> - REVIEW" with 01 UNREVIEWED and 02 REVIEWED in the Owner\'s Drive', RV && world.files.get(RV.folderId)?.name === 'ALSO - Rusun Kuala Tungkal - REVIEW' && world.files.get(RV.unreviewedId)?.name === '01 UNREVIEWED' && world.files.get(RV.reviewedId)?.name === '02 REVIEWED' && world.files.get(RV.unreviewedId).parents[0] === RV.folderId && world.files.get(RV.folderId).owners[0].emailAddress === H.email);
 t('the review folder is not inside the project folder (Members and Viewers view the project folder)', world.files.get(RV.folderId).parents[0] === folder.parents[0] && world.files.get(RV.folderId).parents[0] !== folderId);
 t('the Admin may edit the review folder; the Member and the Viewer get nothing', rperm(RV.folderId, A.email)?.role === 'writer' && !rperm(RV.folderId, E.email) && !rperm(RV.folderId, V.email) && store.reviewAccess.people.uA.state === 'shared');
