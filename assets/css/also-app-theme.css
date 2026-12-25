@@ -303,3 +303,8 @@
   border-color:#C9D5DC!important;
   color:var(--m)!important;
 }
+:root[data-also-theme="light"] .template-option:has(input:checked){
+  background:#EAF1F5!important;
+  border-color:#176B9A!important;
+  color:#172B3A!important;
+}

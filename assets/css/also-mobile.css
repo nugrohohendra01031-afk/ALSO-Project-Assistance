@@ -1,11 +1,12 @@
 /* ALSO Project Assistant: phone fixes, loaded after each page's own styles.
    Only fixes that stop a phone user from doing something; no restyling. */
 
-/* Project template picker (every screen size): the radio button was stretched across the card
-   and sat above the text, so the choice was hard to see and tap. */
-.template-option{display:flex!important;flex-wrap:wrap;align-items:center;gap:0 9px}
-.template-option input{width:18px!important;height:18px;min-height:0!important;flex:0 0 18px;margin:0!important;padding:0!important}
-.template-option small{flex:1 0 100%;margin:6px 0 0 27px!important}
+/* Project template picker (every screen size): two-column grid keeps radio at top-left,
+   title and description cleanly aligned in minmax(0,1fr) with zero horizontal overflow past the card edge. */
+.template-option{display:grid!important;grid-template-columns:22px minmax(0,1fr);align-items:start;column-gap:9px;row-gap:6px;min-width:0;overflow:hidden}
+.template-option input{width:18px!important;height:18px;min-height:0!important;margin:2px 0 0!important;padding:0!important;grid-column:1;grid-row:1}
+.template-option b{grid-column:2;grid-row:1;min-width:0;line-height:1.35;overflow-wrap:anywhere}
+.template-option small{grid-column:2;grid-row:2;min-width:0;margin:0!important;overflow-wrap:anywhere}
 
 /* Drop-down lists (role, reporting period): some phone browsers drew them as an empty white box,
    so the chosen value could not be read. Draw them dark with the value visible. */
