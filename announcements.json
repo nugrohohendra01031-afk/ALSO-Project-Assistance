@@ -2,6 +2,27 @@
   "note": "App-wide notices shown in every account's bell (software updates, terms and policy changes). Newest first. The newest \"update\" entry is also shown once to each account as a What's new card the first time the app opens after it is deployed. Every pull request with a change users will notice adds its entry here (id unique, never reused; items and items_id are the short lines of the card, technical terms in English in both languages).",
   "items": [
     {
+      "id": "2026-12-26-one-view-button-polyline-area",
+      "type": "update",
+      "date": "2026-12-26T06:30:00+07:00",
+      "title": "What's new: one view button, and polyline and area that follow your finger",
+      "title_id": "Yang baru: satu tombol tampilan, serta polyline dan luas yang mengikuti jari",
+      "body": "The Drawing only and Full screen buttons are now one view button that moves on with each tap. Polyline and area points are placed by press, drag and lift, and the shape closes itself when you come back to the first point.",
+      "body_id": "Tombol Hanya gambar dan Layar penuh kini menjadi satu tombol tampilan yang berganti setiap diketuk. Titik polyline dan luas dibuat dengan tekan, geser dan angkat, dan bentuk menutup sendiri saat kembali ke titik pertama.",
+      "items": [
+        "View button: tap once for Full screen (panels stay), again for Drawing only (every panel hides), then Panels brings back the normal view. The icon and its three dots show where you are. On a phone it is View in the ⋯ menu.",
+        "Polyline and area: press where the point goes, keep the finger or pen down to steer the next point with a live line, lift to lock it. Each next press, drag and lift adds one point.",
+        "Magnet: bring the line back near the first point and it snaps there with a ring; lift to close the region and finish. A closed polyline becomes an area.",
+        "A bar shows while you draw: Undo point, Cancel and Done (Done finishes an open polyline). A pinch or two-finger move never adds a point."
+      ],
+      "items_id": [
+        "Tombol tampilan: ketuk sekali untuk Layar penuh (panel tetap), sekali lagi untuk Hanya gambar (semua panel disembunyikan), lalu Panel mengembalikan tampilan normal. Ikon dan tiga titiknya menunjukkan posisi Anda. Di ponsel ada di menu ⋯ sebagai Tampilan.",
+        "Polyline dan luas: tekan di tempat titik, tahan jari atau pen untuk mengarahkan titik berikutnya dengan garis langsung, angkat untuk mengunci. Setiap tekan, geser dan angkat berikutnya menambah satu titik.",
+        "Magnet: bawa garis kembali dekat titik pertama dan garis menempel di sana dengan lingkaran; angkat untuk menutup area dan selesai. Polyline yang ditutup menjadi luas.",
+        "Selama menggambar muncul bilah: Batalkan titik, Batal dan Selesai (Selesai mengakhiri polyline terbuka). Pinch atau geser dua jari tidak pernah menambah titik."
+      ]
+    },
+    {
       "id": "2026-12-26-manage-channels-and-project-archive",
       "type": "update",
       "date": "2026-12-26T06:05:00+07:00",
