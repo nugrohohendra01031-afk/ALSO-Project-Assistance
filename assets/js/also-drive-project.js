@@ -299,13 +299,13 @@ export function createProjectDrive({ drive, data, getProject, getUser, getRole, 
         return false;
       }
       if (!(await reachesProjectRoot(targetId, new Set(), 0))) fail("outside-folder");
-      const items = await drive.listFolderContents(rootId === folderId ? rootId : folderId);
+      const items = await drive.listFolderContents(targetId);
       return {
-        folder: folderId === rootId ? root : await drive.getFile(folderId),
+        folder: targetId === rootId ? root : await drive.getFile(targetId),
         rootId,
         items: (items || []).filter(item =>
           !item.trashed &&
-          (item.parents || []).includes(folderId) &&
+          (item.parents || []).includes(targetId)
         ).sort((a, b) => {
           const af = a.mimeType === "application/vnd.google-apps.folder" ? 0 : 1;
           const bf = b.mimeType === "application/vnd.google-apps.folder" ? 0 : 1;
