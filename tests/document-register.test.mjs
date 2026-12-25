@@ -36,16 +36,6 @@ const rec=(id,extra={})=>({id,title:'DRAFT DED STR',fileName:'str.pdf',type:'PDF
 // 1. Register and see by role
 await A.hendra.D.registerDocument(P,A.hendra.u,'Hendra Nugroho',rec('D-1'));
 t('owner registers a document (metadata only)',true);
-
-// A reference-only record contains only source metadata and a Drive reference: no file size or fingerprint.
-const refOnly=rec('D-REF',{referenceOnly:true,driveFileId:'abcdefghijk123456',driveParentId:'folderabcdefghijk'});
-delete refOnly.size; delete refOnly.sha256;
-await A.hendra.D.registerDocument(P,A.hendra.u,'Hendra Nugroho',refOnly);
-const refSnap=await getDoc(doc(env.authenticatedContext(uid('hendra')).firestore(),'projects',P,'documents','D-REF'));
-const refData=refSnap.data();
-t('reference-only registration is accepted by Firestore rules',refSnap.exists()&&refData.referenceOnly===true);
-t('reference-only record stores no size or fingerprint',!('size' in refData)&&!('sha256' in refData));
-t('reference-only record stores the selected Drive reference',refData.driveFileId==='abcdefghijk123456'&&refData.driveParentId==='folderabcdefghijk');
 let L=await A.elfaza.D.listDocuments(P,'member',uid('elfaza'));
 t('member sees an entry shared with Members',L.length===1&&L[0].id==='D-1'&&L[0].ownerName==='Hendra Nugroho'&&L[0].sha256===SHA&&L[0].shared===true);
 t('the register entry carries no file content',!('blob' in L[0])&&!('data' in L[0]));
@@ -153,6 +143,27 @@ t('the owner removes the entry with its markups and state',gone.every(x=>x===fal
 await A.budi.D.removeDocument(P,'D-B');
 let still=true;await env.withSecurityRulesDisabled(async ctx=>{still=(await getDoc(doc(ctx.firestore(),'projects',P,'documents','D-B'))).exists()});
 t('a member removes their own entry',!still);
+
+// 5. Reference-only document registration (no file size or fingerprint stored)
+{
+  const refOnly=rec('D-REF',{referenceOnly:true,driveFileId:'abcdefghijk123456',driveParentId:'folderabcdefghijk'});
+  delete refOnly.size; delete refOnly.sha256;
+  await A.hendra.D.registerDocument(P,A.hendra.u,'Hendra Nugroho',refOnly);
+  const fsH=env.authenticatedContext(uid('hendra')).firestore();
+  const refSnap=await getDoc(doc(fsH,'projects',P,'documents','D-REF'));
+  const refData=refSnap.data();
+  t('reference-only registration is accepted by Firestore rules',refSnap.exists()&&refData.referenceOnly===true);
+  t('reference-only record stores no size or fingerprint',!('size' in refData)&&!('sha256' in refData));
+  t('reference-only record stores the selected Drive reference',refData.driveFileId==='abcdefghijk123456'&&refData.driveParentId==='folderabcdefghijk');
+  await A.hendra.D.updateDocumentSharing(P,'D-REF',{visibleTo:['member','viewer'],fileLink:'https://drive.google.com/file/d/abcdefghijk123456/view'});
+  t('reference-only record sharing can be updated without size or fingerprint',true);
+  const refBadBase={title:'Bad Ref',fileName:'str.pdf',type:'PDF',revision:'00',fileLink:'https://drive.google.com/file/d/abc/view',visibleTo:['member'],ownerUid:uid('hendra'),ownerName:'Hendra',createdAt:serverTimestamp(),updatedAt:serverTimestamp(),referenceOnly:true,driveFileId:'abcdefghijk123456',driveParentId:'folderabcdefghijk'};
+  t('reference-only record with size is refused by rules',await denied(setDoc(doc(fsH,'projects',P,'documents','D-REF-SIZE'),{...refBadBase,size:123})));
+  t('reference-only record with sha256 is refused by rules',await denied(setDoc(doc(fsH,'projects',P,'documents','D-REF-SHA'),{...refBadBase,sha256:SHA})));
+  const refNoDrive={...refBadBase}; delete refNoDrive.driveFileId; delete refNoDrive.driveParentId;
+  t('reference-only record without Drive reference is refused by rules',await denied(setDoc(doc(fsH,'projects',P,'documents','D-REF-NODRIVE'),refNoDrive)));
+  await A.hendra.D.removeDocument(P,'D-REF');
+}
 
 console.log(`${pass} PASS, ${fail} FAIL`);
 await env.cleanup();

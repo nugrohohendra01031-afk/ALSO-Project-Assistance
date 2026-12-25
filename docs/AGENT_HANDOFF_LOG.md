@@ -42,6 +42,14 @@ Shared record for every contributor (Claude, ChatGPT/Codex, people). **Read this
 
 ## Log
 
+### 2026-12-25 22:12 — Antigravity — PR #104 (`feat/reference-only-document-workflow`, takeover from ChatGPT)
+- Changed (rules): fixed `firestore.rules` syntax corruption from commit `a1ce5e5` (removed the accidentally duplicated 281-line tail and stray `)))` at lines 632–913 that broke rules compilation in `Test Firestore security rules` and `Database rules`). Consolidated the two `documents/{docId}` `allow update` rules into a single rule (`canUpdateDoc` + `sharingChange` + shared `dRole()`) and used a ternary check for `referenceOnly` in `validDoc(d)` so updates stay well within Firestore's 1,000-expression evaluation limit.
+- Changed (app): fixed the unescaped apostrophe (`file's` -> `file\'s`) in `project-workspace-prototype.html` line 899 that threw a `SyntaxError` and crashed the workspace inline script (`workspace-chat-page`).
+- Changed (tests): moved the `D-REF` reference-only check in `tests/document-register.test.mjs` into its own section 5 so it no longer breaks section 1 document-count assertions, and added negative rule checks (refusing `size`, `sha256`, or missing Drive reference on `referenceOnly: true` records, plus confirming sharing updates succeed).
+- Verified locally: all 20 `firestore-and-auth` / `reference-only-document-workflow` checks pass against Firebase emulators (`firestore-rules` 71/71, `document-register` 56/56, `drive-rules` 114/114, `workspace-chat-page`, `maintenance-switch`, `chat-rules`, `chat-two-accounts`, `presence-two-accounts`, `invite-two-accounts`, `inbox`, `push-rules`, and all unit suites).
+- Live: nothing yet; branch/PR only. Maintenance pause unchanged. No merge or deployment.
+- Open: push fix to PR #104 when confirmed by owner; owner decision on superseded/parallel ChatGPT PRs (#105 green, #103 already folded into #104, #99/#97/#94/#85/#82/#81).
+
 ### 2026-12-25 08:56 — ChatGPT — UI: native project folder workspace
 - Changed (app): moved the active-project folder browser out of Documents into a dedicated Folders workspace page; the Documents page retains the document register, ISO 19650 lifecycle explanation, revision and review workflow. The folder browser stays inside ALSO; unregistered file rows route users to Documents rather than Google Drive.
 - Changed (app/Drive): added Owner/Admin-only subfolder creation, with the target folder validated as a descendant of the active project's shared folder. Members and Viewers remain view-only; the browser remains restricted to the active project root.

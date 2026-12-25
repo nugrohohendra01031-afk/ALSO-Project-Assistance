@@ -343,11 +343,9 @@ service cloud.firestore {
             && d.type is string && d.type.size() <= 8
             && d.revision is string && d.revision.size() <= 12
             // Reference-only entries omit size and hash entirely; legacy records retain their existing validation.
-            && ((('referenceOnly' in d) && d.referenceOnly == true && !('size' in d) && !('sha256' in d)
-                  && 'driveFileId' in d && 'driveParentId' in d)
-                || (!('referenceOnly' in d) && d.keys().hasAll(['size','sha256'])
-                  && d.size is int && d.size >= 0
-                  && d.sha256 is string && d.sha256.matches('^[0-9a-f]{64}$')))
+            && ('referenceOnly' in d
+              ? (d.referenceOnly == true && !('size' in d) && !('sha256' in d) && 'driveFileId' in d && 'driveParentId' in d)
+              : (d.keys().hasAll(['size','sha256']) && d.size is int && d.size >= 0 && d.sha256 is string && d.sha256.matches('^[0-9a-f]{64}$')))
             && d.fileLink is string && d.fileLink.size() <= 1000 && (d.fileLink == '' || d.fileLink.matches('^https://[^ ]+$'))
             && d.visibleTo is list && d.visibleTo.hasOnly(['member', 'viewer'])
             && d.ownerName is string && d.ownerName.size() <= 120
@@ -380,7 +378,7 @@ service cloud.firestore {
         // exceptions, and the Admin passes it on (no return at that stage); only the Owner publishes, and the Owner may approve
         // at any stage without the Admin ("the project owner is also have authority to review the document and approve");
         // an Owner or Admin archives a published one. 'returned' (Owner sends back) waits for the owner's answer.
-        function statusChange(before, after) {
+        function statusChange(before, after, r) {
           let from = before.get('status', 'shared');
           let keys = after.diff(before).affectedKeys();
           return keys.hasOnly(['status', 'reviewedBy', 'reviewedAt', 'reviewedFileId', 'reviewedLink', 'approvedBy', 'approvedAt', 'reviewSkipped', 'publishedFileId', 'publishedLink', 'returnedBy', 'returnedAt', 'returnNote', 'archivedBy', 'archivedAt', 'updatedAt',
@@ -390,319 +388,44 @@ service cloud.firestore {
             && (!keys.hasAny(['reviewedFileId', 'reviewedLink']) || after.status == 'reviewed' || (after.status == 'shared' && !('reviewedFileId' in after) && !('reviewedLink' in after)))
             // The C revision code comes only with an approval (A1).
             && (!keys.hasAny(['revCode', 'cNo']) || after.status == 'published')
-            && ((after.status == 'reviewed' && from == 'shared' && dRole() == 'admin' && after.reviewedBy == me() && after.reviewedAt == request.time)
-              || (after.status in ['published', 'partial'] && from in ['shared', 'reviewed'] && dRole() == 'owner' && after.approvedBy == me() && after.approvedAt == request.time
+            && ((after.status == 'reviewed' && from == 'shared' && r == 'admin' && after.reviewedBy == me() && after.reviewedAt == request.time)
+              || (after.status in ['published', 'partial'] && from in ['shared', 'reviewed'] && r == 'owner' && after.approvedBy == me() && after.approvedAt == request.time
                   // Approving without the Admin review is recorded on the document ("per project owner risk and consequences").
                   && after.get('reviewSkipped', false) == (from == 'shared')
                   && 'publishedFileId' in after && 'publishedLink' in after)
               // Per-sheet review: a review closed with a sheet to revise or rejected goes back to the Contributor
               // (the Admin while it waits for review; the Owner until it is approved).
-              || (after.status == 'returned' && ((from == 'shared' && dRole() == 'admin') || (from in ['shared', 'reviewed'] && dRole() == 'owner'))
+              || (after.status == 'returned' && ((from == 'shared' && r == 'admin') || (from in ['shared', 'reviewed'] && r == 'owner'))
                   && after.returnedBy == me() && after.returnedAt == request.time)
               // An Admin reopens the review an Admin closed (S4 or returned), while the Owner has placed nothing.
-              || (after.status == 'shared' && dRole() == 'admin' && after.reopenedBy == me() && after.reopenedAt == request.time
+              || (after.status == 'shared' && r == 'admin' && after.reopenedBy == me() && after.reopenedAt == request.time
                   && (from == 'reviewed' || (from == 'returned' && roleOf(projectData(pid), before.get('returnedBy', '')) == 'admin')))
-              || (after.status == 'archived' && from in ['published', 'partial'] && dRole() in ['owner', 'admin'] && after.archivedBy == me() && after.archivedAt == request.time));
+              || (after.status == 'archived' && from in ['published', 'partial'] && r in ['owner', 'admin'] && after.archivedBy == me() && after.archivedAt == request.time));
         }
-        allow read: if serviceOpen() && (signedIn() && canSee(resource.data));
-        allow create: if serviceOpen() && (signedIn() && dRole() in ['owner', 'admin', 'contributor']
-          && validDoc(request.resource.data)
-          && (!exists(/databases/$(database)/documents/projects/$(pid)/drive/config) || 'driveFileId' in request.resource.data)
-          && request.resource.data.get('status', 'shared') == 'shared'
-          && !request.resource.data.keys().hasAny(['reviewedBy', 'reviewedFileId', 'reviewedLink', 'approvedBy', 'reviewSkipped', 'publishedFileId', 'publishedLink', 'returnedBy', 'archivedBy', 'reopenedBy'])
-          // A submission is always a P revision.
-          && (!('revCode' in request.resource.data) || request.resource.data.revCode.matches('^P[0-9]{2,3}$'))
-          && request.resource.data.ownerUid == me()
-          && request.resource.data.createdAt == request.time && request.resource.data.updatedAt == request.time);
-        allow update: if serviceOpen() && (signedIn() && dRole() != '' && validDoc(request.resource.data) && statusChange(resource.data, request.resource.data));
-        allow update: if serviceOpen() && (signedIn() && (resource.data.ownerUid == me() || dRole() in ['owner', 'admin'])
-          && dRole() != ''
-          && validDoc(request.resource.data)
-          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['visibleTo', 'fileLink', 'updatedAt', 'driveStatus', 'driveCheckedAt', 'driveOwnerEmail'])
-          && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['driveStatus', 'driveCheckedAt', 'driveOwnerEmail']) || dRole() in ['owner', 'admin'])
-          && request.resource.data.updatedAt == request.time);
-        allow delete: if serviceOpen() && (signedIn() && dRole() != '' && (resource.data.ownerUid == me() || dRole() in ['owner', 'admin']));
-
-        function parentDoc() { return get(/databases/$(database)/documents/projects/$(pid)/documents/$(docId)).data; }
-        function canWriteMarkups() { return dRole() in ['owner', 'admin', 'contributor', 'member'] && canSee(parentDoc()); }
-        match /markups/{markupId} {
-          function flatOnly(m) {
-            return m.geometry.diff(resource.data.geometry).affectedKeys().hasOnly(['flat', 'flatBy', 'flatAt', 'flatAuto'])
-              && (resource.data.authorUid == me() || dRole() in ['owner', 'admin']);
-          }
-          // A flattened stamp can't be moved, changed or deleted any more (comments and status still can). Only the person
-          // who placed it flattens it (or Close review, run by the Owner or an Admin). Flatten is for stamps only (owner,
-          // 2026-12-25): a markup is never locked, even one an earlier version stored as flat.
-          function lockKept(m) {
-            return (resource.data.kind != 'stamp' || !resource.data.geometry.get('flat', false) || m.geometry == resource.data.geometry || flatOnly(m))
-              && (!m.geometry.diff(resource.data.geometry).affectedKeys().hasAny(['flat', 'flatBy', 'flatAt', 'flatAuto']) || resource.data.authorUid == me() || dRole() in ['owner', 'admin']);
-          }
-          function validMarkup(m) {
-            return m.keys().hasOnly(['id','kind','pageIndex','geometry','comments','events','status','style','authorUid','authorName','createdAt','statusUpdatedAt','statusUpdatedBy','updatedBy','updatedAt'])
-              && m.id == markupId
-              && m.kind in ['pin','pen','cloud','arrow','highlight','text','measure','polyline','area','stamp']
-              // Stamps (owner's decisions, 2026-12-24 and 2026-12-25), each placed where the person chose on the drawing:
-              // REVIEWED (Admin); APPROVED, APPROVED AS NOTED, FOR CONSTRUCTION (Owner); UNDER REVIEW, REVISE AND RESUBMIT,
-              // REJECTED, SUPERSEDED (Owner or Admin); DRAFT, FOR REVIEW (Owner, Admin or Contributor).
-              && (m.kind != 'stamp' || (m.geometry.get('type', '') == 'reviewed' && dRole() == 'admin')
-                  || (m.geometry.get('type', '') in ['approved', 'approved_as_noted', 'for_construction'] && dRole() == 'owner')
-                  || (m.geometry.get('type', '') in ['under_review', 'revise_resubmit', 'rejected', 'superseded'] && dRole() in ['owner', 'admin'])
-                  || (m.geometry.get('type', '') in ['draft', 'for_review'] && dRole() in ['owner', 'admin', 'contributor'])
-                  || (request.method == 'update' && m.geometry == resource.data.geometry)
-                  // Flatten (per-sheet review): only the lock fields change; the person who placed it flattens it, Close review
-                  // (Owner or Admin) flattens what is still live, an Admin's reopen unlocks it again.
-                  || (request.method == 'update' && flatOnly(m)))
-              && m.pageIndex is int && m.pageIndex >= 0 && m.pageIndex < 10000
-              && m.geometry is map
-              && m.comments is list && m.comments.size() <= 300
-              && m.events is list && m.events.size() <= 300
-              && m.status in ['open', 'in_progress', 'resolved']
-              && m.authorUid is string
-              && m.updatedBy == me() && m.updatedAt == request.time;
-          }
-          allow read: if serviceOpen() && (signedIn() && canSee(parentDoc()));
-          allow create: if serviceOpen() && (signedIn() && canWriteMarkups() && validMarkup(request.resource.data)
-            && request.resource.data.authorUid == me());
-          allow update: if serviceOpen() && (signedIn() && canWriteMarkups() && validMarkup(request.resource.data)
-            && request.resource.data.authorUid == resource.data.authorUid && lockKept(request.resource.data));
-          // The person who placed a mark deletes it while it is live; the Owner, an Admin or the person who registered the
-          // document clear the review (approval, or removing the document).
-          allow delete: if serviceOpen() && (signedIn() && canWriteMarkups()
-            && ((resource.data.authorUid == me() && (resource.data.kind != 'stamp' || !resource.data.geometry.get('flat', false))) || dRole() in ['owner', 'admin'] || parentDoc().ownerUid == me()));
-        }
-        // Document discussion (the revision record): one message per record, written as yourself, never edited.
-        // Owner/Admin or the person who registered the document can delete (used when the document itself is removed).
-        match /discussion/{msgId} {
-          allow read: if serviceOpen() && (signedIn() && canSee(parentDoc()));
-          allow create: if serviceOpen() && (signedIn() && canWriteMarkups()
-            && request.resource.data.keys().hasOnly(['id','text','uid','name','role','markupId','pageIndex','revision','mentions','at','createdAt','replyTo'])
-            && request.resource.data.id == msgId
-            && request.resource.data.text is string && request.resource.data.text.size() > 0 && request.resource.data.text.size() <= 4000
-            && request.resource.data.uid == me()
-            && request.resource.data.name is string && request.resource.data.name.size() <= 120
-            && request.resource.data.role is string && request.resource.data.role.size() <= 20
-            && request.resource.data.markupId is string && request.resource.data.markupId.size() <= 80
-            && request.resource.data.pageIndex is int && request.resource.data.pageIndex >= -1 && request.resource.data.pageIndex < 10000
-            && request.resource.data.revision is string && request.resource.data.revision.size() <= 20
-            && request.resource.data.mentions is list && request.resource.data.mentions.size() <= 30
-            && request.resource.data.at is string && request.resource.data.at.size() <= 40
-            && (!('replyTo' in request.resource.data) || (request.resource.data.replyTo is map
-              && request.resource.data.replyTo.keys().hasOnly(['id','authorName','text'])
-              && request.resource.data.replyTo.id is string && request.resource.data.replyTo.id.size() <= 80
-              && request.resource.data.replyTo.authorName is string && request.resource.data.replyTo.authorName.size() <= 120
-              && request.resource.data.replyTo.text is string && request.resource.data.replyTo.text.size() <= 200))
-            && request.resource.data.createdAt == request.time);
-          allow delete: if serviceOpen() && (signedIn() && dRole() != '' && (dRole() in ['owner', 'admin'] || parentDoc().ownerUid == me()));
-        }
-        match /state/{stateId} {
-          allow read: if serviceOpen() && (signedIn() && canSee(parentDoc()));
-          // The Document Lifecycle Record (the Owner's Approved stamp): every markup and comment, transcribed, kept after
-          // the review is cleared. Only the Owner writes it, and only until the document is published.
-          allow create, update: if serviceOpen() && (signedIn() && stateId == 'lifecycle' && dRole() == 'owner'
-            && parentDoc().get('status', 'shared') in ['shared', 'reviewed']
-            && request.resource.data.keys().hasOnly(['text', 'count', 'truncated', 'createdBy', 'createdAt'])
-            && request.resource.data.text is string && request.resource.data.text.size() <= 200000
-            && request.resource.data.count is int && request.resource.data.truncated is bool
-            && request.resource.data.createdBy == me() && request.resource.data.createdAt == request.time);
-          allow create, update: if serviceOpen() && (signedIn() && stateId == 'review' && canWriteMarkups()
-            && request.resource.data.keys().hasOnly(['scales', 'pageOrder', 'pageCopies', 'reopen', 'log', 'updatedBy', 'updatedAt'])
-            // Carried sheets a reviewer opened again (per-sheet review): {admin: [keys], owner: [keys]}.
-            && (!('reopen' in request.resource.data) || request.resource.data.reopen is map)
-            && request.resource.data.scales is map
-            && (request.resource.data.pageOrder == null || request.resource.data.pageOrder is list)
-            // Copies of sheets made in the review (owner, 2026-12-25): a short list of file page numbers.
-            && (!('pageCopies' in request.resource.data) || (request.resource.data.pageCopies is list && request.resource.data.pageCopies.size() <= 200))
-            && request.resource.data.log is list && request.resource.data.log.size() <= 400
-            && request.resource.data.updatedBy == me() && request.resource.data.updatedAt == request.time);
-          allow delete: if serviceOpen() && (signedIn() && dRole() != '' && (dRole() in ['owner', 'admin'] || parentDoc().ownerUid == me()));
-        }
-      }
-      match /invites/{email} {
-        allow create, update: if serviceOpen() && (signedIn() && isManager(pid)
-          && email == email.lower()
-          && request.resource.data.email == email
-          && request.resource.data.projectId == pid
-          && inviteRole(request.resource.data.role)
-          && request.resource.data.invitedBy == me());
-        allow read, delete: if serviceOpen() && (signedIn() && (isManager(pid) || (verified() && email == myEmail())));
-      }
-    }
-
-    // ---------- project chat ----------
-    // Every member reads. Owner, Admin, Contributor and Member post as themselves; Viewers only read.
-    // Messages can't be edited. The sender, or an Owner/Admin, can delete one.
-    match /projects/{pid}/channels/{channel}/messages/{messageId} {
-      function chatRole() { return roleOf(projectData(pid), me()); }
-      allow read: if serviceOpen() && (signedIn() && chatRole() != '');
-      allow create: if serviceOpen() && (signedIn()
-        && (channel in ['general', 'announcements', 'updates', 'questions', 'ideas'] || (exists(/databases/$(database)/documents/projects/$(pid)/channels/$(channel)) && get(/databases/$(database)/documents/projects/$(pid)/channels/$(channel)).data.archived == false))
-        && chatRole() in ['owner', 'admin', 'contributor', 'member']
-        && request.resource.data.uid == me()
-        && request.resource.data.text is string
-        && request.resource.data.text.size() >= 1
-        && request.resource.data.text.size() <= 4000
-        && request.resource.data.text.matches('(?s).*\\S.*')
-        && request.resource.data.name is string
-        && request.resource.data.name.size() <= 120
-        && request.resource.data.createdAt == request.time
-        && (
-          (request.resource.data.keys().hasOnly(['text','uid','name','createdAt','replyTo']) && request.resource.data.keys().hasAll(['text','uid','name','createdAt'])
-            && (!('replyTo' in request.resource.data) || (request.resource.data.replyTo is map
-              && request.resource.data.replyTo.keys().hasOnly(['id','authorName','text'])
-              && request.resource.data.replyTo.keys().hasAll(['id','authorName','text'])
-              && request.resource.data.replyTo.id is string && request.resource.data.replyTo.id.size() >= 1 && request.resource.data.replyTo.id.size() <= 80
-              && request.resource.data.replyTo.authorName is string && request.resource.data.replyTo.authorName.size() <= 120
-              && request.resource.data.replyTo.text is string && request.resource.data.replyTo.text.size() <= 200)))
-          ||
-          (channel == 'updates'
-            && request.resource.data.keys().hasOnly(['text','uid','name','createdAt','kind','reportId','reportType','reportTitle','reportDate','reportSummary'])
-            && request.resource.data.kind == 'report'
-            && request.resource.data.reportId is string
-            && request.resource.data.reportType in ['Daily','Weekly','Progress','Summary']
-            && request.resource.data.reportTitle is string
-            && request.resource.data.reportDate is string
-            && request.resource.data.reportSummary is string
-            && getAfter(/databases/$(database)/documents/projects/$(pid)/reports/$(request.resource.data.reportId)).data.authorUid == me())
-        ));
-      allow update: if false;
-      allow delete: if serviceOpen() && (signedIn()
-        && ((resource.data.uid == me() && chatRole() != '') || chatRole() in ['owner', 'admin']));
-    }
-
-    // ---------- notifications (per-person inbox) ----------
-    // Only the owner of the inbox reads it, marks items read or deletes them. A fellow member of the named
-    // project who may post there (Owner, Admin, Member) writes an item as themselves: one per project channel
-    // (id = projectId_channel, overwritten by the newest message), one per shared document (projectId_doc_docId)
-    // or one per @mention.
-    match /inbox/{uid}/items/{itemId} {
-      function validItem(d) {
-        return d.keys().hasOnly(['kind','projectId','projectName','channel','fromUid','fromName','text','link','read','at'])
-          && d.keys().hasAll(['kind','projectId','projectName','channel','fromUid','fromName','text','link','read','at'])
-          && d.kind in ['chat', 'mention', 'update', 'request']
-          && d.projectId is string && d.projectId.size() >= 1 && d.projectId.size() <= 128
-          && d.projectName is string && d.projectName.size() <= 120
-          && d.channel is string && d.channel.size() >= 1 && d.channel.size() <= 40
-          && d.fromName is string && d.fromName.size() <= 120
-          && d.text is string && d.text.size() <= 300
-          && d.link is string && d.link.size() <= 1000 && (d.link == '' || d.link.matches('^https://[^ ]+$'))
-          && d.read == false && d.at == request.time
-          && d.fromUid == me() && uid != me();
-      }
-      function senderMayPost(d) {
-        let p = get(/databases/$(database)/documents/projects/$(d.projectId)).data;
-        return (d.kind != 'request' && roleOf(p, me()) in ['owner', 'admin', 'contributor', 'member'] && uid in p.memberUids)
-          // An access request (Drive folder or file) goes only to the project owner, from any project member, viewers included.
-          || (d.kind == 'request' && d.channel == 'documents' && roleOf(p, me()) in ['admin', 'contributor', 'member', 'viewer'] && uid == p.ownerUid);
-      }
-      // chat: one item per channel; update: one item per document; mention and request: one item each.
-      function rightId(d) {
-        return d.kind in ['mention', 'request']
-          || (d.kind == 'chat' && itemId == d.projectId + '_' + d.channel)
-          || (d.kind == 'update' && d.channel == 'documents' && itemId.matches('^' + d.projectId + '_doc_[A-Za-z0-9_-]{1,120}$'));
-      }
-      allow read, delete: if serviceOpen() && (signedIn() && me() == uid);
-      allow create: if serviceOpen() && (signedIn() && validItem(request.resource.data) && rightId(request.resource.data) && senderMayPost(request.resource.data));
-      allow update: if serviceOpen() && (signedIn() && (
-        (me() == uid && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['read']) && request.resource.data.read == true)
-        || (resource.data.kind in ['chat', 'update'] && request.resource.data.kind == resource.data.kind && validItem(request.resource.data) && rightId(request.resource.data) && senderMayPost(request.resource.data))));
-    }
-
-    // ---------- devices for notifications when ALSO is closed ----------
-    // Each person reads and writes only their own devices (one record per browser: its Firebase Cloud Messaging
-    // address, language and kind of device). The notification sender (apps-script/push-sender) reads them with a
-    // Google service account on Google's side, after checking the sender's sign-in and the inbox item.
-    match /pushDevices/{uid}/devices/{deviceId} {
-      allow read, delete: if serviceOpen() && (signedIn() && me() == uid);
-      allow create, update: if serviceOpen() && (signedIn() && me() == uid
-        && deviceId.matches('^[A-Za-z0-9_-]{8,64}$')
-        && request.resource.data.keys().hasOnly(['token', 'lang', 'platform', 'updatedAt'])
-        && request.resource.data.keys().hasAll(['token', 'lang', 'platform', 'updatedAt'])
-        && request.resource.data.token is string && request.resource.data.token.size() >= 20 && request.resource.data.token.size() <= 4096
-        && request.resource.data.lang in ['en', 'id']
-        && request.resource.data.platform in ['android', 'windows', 'ios', 'mac', 'linux', 'other']
-        && request.resource.data.updatedAt == request.time);
-    }
-
-    // Your own invitations across all projects (collection-group query by email).
-    match /{path=**}/invites/{email} {
-      allow read: if serviceOpen() && (verified() && resource.data.email == myEmail());
-    }
-  }
-}
-)))
-            && d.fileLink is string && d.fileLink.size() <= 1000 && (d.fileLink == '' || d.fileLink.matches('^https://[^ ]+$'))
-            && d.visibleTo is list && d.visibleTo.hasOnly(['member', 'viewer'])
-            && d.ownerName is string && d.ownerName.size() <= 120
-            // A new revision names the entry it replaces; the older entry keeps its own link and markups.
-            && (!('supersedes' in d) || (d.supersedes is string && d.supersedes.matches('^[A-Za-z0-9_-]{1,140}$')))
-            // The file in the project's Google Drive folder (ADR-0002), and its state from the folder health check.
-            && (!('driveFileId' in d) || (d.driveFileId is string && d.driveFileId.matches('^[A-Za-z0-9_-]{10,200}$')
-                && d.driveParentId is string && d.driveParentId.matches('^[A-Za-z0-9_-]{10,200}$')))
-            && (!('driveStatus' in d) || d.driveStatus in ['ok', 'trashed', 'deleted', 'moved', 'unknown'])
-            && (!('driveCheckedAt' in d) || d.driveCheckedAt is timestamp)
-            && (!('driveOwnerEmail' in d) || (d.driveOwnerEmail is string && d.driveOwnerEmail.size() <= 200))
-            // ISO 19650 life cycle (ADR-0002 §12).
-            && (!('status' in d) || d.status in ['shared', 'reviewed', 'returned', 'partial', 'published', 'archived'])
-            // Per-sheet review (owner's plan, 2026-12-25): revision code (P01 per submission, C01 per approval), the sheets
-            // (one small map per PDF page, at most 1000) and the old sheets a resubmission removed.
-            && (!('revCode' in d) || (d.revCode is string && d.revCode.matches('^[PC][0-9]{2,3}$')))
-            && (!('pNo' in d) || (d.pNo is int && d.pNo >= 1 && d.pNo < 1000))
-            && (!('cNo' in d) || (d.cNo is int && d.cNo >= 0 && d.cNo < 1000))
-            && (!('sheets' in d) || (d.sheets is list && d.sheets.size() <= 1000))
-            && (!('removed' in d) || (d.removed is list && d.removed.size() <= 200))
-            && (!('returnNote' in d) || (d.returnNote is string && d.returnNote.size() <= 500))
-            // The official copy the Owner's approval made in 03 PUBLISHED of the Owner's project folder.
-            && (!('publishedFileId' in d) || (d.publishedFileId is string && d.publishedFileId.matches('^[A-Za-z0-9_-]{10,200}$')))
-            && (!('publishedLink' in d) || (d.publishedLink is string && d.publishedLink.size() <= 1000 && d.publishedLink.matches('^https://drive[.]google[.]com/[^ ]+$')))
-            && (!('reviewedFileId' in d) || (d.reviewedFileId is string && d.reviewedFileId.matches('^[A-Za-z0-9_-]{10,200}$')))
-            && (!('reviewedLink' in d) || (d.reviewedLink is string && d.reviewedLink.size() <= 1000 && d.reviewedLink.matches('^https://drive[.]google[.]com/[^ ]+$')));
-        }
-        // Who may move a document along the life cycle (owner's rule: "Submit by the project contributors. Review by the
-        // project administrators and approve it by the project owners."): every submission goes to an Admin's review, no
-        // exceptions, and the Admin passes it on (no return at that stage); only the Owner publishes, and the Owner may approve
-        // at any stage without the Admin ("the project owner is also have authority to review the document and approve");
-        // an Owner or Admin archives a published one. 'returned' (Owner sends back) waits for the owner's answer.
-        function statusChange(before, after) {
-          let from = before.get('status', 'shared');
+        function sharingChange(before, after, r) {
           let keys = after.diff(before).affectedKeys();
-          return keys.hasOnly(['status', 'reviewedBy', 'reviewedAt', 'reviewedFileId', 'reviewedLink', 'approvedBy', 'approvedAt', 'reviewSkipped', 'publishedFileId', 'publishedLink', 'returnedBy', 'returnedAt', 'returnNote', 'archivedBy', 'archivedAt', 'updatedAt',
-              'sheets', 'revCode', 'cNo', 'reopenedBy', 'reopenedAt'])
+          return (before.ownerUid == me() || r in ['owner', 'admin'])
             && after.updatedAt == request.time
-            // The reviewed file (S4) may be named only by the Admin's review itself (and is forgotten when the Admin reopens).
-            && (!keys.hasAny(['reviewedFileId', 'reviewedLink']) || after.status == 'reviewed' || (after.status == 'shared' && !('reviewedFileId' in after) && !('reviewedLink' in after)))
-            // The C revision code comes only with an approval (A1).
-            && (!keys.hasAny(['revCode', 'cNo']) || after.status == 'published')
-            && ((after.status == 'reviewed' && from == 'shared' && dRole() == 'admin' && after.reviewedBy == me() && after.reviewedAt == request.time)
-              || (after.status in ['published', 'partial'] && from in ['shared', 'reviewed'] && dRole() == 'owner' && after.approvedBy == me() && after.approvedAt == request.time
-                  // Approving without the Admin review is recorded on the document ("per project owner risk and consequences").
-                  && after.get('reviewSkipped', false) == (from == 'shared')
-                  && 'publishedFileId' in after && 'publishedLink' in after)
-              // Per-sheet review: a review closed with a sheet to revise or rejected goes back to the Contributor
-              // (the Admin while it waits for review; the Owner until it is approved).
-              || (after.status == 'returned' && ((from == 'shared' && dRole() == 'admin') || (from in ['shared', 'reviewed'] && dRole() == 'owner'))
-                  && after.returnedBy == me() && after.returnedAt == request.time)
-              // An Admin reopens the review an Admin closed (S4 or returned), while the Owner has placed nothing.
-              || (after.status == 'shared' && dRole() == 'admin' && after.reopenedBy == me() && after.reopenedAt == request.time
-                  && (from == 'reviewed' || (from == 'returned' && roleOf(projectData(pid), before.get('returnedBy', '')) == 'admin')))
-              || (after.status == 'archived' && from in ['published', 'partial'] && dRole() in ['owner', 'admin'] && after.archivedBy == me() && after.archivedAt == request.time));
+            && keys.hasOnly(['visibleTo', 'fileLink', 'updatedAt', 'driveStatus', 'driveCheckedAt', 'driveOwnerEmail'])
+            && (!keys.hasAny(['driveStatus', 'driveCheckedAt', 'driveOwnerEmail']) || r in ['owner', 'admin']);
+        }
+        function canUpdateDoc() {
+          let r = dRole();
+          return r != ''
+            && (statusChange(resource.data, request.resource.data, r) || sharingChange(resource.data, request.resource.data, r))
+            && validDoc(request.resource.data);
         }
         allow read: if serviceOpen() && (signedIn() && canSee(resource.data));
         allow create: if serviceOpen() && (signedIn() && dRole() in ['owner', 'admin', 'contributor']
-          && validDoc(request.resource.data)
-          && (!exists(/databases/$(database)/documents/projects/$(pid)/drive/config) || 'driveFileId' in request.resource.data)
+          && request.resource.data.ownerUid == me()
+          && request.resource.data.createdAt == request.time && request.resource.data.updatedAt == request.time
           && request.resource.data.get('status', 'shared') == 'shared'
           && !request.resource.data.keys().hasAny(['reviewedBy', 'reviewedFileId', 'reviewedLink', 'approvedBy', 'reviewSkipped', 'publishedFileId', 'publishedLink', 'returnedBy', 'archivedBy', 'reopenedBy'])
           // A submission is always a P revision.
           && (!('revCode' in request.resource.data) || request.resource.data.revCode.matches('^P[0-9]{2,3}$'))
-          && request.resource.data.ownerUid == me()
-          && request.resource.data.createdAt == request.time && request.resource.data.updatedAt == request.time);
-        allow update: if serviceOpen() && (signedIn() && dRole() != '' && validDoc(request.resource.data) && statusChange(resource.data, request.resource.data));
-        allow update: if serviceOpen() && (signedIn() && (resource.data.ownerUid == me() || dRole() in ['owner', 'admin'])
-          && dRole() != ''
-          && validDoc(request.resource.data)
-          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['visibleTo', 'fileLink', 'updatedAt', 'driveStatus', 'driveCheckedAt', 'driveOwnerEmail'])
-          && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['driveStatus', 'driveCheckedAt', 'driveOwnerEmail']) || dRole() in ['owner', 'admin'])
-          && request.resource.data.updatedAt == request.time);
+          && (!exists(/databases/$(database)/documents/projects/$(pid)/drive/config) || 'driveFileId' in request.resource.data)
+          && validDoc(request.resource.data));
+        allow update: if serviceOpen() && (signedIn() && canUpdateDoc());
         allow delete: if serviceOpen() && (signedIn() && dRole() != '' && (resource.data.ownerUid == me() || dRole() in ['owner', 'admin']));
 
         function parentDoc() { return get(/databases/$(database)/documents/projects/$(pid)/documents/$(docId)).data; }
