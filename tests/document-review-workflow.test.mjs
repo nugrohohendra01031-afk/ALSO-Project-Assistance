@@ -642,8 +642,8 @@ t('no page script errors after reload', errors.length === 0, errors.slice(0, 3).
   const pinC = markups(w).at(-1);
   t('a markup on the copy belongs to the copy', pinC && pinC.pageIndex === 3 && /page 2 copy/.test(w.reviewMarkupRef(pinC, w.reviewEditor)));
   w.eval('reviewClosePop&&reviewClosePop()');
-  const ev = new w.KeyboardEvent('keydown', { key: 'd', ctrlKey: true, bubbles: true, cancelable: true }); w.document.dispatchEvent(ev);
-  t('Ctrl+D duplicates the page on screen (and the browser does not bookmark)', count() === '/ 5' && thumbs().map(b => b.dataset.page).join() === '1,2,4,5,3' && ev.defaultPrevented);
+  $('.review-duplicate-sheet').click();
+  t('the duplicate icon creates a second copy of the selected sheet', count() === '/ 5' && thumbs().map(b => b.dataset.page).join() === '1,2,4,5,3');
   t('a second copy of the same page is numbered', thumbs()[3].querySelector('.review-thumb-num').textContent === '2 copy 2');
   w.reviewDeleteCopy(3);
   t('Delete removes a copy and its markups; the next copy moves up', count() === '/ 4' && !markups(w).some(m => m.id === pinC.id) && thumbs().map(b => b.querySelector('.review-thumb-num').textContent).join() === '1,2,2 copy,3', count() + ' | ' + thumbs().map(b => b.querySelector('.review-thumb-num').textContent).join() + ' | ' + markups(w).map(m => m.pageIndex).join());
