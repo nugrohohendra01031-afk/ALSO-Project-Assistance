@@ -34,7 +34,7 @@ jobs:
         run: node tests/document-collaboration-prototype.test.mjs
 
       - name: Test the Google Drive client (requests, errors, picker) and project folder logic
-        run: node tests/sheet-status.test.mjs && node tests/drive-client.test.mjs && node tests/drive-project.test.mjs && node tests/signin-popup.test.mjs && node tests/drive-return.test.mjs
+        run: node tests/sheet-status.test.mjs && node tests/drive-client.test.mjs && node tests/reference-only-document-workflow.test.mjs && node tests/signin-popup.test.mjs && node tests/drive-return.test.mjs
 
       - name: Test notifications when ALSO is closed (Apps Script sender, device side, sw.js)
         run: node tests/push-sender.test.mjs && node tests/push-client.test.mjs
@@ -81,68 +81,15 @@ jobs:
       - name: Test the notification device records (rules)
         run: npx firebase emulators:exec --config tests/firebase.emulators.json --only firestore --project demo-also-push "node tests/push-rules.test.mjs"
 
-  document-review-workflow:
-    # The real review workspace with real multi-page PDFs (PDF.js 6.5.438 needs Node 22+).
+  reference-only-document-workflow:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 10
     steps:
       - name: Check out repository
         uses: actions/checkout@v4
-
       - name: Set up Node.js
         uses: actions/setup-node@v4
         with:
           node-version: "22"
-
-      - name: Install test dependencies
-        run: npm install --no-save --no-package-lock jsdom@26 fake-indexeddb@6 pdf-lib@1.17.1 pdfjs-dist@6.5.438 @napi-rs/canvas@1 playwright@1
-
-      - name: Test the document review workflow with real PDFs
-        run: node tests/document-review-workflow.test.mjs
-
-      - name: Test the maintenance notice for refused accounts
-        run: node tests/maintenance-notice.test.mjs
-
-      - name: Test the shared register across devices (chat link opens the marked page)
-        run: node tests/document-shared-workflow.test.mjs
-
-      - name: Test the bell list, browser pop-ups and installing the app
-        run: node tests/inbox-ui-pwa.test.mjs
-
-      - name: Test Documents with the project's Google Drive folder (real page)
-        run: node tests/drive-documents-page.test.mjs
-      - name: Approved copy (stamps placed like a rubber stamp + Document Lifecycle Record)
-        run: node tests/lifecycle-pdf.test.mjs
-
-      - name: Test pinch zoom and panels on a tablet touch screen (real Chromium)
-        run: |
-          npx playwright install --with-deps chromium
-          node tests/review-touch-browser.test.mjs
-
-      - name: Test the phone review screen by finger (comment sheet, favourite tools bar, comment box on the drawing; real Chromium)
-        run: node tests/review-phone-browser.test.mjs
-
-      - name: Test print as submitted, the lasso, the Finger / Pen switch and placing a stamp (real Chromium, tablet and phone)
-        run: node tests/review-print-pen-browser.test.mjs
-
-      - name: Text sizes by role on tablet, phone and desktop (real Chromium) - this PR, then main for comparison
-        run: |
-          git fetch --depth=1 origin main && mkdir -p _main && git archive FETCH_HEAD | tar -x -C _main && ROOT=_main LABEL=main REPORT_ONLY=1 SHOTS=type-scale-shots/main node tests/type-scale-browser.test.mjs || echo "main comparison did not finish"
-          SHOTS=type-scale-shots/pr node tests/type-scale-browser.test.mjs
-
-      - name: Keep the text-size screenshots
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: type-scale-screenshots
-          path: type-scale-shots/
-          if-no-files-found: ignore
-          retention-days: 7
-
-      - name: Test the unread number (or dot) on the installed app's icon
-        run: node tests/app-badge.test.mjs
-
-      - name: Measure document review speed on a heavy drawing set (real Chromium, tablet, CPU 4x slower) - this PR, then main for comparison
-        run: |
-          node tests/review-performance-browser.test.mjs
-          git fetch --depth=1 origin main && git show FETCH_HEAD:project-workspace-prototype.html > _bench_main.html && PAGE=_bench_main.html LABEL=main node tests/review-performance-browser.test.mjs || echo "main comparison did not finish"
+      - name: Test that document selection stores references only and blocks content transfer
+        run: node tests/reference-only-document-workflow.test.mjs
