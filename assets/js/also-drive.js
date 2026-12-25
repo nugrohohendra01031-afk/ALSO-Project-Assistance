@@ -8,8 +8,7 @@
 //   Google Picker    : choose files, opened at the project folder; the caller checks the file's folder afterwards.
 import { GOOGLE_CLIENT_ID, GOOGLE_APP_ID, PICKER_API_KEY, PICKER_UPLOAD_INTO_FOLDER } from "./also-drive-config.js";
 
-export const SCOPES = Object.freeze(["https://www.googleapis.com/auth/drive.file", "https://www.googleapis.com/auth/drive.metadata.readonly"]);
-export const SCOPE = SCOPES.join(" ");
+export const SCOPE = "https://www.googleapis.com/auth/drive.file";
 export const FOLDER_MIME = "application/vnd.google-apps.folder";
 const API = "https://www.googleapis.com/drive/v3";
 const TOKEN_KEY = "also.drive.token";
@@ -92,7 +91,7 @@ export async function connect({ hint = "", choose = false } = {}) {
     });
     client.requestAccessToken({ prompt: choose ? "select_account" : "" });
   });
-  if (oauth.hasGrantedAllScopes && !oauth.hasGrantedAllScopes(resp, ...SCOPES)) throw driveError("not-granted");
+  if (oauth.hasGrantedAllScopes && !oauth.hasGrantedAllScopes(resp, SCOPE)) throw driveError("not-granted");
   const t = { value: resp.access_token, exp: env.now() + Math.max(60, Number(resp.expires_in) || 3600) * 1000 - 30000, email: "", name: "" };
   saveToken(t);
   try { const a = await call("/about", { query: { fields: "user(emailAddress,displayName)" } }); t.email = a?.user?.emailAddress || ""; t.name = a?.user?.displayName || ""; saveToken(t) } catch (e) { if (e.code === "auth") throw e }
@@ -177,22 +176,6 @@ export async function listFolderContents(folderId) {
     const r = await call("/files", { query });
     files.push(...((r && r.files) || []));
     pageToken = (r && r.nextPageToken) || "";
-  } while (pageToken);
-  return files;
-}
-// Lists the signed-in account's own Drive metadata for the private "My Google Drive" panel.
-// drive.metadata.readonly cannot download or read file contents. Keep this listing in this browser tab:
-// never write personal Drive listings or metadata to project records, Firestore, analytics, or ALSO servers.
-// Content access for a submission uses the separately granted drive.file scope only after explicit selection.
-export async function listMyDrive(folderId = "") {
-  const safe = v => String(v).replace(/[\\\\']/g, "");
-  const q = folderId ? "'" + safe(folderId) + "' in parents and trashed=false" : "'root' in parents and trashed=false";
-  const files = []; let pageToken = "";
-  do {
-    const query = { q, corpora: "user", spaces: "drive", pageSize: "1000", orderBy: "folder,name", fields: "nextPageToken,files(id,name,mimeType,parents,modifiedTime,size,webViewLink)" };
-    if (pageToken) query.pageToken = pageToken;
-    const r = await call("/files", { query });
-    files.push(...((r && r.files) || [])); pageToken = (r && r.nextPageToken) || "";
   } while (pageToken);
   return files;
 }
