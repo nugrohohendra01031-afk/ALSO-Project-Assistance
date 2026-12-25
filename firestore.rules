@@ -156,10 +156,12 @@ service cloud.firestore {
       function addedUids() { return newRoles().keys().toSet().difference(resource.data.roles.keys().toSet()); }
       function removedUids() { return resource.data.roles.keys().toSet().difference(newRoles().keys().toSet()); }
 
-      // Owner or admin: edit details, change roles, remove people, add one contact at a time.
+      // Owner or admin: edit details, change roles, remove people, add one contact at a time (active projects only; archive fields are Owner-only).
       function managerUpdate() {
         let d = request.resource.data;
         return roleOf(resource.data, me()) in ['owner', 'admin']
+          && resource.data.get('archived', false) != true
+          && !d.diff(resource.data).affectedKeys().hasAny(['archived', 'archiveReason', 'archiveNote', 'archivedAt', 'archivedBy', 'archivedMembers'])
           && d.ownerUid == resource.data.ownerUid
           && d.createdBy == resource.data.createdBy
           && rolesValid(d)
@@ -167,6 +169,26 @@ service cloud.firestore {
           && (!('folderLink' in d) || (d.folderLink is string && d.folderLink.size() <= 1000 && (d.folderLink == '' || d.folderLink.matches('^https://[^ ]+$'))))
           && (addedUids().size() == 0
               || (addedUids() == [d.lastAddedUid].toSet() && areContacts(me(), d.lastAddedUid)));
+      }
+      // Owner only: archive (auto-removes all non-owner members and records ISO 19650 closeout reason) or unarchive (optionally restoring saved members).
+      function ownerArchiveUpdate() {
+        let d = request.resource.data;
+        let archiving = resource.data.get('archived', false) != true
+          && d.get('archived', false) == true
+          && d.get('archiveReason', '') in ['completed', 'pending', 'cancelled', 'superseded', 'other']
+          && d.get('archiveNote', '') is string && d.get('archiveNote', '').size() <= 300
+          && d.get('archivedBy', '') == me() && d.get('archivedAt', null) == request.time
+          && d.memberUids == [d.ownerUid] && d.roles.keys().toSet() == [d.ownerUid].toSet();
+        let unarchiving = resource.data.get('archived', false) == true
+          && d.get('archived', true) == false
+          && (addedUids().size() == 0
+              || ('archivedMembers' in resource.data && 'roles' in resource.data.archivedMembers
+                  && addedUids().hasOnly(resource.data.archivedMembers.roles.keys().toSet())));
+        return roleOf(resource.data, me()) == 'owner'
+          && d.ownerUid == resource.data.ownerUid
+          && d.createdBy == resource.data.createdBy
+          && rolesValid(d)
+          && (archiving || unarchiving);
       }
       // Membership changes are manager-controlled; members submit exit requests instead.
       // Accepting an email invitation adds yourself with the invited role.
@@ -189,7 +211,7 @@ service cloud.firestore {
         && request.resource.data.roles.keys() == [me()]
         && request.resource.data.roles[me()] == 'owner'
         && request.resource.data.memberUids == [me()]);
-      allow update: if serviceOpen() && (signedIn() && (managerUpdate() || inviteeJoins()));
+      allow update: if serviceOpen() && (signedIn() && (managerUpdate() || ownerArchiveUpdate() || inviteeJoins()));
       allow delete: if serviceOpen() && (signedIn() && roleOf(resource.data, me()) == 'owner');
 
 
@@ -615,7 +637,7 @@ service cloud.firestore {
       function validItem(d) {
         return d.keys().hasOnly(['kind','projectId','projectName','channel','fromUid','fromName','text','link','read','at'])
           && d.keys().hasAll(['kind','projectId','projectName','channel','fromUid','fromName','text','link','read','at'])
-          && d.kind in ['chat', 'mention', 'update', 'request']
+          && d.kind in ['chat', 'mention', 'update', 'request', 'archive']
           && d.projectId is string && d.projectId.size() >= 1 && d.projectId.size() <= 128
           && d.projectName is string && d.projectName.size() <= 120
           && d.channel is string && d.channel.size() >= 1 && d.channel.size() <= 40
@@ -627,14 +649,17 @@ service cloud.firestore {
       }
       function senderMayPost(d) {
         let p = get(/databases/$(database)/documents/projects/$(d.projectId)).data;
-        return (d.kind != 'request' && roleOf(p, me()) in ['owner', 'admin', 'contributor', 'member'] && uid in p.memberUids)
+        return (d.kind != 'request' && d.kind != 'archive' && roleOf(p, me()) in ['owner', 'admin', 'contributor', 'member'] && uid in p.memberUids)
           // An access request (Drive folder or file) goes only to the project owner, from any project member, viewers included.
-          || (d.kind == 'request' && d.channel == 'documents' && roleOf(p, me()) in ['admin', 'contributor', 'member', 'viewer'] && uid == p.ownerUid);
+          || (d.kind == 'request' && d.channel == 'documents' && roleOf(p, me()) in ['admin', 'contributor', 'member', 'viewer'] && uid == p.ownerUid)
+          // An archive notice goes only from the project owner to current project members (including viewers) right before archiving.
+          || (d.kind == 'archive' && d.channel == 'archive' && roleOf(p, me()) == 'owner' && uid in p.memberUids);
       }
-      // chat: one item per channel; update: one item per document; mention and request: one item each.
+      // chat: one item per channel; update: one item per document; archive: one per project; mention and request: one item each.
       function rightId(d) {
         return d.kind in ['mention', 'request']
           || (d.kind == 'chat' && itemId == d.projectId + '_' + d.channel)
+          || (d.kind == 'archive' && itemId == d.projectId + '_archive')
           || (d.kind == 'update' && d.channel == 'documents' && itemId.matches('^' + d.projectId + '_doc_[A-Za-z0-9_-]{1,120}$'));
       }
       allow read, delete: if serviceOpen() && (signedIn() && me() == uid);

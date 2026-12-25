@@ -173,6 +173,87 @@ export async function createProject(u,fields,{contacts=[],emails=[]}={}){
 }
 export const updateProjectFields=(id,fields)=>updateDoc(doc(db,"projects",id),{...fields,updatedAt:serverTimestamp()});
 
+// ---------- Owner-only project archiving (informed by ISO 19650 project closeout & handover) ----------
+export const ARCHIVE_REASONS=[
+  {id:"completed",label:"Completed / Handover",labelId:"Selesai / Serah Terima",desc:"All project deliverables are completed and handed over.",descId:"Seluruh keluaran proyek telah selesai dan diserahterimakan."},
+  {id:"pending",label:"On Hold / Pending",labelId:"Ditunda / Pending",desc:"Project is paused temporarily until further instruction.",descId:"Proyek ditunda sementara hingga ada instruksi lanjutan."},
+  {id:"cancelled",label:"Cancelled",labelId:"Dibatalkan",desc:"Project has been terminated prior to completion.",descId:"Proyek dihentikan sebelum selesai."},
+  {id:"superseded",label:"Superseded / Replaced",labelId:"Digantikan",desc:"Superseded by a new project or next contract phase.",descId:"Digantikan oleh proyek baru atau tahap kontrak berikutnya."},
+  {id:"other",label:"Other reason",labelId:"Alasan lainnya",desc:"Specify an optional closeout note below.",descId:"Tuliskan keterangan penutupan opsional di bawah."}
+];
+export function archiveReasonMessage({projectName="",ownerName="",reason="completed",note="",lang="en"}={}){
+  const p=String(projectName||"Project").slice(0,80),o=String(ownerName||"Project Owner").slice(0,60),n=String(note||"").replace(/\s+/g," ").trim().slice(0,120),id=lang==="id";
+  const tail=n?(id?` Catatan: ${n}.`:` Note: ${n}.`):"";
+  const map={
+    completed:id?`Proyek "${p}" telah diarsipkan (Selesai / Serah Terima) oleh ${o}. Terima kasih atas kontribusi Anda. Akses proyek kini ditutup.${tail}`:`Project "${p}" has been archived as Completed / Handover by ${o}. Thank you for your contribution. Project access is now closed.${tail}`,
+    pending:id?`Proyek "${p}" ditunda (On Hold / Pending) dan diarsipkan oleh ${o}. Akses proyek dijeda hingga Owner membuka arsip kembali.${tail}`:`Project "${p}" has been placed On Hold / Pending and archived by ${o}. Project access is paused until the Owner unarchives it.${tail}`,
+    cancelled:id?`Proyek "${p}" dibatalkan (Cancelled) dan diarsipkan oleh ${o}. Akses proyek kini ditutup.${tail}`:`Project "${p}" has been Cancelled and archived by ${o}. Project access is now closed.${tail}`,
+    superseded:id?`Proyek "${p}" diarsipkan karena digantikan (Superseded) oleh ${o}. Akses proyek kini ditutup.${tail}`:`Project "${p}" has been archived as Superseded by ${o}. Project access is now closed.${tail}`,
+    other:id?`Proyek "${p}" telah diarsipkan oleh ${o}. Akses proyek kini ditutup.${tail}`:`Project "${p}" has been archived by ${o}. Project access is now closed.${tail}`
+  };
+  return (map[reason]||map.other).slice(0,300);
+}
+export async function archiveProject(project,u,{reason="completed",note="",lang="en"}={}){
+  if(!project||!project.id||!u||!u.uid)throw new Error("Project details are missing.");
+  if(project.ownerUid!==u.uid)throw new Error("Only the Project Owner can archive this project.");
+  const r=ARCHIVE_REASONS.some(x=>x.id===reason)?reason:"other";
+  const cleanNote=String(note||"").trim().slice(0,300);
+  const ownerName=(project.memberInfo&&project.memberInfo[u.uid]&&project.memberInfo[u.uid].name)||displayName(u)||u.email||"Owner";
+  const others=(project.memberUids||[]).filter(uid=>uid&&uid!==u.uid);
+  // 1. Send reason-specific archive notification to every current member BEFORE removing access
+  if(others.length){
+    const text=archiveReasonMessage({projectName:project.name,ownerName,reason:r,note:cleanNote,lang});
+    const base={kind:"archive",projectId:project.id,projectName:String(project.name||"").slice(0,120),channel:"archive",fromUid:u.uid,fromName:String(ownerName).slice(0,120),text,link:"",read:false,at:serverTimestamp()};
+    for(let i=0;i<others.length;i+=200){
+      const b=writeBatch(db),refs=[];
+      others.slice(i,i+200).forEach(uid=>{
+        const id=(project.id+"_archive").slice(0,200);
+        b.set(doc(inboxOf(uid),id),base);refs.push({uid,itemId:id});
+      });
+      await b.commit();afterInboxWrite(u,refs);
+    }
+  }
+  // 2. Snapshot removed members & kick all non-owner members out of the project
+  const snapRoles={},snapInfo={};
+  others.forEach(uid=>{
+    const rl=project.roles&&project.roles[uid];
+    if(rl&&rl!=="owner")snapRoles[uid]=rl;
+    if(project.memberInfo&&project.memberInfo[uid])snapInfo[uid]=project.memberInfo[uid];
+  });
+  const ownerInfo=(project.memberInfo&&project.memberInfo[u.uid])||me(u);
+  await updateDoc(doc(db,"projects",project.id),{
+    archived:true,archiveReason:r,archiveNote:cleanNote,archivedBy:u.uid,archivedAt:serverTimestamp(),
+    archivedMembers:{roles:snapRoles,memberInfo:snapInfo},
+    roles:{[u.uid]:"owner"},memberUids:[u.uid],memberInfo:{[u.uid]:ownerInfo},
+    updatedAt:serverTimestamp()
+  });
+  return {notified:others.length,removed:others.length,archivedMembers:{roles:snapRoles,memberInfo:snapInfo}};
+}
+export async function unarchiveProject(project,u,{restoreMembers=false}={}){
+  if(!project||!project.id||!u||!u.uid)throw new Error("Project details are missing.");
+  if(project.ownerUid!==u.uid)throw new Error("Only the Project Owner can unarchive this project.");
+  const ownerInfo=(project.memberInfo&&project.memberInfo[u.uid])||me(u);
+  const nextRoles={[u.uid]:"owner"},nextInfo={[u.uid]:ownerInfo},nextUids=[u.uid];
+  if(restoreMembers&&project.archivedMembers&&project.archivedMembers.roles){
+    Object.entries(project.archivedMembers.roles).forEach(([uid,rl])=>{
+      if(uid&&uid!==u.uid&&ROLES.includes(rl)&&rl!=="owner"){
+        nextRoles[uid]=rl;nextUids.push(uid);
+        if(project.archivedMembers.memberInfo&&project.archivedMembers.memberInfo[uid])nextInfo[uid]=project.archivedMembers.memberInfo[uid];
+      }
+    });
+  }
+  await updateDoc(doc(db,"projects",project.id),{
+    archived:false,archiveReason:deleteField(),archiveNote:deleteField(),archivedBy:deleteField(),archivedAt:deleteField(),
+    roles:nextRoles,memberUids:nextUids,memberInfo:nextInfo,updatedAt:serverTimestamp()
+  });
+  return {restored:nextUids.length-1};
+}
+export async function deleteArchivedProject(project,u){
+  if(!project||!project.id||!u||!u.uid)throw new Error("Project details are missing.");
+  if(project.ownerUid!==u.uid)throw new Error("Only the Project Owner can remove this project.");
+  return deleteDoc(doc(db,"projects",project.id));
+}
+
 // Moves projects that were saved only in this browser into your account.
 export async function moveLocalProjects(u,list){
   let moved=0;
@@ -383,8 +464,11 @@ export async function getProjectReport(pid,id){
   const s=await getDoc(doc(db,"projects",pid,"reports",id));if(!s.exists())throw new Error("This report is no longer available.");
   return {id:s.id,...s.data({serverTimestamps:"estimate"})};
 }
-export function watchCustomChannels(pid,cb,onError){
-  return onSnapshot(collection(db,"projects",pid,"channels"),s=>cb(s.docs.map(d=>({id:d.id,...d.data()})).filter(x=>x.archived!==true)),onError);
+export function watchCustomChannels(pid,cb,onError,opts={}){
+  return onSnapshot(collection(db,"projects",pid,"channels"),s=>{
+    const all=s.docs.map(d=>({id:d.id,...d.data()}));
+    cb(opts&&opts.includeArchived?all:all.filter(x=>x.archived!==true));
+  },onError);
 }
 export async function createProjectChannel(pid,u,name,description=""){
   const label=String(name||"").trim().replace(/^#+/,"").toLowerCase(),id=label.replace(/[^a-z0-9-]/g,"-").replace(/-+/g,"-").replace(/^-|-$/g,"").slice(0,32);
@@ -394,11 +478,14 @@ export async function createProjectChannel(pid,u,name,description=""){
     createdBy:u.uid,createdAt:serverTimestamp(),updatedBy:u.uid,updatedAt:serverTimestamp()});return id;
 }
 export async function updateProjectChannel(pid,u,id,name,description=""){
-  const label=String(name||"").trim().replace(/^#+/,"").toLowerCase();if(!label)throw new Error("Enter a channel name.");
+  const label=String(name||"").trim().replace(/^#+/,"").toLowerCase();if(!label||label.length<2)throw new Error("Use at least 2 letters or numbers for the channel name.");
   await updateDoc(doc(db,"projects",pid,"channels",id),{name:label.slice(0,40),description:String(description||"").trim().slice(0,160),updatedBy:u.uid,updatedAt:serverTimestamp()});
 }
 export async function archiveProjectChannel(pid,u,id){
   await updateDoc(doc(db,"projects",pid,"channels",id),{archived:true,updatedBy:u.uid,updatedAt:serverTimestamp()});
+}
+export async function restoreProjectChannel(pid,u,id){
+  await updateDoc(doc(db,"projects",pid,"channels",id),{archived:false,updatedBy:u.uid,updatedAt:serverTimestamp()});
 }
 
 

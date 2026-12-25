@@ -79,6 +79,45 @@ await t('owner lists invites', ok(getDocs(collection(A,'projects/'+P+'/invites')
 await t('bob cannot delete project', no(deleteDoc(doc(B,'projects/'+P))));
 await t('either side removes contact', ok(deleteDoc(doc(A,'contacts/'+pair))));
 await t('owner deletes project', ok(deleteDoc(doc(A,'projects/'+P))));
+
+// ---- Owner-only Project Archiving (ISO 19650 reason, member notice + auto-removal, unarchive & trash) ----
+const PA = 'proj_archive_test';
+await t('alice creates project for archiving tests', ok(setDoc(doc(A,'projects/'+PA),{
+  name:'Bridge DED',ownerUid:'alice',createdBy:'alice',roles:{alice:'owner'},memberUids:['alice'],memberInfo:{alice:{name:'Alice',email:'alice@x.com'}}
+})));
+// Re-establish alice-bob contact and add bob (admin) + carol (viewer via invite)
+await setDoc(doc(A,'contacts/alice_bob'),{users:['alice','bob'],requestedBy:'alice',requestedTo:'bob',status:'pending',info:{}});
+await updateDoc(doc(B,'contacts/alice_bob'),{status:'accepted'});
+await updateDoc(doc(A,'projects/'+PA),{'roles.bob':'admin',memberUids:arrayUnion('bob'),lastAddedUid:'bob','memberInfo.bob':{name:'Bob',email:'bob@x.com'}});
+await setDoc(doc(A,'projects/'+PA+'/invites/carol@x.com'),{email:'carol@x.com',projectId:PA,projectName:'Bridge DED',role:'viewer',invitedBy:'alice'});
+{ const b=writeBatch(C); b.update(doc(C,'projects/'+PA),{'roles.carol':'viewer',memberUids:arrayUnion('carol'),'memberInfo.carol':{name:'Carol',email:'carol@x.com'}}); b.delete(doc(C,'projects/'+PA+'/invites/carol@x.com')); await b.commit(); }
+await t('admin (bob) cannot send a project archive notice', no(setDoc(doc(B,'inbox/carol/items/'+PA+'_archive'),{
+  kind:'archive',projectId:PA,projectName:'Bridge DED',channel:'archive',fromUid:'bob',fromName:'Bob',text:'Archived',link:'',read:false,at:serverTimestamp()
+})));
+await t('admin (bob) cannot archive the project', no(updateDoc(doc(B,'projects/'+PA),{
+  archived:true,archiveReason:'completed',archiveNote:'',archivedBy:'bob',archivedAt:serverTimestamp(),
+  roles:{alice:'owner'},memberUids:['alice'],memberInfo:{alice:{name:'Alice',email:'alice@x.com'}}
+})));
+await t('owner sends reason-specific archive notices to all members (including viewers) before archiving', ok(Promise.all([
+  setDoc(doc(A,'inbox/bob/items/'+PA+'_archive'),{kind:'archive',projectId:PA,projectName:'Bridge DED',channel:'archive',fromUid:'alice',fromName:'Alice',text:'Project "Bridge DED" has been archived as Completed / Handover.',link:'',read:false,at:serverTimestamp()}),
+  setDoc(doc(A,'inbox/carol/items/'+PA+'_archive'),{kind:'archive',projectId:PA,projectName:'Bridge DED',channel:'archive',fromUid:'alice',fromName:'Alice',text:'Project "Bridge DED" has been archived as Completed / Handover.',link:'',read:false,at:serverTimestamp()})
+])));
+await t('owner archives project with ISO 19650 reason, automatically kicking all non-owner members', ok(updateDoc(doc(A,'projects/'+PA),{
+  archived:true,archiveReason:'completed',archiveNote:'Handover BA signed',archivedBy:'alice',archivedAt:serverTimestamp(),
+  archivedMembers:{roles:{bob:'admin',carol:'viewer'},memberInfo:{bob:{name:'Bob',email:'bob@x.com'},carol:{name:'Carol',email:'carol@x.com'}}},
+  roles:{alice:'owner'},memberUids:['alice'],memberInfo:{alice:{name:'Alice',email:'alice@x.com'}}
+})));
+await t('archived member (bob) immediately loses read access to the project', no(getDoc(doc(B,'projects/'+PA))));
+await t('archived viewer (carol) immediately loses read access to the project', no(getDoc(doc(C,'projects/'+PA))));
+await t('owner cannot inject an arbitrary stranger (dave) while unarchiving', no(updateDoc(doc(A,'projects/'+PA),{
+  archived:false,roles:{alice:'owner',dave:'member'},memberUids:['alice','dave'],memberInfo:{alice:{name:'Alice',email:'alice@x.com'},dave:{name:'Dave',email:'dave@x.com'}}
+})));
+await t('owner unarchives project and restores saved former members cleanly', ok(updateDoc(doc(A,'projects/'+PA),{
+  archived:false,archiveReason:deleteField(),archiveNote:deleteField(),archivedBy:deleteField(),archivedAt:deleteField(),
+  roles:{alice:'owner',bob:'admin'},memberUids:['alice','bob'],memberInfo:{alice:{name:'Alice',email:'alice@x.com'},bob:{name:'Bob',email:'bob@x.com'}}
+})));
+await t('restored member (bob) can read the unarchived project again', ok(getDoc(doc(B,'projects/'+PA))));
+await t('owner deletes the project', ok(deleteDoc(doc(A,'projects/'+PA))));
 // Contact invitation for someone who signs up later (appInvites)
 const E = env.authenticatedContext('erin', tok('erin@x.com')).firestore();
 const erinReq={users:['alice','erin'],requestedBy:'alice',requestedTo:'erin',status:'pending',info:{}};

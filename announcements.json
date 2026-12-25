@@ -2,6 +2,29 @@
   "note": "App-wide notices shown in every account's bell (software updates, terms and policy changes). Newest first. The newest \"update\" entry is also shown once to each account as a What's new card the first time the app opens after it is deployed. Every pull request with a change users will notice adds its entry here (id unique, never reused; items and items_id are the short lines of the card, technical terms in English in both languages).",
   "items": [
     {
+      "id": "2026-12-26-manage-channels-and-project-archive",
+      "type": "update",
+      "date": "2026-12-26T06:05:00+07:00",
+      "title": "What's new: Manage Channels modal and Owner-only Project Archiving",
+      "title_id": "Yang baru: Modal Kelola Kanal dan Pengarsipan Proyek khusus Owner",
+      "body": "Project Chat now includes a proper Manage Channels modal and displays channel purposes in the chat header, and Project Owners can now archive projects with ISO 19650-informed reasons, automatic member notifications, and Google Drive folder packing.",
+      "body_id": "Obrolan Proyek kini dilengkapi modal Kelola Kanal beserta deskripsi tujuan kanal di header obrolan, dan Project Owner kini dapat mengarsipkan proyek dengan alasan terinspirasi ISO 19650, notifikasi anggota otomatis, serta pengemasan folder Google Drive.",
+      "items": [
+        "Manage Channels modal in Chat: create custom channels with a purpose/description, edit name & purpose inline, archive unused channels (preserving history), and restore archived channels anytime.",
+        "Chat header now displays the active channel's purpose/description clearly for both default and custom channels.",
+        "Owner-only Project Archiving in All Projects: select a closeout reason (Completed/Handover, On Hold/Pending, Cancelled, Superseded, or Other) with live message preview.",
+        "Archiving automatically notifies every project member with the reason-specific message, removes their project access, packs the working folder into ARCHIVED PROJECTS in Google Drive with a Project Archive Summary, and revokes team Drive permissions.",
+        "Only the Project Owner can Unarchive a project (with optional member & Drive access restoration) or Move it to Trash (Google Drive Trash + removal from ALSO)."
+      ],
+      "items_id": [
+        "Modal Kelola Kanal di Obrolan: buat kanal kustom lengkap dengan tujuan, ubah nama & tujuan langsung, arsipkan kanal (riwayat pesan aman), dan pulihkan kembali kapan saja.",
+        "Header obrolan kini menampilkan deskripsi tujuan kanal secara jelas untuk kanal bawaan maupun kustom.",
+        "Pengarsipan Proyek khusus Owner di Semua Proyek: pilih alasan penutupan (Selesai/Serah Terima, Ditunda/Pending, Dibatalkan, Digantikan, atau Lainnya) dengan pratinjau pesan otomatis.",
+        "Mengarsipkan proyek otomatis mengirim notifikasi ke seluruh anggota sesuai alasan, mencabut akses proyek mereka, mengemas folder kerja ke ARCHIVED PROJECTS di Google Drive beserta ringkasan arsip, dan mencabut izin Drive tim.",
+        "Hanya Project Owner yang dapat membuka arsip proyek (dengan opsi memulihkan anggota & izin Drive) atau memindahkannya ke Sampah."
+      ]
+    },
+    {
       "id": "2026-12-26-register-stylus-stamp-menu",
       "type": "update",
       "date": "2026-12-26T06:00:00+07:00",
