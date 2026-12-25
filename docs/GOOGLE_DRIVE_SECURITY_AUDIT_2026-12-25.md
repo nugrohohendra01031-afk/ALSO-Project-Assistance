@@ -12,11 +12,11 @@ This is an interim source-code and CI review of branch `feat/project-folder-sour
 - Google classifies `drive.file` as a non-sensitive scope that grants access to files created by the app or explicitly opened/shared with it through the Picker or app file picker.
 - No broader Drive scope was identified in these two inspected OAuth paths. This is not yet a repository-wide proof that no other auth path requests broader scopes.
 
-### 2. BLOCKER — access token placed in URL
-- `drive-return.html` calls `https://oauth2.googleapis.com/tokeninfo?access_token=` plus the bearer token.
-- Google advises against sending access tokens in URI query parameters because URLs may be captured in logs.
-- This also conflicts with the P0 requirement that tokens must not be exposed in URLs.
-- Required action: redesign the redirect-flow scope/expiry validation so the bearer token is never placed in a URL. Do not simply remove scope validation without replacing it with a documented, tested validation method. Do not deploy this flow until resolved.
+### 2. REMEDIATION COMMITTED — access token removed from tokeninfo URL; CI pending
+- At the initial reviewed head, `drive-return.html` called `https://oauth2.googleapis.com/tokeninfo?access_token=` plus the bearer token. This was a confirmed URL-exposure risk.
+- On 2026-12-25, commits `f66adbb170f2ca56dfd69e211213334188adfaa1` and `fd3b0397323c61cb903f23ad7a42ac9ce81cc47a` removed that call and added a regression assertion that the redirect flow does not call tokeninfo or put a bearer token in a URL.
+- The return logic now checks `oauthScope` in Firebase's OAuth token response when available; Drive API requests remain subject to Google's server-side scope and file authorisation checks. When Firebase omits `oauthScope`, the app does not claim independent scope verification; the Google API is the enforcement point.
+- CI run `51749702246` was pending at the time of this report. This remediation is **not yet verified by a passing CI run or real-device OAuth test**.
 
 ### 3. Public Picker API key — configuration not verified
 - `assets/js/also-drive-config.js` contains a Google Picker API key in browser source.
@@ -56,4 +56,4 @@ Commit: `a10d52a4e902f2cf5a399d796a1a093dd11fab8b`
 
 ## Decision
 
-**NOT CLEARED. Keep P0 issue #100 open. Do not merge or deploy PR #99 or any Drive-related change until all blockers are resolved, evidence is recorded, and the owner explicitly approves.**
+**NOT CLEARED. The token-in-URL remediation is committed but awaits CI and device verification. Keep P0 issue #100 open. Do not merge or deploy PR #99 or any Drive-related change until all blockers are resolved, evidence is recorded, and the owner explicitly approves.**
