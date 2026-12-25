@@ -335,7 +335,8 @@ export function createProjectDrive({ drive, data, getProject, getUser, getRole, 
     },
     // Create a child folder only inside the active project's shared folder tree. Owner/Admin are Editors;
     // Contributors, Members and Viewers cannot create folders.
-    async createProjectSubfolder(name, parentId = (S.config && S.config.folderId)) {\n      rejectDocumentContentOperation();
+    async createProjectSubfolder(name, parentId = (S.config && S.config.folderId)) {
+      rejectDocumentContentOperation();
       if (!isManager()) fail("not-manager");
       if (!S.config || !parentId) fail("no-folder");
       const clean = String(name || "").trim();
@@ -370,7 +371,8 @@ export function createProjectDrive({ drive, data, getProject, getUser, getRole, 
 
     // One tap for the owner: connect Drive (Google's Allow screen the first time), create "ALSO - <project>",
     // keep the link on the project, and share it with everyone already in the project.
-    async setupFolder() {\n      rejectDocumentContentOperation();
+    async setupFolder() {
+      rejectDocumentContentOperation();
       if (!isOwner()) fail("not-owner");
       await ensureConnected();
       if (!S.config) {
@@ -388,7 +390,8 @@ export function createProjectDrive({ drive, data, getProject, getUser, getRole, 
     },
 
     // The folder was deleted for good in Drive: make a new one and share it again with everyone.
-    async recreateFolder() {\n      rejectDocumentContentOperation();
+    async recreateFolder() {
+      rejectDocumentContentOperation();
       if (!isOwner()) fail("not-owner");
       await ensureConnected();
       const p = project(), name = folderNameFor(p.name), f = await drive.createFolder(name, await projectsFolder());
@@ -444,7 +447,8 @@ export function createProjectDrive({ drive, data, getProject, getUser, getRole, 
     // This person's submissions folder in their own Drive ("ALSO - <project> - SUBMISSIONS", 01 WIP and 02 SHARED),
     // made on the first submission. 02 SHARED is shared view-only with the Owner and the Admins (checked on every
     // submission, so a new Admin is added). Returns the record.
-    async ensureSubmitFolder() {\n      rejectDocumentContentOperation();
+    async ensureSubmitFolder() {
+      rejectDocumentContentOperation();
       if (!canRegister()) fail("not-contributor");
       if (!S.config) fail("no-folder");
       await ensureConnected();
@@ -475,7 +479,8 @@ export function createProjectDrive({ drive, data, getProject, getUser, getRole, 
     // Folders ALSO made loose in My Drive before the owner's decision move into My Drive / ALSO / ALSO PROJECT ASSISTANT: the Owner's
     // project folder (Owner only) and this person's own submissions folder. A folder the person moved somewhere else
     // themselves stays where it is. Runs once after Drive is connected; returns {moved}.
-    async tidyFolders() {\n      rejectDocumentContentOperation();
+    async tidyFolders() {
+      rejectDocumentContentOperation();
       if (!drive.connected() || !drive.rootFolderId || !drive.findTaggedFolder) return { moved: 0 };
       const mine = [];
       if (isOwner() && S.config && S.config.folderId) mine.push(S.config.folderId);
@@ -510,7 +515,8 @@ export function createProjectDrive({ drive, data, getProject, getUser, getRole, 
 
     // Submit one file from this person's submissions folder: a file still in 01 WIP moves to 02 SHARED first (ISO 19650:
     // a submission is shared). Returns {file, bytes}.
-    async useFile(fileId) {\n      rejectDocumentContentOperation();
+    async useFile(fileId) {
+      rejectDocumentContentOperation();
       if (!canRegister()) fail("not-contributor");
       if (!S.config) fail("no-folder");
       await ensureConnected();
@@ -533,7 +539,8 @@ export function createProjectDrive({ drive, data, getProject, getUser, getRole, 
 
     // Fallback: a file added through Google Drive itself, found in Google's own picker (opens at 02 SHARED).
     // Returns {file, bytes} or null when closed.
-    async pickForRegister() {\n      rejectDocumentContentOperation();
+    async pickForRegister() {
+      rejectDocumentContentOperation();
       if (!canRegister()) fail("not-contributor");
       if (!S.config) fail("no-folder");
       await ensureConnected();
@@ -557,7 +564,8 @@ export function createProjectDrive({ drive, data, getProject, getUser, getRole, 
 
     // The member explicitly picks one file from their own Google Drive. ALSO copies only that file
     // into the existing project submission destination; the original personal Drive file is never moved or shared.
-    async pickPersonalDriveFileForRegister() {\n      rejectDocumentContentOperation();
+    async pickPersonalDriveFileForRegister() {
+      rejectDocumentContentOperation();
       if (!canRegister()) fail("not-contributor");
       if (!S.config) fail("no-folder");
       await ensureConnected();
@@ -588,7 +596,8 @@ export function createProjectDrive({ drive, data, getProject, getUser, getRole, 
     // Owner, Admin or Contributor: a file from this device (phone, tablet or laptop) is submitted: it goes into 02 SHARED
     // of their own submissions folder in Drive, never stays only on the device. Returns {file, bytes}.
     // o.name: the name the file gets in Drive (per-sheet review: "<name>_P01.pdf", the revision code ALSO gives it).
-    async uploadForRegister(localFile, o = {}) {\n      rejectDocumentContentOperation();
+    async uploadForRegister(localFile, o = {}) {
+      rejectDocumentContentOperation();
       if (!canRegister()) fail("not-contributor");
       if (!S.config) fail("no-folder");
       if (!localFile) return null;
@@ -609,7 +618,8 @@ export function createProjectDrive({ drive, data, getProject, getUser, getRole, 
     // "A1_<name> - Lifecycle Record.pdf". Returns {copy, record, from}.
     // Per-sheet review (owner's plan, 2026-12-25): o.prefix "A1" (every sheet approved) or "B1" (partial sign-off), o.rev the
     // revision code ("C01" for A1, the submission's "P02" for B1): A1_<name>_C01.pdf and its Lifecycle Record next to it.
-    async approve(entry, { pdf = null, recordPdf = null, prefix = "A1", rev = "" } = {}) {\n      rejectDocumentContentOperation();
+    async approve(entry, { pdf = null, recordPdf = null, prefix = "A1", rev = "" } = {}) {
+      rejectDocumentContentOperation();
       if (!isOwner()) fail("not-reviewed-yet");
       if (!S.config) fail("no-folder");
       if (!entry || !entry.driveFileId) fail("no-folder");
@@ -641,7 +651,8 @@ export function createProjectDrive({ drive, data, getProject, getUser, getRole, 
     // S4-<the Admin's initials>_<name>. If Google refuses the move (another person's file), ALSO puts a copy with that
     // name there instead and the submission stays where it was. Returns {file, moved}.
     // o.rev: the submission's revision code (per-sheet review): S4-<initials>_<name>_P01.
-    async review(entry, o = {}) {\n      rejectDocumentContentOperation();
+    async review(entry, o = {}) {
+      rejectDocumentContentOperation();
       if (role() !== "admin") fail("not-admin");
       if (!S.config) fail("no-folder");
       if (!entry || !entry.driveFileId) fail("no-folder");
@@ -670,7 +681,8 @@ export function createProjectDrive({ drive, data, getProject, getUser, getRole, 
     // An Admin reopens the review they closed (per-sheet review, decision 6), while the Owner has placed nothing: the S4
     // file goes back to 01 UNREVIEWED with the name it was submitted with. A copy ALSO made instead of moving is put in the
     // trash. Returns true.
-    async reopen(entry) {\n      rejectDocumentContentOperation();
+    async reopen(entry) {
+      rejectDocumentContentOperation();
       if (role() !== "admin") fail("not-admin");
       if (!S.config) fail("no-folder");
       if (!entry || !entry.driveFileId) fail("no-folder");
@@ -689,7 +701,8 @@ export function createProjectDrive({ drive, data, getProject, getUser, getRole, 
     // A superseded published copy moves to 04 ARCHIVE. Returns true when moved. o.stamp(bytes) -> bytes: the archived
     // copy gets the grey SUPERSEDED stamp ("by C02, date") on page 1 (per-sheet review); a copy that can't be stamped is
     // still moved.
-    async archiveCopy(entry, o = {}) {\n      rejectDocumentContentOperation();
+    async archiveCopy(entry, o = {}) {
+      rejectDocumentContentOperation();
       if (!isManager()) fail("not-manager");
       const to = S.config && S.config.stages && S.config.stages.archive, id = entry && (entry.publishedFileId || "");
       if (!to || !id) return false;
@@ -717,7 +730,8 @@ export function createProjectDrive({ drive, data, getProject, getUser, getRole, 
 
     // Anyone who can see a register entry: get their own copy. A published document comes from the Owner's folder;
     // before that only the Owner, the Admins and the submitter can open the submission.
-    async getCopy(entry) {\n      rejectDocumentContentOperation();
+    async getCopy(entry) {
+      rejectDocumentContentOperation();
       if (!entry || !entry.driveFileId) fail("no-folder");
       const id = entry.publishedFileId || entry.reviewedFileId || entry.driveFileId;
       if (!entry.publishedFileId && !(canRegister() || entry.ownerUid === user().uid)) fail("not-published");
@@ -768,7 +782,8 @@ export function createProjectDrive({ drive, data, getProject, getUser, getRole, 
     },
 
     // "Check all files": the owner selects everything in the project folder once, so ALSO may check those files.
-    async checkAll(entries) {\n      rejectDocumentContentOperation();
+    async checkAll(entries) {
+      rejectDocumentContentOperation();
       if (!isManager()) fail("not-manager");
       if (!S.config) fail("no-folder");
       await ensureConnected();
