@@ -1,6 +1,64 @@
 {
-  "note": "App-wide notices shown in every account's bell (software updates, terms and policy changes). Newest first. Add an entry only through a reviewed pull request; id must be unique and never reused.",
+  "note": "App-wide notices shown in every account's bell (software updates, terms and policy changes). Newest first. The newest \"update\" entry is also shown once to each account as a What's new card the first time the app opens after it is deployed. Every pull request with a change users will notice adds its entry here (id unique, never reused; items and items_id are the short lines of the card, technical terms in English in both languages).",
   "items": [
+    {
+      "id": "2026-12-25-per-sheet-review",
+      "type": "update",
+      "date": "2026-12-25T09:00:00+07:00",
+      "title": "What's new: review sheet by sheet",
+      "title_id": "Yang baru: review per lembar",
+      "body": "Each sheet gets its own decision, revision codes P01 and C01 in the file name, partial sign-off as B1, unchanged sheets keep their approval, and Flatten on each placed mark.",
+      "body_id": "Setiap lembar punya keputusannya sendiri, kode revisi P01 dan C01 di nama file, partial sign-off sebagai B1, lembar yang tidak berubah tetap disetujui, dan Flatten pada setiap markup yang ditaruh.",
+      "items": [
+        "Sheet decisions: REVIEWED, APPROVED, APPROVED AS NOTED, REVISE AND RESUBMIT and REJECTED go on one sheet each. \"Stamp remaining sheets\" puts one decision on every open sheet.",
+        "Close review: the header counts the open sheets. When every sheet has your decision, Close review renames and moves the file. The Admin can reopen the review until the Owner has placed a decision.",
+        "Results: every sheet approved gives A1. Some approved and none rejected gives B1 (partial sign-off): only the approved sheets may be used, the others carry a red NOT APPROVED band. Any sheet REJECTED or to revise sends it back for a new revision.",
+        "Revision codes: ALSO names each file with its code, for example S4-HT_Foundation plan_P02.pdf and A1_Foundation plan_C01.pdf. P01, P02 for each submission, C01 at the first approval, never reset.",
+        "Resubmitting: ALSO compares each sheet with the last revision. Unchanged sheets keep their decision (a reviewer can reopen one), changed areas are boxed on the drawing, and only the changed sheets need a decision.",
+        "Flatten: tap or hold a mark you placed to Delete or Flatten it. A flattened mark shows a lock and can't be moved, deleted or undone. The Owner's Close review flattens everything into the A1 or B1 PDF.",
+        "The older published copy moves to 04 ARCHIVE, stamped SUPERSEDED. Each revision stays one PDF, and the submitted original is never changed."
+      ],
+      "items_id": [
+        "Keputusan lembar: REVIEWED, APPROVED, APPROVED AS NOTED, REVISE AND RESUBMIT dan REJECTED ditaruh pada satu lembar masing-masing. \"Stamp remaining sheets\" menaruh satu keputusan pada semua lembar yang masih terbuka.",
+        "Close review: header menghitung lembar yang masih terbuka. Setelah semua lembar punya keputusan Anda, Close review mengganti nama dan memindahkan file. Admin dapat membuka kembali review selama Owner belum menaruh keputusan.",
+        "Hasil: semua lembar disetujui menjadi A1. Sebagian disetujui dan tidak ada yang ditolak menjadi B1 (partial sign-off): hanya lembar yang disetujui yang boleh dipakai, lembar lain diberi pita merah NOT APPROVED. Ada lembar REJECTED atau harus direvisi berarti dikembalikan untuk revisi baru.",
+        "Kode revisi: ALSO memberi nama file dengan kodenya, misalnya S4-HT_Foundation plan_P02.pdf dan A1_Foundation plan_C01.pdf. P01, P02 untuk setiap pengajuan, C01 saat pertama disetujui, tidak pernah diulang.",
+        "Pengajuan ulang: ALSO membandingkan setiap lembar dengan revisi terakhir. Lembar yang tidak berubah tetap dengan keputusannya (pemeriksa dapat membukanya kembali), area yang berubah diberi kotak di gambar, dan hanya lembar yang berubah yang perlu keputusan.",
+        "Flatten: ketuk atau tahan markup yang Anda taruh untuk Delete atau Flatten. Markup yang sudah di-flatten menampilkan gembok dan tidak dapat dipindah, dihapus atau di-undo. Close review oleh Owner mem-flatten semuanya ke PDF A1 atau B1.",
+        "Salinan terbit sebelumnya pindah ke 04 ARCHIVE dengan stamp SUPERSEDED. Setiap revisi tetap satu PDF, dan file asli yang diajukan tidak pernah diubah."
+      ]
+    },
+    {
+      "id": "2026-12-25-review-upgrades",
+      "type": "update",
+      "date": "2026-12-25T06:30:00+07:00",
+      "title": "What's new in document review",
+      "title_id": "Yang baru di pemeriksaan dokumen",
+      "body": "Edit placed markups, duplicate sheets, one stamp button with ten stamps, print as submitted, lasso delete, Finger / Pen switch, the Lifecycle Record as its own file and larger reading text.",
+      "body_id": "Ubah markup yang sudah ditaruh, duplikat lembar, satu tombol stamp dengan sepuluh stamp, cetak sesuai aslinya, lasso delete, pilihan Finger / Pen, Lifecycle Record sebagai file tersendiri, dan teks baca yang lebih besar.",
+      "items": [
+        "Edit placed markups: with Select, tap a markup to pick it, drag it to move it, drag a handle to resize it, tap its label or text to type over it, and delete it from its box or with the Delete key. Undo takes every step back.",
+        "Sheets panel: the document name stays inside the panel and the page thumbnails use the full width.",
+        "Duplicate a sheet: tap ⋮ on a page or hold the page for Duplicate, Move up, Move down and Delete (copies only). On a computer, Ctrl+D duplicates the page on screen. The submitted file is never changed.",
+        "Stamps: one stamp button with ten stamps, from DRAFT to SUPERSEDED, placed where you tap like a rubber stamp. APPROVED and APPROVED AS NOTED publish the A1 copy. Plain stamps come off again with Undo, the Eraser, the Lasso or Delete; REVIEWED, APPROVED and APPROVED AS NOTED stay because they renamed or published the file.",
+        "Print: the document prints exactly as submitted, on its own paper size, with only the markups on top.",
+        "Lasso: draw a loop around markups to delete them. Undo brings them back.",
+        "Finger / Pen: in Pen mode only the stylus draws, one finger moves the drawing and two fingers zoom.",
+        "Document Lifecycle Record: saved as its own PDF next to the approved A1 copy.",
+        "Easier reading: chat, comments, descriptions and help notes use larger text."
+      ],
+      "items_id": [
+        "Ubah markup yang sudah ditaruh: dengan Select, ketuk markup untuk memilihnya, seret untuk memindahkan, seret handle untuk mengubah ukuran, ketuk label atau teksnya untuk mengetik ulang, dan hapus dari kotaknya atau dengan tombol Delete. Undo membatalkan setiap langkah.",
+        "Panel Sheets: nama dokumen tetap di dalam panel dan thumbnail halaman memakai seluruh lebar.",
+        "Duplikat lembar: ketuk ⋮ pada halaman atau tahan halaman untuk Duplicate, Move up, Move down dan Delete (hanya salinan). Di komputer, Ctrl+D menduplikat halaman di layar. File yang diajukan tidak pernah diubah.",
+        "Stamp: satu tombol stamp dengan sepuluh stamp, dari DRAFT sampai SUPERSEDED, ditaruh di tempat yang Anda ketuk seperti stempel karet. APPROVED dan APPROVED AS NOTED menerbitkan salinan A1. Stamp biasa dapat dilepas lagi dengan Undo, Eraser, Lasso atau Delete; REVIEWED, APPROVED dan APPROVED AS NOTED tetap karena sudah mengganti nama atau menerbitkan file.",
+        "Print: dokumen dicetak persis seperti diajukan, dengan ukuran kertasnya sendiri, hanya dengan markup di atasnya.",
+        "Lasso: lingkari markup untuk menghapusnya. Undo mengembalikannya.",
+        "Finger / Pen: di mode Pen hanya stylus yang menggambar, satu jari menggeser gambar dan dua jari memperbesar.",
+        "Document Lifecycle Record: disimpan sebagai PDF tersendiri di samping salinan A1 yang disetujui.",
+        "Lebih mudah dibaca: chat, komentar, deskripsi dan catatan bantuan memakai teks yang lebih besar."
+      ]
+    },
     {
       "id": "2026-12-23-shared-register",
       "type": "update",

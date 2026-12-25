@@ -51,6 +51,15 @@ const lf = await G.listFolder('W12345678901');
 q = new URL(reqs.slice(-1)[0].url).searchParams.get('q');
 t('ALSO\'s own file list asks only for files in that folder, not folders or trash', lf.length === 1 && /'W12345678901' in parents/.test(q) && /trashed=false/.test(q) && /mimeType!='application\/vnd\.google-apps\.folder'/.test(q));
 
+
+replies = [
+  reply(200, { files: [{ id: 'FOLDER1', name: '01 Drawings', mimeType: 'application/vnd.google-apps.folder', parents: ['W12345678901'] }], nextPageToken: 'page-2' }),
+  reply(200, { files: [{ id: 'FILE2', name: 'Structure.pdf', mimeType: 'application/pdf', parents: ['W12345678901'] }] })
+];
+const allItems = await G.listFolderContents('W12345678901');
+const pageCalls = reqs.slice(-2).map(x => new URL(x.url).searchParams);
+t('the project browser retrieves folders and files across every Drive results page', allItems.length === 2 && allItems.some(x => x.mimeType === 'application/vnd.google-apps.folder') && pageCalls[0].get('pageSize') === '1000' && pageCalls[1].get('pageToken') === 'page-2');
+
 replies = [reply(200, { id: 'perm1', role: 'reader' })];
 await G.addPermission('F12345678901', 'elfaza@gmail.com', 'reader', 'Hendra shared the folder');
 let last = reqs.slice(-1)[0];
@@ -125,19 +134,33 @@ gisHere = true; replies = [reply(200, { user: { emailAddress: 'hendra@gmail.com'
 await G.connect();
 t('the next tap opens Google\'s window', !!tokenOpts && G.connected());
 
-// The installed app: Google opens in the same window and comes back through drive-return.html (no pop-up)
+// The installed app on a phone: ALSO opens drive-return.html in the same window (no pop-up). That page goes to Google
+// through Firebase's own sign-in page, so ALSO never sends Google a return address that isn't allowed yet.
 {
   const local = store(); let went = '';
   G.disconnect(); tokenOpts = null;
-  G.__setEnvironment({ standalone: () => true, local: () => local, navigate: u => { went = u }, origin: () => 'https://also-project-assistance.web.app', here: () => 'https://also-project-assistance.web.app/project-workspace-prototype.html?project=P1' });
-  t('ALSO knows it runs as the installed app', G.isStandalone());
+  G.__setEnvironment({ standalone: () => true, mobile: () => true, local: () => local, navigate: u => { went = u }, origin: () => 'https://also-project-assistance.web.app', here: () => 'https://also-project-assistance.web.app/project-workspace-prototype.html?project=P1' });
+  t('ALSO knows it runs as the installed app on a phone', G.isStandalone());
   G.connect({ hint: 'elfaza@gmail.com' });
   await new Promise(r => setTimeout(r, 0));
-  const u = new URL(went), saved = JSON.parse(local.getItem('also.drive.redirect') || 'null');
-  t('the installed app goes to Google in the same window, with every detail Google needs', u.origin + u.pathname === 'https://accounts.google.com/o/oauth2/v2/auth' && u.searchParams.get('response_type') === 'token' && u.searchParams.get('client_id') === GOOGLE_CLIENT_ID && u.searchParams.get('scope') === G.SCOPE && u.searchParams.get('redirect_uri') === 'https://also-project-assistance.web.app/drive-return.html' && u.searchParams.get('login_hint') === 'elfaza@gmail.com' && tokenOpts === null);
-  t('it remembers the request (state) and the page to come back to', saved && saved.state === u.searchParams.get('state') && saved.state.length >= 24 && /project=P1/.test(saved.back));
+  const saved = JSON.parse(local.getItem('also.drive.redirect') || 'null');
+  t('the installed app on a phone opens drive-return.html in the same window, with no pop-up', went === 'https://also-project-assistance.web.app/drive-return.html' && tokenOpts === null);
+  t('it never sends Google a return address of its own (no redirect_uri_mismatch, nothing to set up in Google Cloud)', !/accounts\.google\.com|redirect_uri/.test(went));
+  t('it remembers the page to come back to and the Google account to suggest', saved && /project=P1/.test(saved.back) && saved.hint === 'elfaza@gmail.com' && saved.started === false && saved.at > 0);
+  // The installed app on a computer (Windows, Mac): Google's pop-up works there and needs no extra return address
+  went = ''; tokenOpts = null; G.disconnect();
+  G.__setEnvironment({ mobile: () => false });
+  t('the installed app on a computer uses Google\'s pop-up, not the same window', !G.isStandalone());
+  replies = [reply(200, { user: { emailAddress: 'reviewer@gmail.com' } })];
+  await G.connect({ hint: 'reviewer@gmail.com' });
+  t('so it never sends drive-return.html to Google (no redirect_uri_mismatch)', went === '' && !!tokenOpts && G.connected());
   G.__setEnvironment({ standalone: () => false });
 }
+
+// Switching to the ALSO account's Google account: Google lets the person pick the account
+tokenOpts = null; replies = [reply(200, { user: { emailAddress: 'elfaza@gmail.com' } })];
+await G.connect({ hint: 'elfaza@gmail.com', choose: true });
+t('switching account asks Google to show the account picker, suggesting the ALSO account', tokenOpts && tokenOpts.prompt === 'select_account' && tokenOpts.login_hint === 'elfaza@gmail.com');
 
 console.log(`${pass} PASS, ${fail} FAIL`);
 process.exit(fail ? 1 : 0);

@@ -16,6 +16,7 @@ export function createDriveWorld({ noGoogle = [] } = {}) {
       const need = () => { if (!token) throw new FakeDriveError('auth') };
       // drive.file: files this person's ALSO picked, or files ALSO itself created that this person can open in Drive.
       const canOpen = id => { for (let f = files.get(id), n = 0; f && n < 20; f = files.get(f.parents[0]), n++) if ((perms.get(f.id) || []).some(p => p.emailAddress === email)) return true; return false };
+      const canEdit = id => { for (let f = files.get(id), n = 0; f && n < 20; f = files.get(f.parents[0]), n++) if (f.owners[0].emailAddress === email || (perms.get(f.id) || []).some(p => p.emailAddress === email && ['owner', 'writer'].includes(p.role))) return true; return false };
       const see = id => { const f = files.get(id); if (!f || !(seen.has(id) || (f.byApp && canOpen(id)))) throw new FakeDriveError('not-found'); return f };
       const api = {
         email, seen, next, calls,
@@ -41,6 +42,11 @@ export function createDriveWorld({ noGoogle = [] } = {}) {
           return [...files.values()].filter(f => f.parents.includes(folderId) && !f.trashed && f.mimeType !== 'application/vnd.google-apps.folder' && (seen.has(f.id) || (f.byApp && canOpen(f.id))))
             .map(f => ({ id: f.id, name: f.name, mimeType: f.mimeType, parents: f.parents.slice(), modifiedTime: f.modifiedTime || '', size: String(f.bytes ? f.bytes.length : 0) }));
         },
+        async listFolderContents(folderId) {
+          need(); see(folderId); calls.push(['listFolderContents', folderId]);
+          return [...files.values()].filter(f => f.parents.includes(folderId) && !f.trashed && (seen.has(f.id) || (f.byApp && canOpen(f.id))))
+            .map(f => ({ id: f.id, name: f.name, mimeType: f.mimeType, parents: f.parents.slice(), trashed: !!f.trashed, modifiedTime: f.modifiedTime || '', size: String(f.bytes ? f.bytes.length : 0) }));
+        },
         async getFile(id) { need(); const f = see(id); return { id: f.id, name: f.name, mimeType: f.mimeType, parents: f.parents.slice(), trashed: !!f.trashed, webViewLink: 'https://drive.google.com/file/d/' + f.id + '/view', size: String(f.bytes ? f.bytes.length : 0), owners: f.owners } },
         async listPermissions(id) { need(); see(id); return (perms.get(id) || []).map(p => ({ ...p })) },
         async addPermission(id, em, role) {
@@ -57,8 +63,12 @@ export function createDriveWorld({ noGoogle = [] } = {}) {
           const nidc = world.addFile({ name: name || f.name, parents: [parentId], mimeType: f.mimeType, bytes: f.bytes, ownerEmail: email, byApp: world.appCreatesVisible }); seen.add(nidc);
           return api.getFile(nidc);
         },
-        async moveFile(id, to, from) { need(); const f = see(id); see(to); calls.push(['moveFile', id, to, from]); f.parents = f.parents.filter(p => p !== from).concat([to]); return { id, parents: f.parents } },
+        // Edit access: the file's owner, or a writer on the file or a folder above it.
+        async renameFile(id, name) { need(); const f = see(id); if (!canEdit(id)) throw new FakeDriveError('no-access'); calls.push(['renameFile', id, name]); f.name = name; return api.getFile(id) },
+        async moveFile(id, to, from) { need(); const f = see(id); see(to); if (!canEdit(id) || (world.onlyOwnerMoves && f.owners[0].emailAddress !== email)) throw new FakeDriveError('no-access'); calls.push(['moveFile', id, to, from]); f.parents = f.parents.filter(p => p !== from).concat([to]); return { id, parents: f.parents } },
         async download(id) { need(); const f = see(id); return f.bytes.buffer ? f.bytes.buffer.slice(0) : f.bytes },
+        async updateContent(id, file) { need(); const f = see(id); if (!canEdit(id)) throw new FakeDriveError('no-access'); calls.push(['updateContent', id]); f.bytes = new Uint8Array(await file.arrayBuffer()); return api.getFile(id) },
+        async trashFile(id) { need(); const f = see(id); if (!canEdit(id)) throw new FakeDriveError('no-access'); calls.push(['trashFile', id]); f.trashed = true; return { id, trashed: true } },
         async upload(file, folderId, name) {
           need(); see(folderId); const bytes = new Uint8Array(await file.arrayBuffer());
           const id = world.addFile({ name: name || file.name, parents: [folderId], mimeType: file.type || 'application/pdf', bytes, ownerEmail: email, byApp: world.appCreatesVisible }); seen.add(id); perms.set(id, [{ id: nid('perm'), type: 'user', role: 'owner', emailAddress: email }]); calls.push(['upload', name || file.name, folderId]);
@@ -89,8 +99,9 @@ export function createDriveData(store, me, getProject) {
   return {
     getConfig: async () => { if (!role()) throw deny(); return clone(store.config) },
     saveConfig: async (pid, c) => { if (getProject().ownerUid !== me.uid) throw deny(); store.config = clone({ ...c, ownerUid: me.uid }) },
-    getAccess: async () => { if (!role()) throw deny(); return clone(store.access) || { people: {} } },
-    saveAccess: async (pid, people) => { if (!['owner', 'admin'].includes(role())) throw deny(); store.access = { people: clone(people) } },
+    // One access record per shared folder: "access" (project folder), "reviewAccess", "uploadAccess" (review folder).
+    getAccess: async (pid, k = 'access') => { if (!role()) throw deny(); return clone(store[k]) || { people: {} } },
+    saveAccess: async (pid, people, k = 'access') => { if (!['owner', 'admin'].includes(role())) throw deny(); if (!['access', 'reviewAccess', 'uploadAccess'].includes(k)) throw deny(); store[k] = { people: clone(people) } },
     listRequests: async () => { if (!['owner', 'admin'].includes(role())) throw deny(); return Object.values(clone(store.requests)) },
     getMyRequest: async (pid, uid) => clone(store.requests[uid]) || null,
     sendRequest: async (want, note) => { if (!['admin', 'member', 'viewer'].includes(role())) throw deny(); store.requests[me.uid] = { uid: me.uid, email: me.email, name: me.name, want, note, state: 'pending' }; store.bell.push({ to: getProject().ownerUid, from: me.uid, want }) },

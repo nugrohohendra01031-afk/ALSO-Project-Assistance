@@ -90,6 +90,11 @@ R=await A.vina.D.loadDocumentReview(P,'D-1');
 t('a viewer reads the shared scale and page order',R.scales['1']?.length===6&&JSON.stringify(R.pageOrder)==='[1,0,2]');
 t('activity from both people is merged, oldest first',R.log.length===2&&R.log[0].byUid===uid('hendra')&&R.log[1].byUid===uid('elfaza'));
 t('a viewer cannot change the shared scale',await denied(A.vina.D.saveReviewState(P,'D-1',A.vina.u,{scales:{},pageOrder:null,log:[]})));
+// Copies of sheets (owner, 2026-12-25): kept in the review's shared state; the file is not changed
+await A.elfaza.D.saveReviewState(P,'D-1',A.elfaza.u,{scales:{},pageOrder:[1,0,3,2],pageCopies:[0],log:[]});
+R=await A.vina.D.loadDocumentReview(P,'D-1');
+t('copies of sheets are shared with the project',JSON.stringify(R.pageCopies)==='[0]'&&JSON.stringify(R.pageOrder)==='[1,0,3,2]');
+t('a list of more than 200 copies is refused',await denied(setDoc(doc(env.authenticatedContext(uid('hendra')).firestore(),'projects',P,'documents','D-1','state','review'),{scales:{},pageOrder:null,pageCopies:Array(201).fill(0),log:[],updatedBy:uid('hendra'),updatedAt:serverTimestamp()})));
 
 // 3a. Document discussion (the revision record): one record per message, live, never edited
 {

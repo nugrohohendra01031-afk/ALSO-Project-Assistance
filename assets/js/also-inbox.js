@@ -45,6 +45,42 @@ export function noticeItems(notices, uid, lang = "en") {
   return (notices || []).map(n => ({ id: "notice:" + n.id, kind: "notice", noticeType: n.type || "update", title: (lang === "id" && n.title_id) || n.title,
     text: (lang === "id" && n.body_id) || n.body || "", at: Date.parse(n.date) || 0, read: read.has(n.id), link: typeof n.link === "string" ? n.link : "" }));
 }
+// ---------- What's new (owner, 2026-12-25: tell every user what was upgraded) ----------
+// The newest "update" notice in announcements.json is shown once to each account on each device, as a card, the first time
+// the app opens after the deploy that added it; it stays in the bell. Each user-facing pull request adds its own entry.
+const shownKey = uid => "also.whatsNewShown." + uid;
+export function whatsNewPending(notices, uid) {
+  let shown = []; try { shown = JSON.parse(localStorage.getItem(shownKey(uid)) || "[]") } catch (e) {}
+  const read = readNotices(uid);
+  const n = (notices || []).filter(x => (x.type || "update") === "update").sort((a, b) => (Date.parse(b.date) || 0) - (Date.parse(a.date) || 0))[0];
+  return n && !shown.includes(n.id) && !read.has(n.id) ? n : null;
+}
+export function markWhatsNewShown(uid, id) {
+  let shown = []; try { shown = JSON.parse(localStorage.getItem(shownKey(uid)) || "[]") } catch (e) {}
+  if (!shown.includes(id)) shown.push(id); try { localStorage.setItem(shownKey(uid), JSON.stringify(shown.slice(-100))) } catch (e) {}
+}
+export function whatsNewHTML(n, lang = "en") {
+  const items = (lang === "id" && Array.isArray(n.items_id) && n.items_id.length ? n.items_id : Array.isArray(n.items) ? n.items : []).filter(x => typeof x === "string").slice(0, 12);
+  const body = (lang === "id" && n.body_id) || n.body || "";
+  const when = Date.parse(n.date) ? new Date(Date.parse(n.date)).toLocaleDateString(lang === "id" ? "id-ID" : "en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "Asia/Jakarta" }) : "";
+  return `<div class="whatsnew-card" role="dialog" aria-modal="true" aria-labelledby="whatsNewTitle"><p class="whatsnew-kicker">${T(lang, "WHAT'S NEW", "YANG BARU")}${when ? " · " + esc(when) : ""}</p>` +
+    `<h2 id="whatsNewTitle">${esc((lang === "id" && n.title_id) || n.title)}</h2>` +
+    (items.length ? `<ul>${items.map(x => `<li>${esc(x)}</li>`).join("")}</ul>` : `<p>${esc(body)}</p>`) +
+    `<p class="whatsnew-foot">${T(lang, "You can read this again in the bell.", "Anda dapat membaca ini lagi di lonceng.")}</p><div class="whatsnew-actions"><button type="button" class="btn primary" data-whatsnew-close>${T(lang, "Got it", "Mengerti")}</button></div></div>`;
+}
+// Shows the card over the page. onClose runs once when it is closed (Got it, Escape or a tap outside).
+export function showWhatsNew(n, { lang = "en", onClose } = {}) {
+  if (!n || typeof document === "undefined") return null;
+  installInboxStyles();
+  const old = document.getElementById("alsoWhatsNew"); if (old) old.remove();
+  const wrap = document.createElement("div"); wrap.id = "alsoWhatsNew"; wrap.className = "whatsnew-wrap"; wrap.innerHTML = whatsNewHTML(n, lang);
+  let done = false; const close = () => { if (done) return; done = true; wrap.remove(); document.removeEventListener("keydown", key); if (onClose) try { onClose(n) } catch (e) {} };
+  const key = e => { if (e.key === "Escape") close() };
+  wrap.addEventListener("click", e => { if (e.target === wrap || (e.target.closest && e.target.closest("[data-whatsnew-close]"))) close() });
+  document.addEventListener("keydown", key); document.body.appendChild(wrap);
+  const b = wrap.querySelector("[data-whatsnew-close]"); if (b && b.focus) try { b.focus() } catch (e) {}
+  return wrap;
+}
 export function markNoticesRead(uid, ids) {
   const read = readNotices(uid); (ids || []).forEach(id => read.add(String(id).replace(/^notice:/, "")));
   try { localStorage.setItem(annKey(uid), JSON.stringify([...read].slice(-200))) } catch (e) {}
@@ -85,6 +121,12 @@ export function notifyPromptHTML(lang = "en", { onAsk = "alsoAskNotify", onNotNo
 export async function askNotify() { if (!notifySupported()) return "unsupported"; try { return await Notification.requestPermission() } catch (e) { return Notification.permission } }
 export function notifyNotNow() { try { localStorage.setItem(NOT_NOW_KEY, String(Date.now())) } catch (e) {} }
 
+const safeTarget = x => { try { return inboxTarget(x) } catch (e) { return "" } };
+function swNotify(title, opts) {
+  const sw = typeof navigator !== "undefined" && navigator.serviceWorker;
+  if (!sw || typeof sw.getRegistration !== "function") return Promise.reject(new Error("no service worker"));
+  return sw.getRegistration().then(r => { if (!r || typeof r.showNotification !== "function") throw new Error("no service worker"); return r.showNotification(title, opts) });
+}
 // Returns a function to call with every inbox snapshot. The first snapshot only records what is already there;
 // later, each new unread item (or a channel item with a newer message) shows one system notification.
 // quiet(): true while closed-app notifications are on for this device (sw.js shows them, so no second pop-up here).
@@ -98,10 +140,15 @@ export function inboxPopups({ lang = () => "en", onClick, quiet = () => false } 
     list.forEach(x => seen.add(key(x)));
     if (!fresh.length || !notifySupported() || Notification.permission !== "granted" || quiet()) return fresh;
     fresh.slice(0, 3).forEach(x => {
+      const title = inboxTitle(x, lang()), body = `${x.fromName ? x.fromName + ": " : ""}${String(x.text || "").slice(0, 160)}`;
       try {
-        const n = new Notification(inboxTitle(x, lang()), { body: `${x.fromName ? x.fromName + ": " : ""}${String(x.text || "").slice(0, 160)}`, tag: "also-" + x.id, icon: "/favicon.ico" });
+        const n = new Notification(title, { body, tag: "also-" + x.id, icon: "/favicon.ico" });
         n.onclick = () => { try { window.focus() } catch (e) {} n.close(); if (onClick) onClick(x) };
-      } catch (e) { console.warn("ALSO pop-up:", e) }
+      } catch (e) {
+        // Android allows notifications only through the service worker. There they also go into the notification
+        // shade, which gives the installed app's icon its dot; sw.js opens the item when it is tapped.
+        swNotify(title, { body, tag: "also-" + x.id, icon: "/assets/icons/icon-192.png", badge: "/assets/icons/favicon-32.png", data: { link: safeTarget(x) } }).catch(err => console.warn("ALSO pop-up:", err || e));
+      }
     });
     return fresh;
   };
@@ -115,7 +162,12 @@ export const INBOX_CSS = `.inbox-head{display:flex;align-items:center;justify-co
 .inbox-text small{overflow:hidden;text-overflow:ellipsis;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
 .inbox-kind{flex:0 0 22px;height:22px;border-radius:6px;display:grid;place-items:center;font-weight:800;background:#176B9A;color:#fff}
 .inbox-kind.mention{background:#C6A76A;color:#1b1b1b}.inbox-kind.notice{background:#5b6b78}.inbox-kind.update{background:#2f7d5b}
-.inbox-filter{flex:1;min-width:0;max-width:220px;padding:5px 8px;border-radius:7px;border:1px solid var(--line,#253442);background:transparent;color:inherit;font:inherit;font-size:12px}.inbox-dot{flex:0 0 9px;height:9px;border-radius:50%;background:#e5484d;margin-top:5px}
+.inbox-filter{flex:1;min-width:0;max-width:220px;padding:5px 8px;border-radius:7px;border:1px solid var(--line,#253442);background:transparent;color:inherit;font:inherit;font-size:var(--fs-meta,12px)}.inbox-dot{flex:0 0 9px;height:9px;border-radius:50%;background:#e5484d;margin-top:5px}
 .notify-ask{display:flex;flex-direction:column;gap:8px;padding:10px;margin:8px 0;border:1px solid var(--line,#253442);border-radius:8px;font-size:13px}
 .notify-ask-actions{display:flex;gap:6px;flex-wrap:wrap}`;
-export function installInboxStyles() { if (document.getElementById("alsoInboxCss")) return; const s = document.createElement("style"); s.id = "alsoInboxCss"; s.textContent = INBOX_CSS; document.head.appendChild(s) }
+const WHATSNEW_CSS = `.whatsnew-wrap{position:fixed;inset:0;z-index:300;display:flex;align-items:center;justify-content:center;padding:16px;background:rgba(17,24,32,.55)}
+.whatsnew-card{width:min(520px,100%);max-height:calc(100vh - 32px);overflow:auto;padding:18px 20px;border-radius:14px;background:var(--s,#fff);color:var(--t,#172B3A);border:1px solid var(--line,#DCE3E7);box-shadow:0 18px 50px rgba(0,0,0,.3)}
+.whatsnew-kicker{margin:0 0 4px;font-size:var(--fs-label,11px);font-weight:800;letter-spacing:.06em;color:var(--b,#176B9A)}.whatsnew-card h2{margin:0 0 10px;font-size:18px;line-height:1.3}
+.whatsnew-card ul{margin:0;padding-left:18px;display:grid;gap:7px}.whatsnew-card li,.whatsnew-card p{font-size:var(--fs-read,13px);line-height:1.5}.whatsnew-foot{margin:12px 0 0;color:var(--m,#61717D)}
+.whatsnew-actions{display:flex;justify-content:flex-end;margin-top:12px}`;
+export function installInboxStyles() { if (document.getElementById("alsoInboxCss")) return; const s = document.createElement("style"); s.id = "alsoInboxCss"; s.textContent = INBOX_CSS + "\n" + WHATSNEW_CSS; document.head.appendChild(s) }

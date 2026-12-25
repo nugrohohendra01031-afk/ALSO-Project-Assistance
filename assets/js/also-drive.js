@@ -23,8 +23,12 @@ const env = {
   local: () => { try { return globalThis.localStorage } catch (e) { return null } },
   // The installed app (Add to Home screen / Install app) runs without browser tabs. There Google's pop-up window loses
   // its way (it reaches Google without its details: "Required parameter is missing: response_type"), so ALSO goes to
-  // Google in the same window and comes back through drive-return.html instead.
+  // Google in the same window through drive-return.html instead (see connectInSameWindow).
   standalone: () => { try { return !!(globalThis.matchMedia && (globalThis.matchMedia("(display-mode: standalone)").matches || globalThis.matchMedia("(display-mode: fullscreen)").matches)) || globalThis.navigator?.standalone === true } catch (e) { return false } },
+  // Phones and tablets: an installed app there has no separate windows, so Google's pop-up loses its way. On a computer
+  // (Windows, Mac, Linux) an installed app opens Google's pop-up as a normal window, which works and needs no extra
+  // return address in Google Cloud (owner's report 2026-12-24: redirect_uri_mismatch in the installed app on Windows).
+  mobile: () => { try { const n = globalThis.navigator || {}; return n.userAgentData && typeof n.userAgentData.mobile === "boolean" ? n.userAgentData.mobile : /Android|iPhone|iPad|iPod|Mobile/i.test(n.userAgent || "") || (/Macintosh/.test(n.userAgent || "") && (n.maxTouchPoints || 0) > 1) } catch (e) { return false } },
   navigate: url => { globalThis.location.assign(url) },
   origin: () => globalThis.location ? globalThis.location.origin : "",
   here: () => globalThis.location ? globalThis.location.href : "",
@@ -46,7 +50,9 @@ const driveError = (code, message, status) => new DriveError(code, message, stat
 export const configured = () => !!env.config.clientId;
 export const pickerConfigured = () => !!(env.config.pickerKey && env.config.appId);
 export const uploadTabOn = () => !!env.config.uploadTab;
-export const isStandalone = () => env.standalone();
+// True when Drive connects in the same window: the installed app on a phone or tablet (through drive-return.html and
+// Firebase's Google sign-in page, no extra return address in Google Cloud). The installed app on a computer and every browser tab use Google's pop-up.
+export const isStandalone = () => env.standalone() && env.mobile();
 export const REDIRECT_PAGE = "/drive-return.html";
 const REDIRECT_KEY = "also.drive.redirect";
 
@@ -67,9 +73,10 @@ export const preload = () => configured() ? loadGis().catch(() => {}) : Promise.
 
 // Opens Google's window. Call it only from a tap or click, so the browser does not block the window.
 // After the first Allow, Google normally returns a new token without asking again.
-export async function connect({ hint = "" } = {}) {
+// choose: let the person pick the Google account (used when Drive was connected with another account than ALSO's).
+export async function connect({ hint = "", choose = false } = {}) {
   if (!configured()) throw driveError("not-configured");
-  if (env.standalone()) return connectInSameWindow(hint);
+  if (isStandalone()) return connectInSameWindow(hint, choose);
   // Google's window opens only straight from a tap. If Google's sign-in code still had to load, the tap is used up by the
   // wait and the browser would block the window (and a window it re-opens later reaches Google without its details:
   // "Required parameter is missing: response_type"). So load it, then ask for one more tap ("popup-blocked").
@@ -78,11 +85,11 @@ export async function connect({ hint = "" } = {}) {
   if (!oauth) throw driveError("network", "Google sign-in did not load.");
   const resp = await new Promise((resolve, reject) => {
     const client = oauth.initTokenClient({
-      client_id: env.config.clientId, scope: SCOPE, prompt: "", include_granted_scopes: true, login_hint: hint || undefined,
+      client_id: env.config.clientId, scope: SCOPE, prompt: choose ? "select_account" : "", include_granted_scopes: true, login_hint: hint || undefined,
       callback: r => r && r.error ? reject(driveError(r.error === "access_denied" ? "not-granted" : "auth", r.error_description || r.error)) : resolve(r),
       error_callback: e => reject(driveError(e && e.type === "popup_failed_to_open" ? "popup-blocked" : "popup-closed", e && e.message))
     });
-    client.requestAccessToken({ prompt: "" });
+    client.requestAccessToken({ prompt: choose ? "select_account" : "" });
   });
   if (oauth.hasGrantedAllScopes && !oauth.hasGrantedAllScopes(resp, SCOPE)) throw driveError("not-granted");
   const t = { value: resp.access_token, exp: env.now() + Math.max(60, Number(resp.expires_in) || 3600) * 1000 - 30000, email: "", name: "" };
@@ -90,14 +97,14 @@ export async function connect({ hint = "" } = {}) {
   try { const a = await call("/about", { query: { fields: "user(emailAddress,displayName)" } }); t.email = a?.user?.emailAddress || ""; t.name = a?.user?.displayName || ""; saveToken(t) } catch (e) { if (e.code === "auth") throw e }
   return { email: t.email, name: t.name };
 }
-// The installed app: go to Google in this window. drive-return.html checks the answer, keeps the 1-hour token for this
-// window and comes back to the page that asked. Never resolves (the page is left).
-function connectInSameWindow(hint) {
-  const state = Array.from({ length: 4 }, () => Math.random().toString(36).slice(2, 10)).join("");
-  try { env.local()?.setItem(REDIRECT_KEY, JSON.stringify({ state, back: env.here(), at: env.now() })) } catch (e) {}
-  const q = new URLSearchParams({ client_id: env.config.clientId, redirect_uri: env.origin() + REDIRECT_PAGE, response_type: "token", scope: SCOPE,
-    include_granted_scopes: "true", state, ...(hint ? { login_hint: hint } : {}) });
-  env.navigate("https://accounts.google.com/o/oauth2/v2/auth?" + q.toString());
+// The installed app on a phone or tablet: Google's pop-up loses its way there, so ALSO goes to Google in this window.
+// drive-return.html does the trip through Firebase's own Google sign-in page (/__/auth/handler), the return address
+// Google sign-in already uses, so no extra address is needed in Google Cloud (owner's rule: no setup steps; Google
+// refused drive-return.html itself with redirect_uri_mismatch, 2026-12-24). It keeps the 1-hour drive.file token for
+// this window and comes back to the page that asked. Never resolves (the page is left).
+function connectInSameWindow(hint, choose = false) {
+  try { env.local()?.setItem(REDIRECT_KEY, JSON.stringify({ back: env.here(), at: env.now(), hint: String(hint || "").slice(0, 200), choose: !!choose, started: false })) } catch (e) {}
+  env.navigate(env.origin() + REDIRECT_PAGE);
   return new Promise(() => {});
 }
 export async function disconnect() {
@@ -156,6 +163,22 @@ export async function listFolder(folderId) {
   const r = await call("/files", { query: { q, spaces: "drive", pageSize: "100", orderBy: "modifiedTime desc", fields: "files(id,name,mimeType,parents,modifiedTime,size,webViewLink)" } });
   return (r && r.files) || [];
 }
+// Lists immediate child folders and files. Callers must validate the requested folder's ancestry before using this.
+export async function listFolderContents(folderId) {
+  const q = `'${String(folderId).replace(/[\\\\']/g, "")}' in parents and trashed=false`;
+  const files = [];
+  let pageToken = "";
+  // Fetch every page: Drive's API caps each response at 1000 items, and a project folder may contain more.
+  // This lists metadata only; it does not download or preview document contents.
+  do {
+    const query = { q, spaces: "drive", pageSize: "1000", orderBy: "folder,name", fields: "nextPageToken,files(id,name,mimeType,parents,trashed,modifiedTime,size,webViewLink)" };
+    if (pageToken) query.pageToken = pageToken;
+    const r = await call("/files", { query });
+    files.push(...((r && r.files) || []));
+    pageToken = (r && r.nextPageToken) || "";
+  } while (pageToken);
+  return files;
+}
 // The id of the connected person's "My Drive" (to tell whether an older ALSO folder still sits loose there).
 export const rootFolderId = () => call("/files/root", { query: { fields: "id" } }).then(r => (r && r.id) || "");
 export const getFile = id => call("/files/" + encodeURIComponent(id), { query: { fields: FILE_FIELDS } });
@@ -198,7 +221,29 @@ export const copyFile = (id, parentId, name = "") => call("/files/" + encodeURIC
 });
 // Moves a file from one folder to another (the ISO 19650 stage folders).
 export const moveFile = (id, toFolder, fromFolder) => call("/files/" + encodeURIComponent(id), { method: "PATCH", query: { addParents: toFolder, ...(fromFolder ? { removeParents: fromFolder } : {}), fields: "id,parents" }, body: {} });
+// Renames a file (ISO 19650 status code prefix: S3 on submit, S4-<initials> on review). Needs edit access to the file.
+export const renameFile = (id, name) => call("/files/" + encodeURIComponent(id), { method: "PATCH", query: { fields: FILE_FIELDS }, body: { name: String(name).slice(0, 250) } });
 export const download = id => call("/files/" + encodeURIComponent(id), { query: { alt: "media" }, raw: true });
+// Puts the trash on a file ALSO made (a copy that is no longer wanted). Google keeps it in the trash for 30 days.
+export const trashFile = id => call("/files/" + encodeURIComponent(id), { method: "PATCH", query: { fields: "id,trashed" }, body: { trashed: true } });
+// Replaces the content of a file ALSO made, keeping its id, name and folder (the archived copy gets its SUPERSEDED stamp).
+export async function updateContent(id, file) {
+  if (!connected()) throw driveError("auth", "Drive is not connected in this tab.");
+  const q = "supportsAllDrives=true&fields=" + encodeURIComponent(FILE_FIELDS), auth = { Authorization: "Bearer " + token.value }, type = file.type || "application/pdf";
+  let res;
+  try {
+    if ((file.size || 0) <= 5 * 1024 * 1024) res = await env.fetch(UPLOAD + "/" + encodeURIComponent(id) + "?uploadType=media&" + q, { method: "PATCH", headers: { ...auth, "Content-Type": type }, body: file });
+    else {
+      const start = await env.fetch(UPLOAD + "/" + encodeURIComponent(id) + "?uploadType=resumable&" + q, { method: "PATCH", headers: { ...auth, "Content-Type": "application/json; charset=UTF-8", "X-Upload-Content-Type": type, "X-Upload-Content-Length": String(file.size) }, body: "{}" });
+      if (!start.ok) { let j = null; try { j = await start.json() } catch (e) {} throw mapError(start.status, j) }
+      const at = start.headers.get("Location");
+      if (!at) throw driveError("other", "Google did not return an upload address.");
+      res = await env.fetch(at, { method: "PUT", headers: { "Content-Type": type }, body: file });
+    }
+  } catch (e) { if (e instanceof DriveError) throw e; throw driveError("network", e && e.message) }
+  if (!res.ok) { let j = null; try { j = await res.json() } catch (e) {} throw mapError(res.status, j) }
+  return res.json();
+}
 
 // ---------- Google Picker ----------
 let pickerReady = null;

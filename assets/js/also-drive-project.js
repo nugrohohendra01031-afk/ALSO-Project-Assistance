@@ -7,15 +7,20 @@
 //   projects/{pid}/accessRequests/{uid}   a person's request for view or edit access (owner decides)
 //   projects/{pid}/submitFolders/{uid}    that person's submissions folder in their own Drive (they write it)
 //
-// Documents (owner's decision, 2026-12-24): a submission stays in the submitter's own Drive ("ALSO - <project> -
-// SUBMISSIONS", 02 SHARED), shared view-only with the Owner and the Admins. An Admin reviews it; the Owner approves it,
-// and the Owner's approval COPIES the file into 03 PUBLISHED of the Owner's project folder, so the Owner owns the
-// official copy. "It can be traced from the bottom to the top."
+// Documents (owner's decision, 2026-12-24 22:06 Jakarta, replacing "a submission stays in the submitter's own Drive"):
+// a submission goes straight into the Owner's Drive, "ALSO - <project> - REVIEW" / 01 UNREVIEWED, so the Owner, the
+// Admins and the Contributors open it from the Owner's folder (Google gives everyone the folder's access; no submitter's
+// app has to be open). It keeps its submitted name until it is stamped. The Admin's Reviewed stamp moves it to
+// 02 REVIEWED as S4-<initials>_<name>; the Owner's Approved stamp puts the final A1_<name> into 03 PUBLISHED of the
+// project folder. The REVIEW folder is not inside the project folder, so Members and Viewers (who view the project
+// folder) never see unreviewed work. Older submissions in a submitter's own "SUBMISSIONS" folder keep working.
 //
 // Sharing has no server: it changes only while the owner or an Admin has ALSO open. The wanted access comes from the
 // project's roles (Admin and Contributor = Editor, Member and Viewer = Viewer; the owner owns the folder); the access
 // record says what Drive has. The difference is the list of waiting changes, applied by the owner's or an Admin's app.
 // Applying twice does no harm.
+
+import { revName, recordFileName } from "./also-sheet-status.js";
 
 export const FOLDER_PREFIX = "ALSO - ";
 // Owner's decision (2026-12-24): nothing loose in My Drive. Every ALSO folder lives in one "ALSO" folder with one child
@@ -27,10 +32,32 @@ export const PROJECTS_FOLDER = ["ALSO PROJECT ASSISTANT", "project-assistant"];
 // Owner) and ARCHIVE (superseded) live in the Owner's project folder.
 export const STAGE_FOLDERS = [["published", "03 PUBLISHED"], ["archive", "04 ARCHIVE"]];
 export const SUBMIT_FOLDERS = [["wip", "01 WIP"], ["shared", "02 SHARED"]];
+// The Owner's review folder, next to the project folder: 01 UNREVIEWED (submissions) and 02 REVIEWED (Admin-stamped).
+export const REVIEW_FOLDERS = [["unreviewed", "01 UNREVIEWED"], ["reviewed", "02 REVIEWED"]];
+export const reviewFolderNameFor = project => (FOLDER_PREFIX + (String(project || "").trim() || "Project") + " - REVIEW").slice(0, 200);
 export const submitFolderNameFor = (project, person) => (FOLDER_PREFIX + (String(project || "").trim() || "Project") + " - SUBMISSIONS" + (person ? " (" + String(person).slice(0, 60) + ")" : "")).slice(0, 200);
 export const folderNameFor = name => (FOLDER_PREFIX + (String(name || "").trim() || "Project")).slice(0, 200);
 export const normEmail = e => String(e || "").trim().toLowerCase();
+// ISO 19650 status codes in the file name (owner's decision, 2026-12-24; codes from the UK National Annex to ISO 19650-2).
+// A submission keeps the name it was submitted with until it is stamped (owner's decision, 22:06 Jakarta):
+//   <name>                 submitted, in the Owner's 01 UNREVIEWED
+//   S4-<initials>_<name>   the Admin's Reviewed stamp, awaiting the Owner's approval (the Owner's 02 REVIEWED)
+//   A1_<name>              the Owner's Approved stamp, final (the Owner's 03 PUBLISHED)
+export const REVIEWED_FOLDER = ["02 REVIEWED", "reviewed"];
+const CODE_PREFIX = /^(?:(?:S[0-7]|A[0-9]{1,2}|B[0-9]{1,2}|CR)(?:-[A-Z]{1,4})?_)+/;
+export const baseName = n => String(n || "").replace(CODE_PREFIX, "") || "Document";
+export const initialsOf = (name, email = "") => {
+  const w = String(name || "").trim().split(/[\s._-]+/).filter(x => /[A-Za-z]/.test(x));
+  const i = w.length >= 2 ? w[0][0] + w[w.length - 1][0] : w.length === 1 ? w[0].slice(0, 2) : String(email || "").replace(/[^A-Za-z]/g, "").slice(0, 2);
+  return (i || "XX").toUpperCase().replace(/[^A-Z]/g, "X").slice(0, 4);
+};
+export const codeName = (code, name, initials = "") => (code + (initials ? "-" + initials : "") + "_" + baseName(name)).slice(0, 250);
 export const GOOGLE_NATIVE = /^application\/vnd\.google-apps\./;
+// The approved copy is a PDF (the stamps and the Document Lifecycle Record are written into it).
+export const pdfName = n => String(n || "Document").replace(/\.[A-Za-z0-9]{1,5}$/, "") + ".pdf";
+// The Document Lifecycle Record is its own file next to the approved copy (owner's decision, 2026-12-25 01:32 Jakarta):
+// "A1_<name> - Lifecycle Record.pdf".
+export const recordName = n => codeName("A1", String(n || "Document").replace(/\.[A-Za-z0-9]{1,5}$/, "")).slice(0, 220) + " - Lifecycle Record.pdf";
 
 // The Owner's project folder holds only approved (published) documents: Admins edit it (they keep sharing up to date);
 // Contributors, Members and Viewers view it. An approved edit request lifts someone to Editor.
@@ -42,23 +69,29 @@ export function wantedDriveRole(role, override = "") {
   return "";
 }
 
+// The review folder ("ALSO - <project> - REVIEW"): Admins edit it (their Reviewed stamp moves files to 02 REVIEWED);
+// Contributors view it, and add files to 01 UNREVIEWED (wantedUploadRole). Members and Viewers have no access.
+export function wantedReviewRole(role) { return role === "admin" ? "writer" : role === "contributor" ? "reader" : "" }
+export function wantedUploadRole(role) { return role === "contributor" ? "writer" : "" }
+
 // The waiting sharing changes: what the project's roles want, minus what the access record says Drive has.
-export function pendingChanges(project, access) {
+export function pendingChanges(project, access, want = wantedDriveRole) {
   const roles = (project && project.roles) || {}, info = (project && project.memberInfo) || {}, people = (access && access.people) || {}, out = [];
   for (const [uid, role] of Object.entries(roles)) {
     if (role === "owner") continue;
-    const p = people[uid] || {}, want = wantedDriveRole(role, p.override), email = normEmail(info[uid] && info[uid].email);
-    if (!want || !email) continue;
+    const p = people[uid] || {}, wanted = want(role, p.override), email = normEmail(info[uid] && info[uid].email);
+    if (!wanted || !email) continue;
     const same = p.email === email;
-    if (p.state === "shared" && same && p.role === want) continue;
+    if (p.state === "shared" && same && p.role === wanted) continue;
     // Google said this address has no Google account: nothing to retry until the owner approves a request or the address changes.
-    if (p.state === "needs-google-account" && same && p.role === want) continue;
-    if (p.state === "shared" && p.permissionId && same) { out.push({ type: "role", uid, email, role: want, permissionId: p.permissionId }); continue }
+    if (p.state === "needs-google-account" && same && p.role === wanted) continue;
+    if (p.state === "shared" && p.permissionId && same) { out.push({ type: "role", uid, email, role: wanted, permissionId: p.permissionId }); continue }
     if (p.state === "shared" && p.permissionId && !same) out.push({ type: "remove", uid, email: p.email, permissionId: p.permissionId, replace: true });
-    out.push({ type: "add", uid, email, role: want });
+    out.push({ type: "add", uid, email, role: wanted });
   }
   for (const [uid, p] of Object.entries(people)) {
-    if (uid in roles) continue;
+    // Someone whose role no longer gets this folder (left the project, or e.g. an Admin who became a Member).
+    if (uid in roles && (roles[uid] === "owner" || want(roles[uid], p && p.override))) continue;
     if (p && p.permissionId && p.state === "shared") out.push({ type: "remove", uid, email: p.email, permissionId: p.permissionId });
     else out.push({ type: "forget", uid });
   }
@@ -78,12 +111,14 @@ const TEXT = {
   "google-native": ["Google Docs, Sheets and Slides files can't be registered. Save a PDF copy into the project folder and pick that.", "File Google Dokumen, Spreadsheet, dan Slide tidak dapat didaftarkan. Simpan salinan PDF ke folder proyek lalu pilih itu."],
   "not-reviewed-yet": ["Only the project Owner approves documents.", "Hanya pemilik proyek yang menyetujui dokumen."],
   "not-published": ["This document is waiting for the Owner's approval. It can be opened once it is published.", "Dokumen ini menunggu persetujuan Owner. Dokumen dapat dibuka setelah diterbitkan."],
+  "wrong-google-account": ["Google Drive is connected with another Google account than your ALSO account, so the project's files are not shared with it. Switch to your ALSO account's Google account.", "Google Drive terhubung dengan akun Google lain, bukan akun ALSO Anda, jadi file proyek tidak dibagikan ke akun itu. Ganti ke akun Google milik akun ALSO Anda."],
+  "not-admin": ["Only a project Admin reviews submissions.", "Hanya Admin proyek yang memeriksa pengajuan."],
   "folder-picked": ["That is a folder. Pick a file inside the project folder.", "Itu sebuah folder. Pilih file di dalam folder proyek."]
 };
 export function projectDriveErrorText(e, lang = "en") { return e && TEXT[e.code] ? TEXT[e.code][lang === "id" ? 1 : 0] : "" }
 
 export function createProjectDrive({ drive, data, getProject, getUser, getRole, lang = () => "en" }) {
-  const S = { config: null, access: null, requests: [], myRequest: null, mySubmit: null, loaded: false, granted: new Set() };
+  const S = { config: null, access: null, reviewAccess: null, uploadAccess: null, requests: [], myRequest: null, mySubmit: null, loaded: false, granted: new Set() };
   const project = () => getProject() || {};
   const user = () => getUser() || {};
   const role = () => getRole() || "";
@@ -91,12 +126,37 @@ export function createProjectDrive({ drive, data, getProject, getUser, getRole, 
   const isManager = () => role() === "owner" || role() === "admin";
   const canRegister = () => isManager() || role() === "contributor";
   const ownerFolders = () => S.config ? [S.config.folderId, ...Object.keys(S.config.subfolders || {})] : [];
+  const review = () => (S.config && S.config.review && S.config.review.unreviewedId && S.config.review.reviewedId) ? S.config.review : null;
+  const reviewFolders = () => { const r = review(); return r ? [r.folderId, r.unreviewedId, r.reviewedId].filter(Boolean) : [] };
+  // Submissions go to the Owner's 01 UNREVIEWED once Google has given this person access to it (the Owner's or an Admin's
+  // app shares it). Until then a submission goes to this person's own submissions folder, as before, so nothing waits.
+  const reviewReady = () => {
+    if (!review()) return false;
+    if (isOwner()) return true;
+    const rec = role() === "contributor" ? S.uploadAccess : role() === "admin" ? S.reviewAccess : null, p = rec && rec.people && rec.people[user().uid];
+    return !!(p && p.state === "shared");
+  };
+  // The folders whose sharing ALSO keeps up to date: the project folder, and the review folder with its 01 UNREVIEWED.
+  const targets = () => {
+    const t = [{ key: "access", folderId: S.config.folderId, want: wantedDriveRole }], r = review();
+    if (r) { t.push({ key: "reviewAccess", folderId: r.folderId, want: wantedReviewRole }); t.push({ key: "uploadAccess", folderId: r.unreviewedId, want: wantedUploadRole }) }
+    return t;
+  };
   const myFolders = () => S.mySubmit ? [S.mySubmit.folderId, S.mySubmit.sharedId, S.mySubmit.wipId].filter(Boolean) : [];
   // A file may be registered from the Owner's project folder or from this person's own submissions folder.
-  const allowedParents = () => ownerFolders().concat(myFolders());
-  // The Owner and the Admins: who reviews and approves a submission, so who may view it in the submitter's Drive.
+  const allowedParents = () => ownerFolders().concat(reviewFolders(), myFolders());
+  // Who sees a submission in the submitter's 02 SHARED (owner's rule, 2026-12-24: "all of the hierarchy from owner,
+  // administrator, and contributor can see the attached or the submitted document"): the Owner, the Admins and the
+  // Contributors, view only. Members and Viewers see a document once the Owner has published it.
+  const SUBMISSION_VIEWERS = ["owner", "admin", "contributor"];
+  // The Owner and the Admins may edit (an Admin's review renames the file to S4-<initials> and moves it to the Owner's
+  // 02 REVIEWED); Contributors view.
   const reviewers = () => { const p = project(), roles = p.roles || {}, info = p.memberInfo || {};
-    return Object.keys(roles).filter(uid => (roles[uid] === "owner" || roles[uid] === "admin") && uid !== user().uid).map(uid => normEmail(info[uid] && info[uid].email)).filter(Boolean) };
+    return Object.keys(roles).filter(uid => SUBMISSION_VIEWERS.includes(roles[uid]) && uid !== user().uid)
+      .map(uid => ({ email: normEmail(info[uid] && info[uid].email), role: roles[uid] === "contributor" ? "reader" : "writer" })).filter(x => x.email) };
+  // Files are shared with the email of each person's ALSO account, so Drive has to be connected with that same Google
+  // account: with any other account the shared files can't be seen (Google's window then shows "No documents").
+  const accountMismatch = () => { const c = normEmail(drive.connectedEmail()), u = normEmail(user().email); return !!(c && u && c !== u) };
   const makeStages = async parentId => {
     const stages = {}, subfolders = {};
     for (const [key, label] of STAGE_FOLDERS) { const sub = await drive.createFolder(label, parentId); stages[key] = sub.id; subfolders[sub.id] = label }
@@ -116,7 +176,89 @@ export function createProjectDrive({ drive, data, getProject, getUser, getRole, 
   };
   const ensureConnected = async () => {
     if (!drive.connected()) await drive.connect({ hint: user().email || "" });
+    if (accountMismatch()) fail("wrong-google-account");
     if (!tidied) { tidied = true; try { await api.tidyFolders() } catch (e) { if (e && e.code === "auth") { tidied = false; throw e } } }
+    if (isOwner() && S.config && !review()) { try { await makeReview() } catch (e) { if (e && e.code === "auth") throw e; console.warn("ALSO review folder:", e && e.code || e) } }
+  };
+  // "ALSO - <project> - REVIEW" with 01 UNREVIEWED and 02 REVIEWED, made once by the Owner's app (on the first connect
+  // after this update, or with the project folder), next to the project folder in My Drive / ALSO / ALSO PROJECT ASSISTANT.
+  let reviewMemo = null;
+  const makeReview = () => reviewMemo || (reviewMemo = (async () => {
+    if (review()) return review();
+    const root = await drive.createFolder(reviewFolderNameFor(project().name), await projectsFolder());
+    const r = { folderId: root.id, folderLink: root.webViewLink || ("https://drive.google.com/drive/folders/" + root.id) };
+    for (const [key, label] of REVIEW_FOLDERS) { const sub = await drive.createFolder(label, root.id); r[key + "Id"] = sub.id }
+    S.config = { ...S.config, review: r };
+    await data.saveConfig(project().id, S.config);
+    S.reviewAccess = S.reviewAccess || { people: {} }; S.uploadAccess = S.uploadAccess || { people: {} };
+    return r;
+  })().finally(() => { reviewMemo = null }));
+
+  // sharedWith records "email" (view) or "email#writer" (edit), so a role change is applied once.
+  const shareSubmissions = async rec => {
+    const have = new Set(rec.sharedWith || []), key = x => x.role === "writer" ? x.email + "#writer" : x.email;
+    const add = reviewers().filter(x => !have.has(key(x)));
+    let added = 0, perms = null;
+    for (const x of add) {
+      try {
+        const had = x.role === "writer" && have.has(x.email);
+        if (had) {
+          perms = perms || await drive.listPermissions(rec.sharedId);
+          const p = perms.find(q => normEmail(q.emailAddress) === x.email);
+          if (p) await drive.updatePermission(rec.sharedId, p.id, "writer"); else await drive.addPermission(rec.sharedId, x.email, "writer", "");
+        } else await drive.addPermission(rec.sharedId, x.email, x.role, `${user().name || "A project member"} submits documents for review in "${project().name || "the project"}" (ALSO Project Assistant).`);
+        have.delete(x.email); have.delete(x.email + "#writer"); have.add(key(x)); added++;
+      }
+      catch (e) { if (e.code === "auth") throw e; if (e.code === "no-google-account") have.add(key(x)) }
+    }
+    rec.sharedWith = [...have].slice(0, 100);
+    return added;
+  };
+  // The Owner's 02 REVIEWED: found by its hidden tag inside the project folder (the Owner's or an Admin's app makes it).
+  let reviewedMemo = null;
+  const reviewedFolder = () => review() ? Promise.resolve(review().reviewedId) : reviewedMemo || (reviewedMemo = (async () => {
+    const parent = S.config.folderId;
+    let f = drive.findTaggedFolder ? await drive.findTaggedFolder(REVIEWED_FOLDER[1], parent) : null;
+    if (!f) f = await drive.createFolder(REVIEWED_FOLDER[0], parent, REVIEWED_FOLDER[1]);
+    return f.id;
+  })().catch(e => { reviewedMemo = null; throw e }));
+
+  // Applies one folder's waiting changes and keeps that folder's access record (project folder: "access"; review folder:
+  // "reviewAccess"; its 01 UNREVIEWED: "uploadAccess").
+  const applyTarget = async (t, changes) => {
+    const pid = project().id, rec = S[t.key];
+    const people = { ...((rec && rec.people) || {}) }, now = new Date().toISOString();
+    const msg = t.key === "access" ? `${user().name || "The project owner"} shared the "${project().name || "project"}" folder with you in ALSO Project Assistant.`
+      : `${user().name || "The project owner"} shared the "${project().name || "project"}" review folder with you in ALSO Project Assistant.`;
+    let done = 0, failed = 0, authLost = null;
+    for (const c of changes) {
+      if (authLost) break;
+      const prev = people[c.uid] || {}, keep = prev.override ? { override: prev.override } : {};
+      try {
+        if (c.type === "forget") { delete people[c.uid]; continue }
+        if (c.type === "remove") {
+          try { await drive.removePermission(t.folderId, c.permissionId) } catch (e) { if (e.code !== "not-found") throw e }
+          if (c.replace) people[c.uid] = { ...keep }; else delete people[c.uid];
+          done++; continue;
+        }
+        if (c.type === "role") {
+          try { await drive.updatePermission(t.folderId, c.permissionId, c.role); people[c.uid] = { ...keep, email: c.email, role: c.role, permissionId: c.permissionId, state: "shared", updatedAt: now }; done++; continue }
+          catch (e) { if (e.code !== "not-found") throw e } // removed by hand in Drive: share again below
+        }
+        const perm = await drive.addPermission(t.folderId, c.email, c.role, msg);
+        people[c.uid] = { ...keep, email: c.email, role: c.role, permissionId: (perm && perm.id) || "", state: "shared", updatedAt: now };
+        done++;
+      } catch (e) {
+        if (e.code === "auth") { authLost = e; break }
+        failed++;
+        people[c.uid] = { ...keep, email: c.email || prev.email || "", role: c.role || prev.role || "", permissionId: prev.permissionId || "",
+          state: e.code === "no-google-account" ? "needs-google-account" : "failed", error: String(e.code || "other"), updatedAt: now };
+      }
+    }
+    S[t.key] = { people };
+    await data.saveAccess(pid, people, t.key);
+    if (authLost) throw authLost;
+    return { done, failed };
   };
 
   const api = {
@@ -127,7 +269,57 @@ export function createProjectDrive({ drive, data, getProject, getUser, getRole, 
     connectedEmail: () => drive.connectedEmail(),
     folder: () => S.config,
     hasFolder: () => !!(S.config && S.config.folderId),
+    // Browse only the active project's shared root. Never reuse allowedParents(): it also includes
+    // the separate review and personal submission folders, which are intentionally outside this browser.
+    async browseProjectFolder(folderId = (S.config && S.config.folderId)) {
+      if (!S.config || !S.config.folderId) fail("no-folder");
+      if (!folderId) fail("outside-folder");
+      await ensureConnected();
+      const rootId = S.config.folderId;
+      const root = await drive.getFile(rootId);
+      if (root.trashed || root.mimeType !== "application/vnd.google-apps.folder") fail("outside-folder");
+      const targetId = String(folderId), cache = new Map([[rootId, root]]);
+      // Verify a live folder ancestry path to this project's root. A caller-supplied ID is never trusted.
+      // Explore every parent path (with cycle/depth guards) instead of trusting the first parent returned by Drive.
+      async function reachesProjectRoot(id, visiting, depth) {
+        if (id === rootId) return true;
+        if (depth > 40 || visiting.has(id)) return false;
+        let node = cache.get(id);
+        if (!node) {
+          try { node = await drive.getFile(id); }
+          catch (e) { if (e && e.code === "auth") throw e; return false; }
+          cache.set(id, node);
+        }
+        if (!node || node.trashed || node.mimeType !== "application/vnd.google-apps.folder") return false;
+        const parents = (node.parents || []).filter(Boolean);
+        if (!parents.length) return false;
+        const nextVisiting = new Set(visiting); nextVisiting.add(id);
+        for (const parentId of parents) {
+          if (parentId === rootId) return true;
+          if (await reachesProjectRoot(parentId, nextVisiting, depth + 1)) return true;
+        }
+        return false;
+      }
+      if (!(await reachesProjectRoot(targetId, new Set(), 0))) fail("outside-folder");
+      const items = await drive.listFolderContents(targetId);
+      return {
+        folder: targetId === rootId ? root : await drive.getFile(targetId),
+        rootId,
+        items: (items || []).filter(item =>
+          !item.trashed &&
+          (item.parents || []).includes(targetId)
+        ).sort((a, b) => {
+          const af = a.mimeType === "application/vnd.google-apps.folder" ? 0 : 1;
+          const bf = b.mimeType === "application/vnd.google-apps.folder" ? 0 : 1;
+          return af - bf || String(a.name || "").localeCompare(String(b.name || ""));
+        })
+      };
+    },
     pending: () => isManager() && S.config ? pendingChanges(project(), S.access).filter(c => c.type !== "forget") : [],
+    // Every waiting change, the review folder's included.
+    pendingAll: () => isManager() && S.config ? targets().flatMap(t => pendingChanges(project(), S[t.key], t.want).filter(c => c.type !== "forget").map(c => ({ ...c, target: t.key }))) : [],
+    reviewFolder: () => review(),
+    reviewReady: () => reviewReady(),
     myAccess: () => (S.access && S.access.people && S.access.people[user().uid]) || null,
     requests: () => S.requests.slice(),
     myRequest: () => S.myRequest,
@@ -136,6 +328,10 @@ export function createProjectDrive({ drive, data, getProject, getUser, getRole, 
       const pid = project().id; if (!pid) return S;
       S.config = await data.getConfig(pid).catch(() => null);
       if (S.config && role()) S.access = await data.getAccess(pid).catch(() => null);
+      if (S.config && S.config.review && role()) {
+        S.reviewAccess = await data.getAccess(pid, "reviewAccess").catch(() => null);
+        S.uploadAccess = await data.getAccess(pid, "uploadAccess").catch(() => null);
+      }
       if (role() && data.getSubmitFolder) S.mySubmit = await data.getSubmitFolder(pid, user().uid).catch(() => null);
       if (isManager()) S.requests = await data.listRequests(pid).catch(() => []);
       else if (role()) S.myRequest = await data.getMyRequest(pid, user().uid).catch(() => null);
@@ -157,6 +353,7 @@ export function createProjectDrive({ drive, data, getProject, getUser, getRole, 
         S.access = { people: {} };
         try { await data.setFolderLink(S.config.folderLink) } catch (e) { /* the old pasted-link field is only for older pages */ }
       }
+      if (!review()) await makeReview();
       const result = await api.applyPending({ interactive: false });
       return { config: S.config, ...result };
     },
@@ -182,42 +379,14 @@ export function createProjectDrive({ drive, data, getProject, getUser, getRole, 
     async applyPending({ interactive = false } = {}) {
       if (!isManager()) fail("not-manager");
       if (!S.config) fail("no-folder");
-      const pid = project().id;
-      const changes = pendingChanges(project(), S.access);
-      if (!changes.length) return { done: 0, failed: 0, waiting: 0, needsTap: false };
+      const list = targets().map(t => ({ t, changes: pendingChanges(project(), S[t.key], t.want) })).filter(x => x.changes.length);
+      if (!list.length) return { done: 0, failed: 0, waiting: 0, needsTap: false };
       if (!drive.connected()) {
-        if (!interactive) return { done: 0, failed: 0, waiting: changes.filter(c => c.type !== "forget").length, needsTap: true };
+        if (!interactive) return { done: 0, failed: 0, waiting: list.reduce((n, x) => n + x.changes.filter(c => c.type !== "forget").length, 0), needsTap: true };
         await ensureConnected();
       }
-      const people = { ...((S.access && S.access.people) || {}) }, now = new Date().toISOString(), msg = `${user().name || "The project owner"} shared the "${project().name || "project"}" folder with you in ALSO Project Assistant.`;
-      let done = 0, failed = 0, authLost = null;
-      for (const c of changes) {
-        if (authLost) break;
-        const prev = people[c.uid] || {}, keep = prev.override ? { override: prev.override } : {};
-        try {
-          if (c.type === "forget") { delete people[c.uid]; continue }
-          if (c.type === "remove") {
-            try { await drive.removePermission(S.config.folderId, c.permissionId) } catch (e) { if (e.code !== "not-found") throw e }
-            if (c.replace) people[c.uid] = { ...keep }; else delete people[c.uid];
-            done++; continue;
-          }
-          if (c.type === "role") {
-            try { await drive.updatePermission(S.config.folderId, c.permissionId, c.role); people[c.uid] = { ...keep, email: c.email, role: c.role, permissionId: c.permissionId, state: "shared", updatedAt: now }; done++; continue }
-            catch (e) { if (e.code !== "not-found") throw e } // removed by hand in Drive: share again below
-          }
-          const perm = await drive.addPermission(S.config.folderId, c.email, c.role, msg);
-          people[c.uid] = { ...keep, email: c.email, role: c.role, permissionId: (perm && perm.id) || "", state: "shared", updatedAt: now };
-          done++;
-        } catch (e) {
-          if (e.code === "auth") { authLost = e; break }
-          failed++;
-          people[c.uid] = { ...keep, email: c.email || prev.email || "", role: c.role || prev.role || "", permissionId: prev.permissionId || "",
-            state: e.code === "no-google-account" ? "needs-google-account" : "failed", error: String(e.code || "other"), updatedAt: now };
-        }
-      }
-      S.access = { people };
-      await data.saveAccess(pid, people);
-      if (authLost) throw authLost;
+      let done = 0, failed = 0;
+      for (const { t, changes } of list) { const r = await applyTarget(t, changes); done += r.done; failed += r.failed }
       return { done, failed, waiting: 0, needsTap: false };
     },
 
@@ -248,12 +417,20 @@ export function createProjectDrive({ drive, data, getProject, getUser, getRole, 
         rec = { folderId: root.id, folderLink: root.webViewLink || ("https://drive.google.com/drive/folders/" + root.id), ownerEmail: normEmail(drive.connectedEmail() || user().email), sharedWith: [] };
         for (const [key, label] of SUBMIT_FOLDERS) { const sub = await drive.createFolder(label, root.id); rec[key + "Id"] = sub.id }
       }
-      const want = reviewers(), have = new Set(rec.sharedWith || []), add = want.filter(e => !have.has(e));
-      for (const email of add) { try { await drive.addPermission(rec.sharedId, email, "reader", `${user().name || "A project member"} submits documents for review in "${project().name || "the project"}" (ALSO Project Assistant).`); have.add(email) } catch (e) { if (e.code === "auth") throw e } }
-      rec.sharedWith = [...have];
-      if (!S.mySubmit || add.length || S.mySubmit.sharedId !== rec.sharedId) await data.saveSubmitFolder(pid, rec);
+      const added = await shareSubmissions(rec);
+      if (!S.mySubmit || added || S.mySubmit.sharedId !== rec.sharedId) await data.saveSubmitFolder(pid, rec);
       S.mySubmit = rec;
       return rec;
+    },
+
+    // Keeps this person's 02 SHARED shared with everyone who should see submissions (a new Admin or Contributor gets
+    // access the next time the submitter opens ALSO, not only with the next submission). Runs only when Drive is already
+    // connected with the right account (no Google window opens by itself). Returns the number of people added.
+    async syncSubmissionSharing() {
+      if (!canRegister() || !S.mySubmit || !S.mySubmit.sharedId || !drive.connected() || accountMismatch()) return 0;
+      const added = await shareSubmissions(S.mySubmit);
+      if (added) await data.saveSubmitFolder(project().id, S.mySubmit);
+      return added;
     },
 
     // Folders ALSO made loose in My Drive before the owner's decision move into My Drive / ALSO / ALSO PROJECT ASSISTANT: the Owner's
@@ -297,11 +474,19 @@ export function createProjectDrive({ drive, data, getProject, getUser, getRole, 
     async useFile(fileId) {
       if (!canRegister()) fail("not-contributor");
       if (!S.config) fail("no-folder");
-      const sub = await api.ensureSubmitFolder();
+      await ensureConnected();
       let file = await api.checkPicked(fileId);
-      if (sub.wipId && (file.parents || []).includes(sub.wipId) && sub.sharedId) {
-        await drive.moveFile(file.id, sub.sharedId, sub.wipId);
-        file = { ...file, parents: (file.parents || []).filter(x => x !== sub.wipId).concat([sub.sharedId]) };
+      const r = reviewReady() ? review() : null, from = (file.parents || []).find(p => myFolders().includes(p)) || "";
+      if (r && from) {
+        // Into the Owner's 01 UNREVIEWED (the submitter owns the file, so Google lets them move it), name unchanged.
+        await drive.moveFile(file.id, r.unreviewedId, from);
+        file = { ...file, parents: (file.parents || []).filter(x => x !== from).concat([r.unreviewedId]) };
+      } else if (!r) {
+        const sub = await api.ensureSubmitFolder();
+        if (sub.wipId && (file.parents || []).includes(sub.wipId) && sub.sharedId) {
+          await drive.moveFile(file.id, sub.sharedId, sub.wipId);
+          file = { ...file, parents: (file.parents || []).filter(x => x !== sub.wipId).concat([sub.sharedId]) };
+        }
       }
       const bytes = await drive.download(file.id);
       return { file, bytes };
@@ -312,8 +497,9 @@ export function createProjectDrive({ drive, data, getProject, getUser, getRole, 
     async pickForRegister() {
       if (!canRegister()) fail("not-contributor");
       if (!S.config) fail("no-folder");
-      const sub = await api.ensureSubmitFolder();
-      const picked = await drive.pick({ folderId: sub.sharedId, lang: lang(), title: lang() === "id" ? "Pilih dokumen untuk diajukan" : "Pick the document to submit" });
+      await ensureConnected();
+      const start = reviewReady() ? review().unreviewedId : (await api.ensureSubmitFolder()).sharedId;
+      const picked = await drive.pick({ folderId: start, lang: lang(), title: lang() === "id" ? "Pilih dokumen untuk diajukan" : "Pick the document to submit" });
       if (!picked.length) return null;
       return api.useFile(picked[0].id);
     },
@@ -329,12 +515,15 @@ export function createProjectDrive({ drive, data, getProject, getUser, getRole, 
 
     // Owner, Admin or Contributor: a file from this device (phone, tablet or laptop) is submitted: it goes into 02 SHARED
     // of their own submissions folder in Drive, never stays only on the device. Returns {file, bytes}.
-    async uploadForRegister(localFile) {
+    // o.name: the name the file gets in Drive (per-sheet review: "<name>_P01.pdf", the revision code ALSO gives it).
+    async uploadForRegister(localFile, o = {}) {
       if (!canRegister()) fail("not-contributor");
       if (!S.config) fail("no-folder");
       if (!localFile) return null;
-      const sub = await api.ensureSubmitFolder();
-      const up = await drive.upload(localFile, sub.sharedId, localFile.name);
+      await ensureConnected();
+      // The Owner's 01 UNREVIEWED (owner's decision, 22:06 Jakarta), with the name it was submitted with.
+      const folder = reviewReady() ? review().unreviewedId : (await api.ensureSubmitFolder()).sharedId;
+      const up = await drive.upload(localFile, folder, (o && o.name) || localFile.name);
       const file = await api.checkPicked(up.id);
       const bytes = typeof localFile.arrayBuffer === "function" ? await localFile.arrayBuffer() : await drive.download(file.id);
       return { file, bytes };
@@ -343,33 +532,114 @@ export function createProjectDrive({ drive, data, getProject, getUser, getRole, 
     // The Owner approves: the submission is copied into 03 PUBLISHED of the Owner's project folder (the Owner owns the
     // official copy, on the Owner's storage). Returns {copy, from} for the register update. Approving straight from
     // Shared is the Owner's own risk and is recorded as such by the caller.
-    async approve(entry) {
+    // With `pdf` (the Approved stamp: the document with its stamps drawn in), that PDF is uploaded as A1_<name>.pdf
+    // instead of copying the file; `recordPdf` (the Document Lifecycle Record) goes next to it as its own file,
+    // "A1_<name> - Lifecycle Record.pdf". Returns {copy, record, from}.
+    // Per-sheet review (owner's plan, 2026-12-25): o.prefix "A1" (every sheet approved) or "B1" (partial sign-off), o.rev the
+    // revision code ("C01" for A1, the submission's "P02" for B1): A1_<name>_C01.pdf and its Lifecycle Record next to it.
+    async approve(entry, { pdf = null, recordPdf = null, prefix = "A1", rev = "" } = {}) {
       if (!isOwner()) fail("not-reviewed-yet");
       if (!S.config) fail("no-folder");
       if (!entry || !entry.driveFileId) fail("no-folder");
       await ensureConnected();
       const to = (S.config.stages && S.config.stages.published) || S.config.folderId;
+      const asBlob = b => typeof Blob !== "undefined" && b instanceof Blob ? b : new Blob([b], { type: "application/pdf" });
+      if (pdf) {
+        const nm = entry.fileName || entry.title || "Document", pre = prefix === "B1" ? "B1" : "A1";
+        const copy = await drive.upload(asBlob(pdf), to, rev ? revName(nm, { prefix: pre, rev, ext: ".pdf" }) : codeName(pre, pdfName(nm)));
+        const record = recordPdf ? await drive.upload(asBlob(recordPdf), to, rev ? recordFileName(nm, { prefix: pre, rev }) : recordName(nm)) : null;
+        return { copy, record, from: entry.status || "shared" };
+      }
+      // The Admin's reviewed file (S4) when there is one, otherwise the submission itself (review skipped).
+      const src = entry.reviewedFileId || entry.driveFileId, nm0 = entry.fileName || entry.title || "Document", name = rev ? revName(nm0, { prefix: prefix === "B1" ? "B1" : "A1", rev }) : codeName("A1", nm0);
       let copy;
-      try { copy = await drive.copyFile(entry.driveFileId, to, entry.fileName || "") }
+      try { copy = await drive.copyFile(src, to, name) }
       catch (e) {
         if (e.code !== "not-found") throw e;
         // ALSO may need the Owner to confirm the submitted file once in Google's picker.
-        const picked = await drive.pick({ fileIds: [entry.driveFileId], lang: lang(), title: entry.title || entry.fileName || "" });
+        const picked = await drive.pick({ fileIds: [src], lang: lang(), title: entry.title || entry.fileName || "" });
         if (!picked.length) return null;
-        copy = await drive.copyFile(entry.driveFileId, to, entry.fileName || "");
+        copy = await drive.copyFile(src, to, name);
       }
       return { copy, from: entry.status || "shared" };
     },
 
-    // A superseded published copy moves to 04 ARCHIVE. Returns true when moved.
-    async archiveCopy(entry) {
+    // An Admin's Reviewed stamp: the submission moves from 01 UNREVIEWED (or an older submitter's 02 SHARED) into the
+    // Owner's 02 REVIEWED and is renamed
+    // S4-<the Admin's initials>_<name>. If Google refuses the move (another person's file), ALSO puts a copy with that
+    // name there instead and the submission stays where it was. Returns {file, moved}.
+    // o.rev: the submission's revision code (per-sheet review): S4-<initials>_<name>_P01.
+    async review(entry, o = {}) {
+      if (role() !== "admin") fail("not-admin");
+      if (!S.config) fail("no-folder");
+      if (!entry || !entry.driveFileId) fail("no-folder");
+      await ensureConnected();
+      const ini = initialsOf(user().name, user().email), nm = entry.fileName || entry.title || "Document";
+      const to = await reviewedFolder(), name = o && o.rev ? revName(nm, { prefix: "S4", initials: ini, rev: o.rev }) : codeName("S4", nm, ini);
+      const from = entry.driveParentId || "";
+      try {
+        await drive.moveFile(entry.driveFileId, to, from);
+        const f = drive.renameFile ? await drive.renameFile(entry.driveFileId, name) : await drive.getFile(entry.driveFileId);
+        return { file: { ...f, id: entry.driveFileId }, moved: true };
+      } catch (e) {
+        if (e.code === "auth") throw e;
+        let copy;
+        try { copy = await drive.copyFile(entry.driveFileId, to, name) }
+        catch (e2) {
+          if (e2.code !== "not-found") throw e2;
+          const picked = await drive.pick({ fileIds: [entry.driveFileId], lang: lang(), title: entry.title || entry.fileName || "" });
+          if (!picked.length) return null;
+          copy = await drive.copyFile(entry.driveFileId, to, name);
+        }
+        return { file: copy, moved: false };
+      }
+    },
+
+    // An Admin reopens the review they closed (per-sheet review, decision 6), while the Owner has placed nothing: the S4
+    // file goes back to 01 UNREVIEWED with the name it was submitted with. A copy ALSO made instead of moving is put in the
+    // trash. Returns true.
+    async reopen(entry) {
+      if (role() !== "admin") fail("not-admin");
+      if (!S.config) fail("no-folder");
+      if (!entry || !entry.driveFileId) fail("no-folder");
+      await ensureConnected();
+      const r = review(), id = entry.reviewedFileId || "";
+      if (id && id === entry.driveFileId) {
+        const f = await drive.getFile(id), from = (f.parents || [])[0] || "", to = (r && r.unreviewedId) || entry.driveParentId || "";
+        if (to && from !== to) await drive.moveFile(id, to, from);
+        if (drive.renameFile && entry.fileName && f.name !== entry.fileName) await drive.renameFile(id, entry.fileName);
+      } else if (id && drive.trashFile) {
+        try { await drive.trashFile(id) } catch (e) { if (e.code === "auth") throw e }
+      }
+      return true;
+    },
+
+    // A superseded published copy moves to 04 ARCHIVE. Returns true when moved. o.stamp(bytes) -> bytes: the archived
+    // copy gets the grey SUPERSEDED stamp ("by C02, date") on page 1 (per-sheet review); a copy that can't be stamped is
+    // still moved.
+    async archiveCopy(entry, o = {}) {
       if (!isManager()) fail("not-manager");
       const to = S.config && S.config.stages && S.config.stages.archive, id = entry && (entry.publishedFileId || "");
       if (!to || !id) return false;
       await ensureConnected();
       const f = await drive.getFile(id);
       const from = (f.parents || [])[0] || "";
+      if (o && typeof o.stamp === "function" && drive.download && drive.updateContent && /\.pdf$/i.test(f.name || "")) {
+        try {
+          const bytes = await o.stamp(await drive.download(id));
+          if (bytes) await drive.updateContent(id, typeof Blob !== "undefined" && bytes instanceof Blob ? bytes : new Blob([bytes], { type: "application/pdf" }));
+        } catch (e) { if (e.code === "auth") throw e }
+      }
       if (from !== to) await drive.moveFile(id, to, from);
+      // Its Document Lifecycle Record goes with it.
+      if (from && from !== to && drive.listFolder) {
+        try {
+          const nm = entry.fileName || entry.title || "Document", pre = entry.status === "partial" ? "B1" : "A1";
+          const names = [recordName(nm)].concat(entry.revCode ? [recordFileName(nm, { prefix: pre, rev: entry.revCode })] : []);
+          const rec = (await drive.listFolder(from)).find(x => names.includes(x.name));
+          if (rec) await drive.moveFile(rec.id, to, from);
+        } catch (e) { if (e.code === "auth") throw e }
+      }
       return true;
     },
 
@@ -377,12 +647,19 @@ export function createProjectDrive({ drive, data, getProject, getUser, getRole, 
     // before that only the Owner, the Admins and the submitter can open the submission.
     async getCopy(entry) {
       if (!entry || !entry.driveFileId) fail("no-folder");
-      const id = entry.publishedFileId || entry.driveFileId;
-      if (!entry.publishedFileId && !(isManager() || entry.ownerUid === user().uid)) fail("not-published");
+      const id = entry.publishedFileId || entry.reviewedFileId || entry.driveFileId;
+      if (!entry.publishedFileId && !(canRegister() || entry.ownerUid === user().uid)) fail("not-published");
       await ensureConnected();
-      const picked = await drive.pick({ fileIds: [id], lang: lang(), title: entry.title || entry.fileName || "" });
-      if (!picked.length) return null;
-      const file = await drive.getFile(id);
+      // Files ALSO made are open to everyone they are shared with: read it straight away. Google's window comes up only
+      // for a file ALSO can't see yet (e.g. added through Google Drive itself), and only once.
+      let file;
+      try { file = await drive.getFile(id) }
+      catch (e) {
+        if (e.code !== "not-found") throw e;
+        const picked = await drive.pick({ fileIds: [id], lang: lang(), title: entry.title || entry.fileName || "" });
+        if (!picked.length) return null;
+        file = await drive.getFile(id);
+      }
       if (file.trashed) fail("trashed");
       const bytes = await drive.download(id);
       return { file, bytes };
@@ -401,7 +678,9 @@ export function createProjectDrive({ drive, data, getProject, getUser, getRole, 
           const f = await drive.getFile(d.publishedFileId || d.driveFileId);
           ownerEmail = normEmail(f.owners && f.owners[0] && f.owners[0].emailAddress) || ownerEmail;
           // A published copy must stay in the Owner's project folder; a submission in the folder it was submitted from.
-          const where = d.publishedFileId ? ownerFolders() : ok.concat(d.driveParentId ? [d.driveParentId] : []);
+          // A reviewed submission moved into the Owner's 02 REVIEWED (inside the project folder) is where it should be.
+          let where = d.publishedFileId ? ownerFolders() : ok.concat(reviewFolders(), d.driveParentId ? [d.driveParentId] : []);
+          if (!d.publishedFileId && d.reviewedFileId === d.driveFileId) { try { where = where.concat([await reviewedFolder()]) } catch (e) { if (e.code === "auth") throw e } }
           status = f.trashed ? "trashed" : ((f.parents || []).some(p => where.includes(p)) ? "ok" : "moved");
         } catch (e) {
           if (e.code === "auth") throw e;
@@ -475,6 +754,9 @@ export function createProjectDrive({ drive, data, getProject, getUser, getRole, 
     },
 
     connect: () => drive.connect({ hint: user().email || "" }),
+    accountMismatch: () => accountMismatch(),
+    // Straight from a tap: forget the other Google account and let the person pick their ALSO account's one.
+    switchAccount: () => { drive.disconnect(); return drive.connect({ hint: user().email || "", choose: true }) },
     disconnect: () => drive.disconnect()
   };
   return api;

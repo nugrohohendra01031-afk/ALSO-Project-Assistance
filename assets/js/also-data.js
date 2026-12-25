@@ -322,7 +322,7 @@ export function paintPresence(data,lang="en",root=document){
 }
 if(typeof document!=="undefined"&&!document.getElementById("alsoPresenceStyle")){
   const st=document.createElement("style");st.id="alsoPresenceStyle";
-  st.textContent=".pdot{display:inline-block;width:9px;height:9px;border-radius:50%;background:#4b5a66;flex:none;vertical-align:middle;margin-right:6px}.pdot.on{background:#28c993;box-shadow:0 0 0 3px #28c99326}.presence-line{color:var(--m,#8aa0b2);font-size:11px}";
+  st.textContent=".pdot{display:inline-block;width:9px;height:9px;border-radius:50%;background:#4b5a66;flex:none;vertical-align:middle;margin-right:6px}.pdot.on{background:#28c993;box-shadow:0 0 0 3px #28c99326}.presence-line{color:var(--m,#8aa0b2);font-size:var(--fs-meta,12px)}";
   document.head.appendChild(st);
 }
 
@@ -412,19 +412,33 @@ const iso=v=>v&&typeof v.toMillis==="function"?new Date(v.toMillis()).toISOStrin
 const plain=v=>JSON.parse(JSON.stringify(v??null));
 export const cleanFileLink=v=>{v=String(v||"").trim();return /^https:\/\/[^\s]{4,990}$/.test(v)?v:""};
 export const cleanVisibleTo=v=>DOC_ROLES.filter(r=>Array.isArray(v)&&v.includes(r));
-export const canSeeDocument=(role,d)=>canManage(role)||((role==="member"||role==="viewer")&&Array.isArray(d?.visibleTo)&&d.visibleTo.includes(role))||(role==="contributor"&&Array.isArray(d?.visibleTo)&&d.visibleTo.includes("member"));
+// Owner's rule (2026-12-24): the Owner, the Admins and the Contributors all see every submitted document.
+export const seesAllDocuments=role=>canManage(role)||role==="contributor";
+export const canSeeDocument=(role,d)=>seesAllDocuments(role)||((role==="member"||role==="viewer")&&Array.isArray(d?.visibleTo)&&d.visibleTo.includes(role));
 // Owner, Admin and Contributor register and upload documents (Contributor: engineers, drafters, document preparers).
 export const canRegisterDocuments=role=>role==="owner"||role==="admin"||role==="contributor";
 export async function listDocuments(pid,role,uid){
   if(!pid||!ROLES.includes(role))return [];
-  const qs=canManage(role)?[docsOf(pid)]:[query(docsOf(pid),where("visibleTo","array-contains",role==="contributor"?"member":role)),...(role==="member"||role==="contributor"?[query(docsOf(pid),where("ownerUid","==",uid||""))]:[])];
+  const qs=seesAllDocuments(role)?[docsOf(pid)]:[query(docsOf(pid),where("visibleTo","array-contains",role)),...(role==="member"?[query(docsOf(pid),where("ownerUid","==",uid||""))]:[])];
   const snaps=await Promise.all(qs.map(q=>getDocs(q))),seen=new Map();
   snaps.forEach(s=>s.docs.forEach(d=>seen.set(d.id,d)));
   return [...seen.values()].map(d=>{const x=d.data({serverTimestamps:"estimate"});return {...x,id:d.id,projectId:pid,createdAt:iso(x.createdAt),updatedAt:iso(x.updatedAt),
-    reviewedAt:iso(x.reviewedAt),approvedAt:iso(x.approvedAt),archivedAt:iso(x.archivedAt),returnedAt:iso(x.returnedAt),driveCheckedAt:iso(x.driveCheckedAt),shared:true}})
+    reviewedAt:iso(x.reviewedAt),approvedAt:iso(x.approvedAt),archivedAt:iso(x.archivedAt),returnedAt:iso(x.returnedAt),reopenedAt:iso(x.reopenedAt),driveCheckedAt:iso(x.driveCheckedAt),shared:true}})
     .sort((a,b)=>String(b.createdAt||"").localeCompare(String(a.createdAt||"")));
 }
 const DRIVE_ID=/^[A-Za-z0-9_-]{10,200}$/;
+const REV_CODE_RE=/^[PC][0-9]{2,3}$/;
+const SHEET_DECISIONS=["reviewed","approved","approved_as_noted","revise_resubmit","rejected"];
+// A sheet list kept on the register entry (at most 1000 sheets, small text only, no files: fits the free Spark plan).
+// withDecisions: false for a new submission (the rules refuse decisions written by a submitter).
+export function cleanSheets(list,withDecisions=true){
+  const str=(v,n)=>String(v==null?"":v).slice(0,n),box=b=>b&&typeof b==="object"&&["x","y","w","h"].every(k=>typeof b[k]==="number")?{x:+b.x.toFixed(4),y:+b.y.toFixed(4),w:+b.w.toFixed(4),h:+b.h.toFixed(4)}:null;
+  return (Array.isArray(list)?list:[]).slice(0,1000).map(x=>{const s={k:str(x.k,16),p:Math.max(0,Math.floor(Number(x.p)||0)),l:str(x.l,80),fp:/^[0-9a-f]{64}$/.test(String(x.fp||""))?String(x.fp):"",cls:["unchanged","changed","new"].includes(x.cls)?x.cls:""};
+    if(x.of)s.of=str(x.of,16);const c=box(x.chg);if(c)s.chg=c;if(x.nc)s.nc=true;
+    if(withDecisions){if(SHEET_DECISIONS.includes(x.ad)){s.ad=x.ad;s.ab=str(x.ab,60);s.at=str(x.at,40)}if(SHEET_DECISIONS.includes(x.od)){s.od=x.od;s.ob=str(x.ob,60);s.ot=str(x.ot,40)}
+      if(REV_CODE_RE.test(String(x.from||"")))s.from=x.from;if(REV_CODE_RE.test(String(x.rv||"")))s.rv=x.rv}
+    return s});
+}
 export function registerDocument(pid,u,ownerName,r){
   const rec={title:String(r.title||"").trim().slice(0,200),fileName:String(r.fileName||"").slice(0,255),type:String(r.type||"").slice(0,8),
     size:Math.max(0,Math.floor(Number(r.size)||0)),revision:String(r.revision||"00").slice(0,12),sha256:String(r.sha256||"").toLowerCase(),
@@ -433,6 +447,12 @@ export function registerDocument(pid,u,ownerName,r){
   if(!rec.title)return Promise.reject(new Error("Enter a document title."));
   if(!/^[0-9a-f]{64}$/.test(rec.sha256))return Promise.reject(new Error("The file fingerprint is missing."));
   if(r.supersedes&&/^[A-Za-z0-9_-]{1,140}$/.test(String(r.supersedes)))rec.supersedes=String(r.supersedes);
+  // Per-sheet review (owner's plan, 2026-12-25): the revision code ALSO gives the submission (P01, P02 …; the C count is
+  // carried from the revision it replaces) and its sheets (key, page, label, page fingerprint, class against the previous
+  // revision, matched old sheet, changed area). No decisions: those are written by the reviewers when they close.
+  if(REV_CODE_RE.test(String(r.revCode||""))){rec.revCode=String(r.revCode);rec.pNo=Math.max(1,Math.floor(Number(r.pNo)||1));rec.cNo=Math.max(0,Math.floor(Number(r.cNo)||0))}
+  if(Array.isArray(r.sheets)&&r.sheets.length)rec.sheets=cleanSheets(r.sheets,false);
+  if(Array.isArray(r.removed)&&r.removed.length)rec.removed=r.removed.slice(0,200).map(x=>({k:String(x.k||"").slice(0,16),l:String(x.l||"").slice(0,80),p:Math.max(0,Math.floor(Number(x.p)||0))}));
   // ISO 19650 life cycle: a newly registered document is Shared, waiting for checking and the Owner's approval.
   rec.status="shared";
   // A file picked from the project's Google Drive folder (ADR-0002): its Drive id, folder and owner.
@@ -452,16 +472,26 @@ export const updateDocumentDrive=(pid,id,{driveStatus,driveOwnerEmail=""})=>DRIV
 // ISO 19650 document life cycle (ADR-0002 §12): shared (a Contributor submits) → reviewed (an Admin reviews and passes it on;
 // every submission, no exceptions) → published (the Owner approves); archived (superseded). 'returned' waits for the owner's
 // answer and the rules refuse it for now. The rules check who may move it where.
-export const DOC_STATUS=["shared","reviewed","returned","published","archived"];
+// Per-sheet review (owner's plan, 2026-12-25): "returned" when a review closes with a sheet to revise or rejected (Admin
+// or Owner), "partial" for the Owner's partial sign-off (ISO 19650 B1, published in 03 PUBLISHED), and "shared" again
+// when an Admin reopens the review they closed. o.sheets: the sheets with the decisions the review closed with;
+// o.revCode / o.cNo: the revision code (C01 at the first approval).
+export const DOC_STATUS=["shared","reviewed","returned","partial","published","archived"];
 // o.from: the document's current status. The Owner approving straight from "shared" is recorded as reviewSkipped
 // ("approved by Owner, Admin review skipped", with the Owner's name and the time), and the rules insist on it.
 // Publishing names the official copy in the Owner's project folder (o.publishedFileId, o.publishedLink).
 export function setDocumentStatus(pid,u,id,status,o={}){
   const note=o.note||"",from=o.from||"";
-  if(!DOC_STATUS.includes(status)||status==="shared")return Promise.reject(new Error("Unknown document status."));
+  if(!DOC_STATUS.includes(status))return Promise.reject(new Error("Unknown document status."));
   const f={status,updatedAt:serverTimestamp()};
-  if(status==="reviewed"){f.reviewedBy=u.uid;f.reviewedAt=serverTimestamp()}
-  if(status==="published"){f.approvedBy=u.uid;f.approvedAt=serverTimestamp();if(from==="shared")f.reviewSkipped=true;
+  if(Array.isArray(o.sheets))f.sheets=cleanSheets(o.sheets,true);
+  if(REV_CODE_RE.test(String(o.revCode||""))){f.revCode=String(o.revCode);if(Number.isInteger(o.cNo)&&o.cNo>=0)f.cNo=o.cNo}
+  // An Admin reopens the review they closed: the S4 file went back, so the entry forgets it (and a return).
+  if(status==="shared"){for(const k of ["reviewedBy","reviewedAt","reviewedFileId","reviewedLink","returnedBy","returnedAt","returnNote"])f[k]=deleteField();f.reopenedBy=u.uid;f.reopenedAt=serverTimestamp()}
+  if(status==="reviewed"){f.reviewedBy=u.uid;f.reviewedAt=serverTimestamp();
+    // The Admin's reviewed file (S4-<initials>_<name>) in the Owner's 02 REVIEWED.
+    if(DRIVE_ID.test(String(o.reviewedFileId||""))){f.reviewedFileId=String(o.reviewedFileId);f.reviewedLink=/^https:\/\/drive\.google\.com\/\S{1,900}$/.test(String(o.reviewedLink||""))?String(o.reviewedLink):"https://drive.google.com/file/d/"+f.reviewedFileId+"/view"}}
+  if(status==="published"||status==="partial"){f.approvedBy=u.uid;f.approvedAt=serverTimestamp();if(from==="shared")f.reviewSkipped=true;
     if(!DRIVE_ID.test(String(o.publishedFileId||"")))return Promise.reject(new Error("The published copy in Google Drive is missing."));
     f.publishedFileId=String(o.publishedFileId);f.publishedLink=/^https:\/\/drive\.google\.com\/\S{1,900}$/.test(String(o.publishedLink||""))?String(o.publishedLink):"https://drive.google.com/file/d/"+f.publishedFileId+"/view"}
   if(status==="returned"){f.returnedBy=u.uid;f.returnedAt=serverTimestamp();f.returnNote=String(note||"").slice(0,500)}
@@ -473,9 +503,24 @@ export async function removeDocument(pid,id){
   // Batches hold at most 500 writes: the discussion goes first in its own batches, then markups and the entry together.
   const refs=dis.docs.map(d=>d.ref);for(let i=0;i<refs.length;i+=450){const b=writeBatch(db);refs.slice(i,i+450).forEach(r=>b.delete(r));await b.commit()}
   const b=writeBatch(db);
-  s.docs.forEach(d=>b.delete(d.ref));b.delete(reviewStateOf(pid,id));b.delete(doc(docsOf(pid),id));
+  s.docs.forEach(d=>b.delete(d.ref));b.delete(reviewStateOf(pid,id));b.delete(lifecycleOf(pid,id));b.delete(doc(docsOf(pid),id));
   await b.commit();
 }
+// The Owner's Approved stamp is the final step (owner's decision, 2026-12-24 22:06 Jakarta): every markup and comment
+// leaves the review and is kept as the Document Lifecycle Record (state/lifecycle, written first by the caller), which
+// is also appended to the approved PDF. Owner only (the rules check it).
+export async function clearDocumentReview(pid,id){
+  const [m,dis]=await Promise.all([getDocs(markupsOf(pid,id)),getDocs(discussionOf(pid,id)).catch(()=>({docs:[]}))]);
+  const refs=dis.docs.map(d=>d.ref).concat(m.docs.map(d=>d.ref));
+  for(let i=0;i<refs.length;i+=450){const b=writeBatch(db);refs.slice(i,i+450).forEach(r=>b.delete(r));await b.commit()}
+  return refs.length;
+}
+const lifecycleOf=(pid,id)=>doc(db,"projects",pid,"documents",id,"state","lifecycle");
+export const LIFECYCLE_MAX=200000;
+export function saveLifecycleRecord(pid,id,u,{text,count=0,truncated=false}){
+  return setDoc(lifecycleOf(pid,id),{text:String(text||"").slice(0,LIFECYCLE_MAX),count:Math.max(0,Math.floor(Number(count)||0)),truncated:!!truncated,createdBy:u.uid,createdAt:serverTimestamp()});
+}
+export const getLifecycleRecord=(pid,id)=>getDoc(lifecycleOf(pid,id)).then(s=>s.exists()?{...s.data(),createdAt:iso(s.data().createdAt)}:null);
 // Live markups of an open document (comments others write appear without reopening). cb(list) on every change.
 export function watchMarkups(pid,id,cb,onError){
   // fromCache: the list came from this device's copy, not yet from the project (removals are only trusted when false).
@@ -502,7 +547,8 @@ export async function loadDocumentReview(pid,id){
   const [m,st]=await Promise.all([getDocs(markupsOf(pid,id)),getDoc(reviewStateOf(pid,id))]);
   const x=st.exists()?st.data():{};
   return {list:m.docs.map(d=>{const v=d.data();delete v.updatedAt;delete v.updatedBy;return v}),
-    scales:x.scales&&typeof x.scales==="object"?x.scales:{},pageOrder:Array.isArray(x.pageOrder)?x.pageOrder:null,log:Array.isArray(x.log)?x.log:[]};
+    scales:x.scales&&typeof x.scales==="object"?x.scales:{},pageOrder:Array.isArray(x.pageOrder)?x.pageOrder:null,pageCopies:Array.isArray(x.pageCopies)?x.pageCopies:[],log:Array.isArray(x.log)?x.log:[],
+    reopen:x.reopen&&typeof x.reopen==="object"?{admin:Array.isArray(x.reopen.admin)?x.reopen.admin:[],owner:Array.isArray(x.reopen.owner)?x.reopen.owner:[]}:{admin:[],owner:[]}};
 }
 // Two people may comment on the same markup at the same time: comments and status events are merged by id.
 const unionBy=(a,b,key)=>{const seen=new Set(),out=[];for(const x of [...(a||[]),...(b||[])]){const k=key(x);if(seen.has(k))continue;seen.add(k);out.push(x)}return out};
@@ -519,12 +565,15 @@ export function saveMarkup(pid,id,u,m){
 }
 export const deleteMarkup=(pid,id,markupId)=>deleteDoc(doc(markupsOf(pid,id),markupId));
 const logKey=e=>[e.at,e.byUid,e.type,e.markupId||""].join("|");
-export function saveReviewState(pid,id,u,{scales,pageOrder,log}){
+// pageCopies: copies of sheets made in the review (file page index of each copy; the file itself is never changed).
+// reopen: carried sheets a reviewer opened again ({admin: [sheet keys], owner: [sheet keys]}; per-sheet review).
+export function saveReviewState(pid,id,u,{scales,pageOrder,pageCopies,log,reopen}){
   const ref=reviewStateOf(pid,id);
   return runTransaction(db,async tx=>{
     const cur=await tx.get(ref),remote=cur.exists()?cur.data():{};
     const merged=unionBy(remote.log,plain(log),logKey).sort((a,b)=>String(a.at).localeCompare(String(b.at))).slice(-DOC_LOG_KEEP);
-    tx.set(ref,{scales:plain(scales||{}),pageOrder:Array.isArray(pageOrder)?pageOrder:null,log:merged,updatedBy:u.uid,updatedAt:serverTimestamp()});
+    tx.set(ref,{scales:plain(scales||{}),pageOrder:Array.isArray(pageOrder)?pageOrder:null,pageCopies:(Array.isArray(pageCopies)?pageCopies:[]).filter(v=>Number.isInteger(v)&&v>=0).slice(0,200),
+      reopen:{admin:((reopen&&reopen.admin)||[]).map(v=>String(v).slice(0,16)).slice(0,1000),owner:((reopen&&reopen.owner)||[]).map(v=>String(v).slice(0,16)).slice(0,1000)},log:merged,updatedBy:u.uid,updatedAt:serverTimestamp()});
   });
 }
 
@@ -602,12 +651,20 @@ export function saveDriveConfig(pid,u,c){
     ownerUid:u.uid,ownerEmail:normEmail(c.ownerEmail).slice(0,200),subfolders:subs,updatedAt:serverTimestamp()};
   // ISO 19650 life-cycle folders inside the project folder (wip, shared, published, archive).
   if(c.stages){const st={};["wip","shared","published","archive"].forEach(k=>{if(DRIVE_ID.test(String(c.stages[k]||"")))st[k]=String(c.stages[k])});rec.stages=st}
+  // The Owner's review folder next to the project folder: "ALSO - <project> - REVIEW" / 01 UNREVIEWED, 02 REVIEWED.
+  if(c.review&&["folderId","unreviewedId","reviewedId"].every(k=>DRIVE_ID.test(String(c.review[k]||"")))){
+    rec.review={folderId:String(c.review.folderId),unreviewedId:String(c.review.unreviewedId),reviewedId:String(c.review.reviewedId),
+      folderLink:/^https:\/\/drive\.google\.com\/\S{1,900}$/.test(String(c.review.folderLink||""))?String(c.review.folderLink):"https://drive.google.com/drive/folders/"+String(c.review.folderId)}}
   if(!DRIVE_ID.test(rec.folderId))return Promise.reject(new Error("The Google Drive folder id is not valid."));
   if(!/^https:\/\/drive\.google\.com\/\S{1,900}$/.test(rec.folderLink))rec.folderLink="https://drive.google.com/drive/folders/"+rec.folderId;
   return setDoc(driveDocOf(pid,"config"),rec);
 }
-export const getDriveAccess=pid=>getDoc(driveDocOf(pid,"access")).then(s=>s.exists()?{people:s.data().people||{}}:{people:{}});
-export function saveDriveAccess(pid,people){
+// Access records, one per folder ALSO shares: the project folder ("access"), the review folder ("reviewAccess") and its
+// 01 UNREVIEWED ("uploadAccess"). Same shape; written by the Owner's or an Admin's app.
+export const DRIVE_ACCESS_DOCS=["access","reviewAccess","uploadAccess"];
+const accessDoc=k=>DRIVE_ACCESS_DOCS.includes(k)?k:"access";
+export const getDriveAccess=(pid,k="access")=>getDoc(driveDocOf(pid,accessDoc(k))).then(s=>s.exists()?{people:s.data().people||{}}:{people:{}});
+export function saveDriveAccess(pid,people,k="access"){
   const clean={};
   Object.entries(people||{}).slice(0,500).forEach(([uid,p])=>{if(!/^[A-Za-z0-9_-]{1,128}$/.test(uid)||!p)return;const x={};
     if(p.email)x.email=normEmail(p.email).slice(0,200);
@@ -618,7 +675,7 @@ export function saveDriveAccess(pid,people){
     if(p.error)x.error=String(p.error).slice(0,60);
     if(p.updatedAt)x.updatedAt=String(p.updatedAt).slice(0,40);
     clean[uid]=x});
-  return setDoc(driveDocOf(pid,"access"),{people:clean,updatedAt:serverTimestamp()});
+  return setDoc(driveDocOf(pid,accessDoc(k)),{people:clean,updatedAt:serverTimestamp()});
 }
 const reqRow=d=>{const x=d.data({serverTimestamps:"estimate"});return {...x,uid:d.id,createdAt:iso(x.createdAt),decidedAt:iso(x.decidedAt)}};
 export const listAccessRequests=pid=>getDocs(accessReqOf(pid)).then(s=>s.docs.map(reqRow).sort((a,b)=>String(b.createdAt||"").localeCompare(String(a.createdAt||""))));
