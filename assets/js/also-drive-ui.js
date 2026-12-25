@@ -317,7 +317,7 @@
     return '<section class="ocda-device-panel" style="border:1px solid var(--line);border-radius:10px;padding:13px;margin:0 0 14px"><div style="margin:0 0 10px"><b>' + T('My Devices', 'Perangkat Saya') + '</b><div class="tiny muted" style="margin-top:3px">' + T('Select a file from this device. ALSO receives only the file you explicitly submit; it does not browse your device.', 'Pilih file dari perangkat ini. ALSO hanya menerima file yang Anda ajukan secara eksplisit; ALSO tidak menjelajahi perangkat Anda.') + '</div></div><div class="reportform ocda-drive-form"><div class="field full"><label>' + T('DOCUMENT TITLE', 'JUDUL DOKUMEN') + '</label><input id="ocdaTitle" placeholder="' + T('e.g. DED Structure (leave empty to use the file name)', 'contoh: DED Struktur (kosongkan untuk memakai nama file)') + '"></div>' +
       '<div class="field"><label>' + T('REVISION', 'REVISI') + '</label><input id="ocdaRevision" value="P01" maxlength="12" readonly title="' + T('ALSO gives the revision code', 'ALSO memberi kode revisi') + '"></div>' +
       '<div class="field"><label>' + T('VISIBLE TO', 'DAPAT DILIHAT OLEH') + '</label><select id="ocdaVisible">' + ocdaVisOptions(['member']) + '</select></div>' +
-      '<div class="field full"><label>' + T('SUBMIT THE FILE', 'AJUKAN FILE') + '</label><div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">' +
+      '<div class="field full" style="display:none"><label>' + T('SUBMIT THE FILE', 'AJUKAN FILE') + '</label><div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">' +
       '<label class="btn primary" style="cursor:pointer">' + T('Select a file from this device', 'Pilih file dari perangkat ini') + '<input id="ocdaDriveFile" type="file" accept=".pdf,image/*,.dwg,.dxf,.xlsx,.xls,.docx,.doc" style="display:none" onchange="ocdaDriveRegister(\'upload\')"></label>' +
       '<button class="btn" data-drive-pick onclick="ocdaDriveFiles(false)">' + T('Choose a previously submitted file', 'Pilih file yang pernah diajukan') + '</button>' +
       '</div>' +
@@ -418,7 +418,7 @@
   // Native device picker: retain no File object, path, bytes, or metadata after the selection notice.
   window.ocdaDeviceReferenceSelected = function (input) {
     var file = input && input.files && input.files[0]; if (!file) return;
-    var status = input.parentNode && input.parentNode.querySelector('[data-local-reference-status]');
+    var status = input.parentNode && input.parentNode.parentNode && input.parentNode.parentNode.querySelector('[data-local-reference-status]');
     if (status) status.textContent = file.name || T('Selected locally', 'Dipilih secara lokal');
     toast(T('This file stays on this device and is not registered or uploaded. To share it, place it in the Owner-authorised Google Drive folder, then register its reference.', 'File ini tetap di perangkat ini dan tidak didaftarkan atau diunggah. Untuk membagikannya, tempatkan di folder Google Drive yang diotorisasi Owner, lalu daftarkan referensinya.'));
     input.value = '';
