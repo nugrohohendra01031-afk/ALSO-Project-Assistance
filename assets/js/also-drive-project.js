@@ -355,15 +355,8 @@ export function createProjectDrive({ drive, data, getProject, getUser, getRole, 
 
     async load() {
       const pid = project().id; if (!pid) return S;
+      // Load only the project-folder reference. Do not enumerate member permissions, access requests, or personal submission folders.
       S.config = await data.getConfig(pid).catch(() => null);
-      if (S.config && role()) S.access = await data.getAccess(pid).catch(() => null);
-      if (S.config && S.config.review && role()) {
-        S.reviewAccess = await data.getAccess(pid, "reviewAccess").catch(() => null);
-        S.uploadAccess = await data.getAccess(pid, "uploadAccess").catch(() => null);
-      }
-      if (role() && data.getSubmitFolder) S.mySubmit = await data.getSubmitFolder(pid, user().uid).catch(() => null);
-      if (isManager()) S.requests = await data.listRequests(pid).catch(() => []);
-      else if (role()) S.myRequest = await data.getMyRequest(pid, user().uid).catch(() => null);
       S.loaded = true;
       return S;
     },
@@ -423,6 +416,7 @@ export function createProjectDrive({ drive, data, getProject, getUser, getRole, 
     // connection in this tab it does nothing unless `interactive` (a tap), which opens Google's window.
     // Returns {done, failed, waiting, needsTap}.
     async applyPending({ interactive = false } = {}) {
+      rejectDocumentContentOperation();
       if (!isManager()) fail("not-manager");
       if (!S.config) fail("no-folder");
       const list = targets().map(t => ({ t, changes: pendingChanges(project(), S[t.key], t.want) })).filter(x => x.changes.length);
@@ -484,6 +478,7 @@ export function createProjectDrive({ drive, data, getProject, getUser, getRole, 
     // access the next time the submitter opens ALSO, not only with the next submission). Runs only when Drive is already
     // connected with the right account (no Google window opens by itself). Returns the number of people added.
     async syncSubmissionSharing() {
+      rejectDocumentContentOperation();
       if (!canRegister() || !S.mySubmit || !S.mySubmit.sharedId || !drive.connected() || accountMismatch()) return 0;
       const added = await shareSubmissions(S.mySubmit);
       if (added) await data.saveSubmitFolder(project().id, S.mySubmit);
@@ -516,6 +511,7 @@ export function createProjectDrive({ drive, data, getProject, getUser, getRole, 
     // The files ALSO can show from this person's own submissions folder (01 WIP and 02 SHARED), newest first, each with
     // its stage. Files added there through Google Drive itself stay hidden from ALSO until picked once in Google's picker.
     async mySubmissionFiles() {
+      rejectDocumentContentOperation();
       if (!canRegister() || !S.config || !S.mySubmit || !S.mySubmit.sharedId) return [];
       await ensureConnected();
       const out = [];
@@ -768,6 +764,7 @@ export function createProjectDrive({ drive, data, getProject, getUser, getRole, 
     // Folder health: the state of each registered Drive file this person's ALSO can see. Owner and Admin write
     // the result on the entry, so everyone sees it. Returns [{id, status, ownerEmail}].
     async checkFiles(entries) {
+      rejectDocumentContentOperation();
       if (!isManager()) fail("not-manager");
       if (!S.config || !drive.connected()) return [];
       const ok = allowedParents(), me = user().uid, out = [];
@@ -808,6 +805,7 @@ export function createProjectDrive({ drive, data, getProject, getUser, getRole, 
 
     // The folder itself and who has access in Drive (people added by hand in Drive show up here too).
     async folderHealth() {
+      rejectDocumentContentOperation();
       if (!isManager()) fail("not-manager");
       if (!S.config) return { folder: "none", permissions: [] };
       if (!drive.connected()) return { folder: "unchecked", permissions: [] };
@@ -820,6 +818,7 @@ export function createProjectDrive({ drive, data, getProject, getUser, getRole, 
 
     // Request access (anyone but the owner): view, or edit. The owner decides in ALSO and the app applies it.
     async requestAccess(want = "view", note = "") {
+      rejectDocumentContentOperation();
       if (isOwner()) return false;
       await data.sendRequest(want === "edit" ? "edit" : "view", String(note || "").slice(0, 300));
       S.myRequest = { uid: user().uid, want: want === "edit" ? "edit" : "view", state: "pending" };
@@ -828,6 +827,7 @@ export function createProjectDrive({ drive, data, getProject, getUser, getRole, 
 
     // Owner approves or declines; an Admin may only decline. Approving edit gives that person Editor in Drive.
     async decide(uid, approve) {
+      rejectDocumentContentOperation();
       if (!isManager()) fail("not-manager");
       if (approve && !isOwner()) fail("not-owner");
       const pid = project().id, req = S.requests.find(r => r.uid === uid);
@@ -845,6 +845,7 @@ export function createProjectDrive({ drive, data, getProject, getUser, getRole, 
 
     // An approved edit can be taken back: the person returns to the access their role gives.
     async removeEditOverride(uid) {
+      rejectDocumentContentOperation();
       if (!isOwner()) fail("not-owner");
       const people = { ...((S.access && S.access.people) || {}) };
       if (!people[uid]) return { done: 0 };
