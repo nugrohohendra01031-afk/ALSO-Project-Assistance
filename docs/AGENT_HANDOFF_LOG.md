@@ -42,6 +42,13 @@ Shared record for every contributor (Claude, ChatGPT/Codex, people). **Read this
 
 ## Log
 
+### 2026-12-26 06:00 — Claude — PR (register badges, stylus icon, stamp menu, folded tool bar)
+- Changed (app): Register row: title is its own block and the badges (ocdaStageBadge, Superseded, Drive status) go in `.ocda-doc-badges` (flex-wrap, gap) under it, so badges no longer overlap the title and meta lines. Stylus switch `#reviewStylusSwitch` is one `review-ibtn` icon that swaps `finger` (finger draws) and `stylus` (stylus-only), no slider; role="switch" and aria-checked kept. Stamp menu: bold 12 px headings with a blue marker and divider; "Stamp remaining sheets" is a bordered 46 px button; z-index 200; opens below `.review-head`, max height = screen left. Folded tool bar: the mini button lost its round shape to `.review-fav .review-ibtn{border-radius:22px!important}`; now 54 px circle, button 51 px round.
+- Checked: PR #90 (Lock vs Flatten, label bar) was already merged on main (848fb43).
+- Tests: document-review-workflow 201, drive-documents-page 189, document-shared-workflow 54; review-print-pen-browser adds menu headings, remaining button, menu below header and folded round button (CI).
+- Decided: owner 2026-12-26 05:08 "Do not merge" (PR #90, already merged earlier) and "refine this labeling... simplify it by changing the pen to a pointing finger icon, just like switching theme and switching lock"; 05:12 "make this main action more visible and noticable. As well this floating toolbox boundary. it should not being croped."
+- Live: after the owner's Merge.
+
 ### 2026-12-26 04:58 — Antigravity — `feat/cde-explorer-stable-loading`
 - Changed (CDE File Explorer UX in `assets/js/also-drive-ui.js` and `assets/css/also-mobile.css`):
   - Locked `.ocda-cde-split` to a stable, consistent height (`clamp(380px, 54dvh, 560px)` on desktop/tablet, `clamp(300px, 48dvh, 440px)` on phones) with independent scrolling in `.ocda-cde-sidebar` and `.ocda-cde-pane` so navigating folders never makes the explorer jump or collapse.
