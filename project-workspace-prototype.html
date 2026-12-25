@@ -892,6 +892,7 @@ function docSubmit(){
 
 function folders(){
  var id=window.workspaceLanguage==='id';
+ if(!window.ocdaReady){window.ocdaReady=true;ocdaLoad().then(function(){if(current==='folders')render()})}
  if(!window.ocdaDriveOn || !ocdaDriveOn()) return '<div class="card"><h2>'+(id?'Folder proyek':'Project folders')+'</h2><p class="muted">'+(id?'Pengelolaan folder proyek belum dikonfigurasi.':'Project folder management is not configured yet.')+'</p></div>';
  if(window.ocdaDriveHasFolder && ocdaDriveHasFolder() && window.ocdaDriveBrowserEnsureOpen) window.ocdaDriveBrowserEnsureOpen();
  return '<div class="card" style="margin-bottom:14px">'+(window.ocdaDriveBar?ocdaDriveBar():'')+(window.ocdaDriveBrowser?ocdaDriveBrowser():'')+'</div>';
@@ -1033,8 +1034,8 @@ function render(){
  $('#view').innerHTML=pageMarkup;if(current==='connect'&&window.alsoChat)window.alsoChat.afterRender();if(current==='reports'&&window.alsoReports&&window.alsoReports.watch)window.alsoReports.watch();
  const chatHeader=$('#chatHeaderActions'),primary=$('#primaryAction');if(chatHeader){chatHeader.hidden=current!=='connect';chatHeader.innerHTML=current==='connect'?chatActions():'';}primary.style.display=current==='folders'||current==='documents'||current==='connect'||current==='notifications'||(current==='members'&&!(window.alsoMembers&&window.alsoMembers.canManage()))||(current==='overview'&&window.alsoMembers&&!window.alsoMembers.canManage())?'none':'';primary.textContent=current==='members'?(window.workspaceLanguage==='id'?'＋ Tambah orang':'＋ Add people'):current==='overview'?'✎ Edit description':current==='reports'?'＋ Create report':current==='plan'?'＋ New task':'＋ New update';
 }
-// The project has three menus: Chat, Workspace and Overview. Members is part of Chat; Schedule & Tasks,
-// Reports and Documents are the pages inside Workspace (Schedule & Reports, and Documents).
+// The project has three menus: Chat, Workspace and Overview. Members is part of Chat; Folders and Documents
+// are the two pages inside Workspace.
 var workspacePages=['folders','documents'],lastWorkspacePage='folders';
 function menuOf(p){return workspacePages.indexOf(p)>=0?'workspace':p==='members'?'connect':p}
 function workspaceSwitch(){var id=window.workspaceLanguage==='id',docs=current==='documents';
