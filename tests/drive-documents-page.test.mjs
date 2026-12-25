@@ -735,8 +735,18 @@ w.close();
 
   // Batch Document Registration from My Local Files (2+ files selected at once)
   const geoWfId = Object.keys(store.config.workingFolders).find(k => store.config.workingFolders[k].code === 'GEO');
-  await w.ocdaDriveBrowserEnter(geoWfId);
-  await until(() => $(w, '.ocda-cde-crumbs')?.textContent.includes('GEO'));
+  // Verify stable split-pane explorer + frosted loading gear overlay while Drive responds
+  const origBrowse = w.alsoDrive.browseProjectFolder.bind(w.alsoDrive);
+  let releaseSlow;
+  w.alsoDrive.browseProjectFolder = id => new Promise((res, rej) => { releaseSlow = () => origBrowse(id).then(res, rej); });
+  const slowNav = w.ocdaDriveBrowserEnter(geoWfId);
+  await until(() => typeof releaseSlow === 'function');
+  t('While loading a folder, the Left Folder Tree stays anchored and a frosted blurry gear overlay renders over the file pane',
+    !!$(w, '.ocda-cde-sidebar') && !!$(w, '.ocda-cde-pane.is-loading .ocda-cde-loading-overlay .ocda-cde-gear'));
+  w.alsoDrive.browseProjectFolder = origBrowse;
+  releaseSlow();
+  await slowNav;
+  await until(() => !$(w, '.ocda-cde-loading-overlay') && $(w, '.ocda-cde-crumbs')?.textContent.includes('GEO'));
   const fInp = $(w, '#ocdaDriveFile');
   t('My Local Files input enables multi-file selection (multiple attribute)', fInp && fInp.hasAttribute('multiple'));
   const mkFile = (name, bytes) => { const f = new w.File([new Uint8Array(bytes)], name, { type: 'application/pdf' }); f.arrayBuffer = async () => new Uint8Array(bytes).buffer; return f; };

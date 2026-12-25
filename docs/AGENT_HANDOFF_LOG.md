@@ -42,6 +42,16 @@ Shared record for every contributor (Claude, ChatGPT/Codex, people). **Read this
 
 ## Log
 
+### 2026-12-26 04:58 — Antigravity — `feat/cde-explorer-stable-loading`
+- Changed (CDE File Explorer UX in `assets/js/also-drive-ui.js` and `assets/css/also-mobile.css`):
+  - Locked `.ocda-cde-split` to a stable, consistent height (`clamp(380px, 54dvh, 560px)` on desktop/tablet, `clamp(300px, 48dvh, 440px)` on phones) with independent scrolling in `.ocda-cde-sidebar` and `.ocda-cde-pane` so navigating folders never makes the explorer jump or collapse.
+  - Replaced the destructive `"Loading folder contents…"` teardown with an anchored split-pane + frosted blurry glass overlay (`.ocda-cde-loading-overlay` with spinning `.ocda-cde-gear` SVG) over `.ocda-cde-pane`, matching Google Drive's calm transition feel in both light and dark themes.
+  - Added per-folder session caching (instant stale-while-revalidate when revisiting folders), request sequence guard (`loadSeq`), accurate working-folder breadcrumb reconstruction (`browserBuildStack`), and removed noisy `"Opening folder…"` toasts on folder clicks.
+- Changed (tests): added loading-overlay & anchored-tree test in `tests/drive-documents-page.test.mjs`.
+- Live: pending owner approval to merge to `main`.
+- Decided: owner 2026-12-26 04:55 — keep CDE folder preview height stable like a native file manager / Google Drive and use a frosted blurry loading gear overlay instead of collapsing the panel.
+- Open: owner yes to merge & deploy to `main`.
+
 ### 2026-12-26 04:45 — Antigravity — `feat/markup-view-modes-mobile-stylus`
 - Changed (Document Review / Markup workspace in `project-workspace-prototype.html`):
   - Added **Page View Mode switch** (`#reviewViewModeBtn`, persisted in `also.review.viewMode`) across all devices: **Single full page** (fits whole page cleanly; mouse wheel zooms around cursor, `Ctrl + wheel` flips pages with debounce) vs **Continuous scroll pages** (renders all pages in `#reviewScrollStack` with lazy canvas rendering and live active-page sync as you scroll; `Ctrl + wheel` zooms).
