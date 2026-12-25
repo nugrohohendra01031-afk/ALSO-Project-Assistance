@@ -1892,6 +1892,8 @@ function reviewDrawSelection(s){var ed=reviewEditor;if(!reviewSelEditable())retu
  if(hs.box)g.appendChild(reviewSvg('rect',{x:hs.box.l-4*u,y:hs.box.t-4*u,width:hs.box.r-hs.box.l+8*u,height:hs.box.b-hs.box.t+8*u,class:'review-sel-box','stroke-width':(1.5*u).toFixed(2),'stroke-dasharray':(5*u).toFixed(1)+' '+(4*u).toFixed(1)}));
  hs.handles.forEach(function(q){var hg=reviewSvg('g',{'data-handle':q.k});hg.appendChild(reviewSvg('circle',{cx:q.x,cy:q.y,r:(18*u).toFixed(2),class:'review-handle-hit'}));hg.appendChild(reviewSvg('circle',{cx:q.x,cy:q.y,r:(q.k==='ls'||q.k==='ts'?6:7)*u,class:'review-handle'+(q.k==='ls'||q.k==='ts'?' review-handle-size':''),'stroke-width':(2*u).toFixed(2)}));g.appendChild(hg)});s.appendChild(g)}
 function reviewSelectDown(e){var ed=reviewEditor,tg=e.target&&e.target.closest?e.target:null,hd=tg&&tg.closest('[data-handle]'),mg=tg&&tg.closest('[data-markup-id]'),m=reviewCurrentMarkup();
+ /* First tap on an existing markup must select it and open its anchored comment box. */
+ if(mg&&mg.getAttribute('data-markup-id')!==ed.selectedMarkupId){reviewSelectMarkup(mg.getAttribute('data-markup-id'),'pop');return}
  if(m&&reviewSelEditable()&&(hd||(mg&&mg.getAttribute('data-markup-id')===m.id))){var s=document.getElementById('reviewOverlay'),r=s.getBoundingClientRect();
   ed.edit={id:e.pointerId,mid:m.id,mode:hd?hd.getAttribute('data-handle'):(tg.closest('[data-callout]')?'label':'move'),x:e.clientX,y:e.clientY,rw:r.width||1,rh:r.height||1,orig:JSON.parse(JSON.stringify(m.geometry||{})),moved:false,touch:e.pointerType==='touch',onText:!!tg.closest('[data-callout]')||(m.kind==='text'&&!hd)};
   try{(e.currentTarget||s).setPointerCapture(e.pointerId)}catch(_){}if(e.preventDefault)e.preventDefault();return}
@@ -1911,8 +1913,9 @@ function reviewEditMove(e){var ed=reviewEditor,E=ed.edit,m=ed.markups.find(funct
  if(!ed.editRaf){ed.editRaf=(window.requestAnimationFrame||setTimeout)(function(){ed.editRaf=null;reviewDrawMarkups()})}}
 function reviewEditUp(e){var ed=reviewEditor,E=ed.edit;ed.edit=null;var m=ed.markups.find(function(x){return x.id===E.mid});if(!m)return;
  if(E.moved){ed.editedAt=Date.now();reviewLog(['move','label'].indexOf(E.mode)>=0?'moved':'resized',m,'');reviewAfterChange();return}
- /* A tap on the text of the picked markup types over it. */
- if(e.type!=='pointercancel'&&E.onText&&reviewTextOf(m)!==null){ed.editedAt=Date.now();reviewStartTextEdit(m.id)}}
+ /* A tap on a picked markup opens its anchored comment box; text remains directly editable. */
+ if(e.type!=='pointercancel'&&E.onText&&reviewTextOf(m)!==null){ed.editedAt=Date.now();reviewStartTextEdit(m.id);return}
+ if(e.type!=='pointercancel'){ed.selectedMarkupId=m.id;reviewOpenPop(m.id,false)}}
 function reviewStartTextEdit(id){var ed=reviewEditor,m=ed.markups.find(function(x){return x.id===id});if(!m||reviewTextOf(m)===null)return;var lk=reviewLockedWhy(m);if(lk){toast(lk);return}reviewEndTextEdit(true);
  if(m.pageIndex!==ed.page-1)return;if(ed.selectedMarkupId!==id){ed.selectedMarkupId=id;reviewDrawMarkups()}
  var s=document.getElementById('reviewOverlay'),node=s&&s.querySelector('[data-markup-id="'+id+'"] '+(m.kind==='text'?'.review-text':'.review-callout')),fr=s&&s.parentElement;if(!node||!fr)return;
