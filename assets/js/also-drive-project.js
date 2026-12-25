@@ -185,8 +185,7 @@ export function createProjectDrive({ drive, data, getProject, getUser, getRole, 
   const ensureConnected = async () => {
     if (!drive.connected()) await drive.connect({ hint: user().email || "" });
     if (accountMismatch()) fail("wrong-google-account");
-    if (!tidied) { tidied = true; try { await api.tidyFolders() } catch (e) { if (e && e.code === "auth") { tidied = false; throw e } } }
-    if (isOwner() && S.config && !review()) { try { await makeReview() } catch (e) { if (e && e.code === "auth") throw e; console.warn("ALSO review folder:", e && e.code || e) } }
+    // Reference-only mode never creates, moves, renames, or reorganises folders automatically.
   };
   // "ALSO - <project> - REVIEW" with 01 UNREVIEWED and 02 REVIEWED, made once by the Owner's app (on the first connect
   // after this update, or with the project folder), next to the project folder in My Drive / ALSO / ALSO PROJECT ASSISTANT.
@@ -387,6 +386,21 @@ export function createProjectDrive({ drive, data, getProject, getUser, getRole, 
       if (!review()) await makeReview();
       const result = await api.applyPending({ interactive: false });
       return { config: S.config, ...result };
+    },
+
+    // Owner explicitly selects an already-existing, externally provisioned shared project folder.
+    // Only its folder reference and minimal metadata are persisted; no folder or file is created or moved.
+    async selectProjectFolderReference() {
+      if (!isOwner()) fail("not-owner");
+      await ensureConnected();
+      const picked = await drive.pick({ lang: lang(), selectFolder: true, title: lang() === "id" ? "Pilih folder proyek bersama yang sudah ada" : "Select the existing shared project folder" });
+      if (!picked.length) return null;
+      const folder = await drive.getFile(picked[0].id);
+      if (!folder || folder.trashed) fail("trashed");
+      if (folder.mimeType !== "application/vnd.google-apps.folder") fail("folder-picked");
+      S.config = { folderId: folder.id, folderLink: folder.webViewLink || ("https://drive.google.com/drive/folders/" + folder.id), folderName: folder.name || "Project folder", ownerUid: user().uid };
+      await data.saveConfig(project().id, S.config);
+      return S.config;
     },
 
     // The folder was deleted for good in Drive: make a new one and share it again with everyone.
