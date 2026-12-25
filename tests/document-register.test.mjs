@@ -36,6 +36,16 @@ const rec=(id,extra={})=>({id,title:'DRAFT DED STR',fileName:'str.pdf',type:'PDF
 // 1. Register and see by role
 await A.hendra.D.registerDocument(P,A.hendra.u,'Hendra Nugroho',rec('D-1'));
 t('owner registers a document (metadata only)',true);
+
+// A reference-only record contains only source metadata and a Drive reference: no file size or fingerprint.
+const refOnly=rec('D-REF',{referenceOnly:true,driveFileId:'abcdefghijk123456',driveParentId:'folderabcdefghijk'});
+delete refOnly.size; delete refOnly.sha256;
+await A.hendra.D.registerDocument(P,A.hendra.u,'Hendra Nugroho',refOnly);
+const refSnap=await getDoc(doc(env.authenticatedContext(uid('hendra')).firestore(),'projects',P,'documents','D-REF'));
+const refData=refSnap.data();
+t('reference-only registration is accepted by Firestore rules',refSnap.exists()&&refData.referenceOnly===true);
+t('reference-only record stores no size or fingerprint',!('size' in refData)&&!('sha256' in refData));
+t('reference-only record stores the selected Drive reference',refData.driveFileId==='abcdefghijk123456'&&refData.driveParentId==='folderabcdefghijk');
 let L=await A.elfaza.D.listDocuments(P,'member',uid('elfaza'));
 t('member sees an entry shared with Members',L.length===1&&L[0].id==='D-1'&&L[0].ownerName==='Hendra Nugroho'&&L[0].sha256===SHA&&L[0].shared===true);
 t('the register entry carries no file content',!('blob' in L[0])&&!('data' in L[0]));
