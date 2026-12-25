@@ -1,6 +1,6 @@
-// The Documents screen with the project's Google Drive folder (ADR-0002), in the real workspace page (jsdom):
-// the owner's one tap, the ISO 19650 note and life-cycle labels, uploading from the device into the project folder,
-// picking only from the folder, a Member's view (no upload, Open gets the file from Drive, Request access), folder
+// The separate Folders and Documents workspace pages (ADR-0002), in the real workspace page (jsdom):
+// the owner's one tap, native folder navigation and subfolder creation, the ISO 19650 note and life-cycle labels, uploading from the device,
+// picking only from the folder, a Member's view (no upload, in-app document access, Request access), folder
 // health with Approve, and a new project getting its folder by itself. Google Drive is the in-memory fake
 // (tests/fake-drive.mjs) behind the app's own logic (assets/js/also-drive-project.js).
 // Stamps: an Admin's Reviewed stamp and the Owner's Approved stamp on a PDF, each placed where the person chooses on the
