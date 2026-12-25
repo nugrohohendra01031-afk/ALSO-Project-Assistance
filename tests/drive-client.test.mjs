@@ -1,5 +1,5 @@
 // assets/js/also-drive.js against a stand-in for Google (sign-in window, Drive REST, Picker).
-// Checks the requests ALSO sends (scope drive.file only, folder settings, sharing, uploads), how Google's errors
+// Checks the requests ALSO sends (drive.file plus metadata-only scope, private Drive listing, folder settings, sharing, uploads), how Google's errors
 // become plain words, where the picker opens, and the message when the Picker key is not pasted yet.
 // Run: node tests/drive-client.test.mjs
 import * as G from '../assets/js/also-drive.js';
@@ -24,7 +24,7 @@ t('Drive is configured once the client id is set', G.configured());
 t('not connected before Allow', !G.connected());
 replies = [reply(200, { user: { emailAddress: 'hendra@gmail.com', displayName: 'Hendra' } })];
 const who = await G.connect({ hint: 'hendra@gmail.com' });
-t('Connect asks Google only for drive.file', tokenOpts.scope === 'https://www.googleapis.com/auth/drive.file' && tokenOpts.client_id === GOOGLE_CLIENT_ID);
+t('Connect requests drive.file plus metadata-only access', tokenOpts.scope === G.SCOPE && tokenOpts.scope.includes('https://www.googleapis.com/auth/drive.file') && tokenOpts.scope.includes('https://www.googleapis.com/auth/drive.metadata.readonly') && tokenOpts.client_id === GOOGLE_CLIENT_ID);
 t('Connect tells Google which account to suggest', tokenOpts.login_hint === 'hendra@gmail.com');
 t('after Allow ALSO knows which Google account is connected', who.email === 'hendra@gmail.com' && G.connected() && G.connectedEmail() === 'hendra@gmail.com');
 t('requests carry the token', reqs[0].headers.Authorization === 'Bearer tok1' && reqs[0].url.includes('/drive/v3/about'));
@@ -59,6 +59,11 @@ replies = [
 const allItems = await G.listFolderContents('W12345678901');
 const pageCalls = reqs.slice(-2).map(x => new URL(x.url).searchParams);
 t('the project browser retrieves folders and files across every Drive results page', allItems.length === 2 && allItems.some(x => x.mimeType === 'application/vnd.google-apps.folder') && pageCalls[0].get('pageSize') === '1000' && pageCalls[1].get('pageToken') === 'page-2');
+
+replies = [reply(200, { files: [{ id: 'PERSONAL1', name: 'Private.pdf', mimeType: 'application/pdf', parents: ['root0AAA'] }] })];
+const personalItems = await G.listMyDrive();
+const personalParams = new URL(reqs.slice(-1)[0].url).searchParams;
+t('personal Drive listing is scoped to the signed-in account root and requests metadata fields only', personalItems.length === 1 && personalItems[0].id === 'PERSONAL1' && personalParams.get('corpora') === 'user' && personalParams.get('q') === "'root' in parents and trashed=false" && !personalParams.get('fields').includes('content') && !personalParams.has('alt'));
 
 replies = [reply(200, { id: 'perm1', role: 'reader' })];
 await G.addPermission('F12345678901', 'elfaza@gmail.com', 'reader', 'Hendra shared the folder');
