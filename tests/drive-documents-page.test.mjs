@@ -262,7 +262,6 @@ P = loadPage(people[1]); await P.start(); w = P.w;
 w.eval("go('folders')"); await sleep(40);
 t('the Admin never gets a Request access button (the Owner\'s second hand; access follows the role)', !$(w, '[data-request-access]') && /comes with your role|added by itself/.test(text(w, '.ocda-drive')) || !$(w, '[data-request-access]'));
 w.eval("go('documents')"); await sleep(40);
-w.eval("go('documents')"); await sleep(40);
 t('the Admin sees "Reviewed: pass to Owner", and no Approve or Return', !!$(w, '[data-doc-review]') && !$(w, '[data-doc-approve]') && !/Return/.test(text(w, 'table')));
 w.ocdaDriveReview(beam.id);
 t('the Admin passes it to the Owner', await until(() => register.get(beam.id).status === 'reviewed' && register.get(beam.id).reviewedBy === 'uA'));
@@ -541,7 +540,6 @@ project = { ...project, roles: { ...project.roles, uB: 'member' }, memberInfo: {
 P = loadPage(people[1]);
 await P.start(); w = P.w;
 w.eval("go('folders')"); await sleep(40);
-await P.start(); w = P.w;
 t('an Admin sees a waiting sharing change with Apply now', /1 sharing change is waiting/.test(text(w, '.ocda-drive')) && !!$(w, '[data-drive-apply]'));
 $(w, '[data-drive-apply]').click();
 t('one tap shares the folder with the new member', await until(() => perm('budi@gmail.com')?.role === 'reader'));
