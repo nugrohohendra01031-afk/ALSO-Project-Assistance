@@ -425,7 +425,7 @@
     var job = function () {
       return Promise.resolve(mode === 'upload' ? sheetsFor(local) : null).then(function (pre) {
         if (pre === false) { if (input) input.value = ''; toast(T('Not submitted.', 'Tidak diajukan.')); return null }
-        return mode === 'upload' ? d.uploadForRegister(local, { name: nx ? S.revName(local.name, { rev: nx.revCode }) : local.name }) : mode === 'file' ? d.useFile(fileId) : mode === 'personal' ? d.pickPersonalDriveFileForRegister() : d.pickForRegister();
+        return mode === 'upload' ? d.uploadForRegister(local, { name: nx ? S.revName(local.name, { rev: nx.revCode }) : local.name }) : mode === 'file' ? d.useFile(fileId) : d.pickForRegister();
       }).then(function (got) {
         if (input) input.value = '';
         if (!got) return;
