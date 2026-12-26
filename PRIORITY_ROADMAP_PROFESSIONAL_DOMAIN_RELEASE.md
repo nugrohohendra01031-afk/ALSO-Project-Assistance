@@ -116,17 +116,17 @@ The corporate site and the application may share one domain, but the route desig
 - [x] Do not introduce a new hosting vendor, platform dependency, paid service, or vendor affiliation by assumption. — none introduced.
 - [x] Prepare the exact DNS record changes required by the selected host, including impact, TTL, verification method, and rollback values. — `docs/WEBSITE_DOMAIN_PLAN.md`; Firebase prints the final values when the domain is registered at release.
 - [x] Preserve existing mail-related DNS records (MX, SPF, DKIM, DMARC and any verification records). Never replace a zone wholesale. — plan keeps MX, SPF and every `_domainkey` record; only `@` A, `www` and new TXT records change.
-- [ ] Add the canonical domain and required subdomains to hosting configuration only after the target is verified.
+- [x] Add the canonical domain and required subdomains to hosting configuration only after the target is verified. — 2026-12-22: `alsoengineers.com` and `www.alsoengineers.com` (redirect to apex) registered on Hosting site `alsoengineers` by the release workflow.
 - [ ] Update Firebase Authentication authorised domains and OAuth redirect configuration only when the final domain/hosting design requires it and after current settings are inspected.
-- [ ] Verify HTTPS certificate issuance, apex domain behavior, and `www` redirect/canonicalization.
+- [x] Verify HTTPS certificate issuance, apex domain behavior, and `www` redirect/canonicalization. — 2026-12-22 ~13:25 UTC Firebase reports both domains HOST_ACTIVE / OWNERSHIP_ACTIVE / CERT_ACTIVE; https://alsoengineers.com served the home page (fetched).
 
 **Gate:** Domain ownership/control, hosting target, DNS plan, mail-record preservation, authentication compatibility, and rollback are all verified. No DNS change is made on guesswork.
 
 ### Phase 4 — Controlled production release (P0)
 
-- [ ] Obtain explicit release approval before merging or promoting production.
-- [ ] Deploy the exact reviewed commit; record its SHA and deployment ID.
-- [ ] Verify the canonical domain over HTTPS.
+- [x] Obtain explicit release approval before merging or promoting production. — owner in chat 2026-12-22 18:54 Jakarta ("Merge and show me the link"); theme switch 20:25 Jakarta ("Merge").
+- [x] Deploy the exact reviewed commit; record its SHA and deployment ID. — PR #32 → `70397b6`, release `sites/alsoengineers/versions/00e86a471e2a1d1f`; PR #33 → `9ce2d7e`, release `sites/alsoengineers/versions/56b3ea5fc85312a5`.
+- [x] Verify the canonical domain over HTTPS. — see Phase 3.
 - [ ] Run smoke tests on every route in the target information architecture.
 - [ ] Verify login, sign-out, password reset, social sign-in, workspace access, and existing deep links.
 - [ ] Confirm existing projects, memberships, and data remain intact.
@@ -195,3 +195,10 @@ Before modifying any file or provider setting, every contributor MUST:
 - **RISK:** merge creates the Firebase site and publishes alsoengineers.web.app; app untouched. DNS change affects only the website records; mail records kept.
 - **NEXT:** owner answers; then merge, read the DNS records the workflow prints, change them at Hostinger, verify on https://alsoengineers.com.
 - **ROLLBACK:** see `docs/WEBSITE_DOMAIN_PLAN.md` > Rollback.
+
+### 2026-12-22 — Claude (release)
+
+- **CURRENT:** `main` = `9ce2d7e`. Website live on Hosting site `alsoengineers` (release `56b3ea5fc85312a5`), https://alsoengineers.com and www connected, certificate active. App site unchanged in content.
+- **COMPLETED:** DNS changed at Hostinger by the owner (A `@` 199.36.158.100, TXT `hosting-site=alsoengineers`, CNAME `www` alsoengineers.web.app; MX and SPF kept). Theme switch (PR #33) released.
+- **OPEN:** route-by-route smoke test on the canonical domain from CI (only the home page was fetched directly); sign-in flows not re-run (app code unchanged); portfolio content; mail delivery to info@alsoengineers.com not tested.
+- **ROLLBACK:** see `docs/WEBSITE_DOMAIN_PLAN.md`.
