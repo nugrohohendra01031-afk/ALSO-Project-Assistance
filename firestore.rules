@@ -25,7 +25,7 @@ service cloud.firestore {
     // Accounts, projects and messages are not touched: they come back unchanged on reopening.
     // To reopen: set maintenanceOn() to false here AND set on:false in assets/js/also-maintenance.js
     // (tests/maintenance-switch.test.mjs fails if the two disagree). See docs/MAINTENANCE.md.
-    function maintenanceOn() { return true; }
+    function maintenanceOn() { return false; }
     // Team accounts, listed by the SHA-256 of their lower-case email (this repository is public,
     // so addresses are not written here in plain text). Confirmed emails only.
     function maintenanceTeam() {

@@ -2,6 +2,27 @@
   "note": "App-wide notices shown in every account's bell (software updates, terms and policy changes). Newest first. The newest \"update\" entry is also shown once to each account as a What's new card the first time the app opens after it is deployed. Every pull request with a change users will notice adds its entry here (id unique, never reused; items and items_id are the short lines of the card, technical terms in English in both languages).",
   "items": [
     {
+      "id": "2026-12-26-soft-launch-early-access",
+      "type": "update",
+      "date": "2026-12-26T23:05:00+07:00",
+      "title": "Welcome to ALSO Project Assistant — Early Access Soft Launch",
+      "title_id": "Selamat Datang di ALSO Project Assistant — Soft Launch Early Access",
+      "body": "ALSO Project Assistant is now open in Early Access! Create projects, connect your Google Drive project folders, review PDF drawings with CAD vector snapping and live quantity legends, and collaborate with your team — all core features are open during soft launch.",
+      "body_id": "ALSO Project Assistant kini resmi dibuka dalam tahap Early Access! Buat proyek, hubungkan folder proyek Google Drive Anda, tinjau gambar PDF dengan CAD vector snapping serta legenda kuantitas aktif, dan berkolaborasi bersama tim Anda — seluruh fitur inti terbuka selama soft launch.",
+      "items": [
+        "Early Access Soft Launch: public registration and Google Sign-In are now open, with all core features available to try.",
+        "Google Drive CDE Folders & Document Register: keep project files in the Project Owner's Google Drive using only the minimal drive.file permission, with revision tracking and non-destructive review markups.",
+        "CAD-grade PDF Review & QTO: use Vector OSNAP, Scale Calibration Blocks, AutoCAD Window/Crossing selection, rotatable Count symbols, and live auto-updating Quantity Legends.",
+        "Published Privacy Policy (alsoengineers.com/privacy) and Terms of Service (alsoengineers.com/terms) in English and Bahasa Indonesia."
+      ],
+      "items_id": [
+        "Soft Launch Early Access: pendaftaran publik dan masuk dengan Google kini terbuka, dengan seluruh fitur inti dapat langsung dicoba.",
+        "Folder CDE Google Drive & Register Dokumen: simpan file proyek di Google Drive Project Owner dengan izin minimal drive.file, lengkap dengan pelacakan revisi dan markup review non-destruktif.",
+        "Review PDF & QTO berpresisi CAD: gunakan Vector OSNAP, Blok Kalibrasi Skala, seleksi kotak ala AutoCAD, simbol Hitung yang dapat diputar, serta Legenda Kuantitas aktif otomatis.",
+        "Kebijakan Privasi (alsoengineers.com/privacy) dan Ketentuan Layanan (alsoengineers.com/terms) kini tersedia dalam Bahasa Inggris dan Bahasa Indonesia."
+      ]
+    },
+    {
       "id": "2026-12-26-qto-legend-cad-select",
       "type": "update",
       "date": "2026-12-26T22:00:00+07:00",
