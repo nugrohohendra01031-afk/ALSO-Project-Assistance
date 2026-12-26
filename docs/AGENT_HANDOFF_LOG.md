@@ -25,6 +25,7 @@ Shared record for every contributor (Claude, ChatGPT/Codex, people). **Read this
 - **Notifications when the app is closed:** Firebase Cloud Messaging + a Google Apps Script web app under the owner's Google account (`apps-script/push-sender`), owner's choice 2026-12-24 ("Build with Apps Script"; Google only, no Blaze, no outside providers). Dormant until the owner pastes the two values in `assets/js/also-push-config.js` (setup: `docs/PUSH_NOTIFICATIONS_SETUP.md`). Never put the service account key in the repository.
 - **Preview links:** the app's Hosting workflow (`firebase-hosting.yml`) no longer creates Firebase preview channels for pull requests once PR #54 is merged; PRs only run checks, and only a merge to `main` deploys to https://also-project-assistance.web.app. Do not add preview URLs or other hostnames (owner rule).
 - **Architecture:** `docs/architecture/ADR-0001-COMPUTATIONAL-TECHNOLOGY-STRATEGY.md` (TypeScript primary; Rust→WASM preferred for new performance-critical modules; C++ where a mature library justifies it; Python for scripts). Measure before moving any feature off JavaScript.
+- **Planned roadmap — Project Overview & Client Portal:** `docs/PROJECT_OVERVIEW_CLIENT_PORTAL_PLAN.md` (4-phase plan replacing the hardcoded `overview()` prototype with live Firestore milestones, isolated external `client` portal, single-file A1 deliverable release + Reading Mode discussions, and auditable Temporary Specialist invites — adapted from OpenAI's spec to our live Firebase Spark + Google Drive CDE stack). Read before starting any Overview or Client Portal work.
 
 ### Open PRs (as of 2026-12-23 08:25)
 
@@ -41,6 +42,15 @@ Shared record for every contributor (Claude, ChatGPT/Codex, people). **Read this
 ---
 
 ## Log
+
+### 2026-12-27 02:32 — Antigravity — `docs/project-overview-portal-plan`
+- Changed (docs):
+  - Added `docs/PROJECT_OVERVIEW_CLIENT_PORTAL_PLAN.md` capturing the 4-phase implementation roadmap for upgrading Project Overview and adding the Client Communication Portal (Phase 1: Live Internal Overview & Configurable Milestones; Phase 2: External Client Role & Strict Isolation; Phase 3: Client Deliverables Register & Revision-Linked Discussions; Phase 4: Project Overview Chat, Temporary Specialist 6-state Lifecycle & Audit Trail).
+  - Adapted OpenAI's Client Communication proposal from Supabase/Postgres RLS to ALSO's live Firebase Spark (`firestore.rules`, `request.time`, `writeBatch()`, isolated Client subcollections) + Google Drive CDE (single-file read-only A1 release opened in Reading Mode) architecture so Claude, Antigravity, OpenAI, or any human contributor can build any phase against one shared schema and security contract.
+  - Added a Current State pointer in `docs/AGENT_HANDOFF_LOG.md`.
+- Live: nothing, docs only (pending owner approval to merge into `main`).
+- Decided: owner 2026-12-27 02:30 — split the Project Overview & Client Portal upgrade into 4 incremental phases and document the shared target in-repo for multi-agent / team collaboration.
+- Open: owner confirmation on the 5 open product decisions in Section 5 of `docs/PROJECT_OVERVIEW_CLIENT_PORTAL_PLAN.md` before starting Phases 2–4; Phase 1 can begin anytime on owner's go-ahead.
 
 ### 2026-12-27 01:35 — Antigravity — `feat/mytoolbox-auto-sort`
 - Changed (app / tests / announcements):
