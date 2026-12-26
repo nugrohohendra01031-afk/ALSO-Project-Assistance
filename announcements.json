@@ -4,20 +4,22 @@
     {
       "id": "2026-12-27-scale-unit-precision",
       "type": "update",
-      "date": "2026-12-27T00:30:00+07:00",
-      "title": "What's new: Scale Calibration Unit Setup, Decimal Places & Show/Hide Unit Symbol",
-      "title_id": "Yang baru: Pengaturan Satuan, Angka Desimal & Tampil/Sembunyikan Satuan pada Kalibrasi Skala",
-      "body": "Calibrating scale now opens a CAD Unit Setup dialog where you set reference length, display unit (mm/cm/m/in/ft), decimal places (Auto or 0–4), and show/hide unit symbols — and you can adjust them live anytime by right-clicking the Scale Block.",
-      "body_id": "Kalibrasi skala kini membuka dialog Pengaturan Satuan CAD untuk memilih panjang referensi, satuan tampilan (mm/cm/m/in/ft), jumlah angka desimal (Auto atau 0–4), serta menampilkan atau menyembunyikan simbol satuan — dan dapat diubah langsung kapan saja lewat klik kanan Blok Skala.",
+      "date": "2026-12-27T01:05:00+07:00",
+      "title": "What's new: Reading/Markup Mode, Consistent Sizing, Shapes (100% Fill & Flatten) & Scale Unit Setup",
+      "title_id": "Yang baru: Mode Baca/Markup, Ukuran Konsisten, Bentuk (Isi 100% & Flatten) & Pengaturan Satuan Skala",
+      "body": "Switch seamlessly between Reading Mode and Markup Mode (now replacing the stylus button on phones), enjoy rock-solid object and sheet sizing across every zoom level and Endless Scroll, draw Rectangle & Circle shapes with 100% opaque white fill + Flatten to create clean blank sheets, and configure Scale Calibration units and decimal precision in one dialog.",
+      "body_id": "Beralih mulus antara Mode Baca dan Mode Markup (menggantikan tombol stylus di ponsel), nikmati ukuran objek dan lembar yang konsisten di semua level zoom serta Gulir Halaman, gambar Persegi Panjang & Lingkaran dengan isi putih 100% + Flatten untuk membuat halaman kosong bersih, serta atur satuan dan desimal Kalibrasi Skala dalam satu dialog.",
       "items": [
-        "All-in-one CAD Scale Calibration dialog: enter reference length & unit, pick Display Unit (e.g. calibrate 6 m and display in mm), choose Decimal Places (Auto, 0, 1, 2, 3, or 4), and toggle Show/Hide Unit Symbol with an instant live preview and ratio readout.",
-        "Hide unit symbol for clean CAD dimensions: match structural drawings directly (e.g. display 4500 instead of 4500 mm, or 4.50 instead of 4.50 m).",
-        "Live Scale Block adjustments & defaults: right-click the Scale Block anytime to switch Display Unit, Decimal Places, or Unit Symbol across all measurements, polylines, areas, and volume labels on that sheet — and save as Default for new sheets."
+        "Document Mode Switch (Reading vs Markup): tap the new header switch to hide all markup tools for distraction-free reading, smooth pan/zoom, and clickable PDF hyperlinks — on mobile phones, it replaces the Stylus-only button directly in the top bar.",
+        "Consistent object & sheet sizing everywhere: markups, Quantity Legends, Scale Bars, Callouts, and strokes now stay locked to true sheet dimensions across Desktop, Tablet, Mobile Phone, Zoom, Print, and Endless Scroll Mode — and zooming in Scroll Mode scales all sheets uniformly with zero clipping.",
+        "Rectangle & Circle shape tools + 100% Fill Opacity + Flatten (Blank Page Maker): draw rectangles or ellipses/circles (hold Shift for exact squares/circles), fill up to 100% opacity with the new White swatch and optional No Border, then Lock or Flatten into the sheet so new markups draw cleanly on top.",
+        "All-in-one CAD Scale Calibration & Unit Setup: set Reference Length, Display Unit (mm/cm/m/in/ft), Decimal Places (Auto or 0–4), and Show/Hide Unit Symbol during calibration — or adjust live anytime by right-clicking the Scale Block."
       ],
       "items_id": [
-        "Dialog Kalibrasi Skala CAD lengkap: masukkan panjang & satuan referensi, pilih Satuan Tampilan (mis. kalibrasi 6 m dan tampilkan dalam mm), atur Angka Desimal (Auto, 0, 1, 2, 3, atau 4), serta tampilkan/sembunyikan Simbol Satuan dengan pratinjau langsung dan rasio skala.",
-        "Sembunyikan simbol satuan untuk dimensi CAD yang rapi: cocokkan langsung dengan gambar struktur (mis. tampilkan 4500 bukan 4500 mm, atau 4.50 bukan 4.50 m).",
-        "Ubah langsung dari Blok Skala & simpan bawaan: klik kanan Blok Skala kapan saja untuk mengubah Satuan Tampilan, Desimal, atau Simbol Satuan di seluruh pengukuran, polyline, luas, dan volume pada lembar tersebut — lalu simpan sebagai Bawaan."
+        "Sakelar Mode Dokumen (Baca vs Markup): ketuk tombol baru di header untuk menyembunyikan alat markup agar membaca lebih nyaman dengan geser/zoom mulus dan tautan PDF aktif — di ponsel, sakelar ini langsung menggantikan tombol stylus di bilah atas.",
+        "Ukuran objek & lembar selalu konsisten: markup, Legenda Kuantitas, Bar Skala, Callout, dan tebal garis kini terkunci pada skala lembar asli di Desktop, Tablet, Ponsel, Zoom, Cetak, maupun Mode Gulir Halaman — dan zoom di Mode Gulir menskalakan seluruh lembar secara seragam tanpa terpotong.",
+        "Alat Persegi Panjang & Lingkaran + Opasitas Isi 100% + Flatten (Pembuat Halaman Kosong): gambar persegi panjang atau lingkaran/elips (tahan Shift untuk persegi/lingkaran sempurna), isi hingga opasitas 100% dengan warna Putih dan opsi Tanpa Garis Tepi, lalu Kunci atau Flatten ke lembar agar markup baru dapat digambar mulus di atasnya.",
+        "Pengaturan Satuan & Desimal Kalibrasi Skala CAD: atur Panjang Referensi, Satuan Tampilan (mm/cm/m/in/ft), Angka Desimal (Auto atau 0–4), dan Tampil/Sembunyikan Simbol Satuan saat kalibrasi — atau ubah langsung kapan saja lewat klik kanan Blok Skala."
       ]
     },
     {

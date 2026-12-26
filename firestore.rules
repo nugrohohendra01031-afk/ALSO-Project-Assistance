@@ -486,12 +486,12 @@ service cloud.firestore {
         function parentDoc() { return get(/databases/$(database)/documents/projects/$(pid)/documents/$(docId)).data; }
         function canWriteMarkups() { return dRole() in ['owner', 'admin', 'contributor', 'member'] && canSee(parentDoc()); }
         match /markups/{markupId} {
-          function isFlattenable(k) { return k in ['stamp', 'image']; }
+          function isFlattenable(k) { return k in ['stamp', 'image', 'rect', 'circle']; }
           function flatOnly(m) {
             return m.geometry.diff(resource.data.geometry).affectedKeys().hasOnly(['flat', 'flatBy', 'flatAt', 'flatAuto'])
               && (resource.data.authorUid == me() || dRole() in ['owner', 'admin']);
           }
-          // A flattened stamp or image attachment can't be moved, changed or deleted any more (comments and status still can).
+          // A flattened stamp, image attachment, or shape (rect/circle) can't be moved, changed or deleted any more (comments and status still can).
           // Only the person who placed it flattens it (or Close review for stamps, run by the Owner or an Admin).
           function lockKept(m) {
             return (!isFlattenable(resource.data.kind) || !resource.data.geometry.get('flat', false) || m.geometry == resource.data.geometry || flatOnly(m))
@@ -500,7 +500,7 @@ service cloud.firestore {
           function validMarkup(m) {
             return m.keys().hasOnly(['id','kind','pageIndex','geometry','comments','events','status','style','authorUid','authorName','createdAt','statusUpdatedAt','statusUpdatedBy','updatedBy','updatedAt'])
               && m.id == markupId
-              && m.kind in ['pin','pen','cloud','arrow','highlight','text','measure','polyline','area','stamp','image']
+              && m.kind in ['pin','pen','cloud','arrow','highlight','text','measure','polyline','area','stamp','image','rect','circle']
               && (m.kind != 'image' || (m.geometry.get('src', '') is string && m.geometry.src.size() > 20 && m.geometry.src.size() <= 450000 && m.geometry.src.matches('^data:image/(png|jpeg|webp|gif);base64,[A-Za-z0-9+/=]+$')))
               // Stamps (owner's decisions, 2026-12-24 and 2026-12-25), each placed where the person chose on the drawing:
               // REVIEWED (Admin); APPROVED, APPROVED AS NOTED, FOR CONSTRUCTION (Owner); UNDER REVIEW, REVISE AND RESUBMIT,
