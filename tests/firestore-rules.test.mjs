@@ -117,7 +117,57 @@ await t('owner unarchives project and restores saved former members cleanly', ok
   roles:{alice:'owner',bob:'admin'},memberUids:['alice','bob'],memberInfo:{alice:{name:'Alice',email:'alice@x.com'},bob:{name:'Bob',email:'bob@x.com'}}
 })));
 await t('restored member (bob) can read the unarchived project again', ok(getDoc(doc(B,'projects/'+PA))));
+// Re-archiving a previously unarchived project overwrites the existing _archive inbox item cleanly and blocks stale invites from joining
+await setDoc(doc(A,'projects/'+PA+'/invites/dave@x.com'),{email:'dave@x.com',projectId:PA,projectName:'Bridge DED',role:'member',invitedBy:'alice'});
+await t('owner can send a second archive notice to bob (overwrite existing _archive inbox doc)', ok(
+  setDoc(doc(A,'inbox/bob/items/'+PA+'_archive'),{kind:'archive',projectId:PA,projectName:'Bridge DED',channel:'archive',fromUid:'alice',fromName:'Alice',text:'Project "Bridge DED" has been archived again.',link:'',read:false,at:serverTimestamp()})
+));
+await t('owner re-archives project cleanly', ok(updateDoc(doc(A,'projects/'+PA),{
+  archived:true,archiveReason:'cancelled',archiveNote:'Superseded',archivedBy:'alice',archivedAt:serverTimestamp(),
+  archivedMembers:{roles:{bob:'admin'},memberInfo:{bob:{name:'Bob',email:'bob@x.com'}}},
+  roles:{alice:'owner'},memberUids:['alice'],memberInfo:{alice:{name:'Alice',email:'alice@x.com'}}
+})));
+await t('stale invitee (dave) cannot join an archived project', no(updateDoc(doc(D,'projects/'+PA),{
+  'roles.dave':'member',memberUids:arrayUnion('dave'),'memberInfo.dave':{name:'Dave',email:'dave@x.com'},updatedAt:serverTimestamp()
+})));
 await t('owner deletes the project', ok(deleteDoc(doc(A,'projects/'+PA))));
+
+// ---- Direct Self-Leave (any non-owner member leaves without Owner approval) ----
+const PL = 'proj_self_leave_test';
+await setDoc(doc(A,'projects/'+PL),{
+  name:'Foundation Package',ownerUid:'alice',createdBy:'alice',roles:{alice:'owner'},memberUids:['alice'],memberInfo:{alice:{name:'Alice',email:'alice@x.com'}}
+});
+await updateDoc(doc(A,'projects/'+PL),{'roles.bob':'member',memberUids:arrayUnion('bob'),lastAddedUid:'bob','memberInfo.bob':{name:'Bob',email:'bob@x.com'}});
+await setDoc(doc(A,'projects/'+PL+'/invites/carol@x.com'),{email:'carol@x.com',projectId:PL,projectName:'Foundation Package',role:'viewer',invitedBy:'alice'});
+{ const b=writeBatch(C); b.update(doc(C,'projects/'+PL),{'roles.carol':'viewer',memberUids:arrayUnion('carol'),'memberInfo.carol':{name:'Carol',email:'carol@x.com'}}); b.delete(doc(C,'projects/'+PL+'/invites/carol@x.com')); await b.commit(); }
+await t('member (bob) cannot remove another member (carol) while leaving', no(updateDoc(doc(B,'projects/'+PL),{
+  'roles.bob':deleteField(),'roles.carol':deleteField(),memberUids:arrayRemove('bob','carol'),'memberInfo.bob':deleteField(),'memberInfo.carol':deleteField(),updatedAt:serverTimestamp()
+})));
+await t('member (bob) cannot rename the project while leaving', no(updateDoc(doc(B,'projects/'+PL),{
+  name:'Hacked','roles.bob':deleteField(),memberUids:arrayRemove('bob'),'memberInfo.bob':deleteField(),updatedAt:serverTimestamp()
+})));
+await t('member (bob) cannot change carol\'s role while leaving', no(updateDoc(doc(B,'projects/'+PL),{
+  'roles.bob':deleteField(),'roles.carol':'admin',memberUids:arrayRemove('bob'),'memberInfo.bob':deleteField(),updatedAt:serverTimestamp()
+})));
+await t('member (bob) cannot send a leave notice to a non-owner (carol)', no(setDoc(doc(B,'inbox/carol/items/'+PL+'_leave_bob'),{
+  kind:'leave',projectId:PL,projectName:'Foundation Package',channel:'members',fromUid:'bob',fromName:'Bob',text:'Bob left.',link:'',read:false,at:serverTimestamp()
+})));
+await t('member (bob) sends leave notice to owner before self-leaving', ok(setDoc(doc(B,'inbox/alice/items/'+PL+'_leave_bob'),{
+  kind:'leave',projectId:PL,projectName:'Foundation Package',channel:'members',fromUid:'bob',fromName:'Bob',text:'Bob left project "Foundation Package".',link:'',read:false,at:serverTimestamp()
+})));
+await t('regular member (bob) leaves directly without Owner approval', ok(updateDoc(doc(B,'projects/'+PL),{
+  'roles.bob':deleteField(),memberUids:arrayRemove('bob'),'memberInfo.bob':deleteField(),updatedAt:serverTimestamp()
+})));
+await t('bob immediately loses read access after self-leaving', no(getDoc(doc(B,'projects/'+PL))));
+await t('viewer (carol) sends leave notice to owner and leaves directly', ok(Promise.all([
+  setDoc(doc(C,'inbox/alice/items/'+PL+'_leave_carol'),{kind:'leave',projectId:PL,projectName:'Foundation Package',channel:'members',fromUid:'carol',fromName:'Carol',text:'Carol left.',link:'',read:false,at:serverTimestamp()}),
+  updateDoc(doc(C,'projects/'+PL),{'roles.carol':deleteField(),memberUids:arrayRemove('carol'),'memberInfo.carol':deleteField(),updatedAt:serverTimestamp()})
+])));
+await t('viewer (carol) immediately loses read access after self-leaving', no(getDoc(doc(C,'projects/'+PL))));
+await t('owner still cannot self-leave their own project', no(updateDoc(doc(A,'projects/'+PL),{
+  'roles.alice':deleteField(),memberUids:arrayRemove('alice'),'memberInfo.alice':deleteField(),updatedAt:serverTimestamp()
+})));
+await ok(deleteDoc(doc(A,'projects/'+PL)));
 // Contact invitation for someone who signs up later (appInvites)
 const E = env.authenticatedContext('erin', tok('erin@x.com')).firestore();
 const erinReq={users:['alice','erin'],requestedBy:'alice',requestedTo:'erin',status:'pending',info:{}};

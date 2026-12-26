@@ -191,11 +191,29 @@ service cloud.firestore {
           && rolesValid(d)
           && (archiving || unarchiving);
       }
-      // Membership changes are manager-controlled; members submit exit requests instead.
-      // Accepting an email invitation adds yourself with the invited role.
+      // Any non-owner member (admin, contributor, member, viewer) may leave an active project directly
+      // by removing only themselves from roles, memberUids, and memberInfo. All project documents stay in the Owner's Drive.
+      function selfLeaveUpdate() {
+        let d = request.resource.data;
+        let changed = d.diff(resource.data).affectedKeys();
+        return roleOf(resource.data, me()) in ['admin', 'contributor', 'member', 'viewer']
+          && resource.data.get('archived', false) != true
+          && changed.hasOnly(['roles', 'memberUids', 'memberInfo', 'updatedAt'])
+          && removedUids() == [me()].toSet()
+          && addedUids().size() == 0
+          && resource.data.roles.diff(d.roles).affectedKeys() == [me()].toSet()
+          && (!changed.hasAny(['memberInfo'])
+              || d.memberInfo.diff(resource.data.memberInfo).affectedKeys().hasOnly([me()]))
+          && (!changed.hasAny(['updatedAt']) || d.updatedAt == request.time)
+          && d.ownerUid == resource.data.ownerUid
+          && d.createdBy == resource.data.createdBy
+          && rolesValid(d);
+      }
+      // Accepting an email invitation adds yourself with the invited role (active projects only).
       function inviteeJoins() {
         let invitePath = /databases/$(database)/documents/projects/$(pid)/invites/$(myEmail());
         return verified()
+          && resource.data.get('archived', false) != true
           && roleOf(resource.data, me()) == ''
           && exists(invitePath)
           && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['roles', 'memberUids', 'memberInfo', 'updatedAt'])
@@ -212,7 +230,7 @@ service cloud.firestore {
         && request.resource.data.roles.keys() == [me()]
         && request.resource.data.roles[me()] == 'owner'
         && request.resource.data.memberUids == [me()]);
-      allow update: if serviceOpen() && (signedIn() && (managerUpdate() || ownerArchiveUpdate() || inviteeJoins()));
+      allow update: if serviceOpen() && (signedIn() && (managerUpdate() || ownerArchiveUpdate() || selfLeaveUpdate() || inviteeJoins()));
       allow delete: if serviceOpen() && (signedIn() && roleOf(resource.data, me()) == 'owner');
 
 
@@ -639,7 +657,7 @@ service cloud.firestore {
       function validItem(d) {
         return d.keys().hasOnly(['kind','projectId','projectName','channel','fromUid','fromName','text','link','read','at'])
           && d.keys().hasAll(['kind','projectId','projectName','channel','fromUid','fromName','text','link','read','at'])
-          && d.kind in ['chat', 'mention', 'update', 'request', 'archive']
+          && d.kind in ['chat', 'mention', 'update', 'request', 'archive', 'leave']
           && d.projectId is string && d.projectId.size() >= 1 && d.projectId.size() <= 128
           && d.projectName is string && d.projectName.size() <= 120
           && d.channel is string && d.channel.size() >= 1 && d.channel.size() <= 40
@@ -651,24 +669,27 @@ service cloud.firestore {
       }
       function senderMayPost(d) {
         let p = get(/databases/$(database)/documents/projects/$(d.projectId)).data;
-        return (d.kind != 'request' && d.kind != 'archive' && roleOf(p, me()) in ['owner', 'admin', 'contributor', 'member'] && uid in p.memberUids)
+        return (d.kind != 'request' && d.kind != 'archive' && d.kind != 'leave' && roleOf(p, me()) in ['owner', 'admin', 'contributor', 'member'] && uid in p.memberUids)
           // An access request (Drive folder or file) goes only to the project owner, from any project member, viewers included.
           || (d.kind == 'request' && d.channel == 'documents' && roleOf(p, me()) in ['admin', 'contributor', 'member', 'viewer'] && uid == p.ownerUid)
           // An archive notice goes only from the project owner to current project members (including viewers) right before archiving.
-          || (d.kind == 'archive' && d.channel == 'archive' && roleOf(p, me()) == 'owner' && uid in p.memberUids);
+          || (d.kind == 'archive' && d.channel == 'archive' && roleOf(p, me()) == 'owner' && uid in p.memberUids)
+          // A leave notice goes only from a non-owner member to the project owner right before leaving.
+          || (d.kind == 'leave' && d.channel == 'members' && roleOf(p, me()) in ['admin', 'contributor', 'member', 'viewer'] && uid == p.ownerUid);
       }
-      // chat: one item per channel; update: one item per document; archive: one per project; mention and request: one item each.
+      // chat: one item per channel; update: one item per document; archive: one per project; leave: one per member per project; mention and request: one item each.
       function rightId(d) {
         return d.kind in ['mention', 'request']
           || (d.kind == 'chat' && itemId == d.projectId + '_' + d.channel)
           || (d.kind == 'archive' && itemId == d.projectId + '_archive')
+          || (d.kind == 'leave' && itemId == d.projectId + '_leave_' + me())
           || (d.kind == 'update' && d.channel == 'documents' && itemId.matches('^' + d.projectId + '_doc_[A-Za-z0-9_-]{1,120}$'));
       }
       allow read, delete: if serviceOpen() && (signedIn() && me() == uid);
       allow create: if serviceOpen() && (signedIn() && validItem(request.resource.data) && rightId(request.resource.data) && senderMayPost(request.resource.data));
       allow update: if serviceOpen() && (signedIn() && (
         (me() == uid && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['read']) && request.resource.data.read == true)
-        || (resource.data.kind in ['chat', 'update'] && request.resource.data.kind == resource.data.kind && validItem(request.resource.data) && rightId(request.resource.data) && senderMayPost(request.resource.data))));
+        || (resource.data.kind in ['chat', 'update', 'archive', 'leave'] && request.resource.data.kind == resource.data.kind && validItem(request.resource.data) && rightId(request.resource.data) && senderMayPost(request.resource.data))));
     }
 
     // ---------- devices for notifications when ALSO is closed ----------

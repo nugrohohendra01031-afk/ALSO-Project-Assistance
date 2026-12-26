@@ -2,6 +2,25 @@
   "note": "App-wide notices shown in every account's bell (software updates, terms and policy changes). Newest first. The newest \"update\" entry is also shown once to each account as a What's new card the first time the app opens after it is deployed. Every pull request with a change users will notice adds its entry here (id unique, never reused; items and items_id are the short lines of the card, technical terms in English in both languages).",
   "items": [
     {
+      "id": "2026-12-27-direct-self-leave-and-archive-safety",
+      "type": "update",
+      "date": "2026-12-27T03:20:00+07:00",
+      "title": "What's new: Direct Self-Leave & Stronger Project Archive Safety",
+      "title_id": "Yang baru: Keluar Proyek Langsung & Keamanan Arsip Proyek Lebih Kuat",
+      "body": "Any non-owner project member can now leave a shared project directly — right from the portfolio or Members tab — without waiting for Owner approval, since all project documents stay safely in the Project Owner's Google Drive. Project archiving and deletion have also been hardened to cancel pending invites and prevent ghost access.",
+      "body_id": "Setiap anggota proyek (selain Owner) kini dapat langsung keluar dari proyek bersama — baik dari portofolio maupun tab Anggota — tanpa menunggu persetujuan Owner, karena seluruh dokumen proyek tetap tersimpan aman di Google Drive Owner. Pengarsipan dan penghapusan proyek juga diperkuat agar undangan tertunda otomatis dibatalkan dan tidak ada akses sisa.",
+      "items": [
+        "Direct Self-Leave: click Leave on any shared project in Board or List view (or Leave project in Members) to exit immediately. All files stay safely in the Owner's Drive and the Owner receives a bell notification.",
+        "Owner names in List view: shared projects in List view now show who owns the project, making it easy to spot duplicate or outdated projects.",
+        "Archive & Trash safety: archiving and moving to Trash now cancel pending invites automatically, block joining archived projects via stale invites, and allow re-archiving previously unarchived projects without errors."
+      ],
+      "items_id": [
+        "Keluar proyek langsung: klik Keluar pada proyek bersama di tampilan Papan atau Daftar (atau Keluar dari proyek di Anggota) untuk langsung keluar. Semua file tetap aman di Google Drive Owner dan Owner menerima notifikasi lonceng.",
+        "Nama Owner di tampilan Daftar: proyek bersama di tampilan Daftar kini menampilkan nama Owner sehingga proyek ganda atau lama lebih mudah dikenali.",
+        "Keamanan Arsip & Sampah: pengarsipan dan pemindahan ke Sampah kini otomatis membatalkan undangan tertunda, memblokir bergabung ke proyek yang sudah diarsipkan, dan mendukung pengarsipan ulang tanpa kendala."
+      ]
+    },
+    {
       "id": "2026-12-27-measure-unit-options",
       "type": "update",
       "date": "2026-12-27T02:55:00+07:00",
