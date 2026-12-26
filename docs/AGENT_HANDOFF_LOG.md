@@ -42,6 +42,12 @@ Shared record for every contributor (Claude, ChatGPT/Codex, people). **Read this
 
 ## Log
 
+### 2026-12-26 21:35 — Claude — PR (maintenance team: fourth account)
+- Changed (rules): added one SHA-256 hash to `maintenanceTeam()` in `firestore.rules`, so a new team member can use the app during the soft-launch pause. The address is not written in the repository (public repo); the owner named it in the channel chat.
+- Live: after the owner's Merge (the Hosting workflow publishes the rules). The account must sign in with a confirmed email (`email_verified`).
+- Decided: owner 2026-12-26 21:25: register this email as a team member ("i need to add a new member").
+- Open: Google sign-in and Drive connect for this account also need it on the OAuth consent screen's test users while the consent screen is in Testing (owner step). Email + password sign-in does not. OpenAI PR #43 also edits this list; whichever merges second needs its list merged by hand.
+
 ### 2026-12-26 21:15 — Antigravity — `feat/vector-pdf-osnap`
 - Changed (CAD Vector Object Snap / OSNAP in `project-workspace-prototype.html`):
   - Added PDF.js 6.5.438 vector geometry extraction (`reviewExtractVectorSnap`) via `page.getOperatorList()` with full CTM stack (`save`/`restore`/`transform`/`paintFormXObjectBegin`/`paintFormXObjectEnd`/`beginGroup`/`endGroup`), skipping invisible clip paths (`clip`/`eoClip`/`endPath`), decoding `DrawOPS` (`Float32Array`) + legacy/direct ops into a normalized `Float32Array` segment list + `40×40` spatial grid (capped cleanly at 45,000 segments, zero per-move GC allocations).
