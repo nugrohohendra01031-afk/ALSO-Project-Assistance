@@ -330,6 +330,15 @@ btn.onclick=function(){var u=new URL(location.href);u.searchParams.set("v",nb);l
 .review-scale-sub{fill:#516270;font-family:Arial,sans-serif;font-weight:600}
 .review-scale-accent{fill:#176B9A}
 .review-crosshair{stroke:#176B9A;stroke-width:1.2;vector-effect:non-scaling-stroke;pointer-events:none}
+.review-osnap{pointer-events:none}
+.review-osnap-halo{fill:none;stroke:#fff;stroke-linecap:round;stroke-linejoin:round;opacity:.94}
+.review-osnap-end{fill:none;stroke:#0A7834;stroke-linejoin:miter}
+.review-osnap-int{fill:none;stroke:#D97706;stroke-linecap:round}
+.review-osnap-mid{fill:none;stroke:#176B9A;stroke-linejoin:miter}
+.review-osnap-track{fill:none;stroke:#0A7834;stroke-dasharray:4 3;opacity:.75}
+.review-osnap-tag-bg{fill:#0D1B26;fill-opacity:.86}
+.review-osnap-tag-txt{fill:#fff;font-family:Arial,sans-serif;font-weight:800;letter-spacing:.04em}
+.review-snap-btn[aria-pressed="true"]{border-color:var(--b)!important;color:var(--b)!important;background:var(--s2)!important}
 .review-area{fill:#176B9A;fill-opacity:.14;stroke:#176B9A;stroke-width:2.5;vector-effect:non-scaling-stroke;stroke-linejoin:round}
 .review-vertex{fill:#fff;stroke:#176B9A;stroke-width:2;vector-effect:non-scaling-stroke}.review-vertex-first{fill:#176B9A}
 .review-snap-ring{fill:#176B9A;fill-opacity:.08;stroke:#176B9A;stroke-width:1.5;stroke-dasharray:3 3;vector-effect:non-scaling-stroke;pointer-events:none}.review-snap-ring.on{fill-opacity:.22;stroke-width:2.5;stroke-dasharray:none}
@@ -1781,7 +1790,7 @@ if(!window.alsoSheets)window.alsoSheets=SheetStatus;
 /* Layout (owner's sketch, 2026-12-23): left top = page list (thumbnails, reorder); left bottom = icon toolbox;
    middle = the page being worked on; right = comment control panel (thread, markups, timestamped activity);
    above it = Save, Attach to chat, Close. Both side areas fold away so the page can take the whole screen. */
-function reviewBlankEditor(){return {record:null,markups:[],scales:{},pageBase:{},pageOrder:null,log:[],pdf:null,page:1,zoom:1,tool:'select',selectedMarkupId:null,selectedScalePage:null,stylePopScalePage:null,pageWidth:0,pageHeight:0,drawing:false,start:null,end:null,points:[],poly:null,polyKind:null,hover:null,saveTimer:null,saveChain:Promise.resolve(),dirty:false,needsDocWrite:false,isNew:false,imageUrl:null,renderToken:0,thumbToken:0,mentionTokens:[],history:[],future:[],cloudStyle:'outline',showPages:true,showRight:false,showTools:true,pinPages:true,pinTools:true,pinRight:true,focus:false,commentTab:'thread',dragPage:null,renderScale:0,capped:false,detailToken:0,detailTask:null,detailTimer:null,zoomAnchor:null,pinch:null,gesture:false,touchIds:null,pendingTap:null,fp:'',sharp:0,kept:[],ahead:{},storedViews:{},thumbDone:{},thumbWant:{},thumbBusy:{},thumbPics:{},bgRender:null,bgBusy:false,lastPinch:null,cachedShown:0,discussion:[],unwatch:[]}}
+function reviewBlankEditor(){return {record:null,markups:[],scales:{},pageBase:{},pageOrder:null,log:[],pdf:null,page:1,zoom:1,tool:'select',selectedMarkupId:null,selectedScalePage:null,stylePopScalePage:null,pageWidth:0,pageHeight:0,drawing:false,start:null,end:null,points:[],poly:null,polyKind:null,hover:null,vsnap:null,snapCache:{},saveTimer:null,saveChain:Promise.resolve(),dirty:false,needsDocWrite:false,isNew:false,imageUrl:null,renderToken:0,thumbToken:0,mentionTokens:[],history:[],future:[],cloudStyle:'outline',showPages:true,showRight:false,showTools:true,pinPages:true,pinTools:true,pinRight:true,focus:false,commentTab:'thread',dragPage:null,renderScale:0,capped:false,detailToken:0,detailTask:null,detailTimer:null,zoomAnchor:null,pinch:null,gesture:false,touchIds:null,pendingTap:null,fp:'',sharp:0,kept:[],ahead:{},storedViews:{},thumbDone:{},thumbWant:{},thumbBusy:{},thumbPics:{},bgRender:null,bgBusy:false,lastPinch:null,cachedShown:0,discussion:[],unwatch:[]}}
 var reviewEditor=reviewBlankEditor();
 /* Font, character-map, image-decoder and colour-profile files of the same PDF.js release, so drawings with non-embedded fonts or JPEG 2000 images render correctly. */
 var REVIEW_PDFJS_ROOT='https://cdn.jsdelivr.net/npm/pdfjs-dist@6.5.438/';
@@ -1832,6 +1841,7 @@ var REVIEW_ICONS={
  singlePage:'<rect x="5" y="3" width="14" height="18" rx="2"/><path d="M9 8h6M9 12h6M9 16h4"/>',
  scrollPages:'<rect x="5" y="2.5" width="14" height="8" rx="1.5"/><rect x="5" y="13.5" width="14" height="8" rx="1.5"/>',
  more:'<circle cx="5" cy="12" r="1.7" fill="currentColor"/><circle cx="12" cy="12" r="1.7" fill="currentColor"/><circle cx="19" cy="12" r="1.7" fill="currentColor"/>',
+ snap:'<rect x="8" y="8" width="8" height="8" rx="1"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4"/>',
  style:'<line x1="4" y1="6" x2="20" y2="6"/><circle cx="9" cy="6" r="2" fill="currentColor"/><line x1="4" y1="12" x2="20" y2="12"/><circle cx="15" cy="12" r="2" fill="currentColor"/><line x1="4" y1="18" x2="20" y2="18"/><circle cx="10" cy="18" r="2" fill="currentColor"/>'};
 function reviewIcon(k){return '<svg class="review-icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">'+(REVIEW_ICONS[k]||'')+'</svg>'}
 /* An icon button: the label is the tooltip and the screen-reader name, in English or Indonesian. */
@@ -1851,6 +1861,7 @@ function reviewOpenHtml(){
  '<div class="review-head"><div class="review-title"><h2 title="'+reviewEsc(r.fileName)+'">'+reviewEsc(r.title)+'</h2><span class="review-head-meta">'+reviewEsc(r.fileName)+' · Rev. '+reviewEsc(r.revision||'00')+'</span></div>'+
  '<div class="review-head-actions"><span class="review-local-label" title="'+reviewEsc(reviewIsShared(r)?T('Original file is not modified. The register entry and markups are shared with project members by role; the file stays on each device.','File asli tidak diubah. Entri register dan markup dibagikan ke anggota proyek sesuai peran; file tetap di tiap perangkat.'):T('Original file is not modified. Markups and comments are stored separately. Local prototype only — not yet shared with other project members.','File asli tidak diubah. Markup dan komentar disimpan terpisah. Hanya prototipe lokal — belum dibagikan ke anggota proyek lain.'))+'">'+(reviewIsShared(r)?T('SHARED','BERSAMA'):T('LOCAL','LOKAL'))+'</span><span id="reviewSaveState" class="review-save-state">'+(reviewEditor.isNew?T('Unsaved draft','Draf belum disimpan'):T('Saved on this device','Tersimpan di perangkat ini'))+'</span>'+
  '<button type="button" id="reviewStylusSwitch" class="btn review-ibtn review-stylus-switch" role="switch" aria-checked="'+(reviewInputMode()==='pen'?'true':'false')+'" title="'+reviewEsc(T('Stylus-only mode: off (finger draws). Tap to switch on and prevent accidental finger markups.','Mode khusus stylus: mati (jari menggambar). Ketuk untuk mengaktifkan dan mencegah coretan jari tak sengaja.'))+'" aria-label="'+reviewEsc(T('Stylus-only drawing switch','Sakelar khusus stylus'))+'" onclick="reviewToggleInput()">'+reviewIcon(reviewInputMode()==='pen'?'stylus':'finger')+'</button>'+
+ reviewIconBtn('snap',T('Vector snap (OSNAP: Endpoint, Intersection, Midpoint) · F3 to toggle, hold Alt to bypass','Snap garis vektor (OSNAP: Ujung, Perpotongan, Titik tengah) · F3 untuk ganti, tahan Alt untuk lewati'),'id="reviewSnapBtn" class="btn review-ibtn review-snap-btn" aria-pressed="'+(reviewSnapEnabled()?'true':'false')+'" onclick="reviewToggleSnap()"')+
  reviewIconBtn(reviewViewMode()==='scroll'?'scrollPages':'singlePage',T('Page view: Single full page (wheel zooms, Ctrl+wheel flips pages) / Scroll pages','Tampilan halaman: Satu halaman penuh (scroll memperbesar, Ctrl+scroll ganti halaman) / Gulir halaman'),'id="reviewViewModeBtn" class="btn review-ibtn review-adv-head" aria-pressed="'+(reviewViewMode()==='scroll'?'true':'false')+'" onclick="reviewToggleViewMode()"')+
  reviewIconBtn('tools',T('Show or hide the markup tools','Tampilkan atau sembunyikan alat markup'),'id="reviewToggleTools" aria-pressed="true" onclick="reviewTogglePanel(\'tools\')"')+
  reviewIconBtn('pages',T('Show or hide the sheet list','Tampilkan atau sembunyikan daftar lembar'),'id="reviewToggleLeft" aria-pressed="true" onclick="reviewTogglePanel(\'left\')"')+
@@ -2074,7 +2085,7 @@ function reviewDeleteCopy(pi){var ed=reviewEditor,T=reviewT,n=reviewFilePages(ed
 function reviewUpdatePageActions(ed){ed=ed||reviewEditor;var b=document.querySelector('.review-delete-sheet');if(!b)return;var can=!!(ed.record&&ed.pdf&&reviewIsCopy(ed.page-1,ed));b.disabled=!can;b.title=reviewT(can?'Delete selected copied sheet':'Only duplicated sheets can be deleted; original PDF sheets are preserved','Hanya salinan lembar yang dapat dihapus; lembar PDF asli tetap dipertahankan');b.setAttribute('aria-label',b.title)}
 function reviewMarkThumb(){document.querySelectorAll('#reviewThumbs .review-thumb').forEach(function(b){var on=Number(b.dataset.page)===reviewEditor.page;b.classList.toggle('active',on);if(on){b.setAttribute('aria-current','page');if(b.scrollIntoView&&b.parentElement&&b.parentElement.scrollHeight>b.parentElement.clientHeight)try{b.scrollIntoView({block:'nearest'})}catch(_){}}else b.removeAttribute('aria-current')})}
 function reviewPageStep(d){var o=reviewOrder(),pos=o.indexOf(reviewEditor.page-1);pos=Math.max(0,Math.min(o.length-1,pos+d));reviewGoPage(o[pos]+1)}
-function reviewGoPage(v,opts){var ed=reviewEditor,max=reviewPageCountNow(),next=Math.max(1,Math.min(max,Number(v)||1));reviewCancelWheelZoom(true);reviewCloseStylePop();var hadSel=!!ed.selectedMarkupId;ed.page=next;ed.selectedMarkupId=null;ed.selectedScalePage=null;ed.poly=null;ed.polyKind=null;ed.polyDrag=null;ed.snap=false;ed._fromScroll=!!(opts&&opts.fromScroll);reviewRedrawPage();reviewMarkThumb();reviewUpdatePageActions(ed);if(ed.showRight||hadSel){reviewRenderMarkupList();reviewRenderThread()}reviewUpdateTools();if(!ed._fromScroll&&reviewViewMode()==='scroll')reviewScrollToPage(next);ed._fromScroll=false}
+function reviewGoPage(v,opts){var ed=reviewEditor,max=reviewPageCountNow(),next=Math.max(1,Math.min(max,Number(v)||1));reviewCancelWheelZoom(true);reviewCloseStylePop();var hadSel=!!ed.selectedMarkupId;ed.page=next;ed.selectedMarkupId=null;ed.selectedScalePage=null;ed.poly=null;ed.polyKind=null;ed.polyDrag=null;ed.snap=false;ed.vsnap=null;ed._fromScroll=!!(opts&&opts.fromScroll);reviewRedrawPage();reviewMarkThumb();reviewUpdatePageActions(ed);if(ed.showRight||hadSel){reviewRenderMarkupList();reviewRenderThread()}reviewUpdateTools();if(!ed._fromScroll&&reviewViewMode()==='scroll')reviewScrollToPage(next);ed._fromScroll=false}
 /* Side areas */
 function reviewIsPhone(){return (window.innerWidth||1280)<760}
 /* Whether a side area floats over the drawing (unpinned) instead of sitting beside it. On a phone the sheet list and
@@ -2151,8 +2162,8 @@ function reviewOpenComments(tab){var ed=reviewEditor;if(ed.focus)reviewToggleFoc
 function reviewSetCommentTab(t){var ed=reviewEditor;ed.commentTab=['thread','markups','history'].includes(t)?t:'thread';[['Thread','thread'],['Markups','markups'],['History','history']].forEach(function(x){var tab=document.getElementById('reviewTab'+x[0]),pane=document.getElementById('review'+x[0]+'Pane');if(tab)tab.setAttribute('aria-selected',String(ed.commentTab===x[1]));if(pane)pane.hidden=ed.commentTab!==x[1]});if(ed.commentTab==='history')reviewRenderHistory();if(ed.commentTab==='markups')reviewRenderMarkupList()}
 function reviewSetCloudStyle(v){var ed=reviewEditor;ed.cloudStyle=v==='filled'?'filled':'outline';var m=reviewCurrentMarkup();if(m&&m.kind==='cloud'&&(m.style||'outline')!==ed.cloudStyle){reviewRecord();m.style=ed.cloudStyle;reviewLog('style',m,ed.cloudStyle==='filled'?reviewT('filled','terisi'):reviewT('outline','garis'));reviewAfterChange()}else reviewUpdateTools();reviewSavePrefs()}
 /* Toolbox state: pressed tool, undo/redo/delete availability, finish button, cloud style and the page scale. */
-function reviewUpdateTools(){var ed=reviewEditor,t=ed.tool;document.querySelectorAll('[data-review-tool]').forEach(function(b){b.setAttribute('aria-pressed',b.dataset.reviewTool===t?'true':'false')});var s=document.getElementById('reviewOverlay');if(s){s.style.cursor=t==='select'?'default':t==='erase'?'not-allowed':'crosshair';s.style.touchAction=t==='select'&&!ed.placing&&!reviewSelEditable()&&ed.selectedScalePage!==ed.page-1?'pan-x pan-y':'none'}var ll=document.getElementById('reviewLinkLayer');if(ll)ll.classList.toggle('active',t==='select'&&!ed.placing);var im=reviewInputMode(),sw=document.getElementById('reviewStylusSwitch');if(sw){var on=im==='pen';sw.setAttribute('aria-checked',String(on));/* One icon that swaps, like the theme and lock toggles (owner, 2026-12-26): a pointing finger while the finger draws, a pen in stylus-only mode. */var want=on?'stylus':'finger';if(sw.dataset.icon!==want){sw.dataset.icon=want;sw.innerHTML=reviewIcon(want)}var sl=on?reviewT('Stylus-only mode: only the stylus draws; a finger moves the drawing. Tap for finger mode.','Mode khusus stylus: AKTIF (hanya stylus yang menggambar; jari menggeser tanpa coretan tak sengaja). Ketuk untuk mematikan.'):reviewT('Finger draws (finger mode). Tap for stylus-only mode, so a finger never draws by accident.','Mode khusus stylus: MATI (jari menggambar). Ketuk untuk mengaktifkan dan mencegah coretan jari tak sengaja.');sw.title=sl;sw.setAttribute('aria-label',sl)}var vm=reviewViewMode(),vmb=document.getElementById('reviewViewModeBtn');if(vmb){var isScr=vm==='scroll';vmb.setAttribute('aria-pressed',String(isScr));vmb.innerHTML=reviewIcon(isScr?'scrollPages':'singlePage');var vl=isScr?reviewT('Page view: Scroll pages (wheel scrolls pages, Ctrl+wheel zooms). Click for Single full page.','Tampilan halaman: Gulir halaman (scroll menggulir halaman, Ctrl+scroll memperbesar). Klik untuk Satu halaman penuh.'):reviewT('Page view: Single full page (wheel zooms, Ctrl+wheel flips pages). Click for Scroll pages.','Tampilan halaman: Satu halaman penuh (scroll memperbesar, Ctrl+scroll ganti halaman). Klik untuk Gulir halaman.');vmb.title=vl;vmb.setAttribute('aria-label',vl)}var hasSel=!!ed.selectedMarkupId||ed.selectedScalePage!==null;var set=function(id,dis){var e=document.getElementById(id);if(e)e.disabled=dis};set('reviewUndoBtn',!ed.history.length);set('reviewRedoBtn',!ed.future.length);set('reviewDeleteBtn',!hasSel);document.querySelectorAll('[data-fav-act]').forEach(function(b){var a=b.getAttribute('data-fav-act');if(a==='undo')b.disabled=!ed.history.length;else if(a==='redo')b.disabled=!ed.future.length;else if(a==='delete')b.disabled=!hasSel;else if(a==='comments')b.setAttribute('aria-pressed',String(!!ed.showRight&&!ed.focus));else if(a==='sheets')b.setAttribute('aria-pressed',String(!!ed.showPages&&!ed.focus));else if(a==='input')b.setAttribute('aria-pressed',String(reviewInputMode()==='pen'))});var mini=document.querySelector('.review-fav-mini');if(mini)mini.innerHTML=reviewIcon(t);var f=document.getElementById('reviewFinishPoly');if(f)f.hidden=!(ed.poly&&ed.poly.length&&ed.polyKind!=='calibrate'&&ed.polyKind!=='measure');reviewPolyBarUpdate();var sel=reviewCurrentMarkup(),cs=sel&&sel.kind==='cloud'?(sel.style||'outline'):ed.cloudStyle,o=document.getElementById('reviewCloudOutline'),fl=document.getElementById('reviewCloudFilled');if(o)o.setAttribute('aria-pressed',String(cs==='outline'));if(fl)fl.setAttribute('aria-pressed',String(cs==='filled'));var pc=document.getElementById('reviewPageCount');if(pc)pc.textContent='/ '+(ed.pdf?reviewPageCountNow():(ed.record?1:'—'));var pin=document.getElementById('reviewPageInput');if(pin&&ed.pdf)pin.max=String(reviewPageCountNow());var si=document.getElementById('reviewScaleInfo');if(si){var sc=ed.scales[String(ed.page-1)],sm=sc?reviewScaleMetrics(sc,ed.page-1):null;si.textContent=sc?reviewT('Scale: ','Skala: ')+reviewFmt(sc.length)+' '+sc.unit+(sm&&sm.ratioText?' · '+sm.ratioText:''):reviewT('No scale on this page','Belum ada skala di halaman ini');si.classList.toggle('set',!!sc)}}
-function reviewSetTool(t,keepCustom){var ed=reviewEditor;if(!keepCustom)ed.activeCustomToolId=null;ed.vertexEditMode=false;reviewCloseStylePop();/* Switching to Select starts with nothing picked, so one finger scrolls the page until a markup is tapped. */if(t==='select'&&ed.tool!=='select'&&(ed.selectedMarkupId||ed.selectedScalePage!==null)){reviewEndTextEdit(true);ed.selectedMarkupId=null;ed.selectedScalePage=null;reviewDrawMarkups()}else if(t!=='select'&&ed.selectedScalePage!==null){ed.selectedScalePage=null;reviewDrawMarkups()}if(ed.poly&&t!==ed.polyKind){ed.poly=null;ed.polyKind=null;ed.hover=null;reviewDrawMarkups()}ed.tool=t;reviewUpdateTools();reviewRenderMyToolbox();if(t==='lasso')toast(reviewT('Lasso: draw a loop around the markups to delete. Undo brings them back.','Laso: lingkari markup yang akan dihapus. Batalkan mengembalikannya.'));if((t==='measure'||t==='polyline'||t==='area')&&!ed.scales[String(ed.page-1)])toast(reviewT('Calibrate this page first: pick two points over a known dimension.','Kalibrasi halaman ini dulu: pilih dua titik pada dimensi yang diketahui.'))}
+function reviewUpdateTools(){var ed=reviewEditor,t=ed.tool;document.querySelectorAll('[data-review-tool]').forEach(function(b){b.setAttribute('aria-pressed',b.dataset.reviewTool===t?'true':'false')});var s=document.getElementById('reviewOverlay');if(s){s.style.cursor=t==='select'?'default':t==='erase'?'not-allowed':'crosshair';s.style.touchAction=t==='select'&&!ed.placing&&!reviewSelEditable()&&ed.selectedScalePage!==ed.page-1?'pan-x pan-y':'none'}var ll=document.getElementById('reviewLinkLayer');if(ll)ll.classList.toggle('active',t==='select'&&!ed.placing);var im=reviewInputMode(),sw=document.getElementById('reviewStylusSwitch');if(sw){var on=im==='pen';sw.setAttribute('aria-checked',String(on));/* One icon that swaps, like the theme and lock toggles (owner, 2026-12-26): a pointing finger while the finger draws, a pen in stylus-only mode. */var want=on?'stylus':'finger';if(sw.dataset.icon!==want){sw.dataset.icon=want;sw.innerHTML=reviewIcon(want)}var sl=on?reviewT('Stylus-only mode: only the stylus draws; a finger moves the drawing. Tap for finger mode.','Mode khusus stylus: AKTIF (hanya stylus yang menggambar; jari menggeser tanpa coretan tak sengaja). Ketuk untuk mematikan.'):reviewT('Finger draws (finger mode). Tap for stylus-only mode, so a finger never draws by accident.','Mode khusus stylus: MATI (jari menggambar). Ketuk untuk mengaktifkan dan mencegah coretan jari tak sengaja.');sw.title=sl;sw.setAttribute('aria-label',sl)}var vm=reviewViewMode(),vmb=document.getElementById('reviewViewModeBtn');if(vmb){var isScr=vm==='scroll';vmb.setAttribute('aria-pressed',String(isScr));vmb.innerHTML=reviewIcon(isScr?'scrollPages':'singlePage');var vl=isScr?reviewT('Page view: Scroll pages (wheel scrolls pages, Ctrl+wheel zooms). Click for Single full page.','Tampilan halaman: Gulir halaman (scroll menggulir halaman, Ctrl+scroll memperbesar). Klik untuk Satu halaman penuh.'):reviewT('Page view: Single full page (wheel zooms, Ctrl+wheel flips pages). Click for Scroll pages.','Tampilan halaman: Satu halaman penuh (scroll memperbesar, Ctrl+scroll ganti halaman). Klik untuk Gulir halaman.');vmb.title=vl;vmb.setAttribute('aria-label',vl)}var snb=document.getElementById('reviewSnapBtn');if(snb){var snOn=reviewSnapEnabled(),sIdx=ed.snapCache&&ed.snapCache[reviewSrcIndex(ed.page-1,ed)],snInfo=sIdx&&sIdx.status==='ready'?(sIdx.segCount?reviewT(' ('+sIdx.segCount+' vector lines detected)',' ('+sIdx.segCount+' garis vektor terdeteksi)'):reviewT(' (no vector lines on this sheet)',' (tidak ada garis vektor di lembar ini)')):'';snb.setAttribute('aria-pressed',String(snOn));var snLab=snOn?reviewT('Vector snap (OSNAP): ON — snaps to PDF endpoints, intersections & midpoints'+snInfo+'. Press F3 to toggle or hold Alt to bypass.','Snap garis vektor (OSNAP): AKTIF — menempel ke ujung, perpotongan & titik tengah PDF'+snInfo+'. Tekan F3 untuk ganti atau tahan Alt untuk lewati.'):reviewT('Vector snap (OSNAP): OFF. Click or press F3 to turn ON.','Snap garis vektor (OSNAP): MATI. Klik atau tekan F3 untuk mengaktifkan.');snb.title=snLab;snb.setAttribute('aria-label',snLab)}var hasSel=!!ed.selectedMarkupId||ed.selectedScalePage!==null;var set=function(id,dis){var e=document.getElementById(id);if(e)e.disabled=dis};set('reviewUndoBtn',!ed.history.length);set('reviewRedoBtn',!ed.future.length);set('reviewDeleteBtn',!hasSel);document.querySelectorAll('[data-fav-act]').forEach(function(b){var a=b.getAttribute('data-fav-act');if(a==='undo')b.disabled=!ed.history.length;else if(a==='redo')b.disabled=!ed.future.length;else if(a==='delete')b.disabled=!hasSel;else if(a==='comments')b.setAttribute('aria-pressed',String(!!ed.showRight&&!ed.focus));else if(a==='sheets')b.setAttribute('aria-pressed',String(!!ed.showPages&&!ed.focus));else if(a==='input')b.setAttribute('aria-pressed',String(reviewInputMode()==='pen'))});var mini=document.querySelector('.review-fav-mini');if(mini)mini.innerHTML=reviewIcon(t);var f=document.getElementById('reviewFinishPoly');if(f)f.hidden=!(ed.poly&&ed.poly.length&&ed.polyKind!=='calibrate'&&ed.polyKind!=='measure');reviewPolyBarUpdate();var sel=reviewCurrentMarkup(),cs=sel&&sel.kind==='cloud'?(sel.style||'outline'):ed.cloudStyle,o=document.getElementById('reviewCloudOutline'),fl=document.getElementById('reviewCloudFilled');if(o)o.setAttribute('aria-pressed',String(cs==='outline'));if(fl)fl.setAttribute('aria-pressed',String(cs==='filled'));var pc=document.getElementById('reviewPageCount');if(pc)pc.textContent='/ '+(ed.pdf?reviewPageCountNow():(ed.record?1:'—'));var pin=document.getElementById('reviewPageInput');if(pin&&ed.pdf)pin.max=String(reviewPageCountNow());var si=document.getElementById('reviewScaleInfo');if(si){var sc=ed.scales[String(ed.page-1)],sm=sc?reviewScaleMetrics(sc,ed.page-1):null;si.textContent=sc?reviewT('Scale: ','Skala: ')+reviewFmt(sc.length)+' '+sc.unit+(sm&&sm.ratioText?' · '+sm.ratioText:''):reviewT('No scale on this page','Belum ada skala di halaman ini');si.classList.toggle('set',!!sc)}}
+function reviewSetTool(t,keepCustom){var ed=reviewEditor;if(!keepCustom)ed.activeCustomToolId=null;ed.vertexEditMode=false;ed.vsnap=null;reviewDrawSnapMarker();reviewCloseStylePop();/* Switching to Select starts with nothing picked, so one finger scrolls the page until a markup is tapped. */if(t==='select'&&ed.tool!=='select'&&(ed.selectedMarkupId||ed.selectedScalePage!==null)){reviewEndTextEdit(true);ed.selectedMarkupId=null;ed.selectedScalePage=null;reviewDrawMarkups()}else if(t!=='select'&&ed.selectedScalePage!==null){ed.selectedScalePage=null;reviewDrawMarkups()}if(ed.poly&&t!==ed.polyKind){ed.poly=null;ed.polyKind=null;ed.hover=null;reviewDrawMarkups()}ed.tool=t;reviewUpdateTools();reviewRenderMyToolbox();if(t==='lasso')toast(reviewT('Lasso: draw a loop around the markups to delete. Undo brings them back.','Laso: lingkari markup yang akan dihapus. Batalkan mengembalikannya.'));if((t==='measure'||t==='polyline'||t==='area')&&!ed.scales[String(ed.page-1)])toast(reviewT('Calibrate this page first: pick two points over a known dimension.','Kalibrasi halaman ini dulu: pilih dua titik pada dimensi yang diketahui.'))}
 /* Activity record: who did what and exactly when (ISO time), kept with the review and never undone. */
 function reviewLog(type,m,detail){var ed=reviewEditor,p=reviewPerson();ed.log.push({at:new Date().toISOString(),byUid:p.uid,byName:p.name||'',type:type,markupId:m?m.id:null,label:m?reviewKindLabel(m.kind)+' · '+reviewT('page ','halaman ')+(m.pageIndex+1):'',detail:String(detail||'').slice(0,400)});if(ed.log.length>3000)ed.log.splice(0,ed.log.length-3000)}
 /* Undo / redo: a snapshot of markups, scales and page order before every change (create, erase, delete, reply, status, style, scale, page move). */
@@ -2181,16 +2192,234 @@ function reviewPolyNeed(k){return k==='area'?3:2}
 function reviewPolyIsTwoPt(k){return k==='calibrate'||k==='measure'}
 function reviewPolyDist(a,b,r){return Math.hypot((a.x-b.x)*r.width,(a.y-b.y)*r.height)}
 function reviewPolyRect(e){var r=e.currentTarget.getBoundingClientRect();return r&&r.width&&r.height?r:{width:reviewEditor.pageWidth||1,height:reviewEditor.pageHeight||1}}
-function reviewPolySnap(p,e,anchorFallback){var ed=reviewEditor,r=reviewPolyRect(e),R=e.pointerType==='mouse'?14:26,k=ed.polyKind||ed.tool;if(!reviewPolyIsTwoPt(k)&&ed.poly&&ed.poly.length>=3&&reviewPolyDist(p,ed.poly[0],r)<=R)return {p:{x:ed.poly[0].x,y:ed.poly[0].y},snap:true};var ortho=!!((e&&e.shiftKey)||ed.shiftDown);if(ortho){var anc=(ed.poly&&ed.poly.length)?ed.poly[ed.poly.length-1]:(anchorFallback||(ed.polyDrag?ed.polyDrag.start:null));if(anc){p=reviewSnapOrtho(anc,p,ed);if(!reviewPolyIsTwoPt(k)&&ed.poly&&ed.poly.length>=3&&reviewPolyDist(p,ed.poly[0],r)<=R)return {p:{x:ed.poly[0].x,y:ed.poly[0].y},snap:true}}}return {p:p,snap:false}}
-function reviewPolyDown(e,p){var ed=reviewEditor,t=ed.tool;ed.lastRawPt=p;if(ed.poly&&ed.polyKind!==t){ed.poly=null;ed.polyKind=null}ed.polyDrag={id:e.pointerId,start:p,sx:e.clientX,sy:e.clientY,moved:false};try{e.currentTarget.setPointerCapture(e.pointerId)}catch(_){}if(ed.poly){var sn=reviewPolySnap(p,e);ed.hover=sn.p;ed.snap=sn.snap}else{ed.hover=null;ed.snap=false}reviewDrawPreview();reviewUpdateTools()}
+/* ---- CAD Vector Object Snap (OSNAP): extracts exact PDF vector line geometry (Endpoints, Intersections, Midpoints) ---- */
+var REVIEW_SNAP_TOOLS=['calibrate','measure','polyline','area','arrow','pen','cloud','highlight'];
+function reviewSnapEnabled(){try{return localStorage.getItem('also.review.snap')!=='off'}catch(_){return true}}
+function reviewToggleSnap(force){
+ var next=typeof force==='boolean'?force:!reviewSnapEnabled();
+ try{localStorage.setItem('also.review.snap',next?'on':'off')}catch(_){}
+ if(!next){reviewEditor.vsnap=null;reviewDrawSnapMarker()}
+ reviewUpdateTools();
+ toast(next?reviewT('Vector snap (OSNAP) ON — snaps to PDF endpoints, intersections & midpoints.','Snap garis vektor (OSNAP) AKTIF — menempel ke ujung, perpotongan & titik tengah PDF.'):reviewT('Vector snap (OSNAP) OFF.','Snap garis vektor (OSNAP) MATI.'));
+}
+function reviewMatMul(a,b){return [a[0]*b[0]+a[2]*b[1],a[1]*b[0]+a[3]*b[1],a[0]*b[2]+a[2]*b[3],a[1]*b[2]+a[3]*b[3],a[0]*b[4]+a[2]*b[5]+a[4],a[1]*b[4]+a[3]*b[5]+a[5]]}
+function reviewExtractVectorSnap(ed,pi,page){
+ if(!ed||!ed.pdf||!page||typeof page.getOperatorList!=='function')return Promise.resolve(null);
+ ed.snapCache=ed.snapCache||{};
+ var srcPi=reviewSrcIndex(pi,ed),cur=ed.snapCache[srcPi];
+ if(cur&&(cur.status==='ready'||cur.status==='loading'))return cur.promise||Promise.resolve(cur);
+ var entry={status:'loading',segCount:0,segs:null,curvePts:null,curveCount:0,grid:null,ptGrid:null,G:40,stamp:null,qId:0};
+ ed.snapCache[srcPi]=entry;
+ entry.promise=Promise.resolve().then(async function(){
+  var lib=window.ALSO_PDFJS,OPS=(lib&&lib.OPS)||{save:10,restore:11,transform:12,moveTo:13,lineTo:14,curveTo:15,curveTo2:16,curveTo3:17,closePath:18,rectangle:19,endPath:28,clip:29,eoClip:30,constructPath:91,paintFormXObjectBegin:74,paintFormXObjectEnd:75,beginGroup:77,endGroup:78};
+  var vp=page.getViewport({scale:1}),W=vp.width||1,H=vp.height||1;
+  var opList=await page.getOperatorList();
+  if(reviewEditor!==ed||!opList||!opList.fnArray)return null;
+  var MAX_SEGS=45000,MAX_CPTS=16000,segBuf=[],cptBuf=[];
+  var ctm=vp.transform.slice(),stack=[];
+  var tx=function(x,y){return (ctm[0]*x+ctm[2]*y+ctm[4])/W},ty=function(x,y){return (ctm[1]*x+ctm[3]*y+ctm[5])/H};
+  var addSeg=function(x1,y1,x2,y2){
+   if(segBuf.length>=MAX_SEGS*4)return;
+   var nx1=tx(x1,y1),ny1=ty(x1,y1),nx2=tx(x2,y2),ny2=ty(x2,y2);
+   if(!isFinite(nx1)||!isFinite(ny1)||!isFinite(nx2)||!isFinite(ny2))return;
+   if(Math.max(nx1,nx2)<-.02||Math.min(nx1,nx2)>1.02||Math.max(ny1,ny2)<-.02||Math.min(ny1,ny2)>1.02)return;
+   if(Math.hypot((nx2-nx1)*W,(ny2-ny1)*H)<.35)return;
+   segBuf.push(nx1,ny1,nx2,ny2);
+  };
+  var addCpt=function(x,y){
+   if(cptBuf.length>=MAX_CPTS*2)return;
+   var nx=tx(x,y),ny=ty(x,y);
+   if(!isFinite(nx)||!isFinite(ny)||nx<-.02||nx>1.02||ny<-.02||ny>1.02)return;
+   cptBuf.push(nx,ny);
+  };
+  var fns=opList.fnArray,argsA=opList.argsArray||[];
+  var cx=0,cy=0,sx=0,sy=0,hasP=false;
+  for(var i=0;i<fns.length;i++){
+   var fn=fns[i],ag=argsA[i];
+   if(fn===OPS.save||fn===OPS.beginGroup){stack.push(ctm.slice())}
+   else if(fn===OPS.restore||fn===OPS.endGroup){if(stack.length)ctm=stack.pop()}
+   else if(fn===OPS.transform&&ag&&ag.length>=6){ctm=reviewMatMul(ctm,ag)}
+   else if(fn===OPS.paintFormXObjectBegin){stack.push(ctm.slice());if(ag&&ag[0]&&ag[0].length>=6)ctm=reviewMatMul(ctm,ag[0])}
+   else if(fn===OPS.paintFormXObjectEnd){if(stack.length)ctm=stack.pop()}
+   else if(fn===OPS.constructPath&&ag){
+    var pOp=ag[0];
+    if(typeof pOp==='number'){
+     if(pOp===OPS.clip||pOp===OPS.eoClip||pOp===OPS.endPath)continue;
+     var dArr=ag[1]&&ag[1][0];if(!dArr||!dArr.length)continue;
+     var lx=0,ly=0,fx=0,fy=0,open=false;
+     for(var k=0;k<dArr.length;){
+      var dop=dArr[k++];
+      if(dop===0){lx=fx=dArr[k++];ly=fy=dArr[k++];open=true}
+      else if(dop===1){var nx=dArr[k++],ny=dArr[k++];if(open)addSeg(lx,ly,nx,ny);lx=nx;ly=ny;open=true}
+      else if(dop===2){if(open)addCpt(lx,ly);k+=4;var ex=dArr[k++],ey=dArr[k++];addCpt(ex,ey);lx=ex;ly=ey;open=true}
+      else if(dop===3){if(open)addCpt(lx,ly);k+=2;var qx=dArr[k++],qy=dArr[k++];addCpt(qx,qy);lx=qx;ly=qy;open=true}
+      else if(dop===4){if(open)addSeg(lx,ly,fx,fy);lx=fx;ly=fy}
+      else break;
+     }
+    }else if(Array.isArray(pOp)){
+     var co=ag[1]||[],ci=0,lx2=0,ly2=0,fx2=0,fy2=0,op2=false;
+     for(var oi=0;oi<pOp.length;oi++){
+      var sop=pOp[oi];
+      if(sop===OPS.moveTo){lx2=fx2=co[ci++];ly2=fy2=co[ci++];op2=true}
+      else if(sop===OPS.lineTo){var x2=co[ci++],y2=co[ci++];if(op2)addSeg(lx2,ly2,x2,y2);lx2=x2;ly2=y2;op2=true}
+      else if(sop===OPS.curveTo){if(op2)addCpt(lx2,ly2);ci+=4;lx2=co[ci++];ly2=co[ci++];addCpt(lx2,ly2);op2=true}
+      else if(sop===OPS.curveTo2||sop===OPS.curveTo3){if(op2)addCpt(lx2,ly2);ci+=2;lx2=co[ci++];ly2=co[ci++];addCpt(lx2,ly2);op2=true}
+      else if(sop===OPS.closePath){if(op2)addSeg(lx2,ly2,fx2,fy2);lx2=fx2;ly2=fy2}
+      else if(sop===OPS.rectangle){var rx0=co[ci++],ry0=co[ci++],rw=co[ci++],rh=co[ci++];addSeg(rx0,ry0,rx0+rw,ry0);addSeg(rx0+rw,ry0,rx0+rw,ry0+rh);addSeg(rx0+rw,ry0+rh,rx0,ry0+rh);addSeg(rx0,ry0+rh,rx0,ry0)}
+     }
+    }
+   }else if(fn===OPS.moveTo&&ag){cx=sx=ag[0];cy=sy=ag[1];hasP=true}
+   else if(fn===OPS.lineTo&&ag){if(hasP)addSeg(cx,cy,ag[0],ag[1]);cx=ag[0];cy=ag[1];hasP=true}
+   else if(fn===OPS.closePath){if(hasP)addSeg(cx,cy,sx,sy);cx=sx;cy=sy}
+   else if(fn===OPS.rectangle&&ag){var rrx=ag[0],rry=ag[1],rrw=ag[2],rrh=ag[3];addSeg(rrx,rry,rrx+rrw,rry);addSeg(rrx+rrw,rry,rrx+rrw,rry+rrh);addSeg(rrx+rrw,rry+rrh,rrx,rry+rrh);addSeg(rrx,rry+rrh,rrx,rry)}
+  }
+  var G=40,segCount=segBuf.length/4,segs=new Float32Array(segBuf),grid=new Array(G*G);
+  var cl=function(v){return Math.max(0,Math.min(G-1,v|0))};
+  for(var si=0;si<segCount;si++){
+   var b=si*4,x1=segs[b],y1=segs[b+1],x2=segs[b+2],y2=segs[b+3];
+   var gx0=cl(Math.floor(Math.min(x1,x2)*G)),gx1=cl(Math.floor(Math.max(x1,x2)*G));
+   var gy0=cl(Math.floor(Math.min(y1,y2)*G)),gy1=cl(Math.floor(Math.max(y1,y2)*G));
+   var steps=Math.max(gx1-gx0,gy1-gy0);
+   if(steps<=2){
+    for(var gy=gy0;gy<=gy1;gy++)for(var gx=gx0;gx<=gx1;gx++){var cid=gy*G+gx;(grid[cid]||(grid[cid]=[])).push(si)}
+   }else{
+    var seenC={};
+    for(var st=0;st<=steps;st++){
+     var t=st/steps,cx2=cl(Math.floor((x1+(x2-x1)*t)*G)),cy2=cl(Math.floor((y1+(y2-y1)*t)*G)),cid2=cy2*G+cx2;
+     if(!seenC[cid2]){seenC[cid2]=1;(grid[cid2]||(grid[cid2]=[])).push(si)}
+    }
+   }
+  }
+  var curveCount=cptBuf.length/2,curvePts=new Float32Array(cptBuf),ptGrid=new Array(G*G);
+  for(var pi2=0;pi2<curveCount;pi2++){
+   var pcid=cl(Math.floor(curvePts[pi2*2+1]*G))*G+cl(Math.floor(curvePts[pi2*2]*G));
+   (ptGrid[pcid]||(ptGrid[pcid]=[])).push(pi2);
+  }
+  entry.segs=segs;entry.segCount=segCount;entry.grid=grid;entry.stamp=new Int32Array(Math.max(1,segCount));
+  entry.curvePts=curvePts;entry.curveCount=curveCount;entry.ptGrid=ptGrid;entry.status='ready';
+  if(reviewEditor===ed)reviewUpdateTools();
+  return entry;
+ }).catch(function(){entry.status='ready';return entry});
+ return entry.promise;
+}
+function reviewSegDistSq(px,py,x1,y1,x2,y2,w,h){
+ var vx=(x2-x1)*w,vy=(y2-y1)*h,wx=(px-x1)*w,wy=(py-y1)*h,l2=vx*vx+vy*vy;
+ var t=l2>0?Math.max(0,Math.min(1,(wx*vx+wy*vy)/l2)):0;
+ var dx=wx-t*vx,dy=wy-t*vy;return dx*dx+dy*dy;
+}
+function reviewVectorSnap(pt,e){
+ var ed=reviewEditor;
+ if(!pt||!ed.record||!reviewSnapEnabled()||(e&&e.altKey))return null;
+ var srcPi=reviewSrcIndex(ed.page-1,ed),idx=ed.snapCache&&ed.snapCache[srcPi];
+ if(!idx||idx.status!=='ready'||(!idx.segCount&&!idx.curveCount))return null;
+ var w=ed.pageWidth||1,h=ed.pageHeight||1,u=ed.svgU||reviewSvgUnit()||1;
+ var R=(e&&e.pointerType==='mouse')?12:22,rSvg=R*u,rx=rSvg/w,ry=rSvg/h,G=idx.G;
+ var gx0=Math.max(0,Math.min(G-1,Math.floor((pt.x-rx)*G))),gx1=Math.max(0,Math.min(G-1,Math.floor((pt.x+rx)*G)));
+ var gy0=Math.max(0,Math.min(G-1,Math.floor((pt.y-ry)*G))),gy1=Math.max(0,Math.min(G-1,Math.floor((pt.y+ry)*G)));
+ var segs=idx.segs,grid=idx.grid,stamp=idx.stamp,qId=++idx.qId;
+ var bestEnd=null,bestEndD=R,bestMid=null,bestMidD=R*.88,nearSegs=[],checked=0;
+ var rNearSq=(rSvg*1.5)*(rSvg*1.5);
+ var testEnd=function(ex,ey){
+  var d=Math.hypot((ex-pt.x)*w,(ey-pt.y)*h)/u;
+  if(d<bestEndD){bestEndD=d;bestEnd={x:ex,y:ey}}
+ };
+ for(var gy=gy0;gy<=gy1;gy++){
+  for(var gx=gx0;gx<=gx1;gx++){
+   var cell=grid&&grid[gy*G+gx];
+   if(cell){
+    for(var ci=0;ci<cell.length&&checked<360;ci++){
+     var si=cell[ci];if(stamp[si]===qId)continue;stamp[si]=qId;checked++;
+     var b=si*4,x1=segs[b],y1=segs[b+1],x2=segs[b+2],y2=segs[b+3];
+     testEnd(x1,y1);testEnd(x2,y2);
+     var segLenPx=Math.hypot((x2-x1)*w,(y2-y1)*h)/u;
+     if(segLenPx>14){
+      var mx=(x1+x2)*.5,my=(y1+y2)*.5,dm=Math.hypot((mx-pt.x)*w,(my-pt.y)*h)/u;
+      if(dm<bestMidD){bestMidD=dm;bestMid={x:mx,y:my}}
+     }
+     if(nearSegs.length<48&&reviewSegDistSq(pt.x,pt.y,x1,y1,x2,y2,w,h)<=rNearSq)nearSegs.push(si);
+    }
+   }
+   var pcell=idx.ptGrid&&idx.ptGrid[gy*G+gx];
+   if(pcell){for(var pi2=0;pi2<pcell.length;pi2++){var k=pcell[pi2]*2;testEnd(idx.curvePts[k],idx.curvePts[k+1])}}
+  }
+ }
+ var bestInt=null,bestIntD=R;
+ for(var i=0;i<nearSegs.length;i++){
+  var a=nearSegs[i]*4,ax1=segs[a],ay1=segs[a+1],ax2=segs[a+2],ay2=segs[a+3],adx=ax2-ax1,ady=ay2-ay1;
+  for(var j=i+1;j<nearSegs.length;j++){
+   var c=nearSegs[j]*4,bx1=segs[c],by1=segs[c+1],bx2=segs[c+2],by2=segs[c+3],bdx=bx2-bx1,bdy=by2-by1;
+   var det=adx*bdy-ady*bdx;if(Math.abs(det)<1e-10)continue;
+   var qx=bx1-ax1,qy=by1-ay1,t=(qx*bdy-qy*bdx)/det,s=(qx*ady-qy*adx)/det;
+   if(t<-1e-4||t>1.0001||s<-1e-4||s>1.0001)continue;
+   var ix=ax1+t*adx,iy=ay1+t*ady,di=Math.hypot((ix-pt.x)*w,(iy-pt.y)*h)/u;
+   if(di<bestIntD){bestIntD=di;bestInt={x:ix,y:iy}}
+  }
+ }
+ if(bestEnd&&bestInt){
+  if(bestIntD<=bestEndD+1.5)return {p:bestInt,kind:'intersection',dist:bestIntD};
+  return {p:bestEnd,kind:'endpoint',dist:bestEndD};
+ }
+ if(bestInt)return {p:bestInt,kind:'intersection',dist:bestIntD};
+ if(bestEnd)return {p:bestEnd,kind:'endpoint',dist:bestEndD};
+ if(bestMid)return {p:bestMid,kind:'midpoint',dist:bestMidD};
+ return null;
+}
+function reviewSnapCombine(rawPt,e,anchor){
+ var ed=reviewEditor,ortho=!!((e&&e.shiftKey)||ed.shiftDown);
+ var vs=reviewVectorSnap(rawPt,e);
+ if(ortho&&anchor){
+  if(vs){
+   var w=ed.pageWidth||1,h=ed.pageHeight||1,horiz=Math.abs((rawPt.x-anchor.x)*w)>=Math.abs((rawPt.y-anchor.y)*h);
+   var pp=horiz?{x:vs.p.x,y:anchor.y}:{x:anchor.x,y:vs.p.y};
+   var same=Math.hypot((pp.x-vs.p.x)*w,(pp.y-vs.p.y)*h)<1.5;
+   return {p:pp,vsnap:{p:pp,kind:vs.kind,ref:same?null:vs.p}};
+  }
+  return {p:reviewSnapOrtho(anchor,rawPt,ed),vsnap:null};
+ }
+ if(vs)return {p:vs.p,vsnap:vs};
+ return {p:rawPt,vsnap:null};
+}
+function reviewDrawSnapMarker(){
+ var ed=reviewEditor,s=document.getElementById('reviewOverlay');if(!s)return;
+ var old=s.querySelector('[data-review-snap]');if(old)old.remove();
+ var vs=ed.vsnap;if(!vs||!vs.p||!ed.pageWidth||!ed.pageHeight)return;
+ var w=ed.pageWidth,h=ed.pageHeight,u=ed.svgU||reviewSvgUnit()||1,x=vs.p.x*w,y=vs.p.y*h,r=6*u;
+ var g=reviewSvg('g',{'data-review-snap':'1','data-snap-kind':vs.kind,class:'review-osnap'});
+ if(vs.ref){
+  g.appendChild(reviewSvg('line',{x1:(vs.ref.x*w).toFixed(1),y1:(vs.ref.y*h).toFixed(1),x2:x.toFixed(1),y2:y.toFixed(1),class:'review-osnap-track','stroke-width':(1.4*u).toFixed(2)}));
+ }
+ var cls=vs.kind==='intersection'?'review-osnap-int':(vs.kind==='midpoint'?'review-osnap-mid':'review-osnap-end');
+ var sw=(2.4*u).toFixed(2),hw=(4.6*u).toFixed(2);
+ if(vs.kind==='intersection'){
+  var d='M'+(x-r).toFixed(1)+' '+(y-r).toFixed(1)+'L'+(x+r).toFixed(1)+' '+(y+r).toFixed(1)+'M'+(x+r).toFixed(1)+' '+(y-r).toFixed(1)+'L'+(x-r).toFixed(1)+' '+(y+r).toFixed(1);
+  g.appendChild(reviewSvg('path',{d:d,class:'review-osnap-halo','stroke-width':hw}));
+  g.appendChild(reviewSvg('path',{d:d,class:cls,'stroke-width':sw}));
+ }else if(vs.kind==='midpoint'){
+  var d2='M'+x.toFixed(1)+' '+(y-r*1.15).toFixed(1)+'L'+(x+r*1.1).toFixed(1)+' '+(y+r*.9).toFixed(1)+'L'+(x-r*1.1).toFixed(1)+' '+(y+r*.9).toFixed(1)+'Z';
+  g.appendChild(reviewSvg('path',{d:d2,class:'review-osnap-halo','stroke-width':hw}));
+  g.appendChild(reviewSvg('path',{d:d2,class:cls,'stroke-width':sw}));
+ }else{
+  g.appendChild(reviewSvg('rect',{x:(x-r).toFixed(1),y:(y-r).toFixed(1),width:(r*2).toFixed(1),height:(r*2).toFixed(1),class:'review-osnap-halo','stroke-width':hw}));
+  g.appendChild(reviewSvg('rect',{x:(x-r).toFixed(1),y:(y-r).toFixed(1),width:(r*2).toFixed(1),height:(r*2).toFixed(1),class:cls,'stroke-width':sw}));
+ }
+ var tagTxt=vs.kind==='intersection'?reviewT('INT','PTG'):(vs.kind==='midpoint'?reviewT('MID','TGH'):reviewT('END','UJG'));
+ var tFs=9.5*u,tw=28*u,th=14*u,tx=x+9*u,ty=y-11*u;
+ if(tx+tw>w-4)tx=x-tw-9*u;if(ty-th<4)ty=y+11*u;
+ g.appendChild(reviewSvg('rect',{x:tx.toFixed(1),y:(ty-th*.75).toFixed(1),width:tw.toFixed(1),height:th.toFixed(1),rx:(3*u).toFixed(1),class:'review-osnap-tag-bg'}));
+ var tn=reviewSvg('text',{x:(tx+tw/2).toFixed(1),y:(ty+th*.08).toFixed(1),class:'review-osnap-tag-txt','font-size':tFs.toFixed(1),'text-anchor':'middle'});
+ tn.textContent=tagTxt;g.appendChild(tn);
+ s.appendChild(g);
+}
+function reviewPolySnap(p,e,anchorFallback){var ed=reviewEditor,r=reviewPolyRect(e),R=e.pointerType==='mouse'?14:26,k=ed.polyKind||ed.tool;if(!reviewPolyIsTwoPt(k)&&ed.poly&&ed.poly.length>=3&&reviewPolyDist(p,ed.poly[0],r)<=R){ed.vsnap=null;return {p:{x:ed.poly[0].x,y:ed.poly[0].y},snap:true}}var anc=(ed.poly&&ed.poly.length)?ed.poly[ed.poly.length-1]:(anchorFallback||(ed.polyDrag?ed.polyDrag.start:null));var cb=reviewSnapCombine(p,e,anc);ed.vsnap=cb.vsnap;if(!reviewPolyIsTwoPt(k)&&ed.poly&&ed.poly.length>=3&&reviewPolyDist(cb.p,ed.poly[0],r)<=R){ed.vsnap=null;return {p:{x:ed.poly[0].x,y:ed.poly[0].y},snap:true}}return {p:cb.p,snap:false}}
+function reviewPolyDown(e,p){var ed=reviewEditor,t=ed.tool;ed.lastRawPt=p;if(ed.poly&&ed.polyKind!==t){ed.poly=null;ed.polyKind=null}var startSn=!ed.poly?reviewSnapCombine(p,e,null):null,sp=startSn?startSn.p:p;ed.polyDrag={id:e.pointerId,start:sp,sx:e.clientX,sy:e.clientY,moved:false};try{e.currentTarget.setPointerCapture(e.pointerId)}catch(_){}if(ed.poly){var sn=reviewPolySnap(p,e);ed.hover=sn.p;ed.snap=sn.snap}else{ed.hover=null;ed.snap=false;ed.vsnap=startSn?startSn.vsnap:null}reviewDrawPreview();reviewUpdateTools()}
 function reviewPolyMove(e){var ed=reviewEditor,d=ed.polyDrag,p=reviewPoint(e);ed.lastRawPt=p;if(Math.hypot(e.clientX-d.sx,e.clientY-d.sy)>6||reviewPolyDist(d.start,p,reviewPolyRect(e))>6)d.moved=true;var sn=reviewPolySnap(p,e,d.start);ed.hover=ed.poly||d.moved?sn.p:null;ed.snap=sn.snap;reviewQueuePreview()}
-function reviewPolyLift(d,e){var ed=reviewEditor,t=ed.tool,rawP=reviewPoint(e),r=reviewPolyRect(e),sn=reviewPolySnap(rawP,e,d.start),p=sn.p;ed.hover=null;ed.snap=false;
+function reviewPolyLift(d,e){var ed=reviewEditor,t=ed.tool,rawP=reviewPoint(e),r=reviewPolyRect(e),sn=reviewPolySnap(rawP,e,d.start),p=sn.p;ed.hover=null;ed.snap=false;ed.vsnap=null;
  if(!ed.poly){ed.poly=[d.start];ed.polyKind=t;if(d.moved&&reviewPolyDist(d.start,p,r)>=8)ed.poly.push(p);if(reviewPolyIsTwoPt(t)&&ed.poly.length>=2){reviewFinishPoly();return}}
  else if(sn.snap){reviewFinishPoly(true);return}
  else{var l=ed.poly[ed.poly.length-1],dl=reviewPolyDist(p,l,r);if(!d.moved&&dl<12&&ed.poly.length>=reviewPolyNeed(ed.polyKind)){reviewFinishPoly();return}if(dl>=6){ed.poly.push(p);if(reviewPolyIsTwoPt(ed.polyKind)&&ed.poly.length>=2){reviewFinishPoly();return}}}
  reviewDrawPreview();reviewUpdateTools()}
-function reviewPolyUndo(){var ed=reviewEditor;if(!ed.poly)return;ed.poly.pop();if(!ed.poly.length){ed.poly=null;ed.polyKind=null}ed.hover=null;ed.snap=false;reviewDrawMarkups();if(ed.poly)reviewDrawPreview();reviewUpdateTools()}
-function reviewPolyCancel(){var ed=reviewEditor;ed.poly=null;ed.polyKind=null;ed.hover=null;ed.snap=false;ed.polyDrag=null;reviewDrawMarkups();reviewUpdateTools()}
+function reviewPolyUndo(){var ed=reviewEditor;if(!ed.poly)return;ed.poly.pop();if(!ed.poly.length){ed.poly=null;ed.polyKind=null}ed.hover=null;ed.snap=false;ed.vsnap=null;reviewDrawMarkups();if(ed.poly)reviewDrawPreview();reviewUpdateTools()}
+function reviewPolyCancel(){var ed=reviewEditor;ed.poly=null;ed.polyKind=null;ed.hover=null;ed.snap=false;ed.vsnap=null;ed.polyDrag=null;reviewDrawMarkups();reviewUpdateTools()}
 /* The bar's buttons act when a finger or pen lifts on them: right after a drawn point, Chrome on a phone can drop the tap's
    click (it is still deciding about the stroke before), and a Done that does nothing would be lost work. The click that may
    follow is ignored; a mouse or the keyboard still uses the click. */
@@ -2328,7 +2557,7 @@ function reviewClampMove(g,orig,dx,dy,m){var pts=reviewMarkupPoints({kind:m.kind
  [['x','y'],['x2','y2'],['cx','cy']].forEach(function(k){if(typeof orig[k[0]]==='number'){g[k[0]]=orig[k[0]]+dx;g[k[1]]=orig[k[1]]+dy}});if(orig.points)g.points=orig.points.map(function(p){return {x:p.x+dx,y:p.y+dy}})}
 function reviewSnapOrtho(anchor,pt,ed){if(!anchor||!pt)return pt;ed=ed||reviewEditor;var w=ed.pageWidth||1,h=ed.pageHeight||1,dx=(pt.x-anchor.x)*w,dy=(pt.y-anchor.y)*h,cl=function(v){return Math.max(0,Math.min(1,v))};return Math.abs(dx)>=Math.abs(dy)?{x:cl(pt.x),y:cl(anchor.y)}:{x:cl(anchor.x),y:cl(pt.y)}}
 function reviewSyncOrthoBadge(){var ed=reviewEditor,el=document.getElementById('reviewOrthoBadge');if(!el)return;var m=reviewCurrentMarkup(),polySel=!!(m&&reviewSelEditable()&&(m.kind==='area'||m.kind==='polyline')&&!ed.edit);var show=!!(ed.record&&(ed.shiftDown||(ed.vertexEditMode&&polySel)));el.hidden=!show;if(show)el.textContent=polySel&&(ed.shiftDown||ed.vertexEditMode)?reviewT('POINTS · + ADD / − REMOVE','TITIK · + TAMBAH / − HAPUS'):'ORTHO · 0°/90°'}
-function reviewRefreshOrthoLive(){var ed=reviewEditor;reviewSyncOrthoBadge();if(!ed.record)return;var m=reviewCurrentMarkup();if(m&&reviewSelEditable()&&(m.kind==='area'||m.kind==='polyline')&&!ed.edit){reviewDrawMarkups()}if(!ed.lastRawPt)return;var raw=ed.lastRawPt,ortho=!!ed.shiftDown;if((ed.poly&&ed.poly.length)||ed.polyDrag){var anc=(ed.poly&&ed.poly.length)?ed.poly[ed.poly.length-1]:ed.polyDrag.start;ed.hover=ortho?reviewSnapOrtho(anc,raw,ed):raw;reviewQueuePreview();return}if(!ed.drawing||!ed.start)return;if(ed.tool==='pen'){if(ortho){ed.points=[ed.start,reviewSnapOrtho(ed.start,raw,ed)];ed.penN=0;ed.penD='';reviewQueuePreview()}}else if(['arrow','measure','calibrate'].includes(ed.tool)){ed.end=ortho?reviewSnapOrtho(ed.start,raw,ed):raw;reviewQueuePreview()}}
+function reviewRefreshOrthoLive(){var ed=reviewEditor;reviewSyncOrthoBadge();if(!ed.record)return;var m=reviewCurrentMarkup();if(m&&reviewSelEditable()&&(m.kind==='area'||m.kind==='polyline')&&!ed.edit){reviewDrawMarkups()}if(!ed.lastRawPt)return;var raw=ed.lastRawPt,ortho=!!ed.shiftDown;if((ed.poly&&ed.poly.length)||ed.polyDrag){var anc=(ed.poly&&ed.poly.length)?ed.poly[ed.poly.length-1]:ed.polyDrag.start,cb=reviewSnapCombine(raw,{pointerType:'mouse',shiftKey:ortho},anc);ed.hover=cb.p;ed.vsnap=cb.vsnap;reviewQueuePreview();return}if(!ed.drawing||!ed.start)return;if(ed.tool==='pen'){if(ortho){var cbP=reviewSnapCombine(raw,{pointerType:'mouse',shiftKey:true},ed.start);ed.points=[ed.start,cbP.p];ed.vsnap=cbP.vsnap;ed.penN=0;ed.penD='';reviewQueuePreview()}}else if(['arrow','measure','calibrate','cloud','highlight'].includes(ed.tool)){var cb2=reviewSnapCombine(raw,{pointerType:'mouse',shiftKey:ortho},['arrow','measure','calibrate'].includes(ed.tool)?ed.start:null);ed.end=cb2.p;ed.vsnap=cb2.vsnap;reviewQueuePreview()}}
 function reviewCancelToSelect(){
  var ed=reviewEditor;if(!ed.record)return;
  var cancelled=false;
@@ -2351,9 +2580,9 @@ function reviewCancelToSelect(){
   cancelled=true;
  }
  if(ed.poly||ed.polyDrag){
-  ed.poly=null;ed.polyKind=null;ed.hover=null;ed.snap=false;ed.polyDrag=null;ed.lastRawPt=null;
+  ed.poly=null;ed.polyKind=null;ed.hover=null;ed.snap=false;ed.vsnap=null;ed.polyDrag=null;ed.lastRawPt=null;
   cancelled=true;
- }
+ }else if(ed.vsnap){ed.vsnap=null;reviewDrawSnapMarker()}
  if(ed.popId){reviewClosePop();cancelled=true}
  if(ed.tool!=='select'){
   reviewSetTool('select');
@@ -2378,14 +2607,14 @@ function reviewEditMove(e){var ed=reviewEditor,E=ed.edit;if(!E)return;var px=e.c
  var dx=px/E.rw,dy=py/E.rh,o=E.orig,g=m.geometry,c=function(v){return Math.max(0,Math.min(1,v))},k=E.mode;
  if(k==='move'){if(ortho){if(Math.abs(px)>=Math.abs(py))dy=0;else dx=0}reviewClampMove(g,o,dx,dy,m)}
  else if(k==='label'){if(ortho){if(Math.abs(px)>=Math.abs(py))dy=0;else dx=0}g.cx=c(o.cx+dx);g.cy=c(o.cy+dy)}
- else if(k==='p1'){var np1={x:c(o.x+dx),y:c(o.y+dy)};if(ortho)np1=reviewSnapOrtho({x:o.x2,y:o.y2},np1,ed);g.x=np1.x;g.y=np1.y}
- else if(k==='p2'){var np2={x:c(o.x2+dx),y:c(o.y2+dy)};if(ortho)np2=reviewSnapOrtho({x:o.x,y:o.y},np2,ed);g.x2=np2.x;g.y2=np2.y}
- else if(k.indexOf('v:')===0&&Array.isArray(o.points)){var vi=Number(k.slice(2)),op=o.points[vi];if(op){var npv={x:c(op.x+dx),y:c(op.y+dy)};if(ortho&&o.points.length>1){var ai=vi>0?vi-1:(m.kind==='area'?o.points.length-1:1);if(o.points[ai])npv=reviewSnapOrtho(o.points[ai],npv,ed)}g.points=o.points.map(function(pt,idx){return idx===vi?npv:{x:pt.x,y:pt.y}})}}
+ else if(k==='p1'){var np1Raw={x:c(o.x+dx),y:c(o.y+dy)},cb1=reviewSnapCombine(np1Raw,e,{x:o.x2,y:o.y2});ed.vsnap=cb1.vsnap;g.x=cb1.p.x;g.y=cb1.p.y}
+ else if(k==='p2'){var np2Raw={x:c(o.x2+dx),y:c(o.y2+dy)},cb2=reviewSnapCombine(np2Raw,e,{x:o.x,y:o.y});ed.vsnap=cb2.vsnap;g.x2=cb2.p.x;g.y2=cb2.p.y}
+ else if(k.indexOf('v:')===0&&Array.isArray(o.points)){var vi=Number(k.slice(2)),op=o.points[vi];if(op){var npvRaw={x:c(op.x+dx),y:c(op.y+dy)},ai=o.points.length>1?(vi>0?vi-1:(m.kind==='area'?o.points.length-1:1)):-1,cbv=reviewSnapCombine(npvRaw,e,ai>=0?o.points[ai]:null);ed.vsnap=cbv.vsnap;g.points=o.points.map(function(pt,idx){return idx===vi?cbv.p:{x:pt.x,y:pt.y}})}}
  else if(k==='ls'||k==='ts'){var base=k==='ls'?reviewCalloutBox({kind:'cloud',geometry:o,comments:m.comments,status:m.status},E.rw,E.rh).w:Math.max(30,String(o.text||'').length*reviewTextSize(o,E.rw,E.rh)*.56);g.ls=Math.max(.4,Math.min(4,(Number(o.ls)||1)*(1+px/Math.max(30,base))))}
  else if(m.kind==='stamp'){var west=k==='nw'||k==='sw',north=k==='nw'||k==='ne',ar=o.h/(o.w||1),nw=Math.max(.04,Math.min(1,o.w+(west?-dx:dx))),nh=nw*ar;if(nh>1){nh=1;nw=nh/ar}g.w=nw;g.h=nh;g.x=c(west?o.x+o.w-nw:o.x);g.y=c(north?o.y+o.h-nh:o.y)}
  else{var L=Math.min(o.x,o.x2),T=Math.min(o.y,o.y2),R=Math.max(o.x,o.x2),B=Math.max(o.y,o.y2);if(k==='nw'||k==='sw')L=c(L+dx);else R=c(R+dx);if(k==='nw'||k==='ne')T=c(T+dy);else B=c(B+dy);if(R-L<.01){if(k==='nw'||k==='sw')L=R-.01;else R=L+.01}if(B-T<.01){if(k==='nw'||k==='ne')T=B-.01;else B=T+.01}g.x=L;g.y=T;g.x2=R;g.y2=B}
  if(!ed.editRaf){ed.editRaf=(window.requestAnimationFrame||setTimeout)(function(){ed.editRaf=null;reviewDrawMarkups()})}}
-function reviewEditUp(e){var ed=reviewEditor,E=ed.edit;ed.edit=null;
+function reviewEditUp(e){var ed=reviewEditor,E=ed.edit;ed.edit=null;if(ed.vsnap){ed.vsnap=null;reviewDrawSnapMarker()}
  if(E.mode==='scale-move'){
   if(E.moved){ed.editedAt=Date.now();reviewLog('scale',null,reviewT('Moved scale block on page ','Memindahkan blok skala di halaman ')+(Number(E.scalePage)+1));reviewAfterChange();return}
   if(e.type!=='pointercancel'&&E.touch&&E.wasSel){ed.editedAt=Date.now();reviewOpenScaleStylePop(E.scalePage,e.clientX,e.clientY)}
@@ -2416,10 +2645,11 @@ function reviewPointerDown(e){var ed=reviewEditor;if(!ed.record||ed.gesture||(e.
  /* A finger tap with a tap tool (pin, text, eraser, line or area point) acts when the finger lifts, so the first finger of a pinch places nothing. */
  if(e.pointerType==='touch'&&['pin','text','erase'].includes(t)){ed.pendingTap={clientX:e.clientX,clientY:e.clientY,currentTarget:e.currentTarget,target:e.target,pointerId:e.pointerId,button:0,pointerType:'tap'};return}if(t==='erase'){var hit=e.target&&e.target.closest?e.target.closest('[data-markup-id]'):null,sc=e.target&&e.target.closest?e.target.closest('[data-scale-page]'):null;if(hit)reviewDeleteMarkup(hit.getAttribute('data-markup-id'));else if(sc){reviewRecord();var key=sc.getAttribute('data-scale-page');delete ed.scales[key];reviewLog('scale',null,reviewT('Scale removed from page ','Skala dihapus dari halaman ')+(Number(key)+1));reviewAfterChange()}return}var p=reviewPoint(e);ed.lastRawPt=p;
  if(t==='area'||t==='polyline'||t==='calibrate'||t==='measure'){reviewPolyDown(e,p);return}
- ed.drawing=true;ed.start=p;ed.end=null;ed.points=[p];ed.penNode=null;try{e.currentTarget.setPointerCapture(e.pointerId)}catch(_){}
- if(t==='pin'){ed.drawing=false;var pm=reviewNewMarkup('pin',{x:p.x,y:p.y});reviewOpenPop(pm.id,true);return}
- if(t==='text'){ed.drawing=false;var tx=prompt(reviewT('Markup note','Catatan markup'));if(tx&&tx.trim())reviewNewMarkup('text',{x:p.x,y:p.y,text:tx.trim().slice(0,300)})}}
-function reviewPointerMove(e){var ed=reviewEditor;if(ed.gesture)return;if(ed.edit&&e.pointerId===ed.edit.id){reviewEditMove(e);return}if(ed.pan&&e.pointerId===ed.pan.id){reviewPanMove(e);return}if(ed.placeDrag&&e.pointerId===ed.placeDrag.id){reviewPlaceMove(e);return}if(ed.pendingTap&&e.pointerId===ed.pendingTap.pointerId&&Math.hypot(e.clientX-ed.pendingTap.clientX,e.clientY-ed.pendingTap.clientY)>12)ed.pendingTap=null;if(ed.polyDrag&&e.pointerId===ed.polyDrag.id){reviewPolyMove(e);return}if(ed.poly){if(e.pointerType!=='touch'&&!e.buttons){var rp=reviewPoint(e);ed.lastRawPt=rp;var hs=reviewPolySnap(rp,e);ed.hover=hs.p;ed.snap=hs.snap;reviewQueuePreview()}return}if(!ed.drawing)return;var ortho=!!(e.shiftKey||ed.shiftDown);if(ed.tool==='pen'||ed.tool==='lasso'){var raw=reviewPoint(e);ed.lastRawPt=raw;if(ed.tool==='pen'&&ortho&&ed.start){ed.points=[ed.start,reviewSnapOrtho(ed.start,raw,ed)];ed.penN=0;ed.penD='';reviewQueuePreview();return}var evs=e.getCoalescedEvents?e.getCoalescedEvents():null;if(!evs||!evs.length)evs=[e];var r=e.currentTarget.getBoundingClientRect(),last=ed.points[ed.points.length-1];for(var i=0;i<evs.length;i++){var q={x:Math.max(0,Math.min(1,(evs[i].clientX-r.left)/r.width)),y:Math.max(0,Math.min(1,(evs[i].clientY-r.top)/r.height))};if(last&&Math.abs(q.x-last.x)*r.width+Math.abs(q.y-last.y)*r.height<.75)continue;ed.points.push(q);last=q}}else{var rp2=reviewPoint(e);ed.lastRawPt=rp2;ed.end=(ortho&&ed.start&&['arrow','measure','calibrate'].includes(ed.tool))?reviewSnapOrtho(ed.start,rp2,ed):rp2}reviewQueuePreview()}
+ var pSn=REVIEW_SNAP_TOOLS.indexOf(t)>=0?reviewSnapCombine(p,e,null):{p:p,vsnap:null},sp0=pSn.p;
+ ed.vsnap=pSn.vsnap;ed.drawing=true;ed.start=sp0;ed.end=null;ed.points=[sp0];ed.penNode=null;try{e.currentTarget.setPointerCapture(e.pointerId)}catch(_){}
+ if(t==='pin'){ed.drawing=false;ed.vsnap=null;var pm=reviewNewMarkup('pin',{x:p.x,y:p.y});reviewOpenPop(pm.id,true);return}
+ if(t==='text'){ed.drawing=false;ed.vsnap=null;var tx=prompt(reviewT('Markup note','Catatan markup'));if(tx&&tx.trim())reviewNewMarkup('text',{x:p.x,y:p.y,text:tx.trim().slice(0,300)})}}
+function reviewPointerMove(e){var ed=reviewEditor;if(ed.gesture)return;if(ed.edit&&e.pointerId===ed.edit.id){reviewEditMove(e);return}if(ed.pan&&e.pointerId===ed.pan.id){reviewPanMove(e);return}if(ed.placeDrag&&e.pointerId===ed.placeDrag.id){reviewPlaceMove(e);return}if(ed.pendingTap&&e.pointerId===ed.pendingTap.pointerId&&Math.hypot(e.clientX-ed.pendingTap.clientX,e.clientY-ed.pendingTap.clientY)>12)ed.pendingTap=null;if(ed.polyDrag&&e.pointerId===ed.polyDrag.id){reviewPolyMove(e);return}if(ed.poly){if(e.pointerType!=='touch'&&!e.buttons){var rp=reviewPoint(e);ed.lastRawPt=rp;var hs=reviewPolySnap(rp,e);ed.hover=hs.p;ed.snap=hs.snap;reviewQueuePreview()}return}if(!ed.drawing){if(e.pointerType!=='touch'&&!e.buttons&&REVIEW_SNAP_TOOLS.indexOf(ed.tool)>=0){var hp=reviewPoint(e),hvs=reviewVectorSnap(hp,e);ed.vsnap=hvs;reviewDrawSnapMarker()}else if(ed.vsnap){ed.vsnap=null;reviewDrawSnapMarker()}return}var ortho=!!(e.shiftKey||ed.shiftDown);if(ed.tool==='pen'||ed.tool==='lasso'){var raw=reviewPoint(e);ed.lastRawPt=raw;if(ed.tool==='pen'&&ortho&&ed.start){var penCb=reviewSnapCombine(raw,e,ed.start);ed.points=[ed.start,penCb.p];ed.vsnap=penCb.vsnap;ed.penN=0;ed.penD='';reviewQueuePreview();return}ed.vsnap=null;var evs=e.getCoalescedEvents?e.getCoalescedEvents():null;if(!evs||!evs.length)evs=[e];var r=e.currentTarget.getBoundingClientRect(),last=ed.points[ed.points.length-1];for(var i=0;i<evs.length;i++){var q={x:Math.max(0,Math.min(1,(evs[i].clientX-r.left)/r.width)),y:Math.max(0,Math.min(1,(evs[i].clientY-r.top)/r.height))};if(last&&Math.abs(q.x-last.x)*r.width+Math.abs(q.y-last.y)*r.height<.75)continue;ed.points.push(q);last=q}}else{var rp2=reviewPoint(e);ed.lastRawPt=rp2;var anc2=['arrow','measure','calibrate'].includes(ed.tool)?ed.start:null,cb2=reviewSnapCombine(rp2,e,anc2);ed.end=cb2.p;ed.vsnap=cb2.vsnap}reviewQueuePreview()}
 function reviewQueuePreview(){var ed=reviewEditor;if(ed.previewRaf)return;var go=function(){ed.previewRaf=0;if(reviewEditor===ed&&(ed.drawing||ed.poly||ed.polyDrag))reviewDrawPreview()};ed.previewRaf=window.requestAnimationFrame?requestAnimationFrame(go):setTimeout(go,16)}
 
 function reviewIsShared(r){return !!(r&&r.shared&&!r.localOnly&&window.alsoDocs)}
@@ -2440,7 +2670,7 @@ function openRegisteredDocument(id){var r=ocdaDocs.find(function(d){return d.id=
 /* Legacy build: same PDF.js release, with polyfills, so tablets that are not on the newest browser version can still render. */
 async function reviewEnsurePdfJs(){if(window.ALSO_PDFJS)return window.ALSO_PDFJS;if(!window.ALSO_PDFJS_PROMISE)window.ALSO_PDFJS_PROMISE=import('https://cdn.jsdelivr.net/npm/pdfjs-dist@6.5.438/legacy/build/pdf.min.mjs').then(function(lib){lib.GlobalWorkerOptions.workerSrc='https://cdn.jsdelivr.net/npm/pdfjs-dist@6.5.438/legacy/build/pdf.worker.min.mjs';/* Pages are drawn in PDF.js's renderer worker where the browser supports OffscreenCanvas (main-thread drawing otherwise). */try{lib.GlobalWorkerOptions.rendererSrc='https://cdn.jsdelivr.net/npm/pdfjs-dist@6.5.438/legacy/build/pdf.renderer.min.mjs'}catch(_){}window.ALSO_PDFJS=lib;return lib}).catch(function(e){window.ALSO_PDFJS_PROMISE=null;throw e});return window.ALSO_PDFJS_PROMISE}
 function reviewDestroyPdf(pdf){try{var task=pdf&&pdf.loadingTask;if(task&&task.destroy)task.destroy();else if(pdf&&pdf.destroy)pdf.destroy()}catch(e){console.error('ALSO PDF release:',e)}}
-function reviewReleaseDocument(ed){reviewCancelWheelZoom(true,ed);reviewUnwatch(ed);ed.renderToken++;ed.thumbToken++;ed.detailToken++;reviewBgStop(ed);clearTimeout(ed.bgTimer);clearTimeout(ed.detailTimer);clearTimeout(ed._scrollSyncT);if(ed.thumbObs){ed.thumbObs.disconnect();ed.thumbObs=null}if(ed.renderTask){try{ed.renderTask.cancel()}catch(_){}ed.renderTask=null}(ed.kept||[]).forEach(function(e){if(e.canvas.id!=='reviewPdfCanvas'){e.canvas.width=0;e.canvas.height=0}});ed.kept=[];ed.thumbPics={};ed.linkCache={};ed.linkHistory=[];if(ed.pdf){reviewDestroyPdf(ed.pdf);ed.pdf=null}if(ed.imageUrl){URL.revokeObjectURL(ed.imageUrl);ed.imageUrl=null}}
+function reviewReleaseDocument(ed){reviewCancelWheelZoom(true,ed);reviewUnwatch(ed);ed.renderToken++;ed.thumbToken++;ed.detailToken++;reviewBgStop(ed);clearTimeout(ed.bgTimer);clearTimeout(ed.detailTimer);clearTimeout(ed._scrollSyncT);if(ed.thumbObs){ed.thumbObs.disconnect();ed.thumbObs=null}if(ed.renderTask){try{ed.renderTask.cancel()}catch(_){}ed.renderTask=null}(ed.kept||[]).forEach(function(e){if(e.canvas.id!=='reviewPdfCanvas'){e.canvas.width=0;e.canvas.height=0}});ed.kept=[];ed.thumbPics={};ed.linkCache={};ed.linkHistory=[];ed.snapCache={};ed.vsnap=null;if(ed.pdf){reviewDestroyPdf(ed.pdf);ed.pdf=null}if(ed.imageUrl){URL.revokeObjectURL(ed.imageUrl);ed.imageUrl=null}}
 async function reviewLoadDocument(ed){
  var r=ed.record,kind=String(r.type||ocdaType(r.fileName)).toLowerCase(),msg=document.getElementById('reviewCanvasMessage');
  try{if(kind==='pdf'||String(r.fileName).toLowerCase().endsWith('.pdf')){msg.textContent=reviewT('Loading PDF pages…','Memuat halaman PDF…');ed.fp=reviewFp(r);var libP=reviewEnsurePdfJs(),bytesP=ocdaBytes(r.blob);libP.catch(function(){});bytesP.catch(function(){});await reviewShowCachedView(ed,ed.page).catch(function(){return false});if(reviewEditor!==ed)return;var lib=await libP;if(reviewEditor!==ed)return;var pdf=await lib.getDocument({data:new Uint8Array(await bytesP),worker:reviewPdfWorker(lib)||undefined,cMapUrl:REVIEW_PDFJS_ROOT+'cmaps/',cMapPacked:true,standardFontDataUrl:REVIEW_PDFJS_ROOT+'standard_fonts/',wasmUrl:REVIEW_PDFJS_ROOT+'wasm/',iccUrl:REVIEW_PDFJS_ROOT+'iccs/'}).promise;if(reviewEditor!==ed){reviewDestroyPdf(pdf);return}ed.pdf=pdf;ed.pageCopies=reviewCleanCopies(ed.pageCopies,pdf.numPages);document.getElementById('reviewPageCount').textContent='/ '+reviewPageCountNow();document.getElementById('reviewPageInput').max=String(reviewPageCountNow());await reviewRenderPage();reviewRenderThumbs(ed)}
@@ -2463,14 +2693,14 @@ async function reviewRenderPage(){if(!reviewEditor.pdf)return;var ed=reviewEdito
  var aheadKey=reviewViewMode()+'|'+(sc.clientWidth||0)+'x'+(sc.clientHeight||0)+'|'+Math.round(ed.zoom*100);
  if(ed.aheadKey!==aheadKey){ed.ahead={};ed.aheadKey=aheadKey}
  // Already drawn at this size (back to a page, or drawn ahead in the background): shown at once, nothing to draw.
- var hit=reviewKeptCanvas(ed,n,scale);if(hit){if(ed.renderTask){try{ed.renderTask.cancel()}catch(_){}ed.renderTask=null}ed.detailToken++;reviewShowCanvas(ed,n,hit.canvas,v,scale,hit.k,dpr,false);reviewRenderLinks(ed,n,p,v);reviewBgSoon(ed,40);return}
+ var hit=reviewKeptCanvas(ed,n,scale);if(hit){if(ed.renderTask){try{ed.renderTask.cancel()}catch(_){}ed.renderTask=null}ed.detailToken++;reviewShowCanvas(ed,n,hit.canvas,v,scale,hit.k,dpr,false);reviewRenderLinks(ed,n,p,v);reviewExtractVectorSnap(ed,n-1,p);reviewBgSoon(ed,40);return}
  // Another page is on screen: show this page's earlier drawing (any size), thumbnail, or cached view immediately until the sharp one is ready.
  var cur=document.getElementById('reviewPdfCanvas');if(!cur||cur.dataset.page!==String(n)){var near=reviewKeptCanvas(ed,n,null);if(near)reviewShowCanvas(ed,n,near.canvas,v,scale,near.k,dpr,true);else{if(ed.thumbPics&&ed.thumbPics[n]&&ed.thumbPics[n].width){var tc=document.createElement('canvas');tc.width=ed.thumbPics[n].width;tc.height=ed.thumbPics[n].height;try{tc.getContext('2d',{alpha:false}).drawImage(ed.thumbPics[n],0,0);reviewShowCanvas(ed,n,tc,v,scale,1,dpr,true)}catch(_){}}reviewShowCachedView(ed,n)}}
  // Drawn off-screen first and swapped in when ready, so the page never flashes blank while zooming.
  var c=document.createElement('canvas');c.width=Math.max(1,Math.floor(v.width*k));c.height=Math.max(1,Math.floor(v.height*k));c.style.width=v.width+'px';c.style.height=v.height+'px';
  if(ed.renderTask){try{ed.renderTask.cancel()}catch(_){}ed.renderTask=null}ed.detailToken++;
  var task=ed.renderTask=p.render({canvas:c,viewport:v,transform:[k,0,0,k,0,0]});try{await task.promise}catch(e){if(e&&e.name==='RenderingCancelledException')return;var fr=document.getElementById('reviewPageFrame');if(fr){fr.style.transform='';fr.style.willChange=''}ed.zoomAnchor=null;ed.lastPinch=null;throw e}finally{if(ed.renderTask===task)ed.renderTask=null}if(token!==ed.renderToken||reviewEditor!==ed)return;
- reviewShowCanvas(ed,n,c,v,scale,k,dpr,false);reviewRenderLinks(ed,n,p,v);reviewKeepCanvas(ed,n,c,scale,k);if(ed.zoom===1)reviewStoreView(ed,n,c,base,v);reviewBgSoon(ed,50)}
+ reviewShowCanvas(ed,n,c,v,scale,k,dpr,false);reviewRenderLinks(ed,n,p,v);reviewExtractVectorSnap(ed,n-1,p);reviewKeepCanvas(ed,n,c,scale,k);if(ed.zoom===1)reviewStoreView(ed,n,c,base,v);reviewBgSoon(ed,50)}
 /* ---- Embedded PDF Hyperlinks (internal sheet jumps, named actions, safe external URLs) ------------------------------ */
 function reviewUpdateLinkBack(){
  var ed=reviewEditor,b=document.getElementById('reviewLinkBack');if(!b)return;
@@ -3308,15 +3538,15 @@ function reviewShapeNodes(kind,a,w,h,m){var x=(a.x||0)*w,y=(a.y||0)*h,x2=(a.x2||
  else if(kind==='area'&&a.points&&a.points.length){var pts=a.points.map(p=>(p.x*w)+','+(p.y*h)).join(' '),arn=reviewSvg(a.open?'polyline':'polygon',{points:pts,class:'review-area'});reviewApplySvgStyle(arn,st,{fillable:!a.open});out.push(arn);if(m&&!a.open){var c=a.points.reduce((s,p)=>({x:s.x+p.x/a.points.length,y:s.y+p.y/a.points.length}),{x:0,y:0});out.push(mkLabel(c.x*w,c.y*h,reviewMeasureText(m)))}}
  return out}
 function reviewDrawPreview(){var ed=reviewEditor,s=document.getElementById('reviewOverlay');if(!s)return;var w=ed.pageWidth,h=ed.pageHeight,a=ed.start,b=ed.end||a,k=ed.tool,nodes=[],actSt=reviewActiveStyleFor(k);
- if(!ed.poly&&(k==='pen'||k==='lasso')&&ed.drawing){if(ed.points.length<2)return;if(!ed.penNode||!ed.penNode.isConnected){var o=s.querySelector('[data-review-preview]');if(o)o.remove();var g0=reviewSvg('g',{'data-review-preview':'1'});ed.penNode=reviewSvg('path',{class:k==='lasso'?'review-lasso':'review-shape'});if(k==='pen'&&actSt)reviewApplySvgStyle(ed.penNode,actSt);ed.penD='';ed.penN=0;g0.appendChild(ed.penNode);s.appendChild(g0)}for(;ed.penN<ed.points.length;ed.penN++){var q=ed.points[ed.penN];ed.penD+=(ed.penN?' L':'M')+(q.x*w).toFixed(1)+' '+(q.y*h).toFixed(1)}ed.penNode.setAttribute('d',ed.penD+(k==='lasso'?' Z':''));return}
- var old=s.querySelector('[data-review-preview]');if(old)old.remove();ed.penNode=null;if(ed.poly||ed.polyDrag){var base=ed.poly||[ed.polyDrag.start],closing=!!(ed.snap&&ed.poly),pts=closing?base.slice():base.concat(ed.hover?[ed.hover]:[]),pk=ed.poly?ed.polyKind:ed.tool,pSt=reviewActiveStyleFor(closing?'area':pk);if(reviewPolyIsTwoPt(pk)){if(pts.length>=2){var liveM=pk==='measure'?{kind:'measure',pageIndex:ed.page-1,geometry:{x:pts[0].x,y:pts[0].y,x2:pts[1].x,y2:pts[1].y}}:{label:reviewT('Calibrating…','Kalibrasi…')};nodes=reviewShapeNodes(pk,{x:pts[0].x,y:pts[0].y,x2:pts[1].x,y2:pts[1].y,st:pSt},w,h,liveM)}var ch=10*(ed.svgU||1);pts.forEach(function(p,i){var px=p.x*w,py=p.y*h;nodes.push(reviewSvg('line',{x1:px-ch,y1:py,x2:px+ch,y2:py,class:'review-crosshair'}),reviewSvg('line',{x1:px,y1:py-ch,x2:px,y2:py+ch,class:'review-crosshair'}),reviewSvg('circle',{cx:px,cy:py,r:i===0?4.5:4,class:i===0?'review-vertex review-vertex-first':'review-vertex'}))})}else{nodes=pts.length>1?reviewShapeNodes(closing||pk==='area'?'area':'polyline',{points:pts,open:!closing,st:pSt},w,h):[];var f0=base[0];if(ed.poly&&ed.poly.length>=3)nodes.push(reviewSvg('circle',{cx:f0.x*w,cy:f0.y*h,r:closing?18:11,class:closing?'review-snap-ring on':'review-snap-ring'}));pts.forEach(function(p,i){nodes.push(reviewSvg('circle',{cx:p.x*w,cy:p.y*h,r:i===0?5:4,class:i===0?'review-vertex review-vertex-first':'review-vertex'}))})}}else if(k==='pen'){if(ed.points.length<2)return;nodes=reviewShapeNodes('pen',{points:ed.points,st:actSt},w,h)}else if(a&&b)nodes=reviewShapeNodes(k==='erase'?'':k,{x:a.x,y:a.y,x2:b.x,y2:b.y,st:actSt},w,h,k==='cloud'&&actSt?{style:actSt.fill&&actSt.fill!=='none'?'filled':'outline'}:null);if(!nodes.length)return;var g=reviewSvg('g',{'data-review-preview':'1'});nodes.forEach(n=>g.appendChild(n));s.appendChild(g)}
-function reviewPointerUp(e){var ed=reviewEditor;if(ed.edit&&e.pointerId===ed.edit.id){reviewEditUp(e);return}if(ed.pan&&e.pointerId===ed.pan.id){reviewPanEnd(e);return}if(ed.placeDrag&&e.pointerId===ed.placeDrag.id){ed.placeDrag=null;return}if(ed.polyDrag&&e.pointerId===ed.polyDrag.id){var pd=ed.polyDrag;ed.polyDrag=null;if(ed.gesture||e.type==='pointercancel'){ed.hover=null;ed.snap=false;reviewDrawPreview();return}reviewPolyLift(pd,e);return}if(ed.gesture){ed.pendingTap=null;return}var tap=ed.pendingTap;if(tap&&e.pointerId===tap.pointerId){ed.pendingTap=null;if(e.type!=='pointercancel')reviewPointerDown(tap);return}if(!ed.drawing)return;ed.drawing=false;var rawP=reviewPoint(e),a=ed.start,k=ed.tool,ortho=!!(e.shiftKey||ed.shiftDown),p=(ortho&&a&&['arrow','measure','calibrate','pen'].includes(k))?reviewSnapOrtho(a,rawP,ed):rawP,g=null,far=a&&(Math.abs(p.x-a.x)+Math.abs(p.y-a.y)>.003),lasso=k==='lasso'?ed.points.slice():null;if(k==='pen'&&ortho&&a&&far)g={points:[a,p]};else if(k==='pen'&&ed.points.length>1)g={points:ed.points.slice()};else if(['arrow','cloud','highlight','measure'].includes(k)&&far)g={x:a.x,y:a.y,x2:p.x,y2:p.y};ed.points=[];ed.start=null;ed.end=null;ed.lastRawPt=null;var s=document.getElementById('reviewOverlay'),n=s&&s.querySelector('[data-review-preview]');if(n)n.remove();ed.penNode=null;if(lasso){reviewLassoFinish(lasso);return}if(k==='calibrate'&&far){reviewSetScale(a,p);return}if(g){var nm=reviewNewMarkup(k,g);if(k==='cloud')reviewOpenPop(nm.id,true)}}
+ if(!ed.poly&&(k==='pen'||k==='lasso')&&ed.drawing){if(ed.points.length<2){reviewDrawSnapMarker();return}if(!ed.penNode||!ed.penNode.isConnected){var o=s.querySelector('[data-review-preview]');if(o)o.remove();var g0=reviewSvg('g',{'data-review-preview':'1'});ed.penNode=reviewSvg('path',{class:k==='lasso'?'review-lasso':'review-shape'});if(k==='pen'&&actSt)reviewApplySvgStyle(ed.penNode,actSt);ed.penD='';ed.penN=0;g0.appendChild(ed.penNode);s.appendChild(g0)}for(;ed.penN<ed.points.length;ed.penN++){var q=ed.points[ed.penN];ed.penD+=(ed.penN?' L':'M')+(q.x*w).toFixed(1)+' '+(q.y*h).toFixed(1)}ed.penNode.setAttribute('d',ed.penD+(k==='lasso'?' Z':''));reviewDrawSnapMarker();return}
+ var old=s.querySelector('[data-review-preview]');if(old)old.remove();ed.penNode=null;if(ed.poly||ed.polyDrag){var base=ed.poly||[ed.polyDrag.start],closing=!!(ed.snap&&ed.poly),pts=closing?base.slice():base.concat(ed.hover?[ed.hover]:[]),pk=ed.poly?ed.polyKind:ed.tool,pSt=reviewActiveStyleFor(closing?'area':pk);if(reviewPolyIsTwoPt(pk)){if(pts.length>=2){var liveM=pk==='measure'?{kind:'measure',pageIndex:ed.page-1,geometry:{x:pts[0].x,y:pts[0].y,x2:pts[1].x,y2:pts[1].y}}:{label:reviewT('Calibrating…','Kalibrasi…')};nodes=reviewShapeNodes(pk,{x:pts[0].x,y:pts[0].y,x2:pts[1].x,y2:pts[1].y,st:pSt},w,h,liveM)}var ch=10*(ed.svgU||1);pts.forEach(function(p,i){var px=p.x*w,py=p.y*h;nodes.push(reviewSvg('line',{x1:px-ch,y1:py,x2:px+ch,y2:py,class:'review-crosshair'}),reviewSvg('line',{x1:px,y1:py-ch,x2:px,y2:py+ch,class:'review-crosshair'}),reviewSvg('circle',{cx:px,cy:py,r:i===0?4.5:4,class:i===0?'review-vertex review-vertex-first':'review-vertex'}))})}else{nodes=pts.length>1?reviewShapeNodes(closing||pk==='area'?'area':'polyline',{points:pts,open:!closing,st:pSt},w,h):[];var f0=base[0];if(ed.poly&&ed.poly.length>=3)nodes.push(reviewSvg('circle',{cx:f0.x*w,cy:f0.y*h,r:closing?18:11,class:closing?'review-snap-ring on':'review-snap-ring'}));pts.forEach(function(p,i){nodes.push(reviewSvg('circle',{cx:p.x*w,cy:p.y*h,r:i===0?5:4,class:i===0?'review-vertex review-vertex-first':'review-vertex'}))})}}else if(k==='pen'){if(ed.points.length<2){reviewDrawSnapMarker();return}nodes=reviewShapeNodes('pen',{points:ed.points,st:actSt},w,h)}else if(a&&b)nodes=reviewShapeNodes(k==='erase'?'':k,{x:a.x,y:a.y,x2:b.x,y2:b.y,st:actSt},w,h,k==='cloud'&&actSt?{style:actSt.fill&&actSt.fill!=='none'?'filled':'outline'}:null);if(nodes.length){var g=reviewSvg('g',{'data-review-preview':'1'});nodes.forEach(n=>g.appendChild(n));s.appendChild(g)}reviewDrawSnapMarker()}
+function reviewPointerUp(e){var ed=reviewEditor;if(ed.edit&&e.pointerId===ed.edit.id){reviewEditUp(e);return}if(ed.pan&&e.pointerId===ed.pan.id){reviewPanEnd(e);return}if(ed.placeDrag&&e.pointerId===ed.placeDrag.id){ed.placeDrag=null;return}if(ed.polyDrag&&e.pointerId===ed.polyDrag.id){var pd=ed.polyDrag;ed.polyDrag=null;if(ed.gesture||e.type==='pointercancel'){ed.hover=null;ed.snap=false;ed.vsnap=null;reviewDrawPreview();return}reviewPolyLift(pd,e);return}if(ed.gesture){ed.pendingTap=null;return}var tap=ed.pendingTap;if(tap&&e.pointerId===tap.pointerId){ed.pendingTap=null;if(e.type!=='pointercancel')reviewPointerDown(tap);return}if(!ed.drawing)return;ed.drawing=false;var rawP=reviewPoint(e),a=ed.start,k=ed.tool,ortho=!!(e.shiftKey||ed.shiftDown),snEnd=(REVIEW_SNAP_TOOLS.indexOf(k)>=0&&k!=='pen')||(k==='pen'&&ortho)?reviewSnapCombine(rawP,e,['arrow','measure','calibrate','pen'].includes(k)?a:null):{p:rawP,vsnap:null},p=snEnd.p,g=null,far=a&&(Math.abs(p.x-a.x)+Math.abs(p.y-a.y)>.003),lasso=k==='lasso'?ed.points.slice():null;if(k==='pen'&&ortho&&a&&far)g={points:[a,p]};else if(k==='pen'&&ed.points.length>1)g={points:ed.points.slice()};else if(['arrow','cloud','highlight','measure'].includes(k)&&far)g={x:a.x,y:a.y,x2:p.x,y2:p.y};ed.points=[];ed.start=null;ed.end=null;ed.lastRawPt=null;ed.vsnap=null;var s=document.getElementById('reviewOverlay'),n=s&&s.querySelector('[data-review-preview]');if(n)n.remove();ed.penNode=null;reviewDrawSnapMarker();if(lasso){reviewLassoFinish(lasso);return}if(k==='calibrate'&&far){reviewSetScale(a,p);return}if(g){var nm=reviewNewMarkup(k,g);if(k==='cloud')reviewOpenPop(nm.id,true)}}
 function reviewSvg(tag,attrs){var n=document.createElementNS('http://www.w3.org/2000/svg',tag);Object.keys(attrs||{}).forEach(k=>n.setAttribute(k,attrs[k]));return n}
 function reviewDrawMarkup(m,i){var s=document.getElementById('reviewOverlay');if(!s||m.pageIndex!==reviewEditor.page-1)return;var w=reviewEditor.pageWidth,h=reviewEditor.pageHeight,a=m.geometry||{},st=a.st||null,x=(a.x||0)*w,y=(a.y||0)*h,g=reviewSvg('g',{'data-markup-id':m.id,'class':m.id===reviewEditor.selectedMarkupId?'review-selected':''}),n;if(m.kind==='pin'){var rad=Math.max(13,Math.min(w,h)*.018),pc=reviewSvg('circle',{cx:x,cy:y,r:rad,class:'review-pin'});reviewApplySvgStyle(pc,st,{pinCircle:true});g.appendChild(pc);n=reviewSvg('text',{x:x,y:y+1,class:'review-pin-text'});n.textContent=String(i+1);g.appendChild(n)}else if(m.kind==='text'){n=reviewSvg('text',{x:x,y:y,class:'review-text','font-size':reviewTextSize(a,w,h).toFixed(1)});n.textContent=a.text||'Review note';reviewApplySvgStyle(n,st);g.appendChild(n)}else if(m.kind==='stamp')reviewStampNodes(a,w,h).forEach(z=>g.appendChild(z));else reviewShapeNodes(m.kind,a,w,h,m).forEach(z=>g.appendChild(z));/* A finger can't land on a thin line: each line gets a wide see-through edge that picks it (screen only, never printed). */var hu=reviewEditor.svgU||1;[].slice.call(g.querySelectorAll('path,line,polyline,polygon')).forEach(function(z){if(z.getAttribute('data-callout'))return;var c=z.cloneNode(false);c.removeAttribute('style');c.setAttribute('class','review-hitline');c.setAttribute('stroke-width',(24*hu).toFixed(2));c.removeAttribute('data-callout');g.insertBefore(c,g.firstChild)});var fl=reviewIsFlat(m);if(fl||reviewIsLocked(m)){var lb=m.kind==='stamp'?{r:(a.x||0)+(a.w||0),t:a.y||0}:{r:Math.max(a.x||0,a.x2==null?(a.x||0):a.x2),t:Math.min(a.y||0,a.y2==null?(a.y||0):a.y2)},lu=hu,lx=lb.r*w+4*lu,ly=Math.max(0,lb.t*h-18*lu);
    if(m.kind!=='stamp'&&(a.points||[]).length){var bx=reviewBoxOf(m);lx=bx.r*w+4*lu;ly=Math.max(0,bx.t*h-18*lu)}
    if(fl){var fk=reviewSvg('g',{class:'review-lock review-flat-mark','data-flat':'1'});fk.appendChild(reviewSvg('path',{d:'M'+(lx+6*lu)+' '+ly+'v'+(8*lu)+'M'+(lx+2.5*lu)+' '+(ly+4.5*lu)+'l'+(3.5*lu)+' '+(3.5*lu)+' '+(3.5*lu)+' '+(-3.5*lu)+'M'+lx+' '+(ly+11*lu)+'h'+(12*lu)+'M'+lx+' '+(ly+14.5*lu)+'h'+(12*lu),fill:'none','stroke-width':(1.8*lu).toFixed(2)}));g.appendChild(fk)}
    else{var lk=reviewSvg('g',{class:'review-lock','data-lock':'1'});lk.appendChild(reviewSvg('rect',{x:lx,y:ly+6*lu,width:12*lu,height:9*lu,rx:2*lu}));lk.appendChild(reviewSvg('path',{d:'M'+(lx+3*lu)+' '+(ly+6*lu)+'v-2a'+(3*lu)+' '+(3*lu)+' 0 0 1 '+(6*lu)+' 0v2',fill:'none','stroke-width':(1.6*lu).toFixed(2)}));g.appendChild(lk)}}if(g.childNodes.length)s.appendChild(g)}
-function reviewDrawMarkups(){var ed=reviewEditor,s=document.getElementById('reviewOverlay');if(!s)return;s.innerHTML='';ed.svgU=reviewSvgUnit();var sc=ed.scales[String(ed.page-1)];if(sc){var sg=reviewSvg('g',{'data-scale-page':String(ed.page-1),'data-scale-style':sc.style==='ratio'?'ratio':'block','class':'review-scale-block'+(ed.selectedScalePage===ed.page-1?' review-selected':'')});reviewScaleBlockNodes(sc,ed.page-1,ed.pageWidth,ed.pageHeight).forEach(z=>sg.appendChild(z));s.appendChild(sg)}var a=reviewMarkups().filter(m=>m.pageIndex===ed.page-1);reviewDrawSheetInfo(s);a.forEach(reviewDrawMarkup);reviewDrawSelection(s);reviewDrawPlacing(s);s.onpointerdown=reviewPointerDown;s.onpointermove=reviewPointerMove;s.onpointerup=reviewPointerUp;s.onpointercancel=reviewPointerUp;s.ondblclick=function(e){if(reviewEditor.poly&&!reviewPolyIsTwoPt(reviewEditor.polyKind)){reviewFinishPoly();return}if(reviewEditor.tool==='select'&&e.target.closest){var scg=e.target.closest('[data-scale-page]');if(scg){reviewOpenScaleStylePop(Number(scg.getAttribute('data-scale-page')),e.clientX,e.clientY);return}var g=e.target.closest('[data-markup-id]');if(g&&reviewTextOf(reviewMarkups().find(function(x){return x.id===g.getAttribute('data-markup-id')}))!==null)reviewStartTextEdit(g.getAttribute('data-markup-id'))}};s.onclick=function(e){if(reviewEditor.tool!=='select')return;if(Date.now()-(reviewEditor.editedAt||0)<400)return;if(e.target.closest('[data-sel-ui]'))return;if(e.target.closest('[data-scale-page]'))return;var g=e.target.closest('[data-markup-id]');if(g)reviewSelectMarkup(g.getAttribute('data-markup-id'),'pop');else{if(reviewEditor.popId)reviewClosePop();if(reviewEditor.selectedMarkupId||reviewEditor.selectedScalePage!==null)reviewDeselect()}};if(ed.poly||ed.polyDrag)reviewDrawPreview();reviewPlacePop()}
+function reviewDrawMarkups(){var ed=reviewEditor,s=document.getElementById('reviewOverlay');if(!s)return;s.innerHTML='';ed.svgU=reviewSvgUnit();var sc=ed.scales[String(ed.page-1)];if(sc){var sg=reviewSvg('g',{'data-scale-page':String(ed.page-1),'data-scale-style':sc.style==='ratio'?'ratio':'block','class':'review-scale-block'+(ed.selectedScalePage===ed.page-1?' review-selected':'')});reviewScaleBlockNodes(sc,ed.page-1,ed.pageWidth,ed.pageHeight).forEach(z=>sg.appendChild(z));s.appendChild(sg)}var a=reviewMarkups().filter(m=>m.pageIndex===ed.page-1);reviewDrawSheetInfo(s);a.forEach(reviewDrawMarkup);reviewDrawSelection(s);reviewDrawPlacing(s);s.onpointerdown=reviewPointerDown;s.onpointermove=reviewPointerMove;s.onpointerup=reviewPointerUp;s.onpointercancel=reviewPointerUp;s.onpointerleave=function(){if(reviewEditor.vsnap){reviewEditor.vsnap=null;reviewDrawSnapMarker()}};s.ondblclick=function(e){if(reviewEditor.poly&&!reviewPolyIsTwoPt(reviewEditor.polyKind)){reviewFinishPoly();return}if(reviewEditor.tool==='select'&&e.target.closest){var scg=e.target.closest('[data-scale-page]');if(scg){reviewOpenScaleStylePop(Number(scg.getAttribute('data-scale-page')),e.clientX,e.clientY);return}var g=e.target.closest('[data-markup-id]');if(g&&reviewTextOf(reviewMarkups().find(function(x){return x.id===g.getAttribute('data-markup-id')}))!==null)reviewStartTextEdit(g.getAttribute('data-markup-id'))}};s.onclick=function(e){if(reviewEditor.tool!=='select')return;if(Date.now()-(reviewEditor.editedAt||0)<400)return;if(e.target.closest('[data-sel-ui]'))return;if(e.target.closest('[data-scale-page]'))return;var g=e.target.closest('[data-markup-id]');if(g)reviewSelectMarkup(g.getAttribute('data-markup-id'),'pop');else{if(reviewEditor.popId)reviewClosePop();if(reviewEditor.selectedMarkupId||reviewEditor.selectedScalePage!==null)reviewDeselect()}};if(ed.poly||ed.polyDrag)reviewDrawPreview();reviewDrawSnapMarker();reviewPlacePop()}
 function reviewRenderMarkupList(){var e=document.getElementById('reviewMarkupList');if(!e)return;var a=reviewMarkups().filter(m=>m.pageIndex===reviewEditor.page-1);e.innerHTML=a.map((m,i)=>'<button type="button" class="'+(m.id===reviewEditor.selectedMarkupId?'active':'')+'" onclick="reviewSelectMarkup(\''+reviewEsc(m.id)+'\')"><span>'+reviewEsc(reviewKindLabel(m.kind))+' '+(i+1)+(['measure','polyline','area'].includes(m.kind)?' · '+reviewEsc(reviewMeasureText(m)):'')+' · '+reviewEsc(reviewStatusLabel(m.status))+'</span><small>'+m.comments.length+'</small></button>').join('')||'<div class="review-thread-empty">'+reviewT('No markups on this page.','Belum ada markup di halaman ini.')+'</div>'}
 /* how 'pop': tapped on the drawing, so its comment box opens on the drawing; from a list, the comment panel opens. */
 function reviewSelectMarkup(id,how){var ed=reviewEditor,m=ed.markups.find(x=>x.id===id);if(!m)return;ed.selectedScalePage=null;if(ed.selectedMarkupId!==id)ed.vertexEditMode=false;if(m.pageIndex!==ed.page-1){ed.page=m.pageIndex+1;reviewRedrawPage();reviewMarkThumb()}ed.selectedMarkupId=id;if(how==='pop')ed.popId=id;reviewDrawMarkups();reviewRenderMarkupList();reviewRenderThread();reviewUpdateTools();if(how==='pop')reviewOpenPop(id,false);else reviewOpenComments('thread')}
@@ -3539,6 +3769,7 @@ function reviewMoreMenu(open){
  var m=document.createElement('div');m.id='reviewMoreMenu';m.className='review-more-menu';m.setAttribute('role','menu');
  m.innerHTML=
   '<button type="button" class="review-more-item" data-more-act="viewMode" onclick="reviewMoreMenu(false);reviewToggleViewMode()">'+reviewIcon(isScr?'scrollPages':'singlePage')+'<span>'+T('Page view mode','Mode tampilan halaman')+'</span><span class="review-more-item-val">'+(isScr?T('Scroll pages','Gulir halaman'):T('Single page','Satu halaman'))+'</span></button>'+
+  '<button type="button" class="review-more-item" data-more-act="snap" onclick="reviewMoreMenu(false);reviewToggleSnap()">'+reviewIcon('snap')+'<span>'+T('Vector snap (OSNAP)','Snap vektor (OSNAP)')+'</span><span class="review-more-item-val">'+(reviewSnapEnabled()?T('ON','AKTIF'):T('OFF','MATI'))+'</span></button>'+
   '<button type="button" class="review-more-item" data-more-act="fav" onclick="reviewMoreMenu(false);reviewOpenFavEdit()">'+reviewIcon('star')+'<span>'+T('Customize floating tools','Atur alat mengambang')+'</span></button>'+
   '<button type="button" class="review-more-item" data-more-act="view" title="'+reviewEsc(reviewViewLabel(reviewViewState()))+'" onclick="reviewMoreMenu(false);reviewCycleView()">'+reviewIcon(reviewViewIconKey(reviewViewState()))+'<span>'+T('View','Tampilan')+'</span><span class="review-more-item-val">'+reviewViewName(reviewViewState())+'</span></button>'+
   '<button type="button" class="review-more-item" data-more-act="print" onclick="reviewMoreMenu(false);reviewPrint()">'+reviewIcon('print')+'<span>'+T('Print with markups','Cetak dengan markup')+'</span></button>'+
@@ -3995,7 +4226,7 @@ function reviewAttachToChat(){var ed=reviewEditor,r=ed.record;if(!r)return Promi
  var text=[reviewT('Document for review: ','Dokumen untuk diperiksa: ')+r.title+' ('+r.fileName+')',reviewT('Revision: ','Revisi: ')+(r.revision||'00')+(ed.pdf?' · '+ed.pdf.numPages+reviewT(' pages',' halaman'):''),reviewT('Registered by: ','Didaftarkan oleh: ')+(r.ownerName||(r.owner&&r.owner!=='Current device owner'?r.owner:'')||'—')+(reg?' · '+reg:''),reviewT('Markups: ','Markup: ')+ed.markups.length+' · '+reviewT('open: ','terbuka: ')+open,reviewT('Open the review: ','Buka pemeriksaan: ')+u.toString()].join('\n');
  return chat.postReviewMention(text).then(function(){if(reviewEditor===ed){reviewLog('attach',null,'');reviewRenderHistory();reviewQueueSave()}toast(reviewT('Document attached to #general.','Dokumen dilampirkan ke #general.'));return true}).catch(function(e){toast(reviewT('Could not post to chat: ','Tidak dapat mengirim ke obrolan: ')+(e&&e.message||e));return false})}
 /* Keyboard: Delete removes the selected markup, Ctrl/⌘+Z undo, Ctrl+Y or Ctrl/⌘+Shift+Z redo, Enter finishes a polyline/area, Esc cancels it, Shift enables CAD Ortho (0°/90° lock). */
-document.addEventListener('keydown',function(e){var ed=reviewEditor;if(!ed.record)return;var tg=e.target,tag=tg&&tg.tagName;if(tag==='TEXTAREA'||tag==='INPUT'||tag==='SELECT'||(tg&&tg.isContentEditable))return;var k=e.key,mod=e.ctrlKey||e.metaKey;if(k==='Shift'){if(!ed.shiftDown){ed.shiftDown=true;reviewRefreshOrthoLive()}return}if(ed.poly&&((mod&&(k==='z'||k==='Z')&&!e.shiftKey)||k==='Backspace')){e.preventDefault();reviewPolyUndo()}else if(mod&&(k==='z'||k==='Z')&&!e.shiftKey){e.preventDefault();reviewUndo()}else if(mod&&(k==='y'||k==='Y'||((k==='z'||k==='Z')&&e.shiftKey))){e.preventDefault();reviewRedo()}else if((k==='Delete'||k==='Backspace')&&(ed.selectedMarkupId||ed.selectedScalePage!==null)){e.preventDefault();reviewDeleteSelected()}else if(k==='Enter'&&ed.poly&&!reviewPolyIsTwoPt(ed.polyKind)){e.preventDefault();reviewFinishPoly()}else if(k==='Escape'&&ed.poly){reviewPolyCancel()}});
+document.addEventListener('keydown',function(e){var ed=reviewEditor;if(!ed.record)return;var tg=e.target,tag=tg&&tg.tagName;if(tag==='TEXTAREA'||tag==='INPUT'||tag==='SELECT'||(tg&&tg.isContentEditable))return;var k=e.key,mod=e.ctrlKey||e.metaKey;if(k==='F3'){e.preventDefault();reviewToggleSnap();return}if(k==='Shift'){if(!ed.shiftDown){ed.shiftDown=true;reviewRefreshOrthoLive()}return}if(ed.poly&&((mod&&(k==='z'||k==='Z')&&!e.shiftKey)||k==='Backspace')){e.preventDefault();reviewPolyUndo()}else if(mod&&(k==='z'||k==='Z')&&!e.shiftKey){e.preventDefault();reviewUndo()}else if(mod&&(k==='y'||k==='Y'||((k==='z'||k==='Z')&&e.shiftKey))){e.preventDefault();reviewRedo()}else if((k==='Delete'||k==='Backspace')&&(ed.selectedMarkupId||ed.selectedScalePage!==null)){e.preventDefault();reviewDeleteSelected()}else if(k==='Enter'&&ed.poly&&!reviewPolyIsTwoPt(ed.polyKind)){e.preventDefault();reviewFinishPoly()}else if(k==='Escape'&&ed.poly){reviewPolyCancel()}});
 document.addEventListener('keyup',function(e){var ed=reviewEditor;if(!ed.record||e.key!=='Shift')return;if(ed.shiftDown){ed.shiftDown=false;reviewRefreshOrthoLive()}});
 window.addEventListener('blur',function(){var ed=reviewEditor;if(ed.shiftDown){ed.shiftDown=false;reviewRefreshOrthoLive()}});
 document.addEventListener('fullscreenchange',function(){if(reviewEditor.record){reviewUpdateViewBtn();setTimeout(reviewRedrawPage,60)}});

@@ -1172,6 +1172,71 @@ t('Remove deletes the document and its review notes', !(await dbGet('documents',
   t('Right-clicking the Scale Block switches live between Block Style and Ratio Style, saves default, and dragging moves the block without changing calibration',
     scalePopOpen && ratioRendered && w.reviewLoadToolDefaults().scale?.scaleStyle === 'ratio' && movedScaleCleanly);
 
+  // ---- Vector PDF Object Snap (OSNAP: Endpoint, Intersection, Midpoint) across ALL linework tools ----
+  // Build a real CAD-style vector PDF (600 x 400 pt) with exact structural grid lines:
+  // Horizontal grid lines at y=100 (top=0.75) and y=300 (top=0.25), x from 100..500 (0.1667..0.8333)
+  // Vertical grid lines at x=150 (0.25) and x=450 (0.75), y from 50..350 (0.125..0.875)
+  // Exact grid intersections: (0.25, 0.25), (0.75, 0.25), (0.25, 0.75), (0.75, 0.75)
+  // Exact horizontal midpoint of top grid (x=100..500, y=300): (0.50, 0.25)
+  // Exact endpoint of top grid left end: (100/600, 0.25) = (0.166667, 0.25)
+  const vDoc = await PDFDocument.create();
+  const vp = vDoc.addPage([600, 400]);
+  vp.drawLine({ start: { x: 100, y: 300 }, end: { x: 500, y: 300 }, thickness: 1, color: rgb(0, 0, 0) });
+  vp.drawLine({ start: { x: 100, y: 100 }, end: { x: 500, y: 100 }, thickness: 1, color: rgb(0, 0, 0) });
+  vp.drawLine({ start: { x: 150, y: 50 }, end: { x: 150, y: 350 }, thickness: 1, color: rgb(0, 0, 0) });
+  vp.drawLine({ start: { x: 450, y: 50 }, end: { x: 450, y: 350 }, thickness: 1, color: rgb(0, 0, 0) });
+  const vPdfBytes = Buffer.from(await vDoc.save());
+  w.eval('reviewEditor.isNew=false'); w.eval('closeModal()');
+  await register(w, vPdfBytes, 'S-200 Vector Grid.pdf', 'S-200 Vector Grid');
+  await until(() => w.document.querySelector('#modal.show .review-shell') && w.eval('reviewEditor.pageWidth > 0 && reviewEditor.snapCache && reviewEditor.snapCache[0] && reviewEditor.snapCache[0].status === "ready"'));
+  const sSn = overlay(w), rSn = sSn.getBoundingClientRect();
+  const segCnt = w.eval('reviewEditor.snapCache[0].segCount');
+  t('Vector PDF snap engine extracts exact vector segments from PDF.js operator list', segCnt === 4, `segCount=${segCnt}`);
+
+  // 1) Pre-click hover shows live OSNAP markers for Endpoint, Intersection, and Midpoint
+  w.reviewSetTool('calibrate');
+  sSn.onpointermove({ type: 'pointermove', currentTarget: sSn, target: sSn, clientX: rSn.left + (100 / 600 + 0.004) * rSn.width, clientY: rSn.top + (0.25 + 0.004) * rSn.height, button: 0, buttons: 0, pointerId: 40, pointerType: 'mouse' });
+  const snapEndOk = sSn.querySelector('[data-review-snap]')?.getAttribute('data-snap-kind') === 'endpoint' && Math.abs(w.eval('reviewEditor.vsnap.p.x') - 100 / 600) < 1e-4;
+  sSn.onpointermove({ type: 'pointermove', currentTarget: sSn, target: sSn, clientX: rSn.left + 0.255 * rSn.width, clientY: rSn.top + 0.255 * rSn.height, button: 0, buttons: 0, pointerId: 40, pointerType: 'mouse' });
+  const snapIntOk = sSn.querySelector('[data-review-snap]')?.getAttribute('data-snap-kind') === 'intersection' && Math.abs(w.eval('reviewEditor.vsnap.p.x') - 0.25) < 1e-4 && Math.abs(w.eval('reviewEditor.vsnap.p.y') - 0.25) < 1e-4;
+  sSn.onpointermove({ type: 'pointermove', currentTarget: sSn, target: sSn, clientX: rSn.left + 0.504 * rSn.width, clientY: rSn.top + 0.254 * rSn.height, button: 0, buttons: 0, pointerId: 40, pointerType: 'mouse' });
+  const snapMidOk = sSn.querySelector('[data-review-snap]')?.getAttribute('data-snap-kind') === 'midpoint' && Math.abs(w.eval('reviewEditor.vsnap.p.x') - 0.5) < 1e-4 && Math.abs(w.eval('reviewEditor.vsnap.p.y') - 0.25) < 1e-4;
+  t('Live pre-click OSNAP reticle detects Endpoint, Intersection, and Midpoint on vector PDF lines', snapEndOk && snapIntOk && snapMidOk, `end=${snapEndOk} int=${snapIntOk} mid=${snapMidOk}`);
+
+  // 2) Calibrate Scale & Length Measurement snap to exact grid intersections (zero hand error -> exact 6 m)
+  w.prompt = () => '6 m';
+  sSn.onpointerdown({ type: 'pointerdown', currentTarget: sSn, target: sSn, clientX: rSn.left + 0.255 * rSn.width, clientY: rSn.top + 0.255 * rSn.height, button: 0, pointerId: 41, pointerType: 'mouse' });
+  sSn.onpointerup({ type: 'pointerup', currentTarget: sSn, target: sSn, clientX: rSn.left + 0.255 * rSn.width, clientY: rSn.top + 0.255 * rSn.height, button: 0, pointerId: 41, pointerType: 'mouse' });
+  sSn.onpointerdown({ type: 'pointerdown', currentTarget: sSn, target: sSn, clientX: rSn.left + 0.745 * rSn.width, clientY: rSn.top + 0.246 * rSn.height, button: 0, pointerId: 42, pointerType: 'mouse' });
+  sSn.onpointerup({ type: 'pointerup', currentTarget: sSn, target: sSn, clientX: rSn.left + 0.745 * rSn.width, clientY: rSn.top + 0.246 * rSn.height, button: 0, pointerId: 42, pointerType: 'mouse' });
+  // Auto-switched to Length tool: click slightly off bottom grid intersections (0.25, 0.75) and (0.75, 0.75)
+  sSn.onpointerdown({ type: 'pointerdown', currentTarget: sSn, target: sSn, clientX: rSn.left + 0.254 * rSn.width, clientY: rSn.top + 0.746 * rSn.height, button: 0, pointerId: 43, pointerType: 'mouse' });
+  sSn.onpointerup({ type: 'pointerup', currentTarget: sSn, target: sSn, clientX: rSn.left + 0.254 * rSn.width, clientY: rSn.top + 0.746 * rSn.height, button: 0, pointerId: 43, pointerType: 'mouse' });
+  sSn.onpointerdown({ type: 'pointerdown', currentTarget: sSn, target: sSn, clientX: rSn.left + 0.746 * rSn.width, clientY: rSn.top + 0.754 * rSn.height, button: 0, pointerId: 44, pointerType: 'mouse' });
+  sSn.onpointerup({ type: 'pointerup', currentTarget: sSn, target: sSn, clientX: rSn.left + 0.746 * rSn.width, clientY: rSn.top + 0.754 * rSn.height, button: 0, pointerId: 44, pointerType: 'mouse' });
+  const exactMeas = markups(w).at(-1);
+  t('Vector OSNAP snaps Calibrate and Length Measurement to exact grid intersections (exact 6 m)',
+    Math.abs(w.eval('reviewEditor.scales["0"].x') - 0.25) < 1e-4 && Math.abs(w.eval('reviewEditor.scales["0"].x2') - 0.75) < 1e-4 &&
+    exactMeas && exactMeas.kind === 'measure' && w.reviewMeasureText(exactMeas) === '6 m',
+    `meas=${exactMeas ? w.reviewMeasureText(exactMeas) : 'none'}`);
+
+  // 3) Arrow, Area, and Polyline also snap cleanly; F3 / toggle button disables snap cleanly
+  w.reviewSetTool('arrow');
+  sSn.onpointerdown({ type: 'pointerdown', currentTarget: sSn, target: sSn, clientX: rSn.left + 0.254 * rSn.width, clientY: rSn.top + 0.254 * rSn.height, button: 0, pointerId: 45, pointerType: 'mouse' });
+  sSn.onpointermove({ type: 'pointermove', currentTarget: sSn, target: sSn, clientX: rSn.left + 0.746 * rSn.width, clientY: rSn.top + 0.746 * rSn.height, button: 0, pointerId: 45, pointerType: 'mouse' });
+  sSn.onpointerup({ type: 'pointerup', currentTarget: sSn, target: sSn, clientX: rSn.left + 0.746 * rSn.width, clientY: rSn.top + 0.746 * rSn.height, button: 0, pointerId: 45, pointerType: 'mouse' });
+  const snappedArrow = markups(w).at(-1);
+  const arrowSnappedOk = snappedArrow && snappedArrow.kind === 'arrow' && Math.abs(snappedArrow.geometry.x - 0.25) < 1e-4 && Math.abs(snappedArrow.geometry.x2 - 0.75) < 1e-4 && Math.abs(snappedArrow.geometry.y2 - 0.75) < 1e-4;
+  // Toggle OSNAP off with F3 and confirm arrow does NOT snap
+  w.document.dispatchEvent(new w.KeyboardEvent('keydown', { key: 'F3', bubbles: true }));
+  const snapOffState = !w.reviewSnapEnabled() && w.document.getElementById('reviewSnapBtn').getAttribute('aria-pressed') === 'false';
+  sSn.onpointerdown({ type: 'pointerdown', currentTarget: sSn, target: sSn, clientX: rSn.left + 0.255 * rSn.width, clientY: rSn.top + 0.255 * rSn.height, button: 0, pointerId: 46, pointerType: 'mouse' });
+  sSn.onpointerup({ type: 'pointerup', currentTarget: sSn, target: sSn, clientX: rSn.left + 0.745 * rSn.width, clientY: rSn.top + 0.745 * rSn.height, button: 0, pointerId: 46, pointerType: 'mouse' });
+  const freeArrow = markups(w).at(-1);
+  const freeArrowOk = freeArrow && Math.abs(freeArrow.geometry.x - 0.255) < 1e-3 && Math.abs(freeArrow.geometry.x - 0.25) > 0.002;
+  w.reviewToggleSnap(true);
+  t('Vector OSNAP works for Arrow/linework tools and F3 toggles snapping OFF/ON cleanly', arrowSnappedOk && snapOffState && freeArrowOk);
+
   w.eval('reviewEditor.isNew=false'); w.eval('closeModal()');
   t('no page script errors in the PDF hyperlinks session', errors.length === 0, errors.slice(0, 3).join(' | '));
 }
