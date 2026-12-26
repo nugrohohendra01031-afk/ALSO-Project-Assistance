@@ -19,6 +19,7 @@ const pages = {
   "/portfolio": "Selected work.",
   "/contact": "Let's understand your project.",
   "/project-assistant": "A clearer workspace for project teams.",
+  "/privacy": "Privacy Policy",
 };
 
 const internal = new Set();

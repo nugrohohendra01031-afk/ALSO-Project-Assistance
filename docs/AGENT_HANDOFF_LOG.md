@@ -42,6 +42,12 @@ Shared record for every contributor (Claude, ChatGPT/Codex, people). **Read this
 
 ## Log
 
+### 2026-12-26 22:30 — Antigravity — `website/privacy-policy-soft-launch`
+- Changed (website / docs): added bilingual (`EN`/`ID`) Privacy Policy page `website/public/privacy.html` (served at `https://alsoengineers.com/privacy`, required by `ADR-0002 §9 Phase P & §11` before publishing the Google OAuth consent screen), linked `/privacy` in the footer of all public pages, added full Indonesian translations in `website/public/site-i18n.js`, added `/privacy` route checks to `tests/website-routes.test.mjs`, and created `docs/SOFT_LAUNCH_CHECKLIST.md` consolidating Claude's soft-launch handover steps.
+- Live: pending owner approval to merge to `main`. Maintenance pause remains **ON** (`assets/js/also-maintenance.js` + `firestore.rules`).
+- Decided: owner 2026-12-26 22:24–22:27 — Antigravity takes over Claude's soft-launch plan; publish Privacy Policy first so the owner can publish the Google OAuth consent screen before reopening the app.
+- Open: merge `website/privacy-policy-soft-launch` → owner publishes Google OAuth consent screen with `https://alsoengineers.com/privacy` → owner confirms Free Early Access vs. Pro gating → reopen PR flips maintenance switch OFF and updates `/project-assistant`.
+
 ### 2026-12-26 22:00 — Antigravity — `feat/qto-legend-cad-select`
 - Changed (QTO Properties Inspector, Movable Labels, AutoCAD Region Selection, Grouping & Live Legends in `project-workspace-prototype.html`):
   - **Movable Measurement Labels & Smart Interior Placement:** added `reviewPolygonLabelPos` (pole-of-inaccessibility interior sampling so concave/L-shaped Areas never place default labels on inner vertices) and `data-meas-label` drag mode (`meas-label`, stored in `m.geometry.tx/ty`, shifted on whole-markup move, with `Center label` reset and Undo/Redo).
