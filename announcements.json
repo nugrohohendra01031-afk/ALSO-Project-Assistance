@@ -2,6 +2,27 @@
   "note": "App-wide notices shown in every account's bell (software updates, terms and policy changes). Newest first. The newest \"update\" entry is also shown once to each account as a What's new card the first time the app opens after it is deployed. Every pull request with a change users will notice adds its entry here (id unique, never reused; items and items_id are the short lines of the card, technical terms in English in both languages).",
   "items": [
     {
+      "id": "2026-12-27-scale-unit-precision",
+      "type": "update",
+      "date": "2026-12-27T01:05:00+07:00",
+      "title": "What's new: Reading/Markup Mode, Consistent Sizing, Shapes (100% Fill & Flatten) & Scale Unit Setup",
+      "title_id": "Yang baru: Mode Baca/Markup, Ukuran Konsisten, Bentuk (Isi 100% & Flatten) & Pengaturan Satuan Skala",
+      "body": "Switch seamlessly between Reading Mode and Markup Mode (now replacing the stylus button on phones), enjoy rock-solid object and sheet sizing across every zoom level and Endless Scroll, draw Rectangle & Circle shapes with 100% opaque white fill + Flatten to create clean blank sheets, and configure Scale Calibration units and decimal precision in one dialog.",
+      "body_id": "Beralih mulus antara Mode Baca dan Mode Markup (menggantikan tombol stylus di ponsel), nikmati ukuran objek dan lembar yang konsisten di semua level zoom serta Gulir Halaman, gambar Persegi Panjang & Lingkaran dengan isi putih 100% + Flatten untuk membuat halaman kosong bersih, serta atur satuan dan desimal Kalibrasi Skala dalam satu dialog.",
+      "items": [
+        "Document Mode Switch (Reading vs Markup): tap the new header switch to hide all markup tools for distraction-free reading, smooth pan/zoom, and clickable PDF hyperlinks — on mobile phones, it replaces the Stylus-only button directly in the top bar.",
+        "Consistent object & sheet sizing everywhere: markups, Quantity Legends, Scale Bars, Callouts, and strokes now stay locked to true sheet dimensions across Desktop, Tablet, Mobile Phone, Zoom, Print, and Endless Scroll Mode — and zooming in Scroll Mode scales all sheets uniformly with zero clipping.",
+        "Rectangle & Circle shape tools + 100% Fill Opacity + Flatten (Blank Page Maker): draw rectangles or ellipses/circles (hold Shift for exact squares/circles), fill up to 100% opacity with the new White swatch and optional No Border, then Lock or Flatten into the sheet so new markups draw cleanly on top.",
+        "All-in-one CAD Scale Calibration & Unit Setup: set Reference Length, Display Unit (mm/cm/m/in/ft), Decimal Places (Auto or 0–4), and Show/Hide Unit Symbol during calibration — or adjust live anytime by right-clicking the Scale Block."
+      ],
+      "items_id": [
+        "Sakelar Mode Dokumen (Baca vs Markup): ketuk tombol baru di header untuk menyembunyikan alat markup agar membaca lebih nyaman dengan geser/zoom mulus dan tautan PDF aktif — di ponsel, sakelar ini langsung menggantikan tombol stylus di bilah atas.",
+        "Ukuran objek & lembar selalu konsisten: markup, Legenda Kuantitas, Bar Skala, Callout, dan tebal garis kini terkunci pada skala lembar asli di Desktop, Tablet, Ponsel, Zoom, Cetak, maupun Mode Gulir Halaman — dan zoom di Mode Gulir menskalakan seluruh lembar secara seragam tanpa terpotong.",
+        "Alat Persegi Panjang & Lingkaran + Opasitas Isi 100% + Flatten (Pembuat Halaman Kosong): gambar persegi panjang atau lingkaran/elips (tahan Shift untuk persegi/lingkaran sempurna), isi hingga opasitas 100% dengan warna Putih dan opsi Tanpa Garis Tepi, lalu Kunci atau Flatten ke lembar agar markup baru dapat digambar mulus di atasnya.",
+        "Pengaturan Satuan & Desimal Kalibrasi Skala CAD: atur Panjang Referensi, Satuan Tampilan (mm/cm/m/in/ft), Angka Desimal (Auto atau 0–4), dan Tampil/Sembunyikan Simbol Satuan saat kalibrasi — atau ubah langsung kapan saja lewat klik kanan Blok Skala."
+      ]
+    },
+    {
       "id": "2026-12-27-arrow-style-size",
       "type": "update",
       "date": "2026-12-27T00:05:00+07:00",

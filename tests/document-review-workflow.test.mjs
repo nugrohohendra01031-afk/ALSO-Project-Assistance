@@ -202,12 +202,11 @@ svg.onclick({ target: arrowG.firstChild });
 t('tapping a markup selects it: new comments go to it, and the whole discussion stays in the panel', w.eval('reviewEditor.selectedMarkupId') === ms[3].id && /Arrow/.test(w.document.getElementById('reviewThreadHead').textContent) && /Check rebar lap/.test(w.document.getElementById('reviewThreadList').textContent) && /Comment on Arrow/.test(w.document.getElementById('reviewCommentInput').placeholder));
 
 // Zoom and fit keep annotations on the same spot of the drawing
-const pinPx = () => { const c = svg.querySelector(`[data-markup-id="${ms[0].id}"] circle`); return { x: +c.getAttribute('cx'), y: +c.getAttribute('cy') } };
-const f0 = frameSize(w), p0 = pinPx();
+const pinNorm = () => { const c = svg.querySelector(`[data-markup-id="${ms[0].id}"] circle`), vb = (svg.getAttribute('viewBox') || '').split(' ').map(Number); return { fx: +c.getAttribute('cx') / (vb[2] || frameSize(w).w), fy: +c.getAttribute('cy') / (vb[3] || frameSize(w).h) } };
+const f0 = frameSize(w), p0 = pinNorm();
 w.reviewZoom(1); await until(() => frameSize(w).w > f0.w * 1.15);
-await until(() => close(pinPx().x / frameSize(w).w, 0.25, 0.002));
-const f1 = frameSize(w), p1 = pinPx();
-t('zoom in: page grows and the pin stays at the same point of the drawing', f1.w > f0.w * 1.15 && close(p0.x / f0.w, 0.25, 0.002) && close(p1.x / f1.w, 0.25, 0.002) && close(p1.y / f1.h, 0.30, 0.002), `(${f0.w.toFixed(0)}→${f1.w.toFixed(0)} px)`);
+const f1 = frameSize(w), p1 = pinNorm();
+t('zoom in: page grows and the pin stays at the same point of the drawing', f1.w > f0.w * 1.15 && close(p0.fx, 0.25, 0.002) && close(p1.fx, 0.25, 0.002) && close(p1.fy, 0.30, 0.002), `(${f0.w.toFixed(0)}→${f1.w.toFixed(0)} px)`);
 w.reviewZoom(0); await until(() => close(frameSize(w).w, f0.w, 1));
 t('Fit returns to the fitted size', close(frameSize(w).w, f0.w, 1));
 
@@ -261,7 +260,7 @@ t('…with the reply, mention and status intact', pin.comments.length === 2 && p
 t('Indonesian labels in the review workspace', w.document.getElementById('reviewSaveBtn').getAttribute('aria-label') === 'Simpan di perangkat ini' && w.document.querySelector('[data-review-tool="cloud"]').getAttribute('aria-label') === 'Awan revisi dengan leader' && /Dalam proses/.test(w.document.getElementById('reviewMarkupList').textContent));
 t('tablet width: page fitted to the narrower canvas', frameSize(w).w < 820 && frameSize(w).w > 300, `(${frameSize(w).w.toFixed(0)} px)`);
 w.reviewSelectMarkup(pin.id);
-const tp = svg2 => { const c = svg2.querySelector(`[data-markup-id="${pin.id}"] circle`); return +c.getAttribute('cx') / frameSize(w).w };
+const tp = svg2 => { const c = svg2.querySelector(`[data-markup-id="${pin.id}"] circle`), vb = (svg2.getAttribute('viewBox') || '').split(' ').map(Number); return +c.getAttribute('cx') / (vb[2] || frameSize(w).w) };
 t('tablet width: the pin is still at 25% across the page', close(tp(overlay(w)), 0.25, 0.002));
 w.eval('closeModal()');
 t('no page script errors after reload', errors.length === 0, errors.slice(0, 3).join(' | '));
@@ -289,7 +288,7 @@ t('no page script errors after reload', errors.length === 0, errors.slice(0, 3).
   const id3 = w.eval('reviewEditor.record.id'), svg = overlay(w);
   const box = w.document.getElementById('reviewToolbox');
   const toolBtns = [...box.querySelectorAll('[data-review-tool]')];
-  t('toolbox: every tool is an icon button with a name and tooltip, no text', toolBtns.length === 15 && toolBtns.every(b => b.querySelector('svg.review-icon') && b.getAttribute('aria-label') && b.title === b.getAttribute('aria-label') && b.textContent.trim() === ''), toolBtns.map(b => b.dataset.reviewTool).join());
+  t('toolbox: every tool is an icon button with a name and tooltip, no text', toolBtns.length === 17 && toolBtns.every(b => b.querySelector('svg.review-icon') && b.getAttribute('aria-label') && b.title === b.getAttribute('aria-label') && b.textContent.trim() === ''), toolBtns.map(b => b.dataset.reviewTool).join());
   t('layout: page list, toolbox and comment panel are open beside the page on a desktop', w.document.getElementById('reviewShell').classList.contains('show-pages') && w.document.getElementById('reviewShell').classList.contains('show-right'));
   t('page list shows 3 page thumbnails in order', await until(() => [...w.document.querySelectorAll('#reviewThumbs .review-thumb')].map(b => b.dataset.page).join() === '1,2,3'));
 
@@ -672,6 +671,16 @@ t('no page script errors after reload', errors.length === 0, errors.slice(0, 3).
   const zScroll0 = w.eval('reviewEditor.zoom');
   const wCtrlZoom = fireWheel(-40, true);
   t('Scroll pages mode: Ctrl + mouse wheel zooms smoothly', wCtrlZoom.defaultPrevented && w.eval('reviewEditor.zoom') > zScroll0);
+  const scrollHostOk = w.reviewZoomHost().id === 'reviewScrollStack';
+  w.reviewZoomTo(1.75);
+  await until(() => Math.abs(w.eval('reviewEditor.zoom') - 1.75) < 0.02);
+  await sleep(80);
+  const slotWidthsZoomed = [...w.document.querySelectorAll('#reviewScrollStack .review-scroll-slot')].map(sl => parseFloat(sl.style.width) || 0);
+  const allSameWidth = slotWidthsZoomed.length === 3 && slotWidthsZoomed.every(sw => Math.abs(sw - slotWidthsZoomed[0]) <= 2);
+  const noStuckTransform = !w.document.getElementById('reviewPageFrame').style.transform && !w.document.getElementById('reviewScrollStack').style.transform;
+  t('Endless Scroll Mode zooms the entire stack uniformly with identical sheet widths and no stuck transforms',
+    scrollHostOk && allSameWidth && noStuckTransform,
+    `host=${scrollHostOk} widths=${slotWidthsZoomed.join(',')} cleanT=${noStuckTransform}`);
   // Switch back to Single full page mode
   w.document.getElementById('reviewViewModeBtn').click();
   t('Switching back to Single full page hides the scroll stack cleanly',
@@ -694,11 +703,13 @@ t('no page script errors after reload', errors.length === 0, errors.slice(0, 3).
   t('Mobile view never activates the bottom toolbox (uses floating favourite toolbox only)',
     !shM.classList.contains('show-tools') && !!w.document.getElementById('reviewFav') &&
     w.document.querySelectorAll('#reviewFav [data-review-tool], #reviewFav [data-fav-act]').length === 5);
-  t('Mobile header exposes standalone Stylus-only switch and Expand (⋯) button for advanced options',
-    !!w.document.getElementById('reviewStylusSwitch') && !!w.document.getElementById('reviewMoreBtn'));
+  t('Mobile header exposes standalone Document Mode switch (replacing Stylus switch) and Expand (⋯) button for advanced options',
+    !!w.document.getElementById('reviewModeSwitch') && !!w.document.getElementById('reviewMoreBtn') &&
+    w.document.getElementById('reviewModeSwitch').getAttribute('role') === 'switch');
   w.document.getElementById('reviewMoreBtn').click();
-  t('Mobile Expand (⋯) button opens advanced menu with Page view mode and Customize floating tools',
+  t('Mobile Expand (⋯) button opens advanced menu with Document mode, Page view mode, and Customize floating tools',
     !!w.document.getElementById('reviewMoreMenu') &&
+    !!w.document.querySelector('#reviewMoreMenu [data-more-act="docMode"]') &&
     !!w.document.querySelector('#reviewMoreMenu [data-more-act="viewMode"]') &&
     !!w.document.querySelector('#reviewMoreMenu [data-more-act="fav"]'));
   w.document.querySelector('#reviewMoreMenu [data-more-act="fav"]').click();
@@ -1532,6 +1543,110 @@ t('Remove deletes the document and its review notes', !(await dbGet('documents',
   const snapOffIcon = snapBtn && snapBtn.dataset.icon === 'snapOff' && !!snapBtn.querySelector('line[x1="3"][y1="3"][x2="21"][y2="21"]');
   w.reviewToggleSnap(true);
   t('Vector Snap button swaps between distinct ON (active reticle) and OFF (slashed) icons', snapOnIcon && snapOffIcon);
+
+  // 13) CAD Scale Calibration & Unit Setup Dialog + Scale Block Unit/Decimal/Show-Unit controls
+  w.reviewOpenCalibDialog({ x: 0.25, y: 0.25 }, { x: 0.75, y: 0.25 });
+  const calPop = w.document.getElementById('reviewCalibPop');
+  const calOpenOk = calPop && !calPop.hidden && !!w.document.getElementById('reviewCalLen') && !!w.document.getElementById('reviewCalShowUnit');
+  w.document.getElementById('reviewCalLen').value = '6';
+  w.document.getElementById('reviewCalUnit').value = 'm';
+  w.reviewCalibInputUnitChange('m');
+  w.reviewCalibSetDispUnit('mm');
+  w.reviewCalibSetDec(0);
+  w.reviewCalibSetShowUnit(false);
+  const calPrevText = (w.document.getElementById('reviewCalPreview') || {}).textContent || '';
+  const calPrevOk = calPrevText.includes('6000') && !calPrevText.includes('6000 mm');
+  w.reviewSubmitCalibDialog();
+  const unitDim = w.reviewNewMarkup('measure', { x: 0.25, y: 0.30, x2: 0.50, y2: 0.30 });
+  const mmNoSymOk = w.reviewMeasureText(unitDim) === '3000';
+  // Right-click Scale Block -> switch Display Unit to m, Decimals to 2, Show Unit ON -> "3.00 m", then Show Unit OFF -> "3.00"
+  w.reviewOpenScaleStylePop(0, 200, 200);
+  w.reviewApplyScaleUnitProp('dispUnit', 'm');
+  w.reviewApplyScaleUnitProp('decimals', 2);
+  w.reviewApplyScaleUnitProp('showUnit', true);
+  const m2DecSymOk = w.reviewMeasureText(unitDim) === '3.00 m';
+  w.reviewApplyScaleUnitProp('showUnit', false);
+  const m2DecNoSymOk = w.reviewMeasureText(unitDim) === '3.00';
+  w.reviewCloseStylePop();
+  t('Scale Calibration dialog & Scale Block inspector adjust Display Unit, Decimal Places (0-4/Auto) and Show/Hide Unit Symbol live',
+    calOpenOk && calPrevOk && mmNoSymOk && m2DecSymOk && m2DecNoSymOk,
+    `open=${calOpenOk} prev=${calPrevOk}(${calPrevText}) mm=${mmNoSymOk}(${w.reviewMeasureText(unitDim)}) m2=${m2DecSymOk} m2no=${m2DecNoSymOk}`);
+
+  // 14) Document Mode Switch (Reading Mode vs Markup Mode)
+  const modeBtn = w.document.getElementById('reviewModeSwitch');
+  const shSn = w.document.getElementById('reviewShell');
+  const countBeforeRead = markups(w).length;
+  modeBtn.click();
+  const inReadOk = w.reviewDocMode() === 'read' && shSn.classList.contains('review-reading-mode') &&
+    modeBtn.getAttribute('aria-checked') === 'false' && modeBtn.dataset.icon === 'readMode' &&
+    sSn.style.cursor === 'grab' && w.document.getElementById('reviewLinkLayer').classList.contains('active');
+  // Drawing is blocked in Reading Mode
+  w.eval('reviewEditor.tool="pin"');
+  sSn.onpointerdown({ type: 'pointerdown', currentTarget: sSn, target: sSn, clientX: rSn.left + 0.5 * rSn.width, clientY: rSn.top + 0.5 * rSn.height, button: 0, pointerId: 81, pointerType: 'mouse' });
+  const readBlockedDraw = markups(w).length === countBeforeRead;
+  modeBtn.click();
+  const backMarkupOk = w.reviewDocMode() === 'markup' && !shSn.classList.contains('review-reading-mode') &&
+    modeBtn.getAttribute('aria-checked') === 'true' && modeBtn.dataset.icon === 'markupMode';
+  t('Document Mode switch toggles cleanly between Reading Mode (view-only, smooth pan, links active) and Markup Mode',
+    inReadOk && readBlockedDraw && backMarkupOk,
+    `read=${inReadOk} blocked=${readBlockedDraw} back=${backMarkupOk}`);
+
+  // 15) Consistent Object Sizing (intrinsic PDF sheet viewBox stays constant across zoom levels)
+  const baseW0 = w.eval('reviewEditor.pageBase[0].w');
+  const baseH0 = w.eval('reviewEditor.pageBase[0].h');
+  w.reviewZoomTo(0.6);
+  await until(() => Math.abs(w.eval('reviewEditor.zoom') - 0.6) < 0.02);
+  const vbZoomOut = sSn.getAttribute('viewBox');
+  const pwZoomOut = w.eval('reviewEditor.pageWidth');
+  w.reviewZoomTo(1.8);
+  await until(() => Math.abs(w.eval('reviewEditor.zoom') - 1.8) < 0.02);
+  const vbZoomIn = sSn.getAttribute('viewBox');
+  const pwZoomIn = w.eval('reviewEditor.pageWidth');
+  w.reviewZoom(0);
+  const consistentSizeOk = Math.abs(pwZoomOut - baseW0) < 0.5 && Math.abs(pwZoomIn - baseW0) < 0.5 &&
+    vbZoomOut === `0 0 ${baseW0} ${baseH0}` && vbZoomIn === `0 0 ${baseW0} ${baseH0}`;
+  t('Overlay uses fixed intrinsic sheet coordinate space so object sizes stay consistent across zoom levels and devices',
+    consistentSizeOk, `base=${baseW0}x${baseH0} out=${pwZoomOut}/${vbZoomOut} in=${pwZoomIn}/${vbZoomIn}`);
+
+  // 16) Rectangle & Circle shape tools + 100% white fill + Lock & Flatten (Blank Page Maker)
+  w.reviewSetTool('rect');
+  const rSn2 = sSn.getBoundingClientRect();
+  sSn.onpointerdown({ type: 'pointerdown', currentTarget: sSn, target: sSn, clientX: rSn2.left + 0.10 * rSn2.width, clientY: rSn2.top + 0.10 * rSn2.height, button: 0, pointerId: 85, pointerType: 'mouse' });
+  sSn.onpointermove({ type: 'pointermove', currentTarget: sSn, target: sSn, clientX: rSn2.left + 0.50 * rSn2.width, clientY: rSn2.top + 0.45 * rSn2.height, button: 0, pointerId: 85, pointerType: 'mouse' });
+  sSn.onpointerup({ type: 'pointerup', currentTarget: sSn, target: sSn, clientX: rSn2.left + 0.50 * rSn2.width, clientY: rSn2.top + 0.45 * rSn2.height, button: 0, pointerId: 85, pointerType: 'mouse' });
+  const rectM = markups(w).at(-1);
+  w.reviewSetTool('circle');
+  sSn.onpointerdown({ type: 'pointerdown', currentTarget: sSn, target: sSn, clientX: rSn2.left + 0.55 * rSn2.width, clientY: rSn2.top + 0.12 * rSn2.height, button: 0, pointerId: 86, pointerType: 'mouse', shiftKey: true });
+  sSn.onpointermove({ type: 'pointermove', currentTarget: sSn, target: sSn, clientX: rSn2.left + 0.72 * rSn2.width, clientY: rSn2.top + 0.20 * rSn2.height, button: 0, pointerId: 86, pointerType: 'mouse', shiftKey: true });
+  sSn.onpointerup({ type: 'pointerup', currentTarget: sSn, target: sSn, clientX: rSn2.left + 0.72 * rSn2.width, clientY: rSn2.top + 0.20 * rSn2.height, button: 0, pointerId: 86, pointerType: 'mouse', shiftKey: true });
+  const circM = markups(w).at(-1);
+  const shapesCreatedOk = rectM && rectM.kind === 'rect' && circM && circM.kind === 'circle' &&
+    !!sSn.querySelector(`[data-markup-id="${rectM.id}"] rect.review-shape`) &&
+    !!sSn.querySelector(`[data-markup-id="${circM.id}"] ellipse.review-shape`);
+  // Customize rect: borderless + 100% white fill opacity
+  w.reviewOpenStylePop(rectM.id, 200, 200, 'appearance');
+  const fillSliderMax = (w.document.getElementById('reviewStFillOp') || {}).max;
+  w.reviewApplyStyleProp('color', 'none');
+  w.reviewApplyStyleProp('fill', '#FFFFFF');
+  w.reviewApplyStyleProp('fillOpacity', 1);
+  w.reviewCloseStylePop();
+  const rect100WhiteOk = fillSliderMax === '100' && rectM.geometry.st.color === 'none' &&
+    rectM.geometry.st.fill === '#FFFFFF' && rectM.geometry.st.fillOpacity === 1;
+  // Flatten the white rectangle so it becomes a permanent blank-page mask rendered UNDER live markups
+  w.confirm = () => true;
+  const beforeFlatRectA1 = !w.reviewPrintSvg(0, 800, 600, { onlyFlattened: true }).includes('review-shape');
+  w.reviewFlattenMarkup(rectM.id);
+  const flatRectG = sSn.querySelector(`[data-markup-id="${rectM.id}"]`);
+  const circG = sSn.querySelector(`[data-markup-id="${circM.id}"]`);
+  const flatUnderLiveOk = !!flatRectG && flatRectG.classList.contains('review-shape-flat') &&
+    flatRectG.getAttribute('data-flat') === '1' &&
+    !!circG && (flatRectG.compareDocumentPosition(circG) & 4) !== 0; // Node.DOCUMENT_POSITION_FOLLOWING = 4
+  const afterFlatRectA1 = w.reviewPrintSvg(0, 800, 600, { onlyFlattened: true }).includes('review-shape');
+  w.reviewUndo();
+  const flatSurvivesUndo = markups(w).some(m => m.id === rectM.id && m.geometry && m.geometry.flat);
+  t('Rectangle & Circle tools support 100% white fill, borderless style, and Flatten (renders beneath live markups, skips Undo, kept in A1)',
+    shapesCreatedOk && rect100WhiteOk && beforeFlatRectA1 && flatUnderLiveOk && afterFlatRectA1 && flatSurvivesUndo,
+    `created=${shapesCreatedOk} w100=${rect100WhiteOk}(max=${fillSliderMax}) pre=${beforeFlatRectA1} z=${flatUnderLiveOk} post=${afterFlatRectA1} undo=${flatSurvivesUndo}`);
 
   w.eval('reviewEditor.isNew=false'); w.eval('closeModal()');
   t('no page script errors in the PDF hyperlinks session', errors.length === 0, errors.slice(0, 3).join(' | '));
