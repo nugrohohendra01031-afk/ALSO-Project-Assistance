@@ -324,7 +324,7 @@ t('no page script errors after reload', errors.length === 0, errors.slice(0, 3).
     w.reviewSetTool('cloud'); drag(w, [0.2, 0.5], [0.4, 0.7]);
     const cloud = () => markups(w).find(m => m.kind === 'cloud');
     w.reviewClosePop(); w.reviewSetTool('select'); w.reviewSelectMarkup(cloud().id, 'pop');
-    t('a picked cloud shows a frame, four corner handles and a size handle on its label', sv.querySelectorAll('[data-sel-ui] [data-handle]').length === 5 && !!sv.querySelector('[data-sel-ui] .review-sel-box'));
+    t('a picked cloud shows a frame, four corner handles, a width handle and a size handle on its label', sv.querySelectorAll('[data-sel-ui] [data-handle]').length === 6 && !!sv.querySelector('[data-sel-ui] [data-handle="lw"]') && !!sv.querySelector('[data-sel-ui] [data-handle="ls"]') && !!sv.querySelector('[data-sel-ui] .review-sel-box'));
     t('while something is picked one finger moves it, not the page', sv.style.touchAction === 'none');
     t('its box offers Edit the text and Delete', !!w.document.querySelector('#reviewPop [data-pop-act="text"]') && !!w.document.querySelector('#reviewPop [data-pop-act="delete"]'));
     let g0 = JSON.parse(JSON.stringify(cloud().geometry)), hist = w.eval('reviewEditor.history.length');
@@ -1396,6 +1396,79 @@ t('Remove deletes the document and its review notes', !(await dbGet('documents',
   w.reviewUndo();
   const copyUndoOk = markups(w).length === countBeforeCopy;
   t('Ctrl+Shift+left mouse drag copies and moves markup freely (leaving original intact, 1 Undo removes copy)', copyMovedOk && copyUndoOk);
+
+  // 8) Snapshot / Image Attachment: Ctrl+V paste (or toolbox/tablet picker), resize, Lock/Unlock, Flatten (permanent + printed/A1), Undo skips flattened
+  const tinyPngB64 = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAYAAABytg0kAAAAEklEQVR42mP8z8BQzwAEjDAGACf8AwX6n+7JAAAAAElFTkSuQmCC';
+  const hasAttachBtn = !!w.document.getElementById('reviewAttachImgBtn') && w.eval('REVIEW_FAV_ALL.some(function(x){return x[0]==="image"})');
+  w.reviewMoreMenu(true);
+  const hasTabletMoreItems = !!w.document.querySelector('#reviewMoreMenu [data-more-act="attachImg"]') && !!w.document.querySelector('#reviewMoreMenu [data-more-act="pasteImg"]');
+  w.reviewMoreMenu(false);
+  const imgAtt = await w.reviewPlaceImageAttachment(tinyPngB64, { name: 'ETABS-Snap.png' });
+  const imgNodeOk = imgAtt && imgAtt.kind === 'image' && !!sSn.querySelector(`[data-markup-id="${imgAtt.id}"] image.review-img-el`);
+  const popHasLockAndFlat = !!w.document.querySelector('#reviewPop [data-pop-act="lock"]') && !!w.document.querySelector('#reviewPop [data-pop-act="flatten"]');
+  // Resize corner handle (se)
+  const wBefore = imgAtt.geometry.w, hBefore = imgAtt.geometry.h;
+  const seHandle = sSn.querySelector('[data-handle="se"]');
+  sSn.onpointerdown({ type: 'pointerdown', currentTarget: sSn, target: seHandle, clientX: rSn.left + (imgAtt.geometry.x + wBefore) * rSn.width, clientY: rSn.top + (imgAtt.geometry.y + hBefore) * rSn.height, button: 0, pointerId: 65, pointerType: 'mouse' });
+  sSn.onpointermove({ type: 'pointermove', currentTarget: sSn, target: seHandle, clientX: rSn.left + (imgAtt.geometry.x + wBefore + 0.08) * rSn.width, clientY: rSn.top + (imgAtt.geometry.y + hBefore + 0.08) * rSn.height, button: 0, buttons: 1, pointerId: 65, pointerType: 'mouse' });
+  sSn.onpointerup({ type: 'pointerup', currentTarget: sSn, target: seHandle, clientX: rSn.left + (imgAtt.geometry.x + wBefore + 0.08) * rSn.width, clientY: rSn.top + (imgAtt.geometry.y + hBefore + 0.08) * rSn.height, button: 0, pointerId: 65, pointerType: 'mouse' });
+  const resizedOk = imgAtt.geometry.w > wBefore + 0.05 && Math.abs((imgAtt.geometry.h / imgAtt.geometry.w) - (hBefore / wBefore)) < 0.02;
+  // Lock & Unlock
+  w.reviewToggleLock(imgAtt.id);
+  const lockedOk = w.reviewIsLocked(imgAtt) && !!w.reviewLockedWhy(imgAtt) && !w.reviewIsFlat(imgAtt);
+  w.reviewToggleLock(imgAtt.id);
+  const unlockedOk = !w.reviewIsLocked(imgAtt) && !w.reviewLockedWhy(imgAtt);
+  // Before flatten: excluded from onlyFlattenedImages A1 filter; after flatten: included, immutable, Undo skips it!
+  const beforeFlatA1 = !w.reviewPrintSvg(0, 800, 600, { onlyFlattenedImages: true }).includes('review-img-el');
+  w.confirm = () => true;
+  await w.reviewFlattenMarkup(imgAtt.id);
+  const flatOk = w.reviewIsFlat(imgAtt) && !!w.reviewLockedWhy(imgAtt) && !!sSn.querySelector(`[data-markup-id="${imgAtt.id}"] [data-flat="1"]`);
+  w.reviewDeleteMarkup(imgAtt.id);
+  const staysAfterDel = markups(w).some(m => m.id === imgAtt.id);
+  const afterFlatA1 = w.reviewPrintSvg(0, 800, 600, { onlyFlattenedImages: true }).includes('review-img-el');
+  t('Snapshot / Image attachment supports paste/picker, tablet menu, aspect-ratio resize, Lock/Unlock, and permanent Flatten',
+    hasAttachBtn && hasTabletMoreItems && imgNodeOk && popHasLockAndFlat && resizedOk && lockedOk && unlockedOk && beforeFlatA1 && flatOk && staysAfterDel && afterFlatA1,
+    `btn=${hasAttachBtn} more=${hasTabletMoreItems} node=${imgNodeOk} pop=${popHasLockAndFlat} rsz=${resizedOk} lk=${lockedOk}/${unlockedOk} flat=${flatOk} del=${staysAfterDel} a1=${beforeFlatA1}/${afterFlatA1}`);
+
+  // 9) Multi-line adjustable text boxes (Cloud callout & Text note) with width drag handle + Left / Center / Right / Justify alignment (no 60-char truncation!)
+  const longNote = '@AL SODIQ\nFitur baru ditambahkan.\nSemua cara penggunaan dibuat familiar untuk user CAD dan Bluebeam tanpa terpotong.';
+  const cloudTxt = w.reviewNewMarkup('cloud', { x: 0.15, y: 0.65, x2: 0.30, y2: 0.78, label: longNote });
+  w.reviewSetTool('select');
+  w.reviewSelectMarkup(cloudTxt.id, false);
+  const cTexts = [...sSn.querySelectorAll(`[data-markup-id="${cloudTxt.id}"] text.review-callout-text`)];
+  const fullJoined = cTexts.map(n => n.textContent).join(' ');
+  const noTrunc = cTexts.length >= 3 && fullJoined.includes('tanpa terpotong.') && !fullJoined.includes('…');
+  // Drag the width handle (lw) narrower -> box width shrinks and wraps into even more lines
+  const lwHandle = sSn.querySelector('[data-handle="lw"]');
+  const bwBefore = w.reviewCalloutBox(cloudTxt, w.eval('reviewEditor.pageWidth'), w.eval('reviewEditor.pageHeight')).w;
+  sSn.onpointerdown({ type: 'pointerdown', currentTarget: sSn, target: lwHandle, clientX: rSn.left + 0.60 * rSn.width, clientY: rSn.top + 0.65 * rSn.height, button: 0, pointerId: 66, pointerType: 'mouse' });
+  sSn.onpointermove({ type: 'pointermove', currentTarget: sSn, target: lwHandle, clientX: rSn.left + 0.48 * rSn.width, clientY: rSn.top + 0.65 * rSn.height, button: 0, buttons: 1, pointerId: 66, pointerType: 'mouse' });
+  sSn.onpointerup({ type: 'pointerup', currentTarget: sSn, target: lwHandle, clientX: rSn.left + 0.48 * rSn.width, clientY: rSn.top + 0.65 * rSn.height, button: 0, pointerId: 66, pointerType: 'mouse' });
+  const bwAfter = w.reviewCalloutBox(cloudTxt, w.eval('reviewEditor.pageWidth'), w.eval('reviewEditor.pageHeight')).w;
+  const cloudWidthAdjusted = typeof cloudTxt.geometry.bw === 'number' && bwAfter < bwBefore - 10;
+  // Open Properties -> test Left, Center, Right, and Justify text alignment
+  w.reviewOpenStylePop(cloudTxt.id, 240, 200, 'appearance');
+  const hasAlignBtns = ['left', 'center', 'right', 'justify'].every(al => !!w.document.querySelector(`#reviewStylePop [data-st-align="${al}"]`));
+  w.reviewApplyStyleProp('textAlign', 'center');
+  const centerOk = sSn.querySelector(`[data-markup-id="${cloudTxt.id}"] text.review-callout-text`)?.getAttribute('text-anchor') === 'middle';
+  w.reviewApplyStyleProp('textAlign', 'right');
+  const rightOk = sSn.querySelector(`[data-markup-id="${cloudTxt.id}"] text.review-callout-text`)?.getAttribute('text-anchor') === 'end';
+  w.reviewApplyStyleProp('textAlign', 'justify');
+  const justOk = !!sSn.querySelector(`[data-markup-id="${cloudTxt.id}"] text.review-callout-text[data-justified="1"]`);
+  w.reviewCloseStylePop();
+  // Standalone Text note: multi-line wrapping, tw width handle, and right alignment
+  const txtNote = w.reviewNewMarkup('text', { x: 0.55, y: 0.82, text: 'Baris pertama catatan teknis\nBaris kedua cukup panjang agar terbungkus rapi di dalam kotak teks.' });
+  w.reviewSelectMarkup(txtNote.id, false);
+  const hasTwHandle = !!sSn.querySelector('[data-handle="tw"]');
+  w.reviewOpenStylePop(txtNote.id, 240, 200, 'appearance');
+  w.reviewApplyBoxWidth(0.22);
+  w.reviewApplyStyleProp('textAlign', 'right');
+  w.reviewCloseStylePop();
+  const txtLines = [...sSn.querySelectorAll(`[data-markup-id="${txtNote.id}"] text.review-text`)];
+  const txtOk = hasTwHandle && txtLines.length >= 3 && txtLines[0].getAttribute('text-anchor') === 'end';
+  t('Cloud callout & Text boxes wrap multi-line text without truncation, resize width via handle/slider, and support Left/Center/Right/Justify alignment',
+    noTrunc && cloudWidthAdjusted && hasAlignBtns && centerOk && rightOk && justOk && txtOk,
+    `noTrunc=${noTrunc}(${cTexts.length}) bw=${cloudWidthAdjusted} btns=${hasAlignBtns} c=${centerOk} r=${rightOk} j=${justOk} txt=${txtOk}(${txtLines.length})`);
 
   w.eval('reviewEditor.isNew=false'); w.eval('closeModal()');
   t('no page script errors in the PDF hyperlinks session', errors.length === 0, errors.slice(0, 3).join(' | '));

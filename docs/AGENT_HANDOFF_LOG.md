@@ -42,6 +42,20 @@ Shared record for every contributor (Claude, ChatGPT/Codex, people). **Read this
 
 ## Log
 
+### 2026-12-26 23:40 — Antigravity — `feat/snapshot-image-attachment`
+- Changed (app / rules / tests / announcements):
+  - **Snapshot / Image Attachment Markup (`kind: 'image'` in `project-workspace-prototype.html` & `firestore.rules`):**
+    - Added global `paste` listener (`Ctrl+V` / `Cmd+V`) inside Document Review so taking a laptop screenshot and pasting immediately attaches it onto the active page (auto-compressed via Canvas to ≤1400px & ≤350 KB WebP/JPEG/PNG data URL for fast Firestore sync without Firebase Storage).
+    - Added tablet-friendly **Attach image / snapshot** button (`#reviewAttachImgBtn`) in the Toolbox, added `image` to `REVIEW_FAV_ALL` (Floating Favourite Bar), and added **Attach image / snapshot** + **Paste snapshot** (`navigator.clipboard.read()` with picker fallback) in the `More` menu.
+    - Full markup lifecycle: aspect-ratio-preserving corner resize (hold `Shift` for free resize), drag move, `Ctrl+Shift+drag` copy-move, right-click border & opacity styling, anchored comments/`@mentions`, **Lock / Unlock**, and permanent **Flatten** (Undo skips it, Firestore rules block move/edit/delete after flatten, prints cleanly, and flattened images stay permanently in finalized A1 PDFs).
+  - **Adjustable Multi-Line Text & Callout Boxes + Text Alignment (`project-workspace-prototype.html`):**
+    - Removed 60-character truncation on Cloud callouts; added `reviewMeasureTextWidth`, `reviewWrapTextLines`, `reviewBuildAlignedTextNodes`, and `reviewTextBoxLayout` so both Cloud callouts and Text notes preserve `\n` breaks and word-wrap cleanly across multiple lines inside an adjustable width (`geometry.bw`), editable live via side drag handles (`lw` / `tw`) or the Box Width slider in Properties (`Auto` reset included).
+    - Added **Left / Center / Right / Justify** text alignment (`st.textAlign`) in Right-Click → Text Style for Cloud callouts, Text notes, and Measurement labels (with true word-spacing justification on wrapped lines, optional fill/border box on Text notes, and full Set as Default / My Toolbox persistence), plus upgraded inline text editing (`reviewStartTextEdit`) to a multi-line `<textarea>` (`Shift+Enter` for newline).
+  - **Firestore Security Rules (`firestore.rules`):** added `'image'` to `validMarkup` (validating safe `data:image/(png|jpeg|webp|gif);base64,...` URI ≤450 KB) and extended `isFlattenable` (`['stamp', 'image']`) in `lockKept` and `allow delete`.
+- Live: pending owner approval to merge `feat/snapshot-image-attachment` into `main`.
+- Decided: owner 2026-12-26 23:31–23:38 — requested snapshot paste attachment (lock/flatten, laptop + tablet), and adjustable multi-line text/callout boxes with Left / Center / Right / Justify text alignment.
+- Open: merge to `main` on owner's explicit yes.
+
 ### 2026-12-26 23:05 — Antigravity — `app/soft-launch-reopen`
 - Changed (app / rules / website / docs):
   - **Reopen Maintenance Switch:** set `MAINTENANCE = { on: false }` in `assets/js/also-maintenance.js` and `function maintenanceOn() { return false; }` in `firestore.rules` (kept equal by `tests/maintenance-switch.test.mjs`).

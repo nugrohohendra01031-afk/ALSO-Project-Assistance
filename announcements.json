@@ -2,6 +2,29 @@
   "note": "App-wide notices shown in every account's bell (software updates, terms and policy changes). Newest first. The newest \"update\" entry is also shown once to each account as a What's new card the first time the app opens after it is deployed. Every pull request with a change users will notice adds its entry here (id unique, never reused; items and items_id are the short lines of the card, technical terms in English in both languages).",
   "items": [
     {
+      "id": "2026-12-26-snapshot-image-attachment",
+      "type": "update",
+      "date": "2026-12-26T23:40:00+07:00",
+      "title": "What's new: Paste Snapshots (Lock/Flatten) & Adjustable Multi-Line Text Boxes",
+      "title_id": "Yang baru: Tempel Snapshot (Kunci/Flatten) & Kotak Teks Multi-Baris yang Dapat Diatur",
+      "body": "Paste laptop screenshots directly onto drawings (or attach/paste on tablets) with Lock & Flatten support, and enjoy full multi-line word wrapping, resizable text box widths, and Left / Center / Right / Justify alignment across every text and callout box.",
+      "body_id": "Tempel tangkapan layar laptop langsung ke gambar (atau lampirkan/tempel di tablet) lengkap dengan Kunci & Flatten, serta nikmati pembungkusan teks multi-baris penuh, lebar kotak teks yang bisa diubah, dan perataan Kiri / Tengah / Kanan / Rata (Justify) di semua kotak teks dan callout.",
+      "items": [
+        "Instant laptop snapshot paste: press Ctrl+V (or Cmd+V) while reviewing any PDF to attach your clipboard screenshot directly onto the active sheet, automatically compressed for fast shared-project sync.",
+        "Tablet & touch support: tap the new Attach Image button in the Toolbox (also customizable in the Floating Favourite Bar) or open More → Attach image / Paste snapshot to insert screenshots or photos from your tablet.",
+        "Lock or Flatten image attachments: Lock pins an image in place (unlockable anytime); Flatten makes it permanent in the document, skips Undo, enforces immutability in Firestore rules, and keeps it in printed/published PDFs.",
+        "Adjustable multi-line text & callout boxes: long comments and notes now word-wrap cleanly with preserved line breaks (no more 60-character truncation!); drag the side width handle or use the Box Width slider in Properties to resize any callout or text box.",
+        "Full text alignment (Left, Center, Right, Justify): customize alignment in Right-Click → Text Style for Cloud callouts, Text notes, and Measurement labels — persisted in Set as Default and My Toolbox presets, plus Shift+Enter multi-line editing."
+      ],
+      "items_id": [
+        "Tempel snapshot laptop instan: tekan Ctrl+V (atau Cmd+V) saat memeriksa PDF untuk langsung menempelkan tangkapan layar clipboard ke lembar aktif, otomatis dikompresi agar cepat tersinkron di proyek bersama.",
+        "Dukungan tablet & layar sentuh: ketuk tombol Lampirkan Gambar baru di Kotak Alat (juga dapat ditambahkan ke Bilah Alat Mengambang) atau buka Lainnya → Lampirkan gambar / Tempel snapshot.",
+        "Kunci atau Flatten lampiran gambar: Kunci menahan gambar di tempat (dapat dibuka lagi kapan saja); Flatten menjadikannya permanen di dokumen, dilewati Undo, ditegakkan di aturan Firestore, serta tercetak/terekspor rapi.",
+        "Kotak teks & callout multi-baris yang dapat diatur: komentar panjang kini otomatis terbungkus rapi per baris tanpa terpotong '...'; seret pegangan lebar di tepi kotak atau atur penggeser Lebar Kotak di Properti.",
+        "Perataan teks lengkap (Kiri, Tengah, Kanan, Rata / Justify): atur perataan melalui Klik Kanan → Gaya Teks untuk callout Awan, catatan Teks, dan label pengukuran — tersimpan di Jadikan Bawaan dan My Toolbox, lengkap dengan edit multi-baris Shift+Enter."
+      ]
+    },
+    {
       "id": "2026-12-26-soft-launch-early-access",
       "type": "update",
       "date": "2026-12-26T23:05:00+07:00",
