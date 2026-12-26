@@ -42,6 +42,15 @@ Shared record for every contributor (Claude, ChatGPT/Codex, people). **Read this
 
 ## Log
 
+### 2026-12-26 19:45 — Antigravity — `feat/smooth-review-perf`
+- Changed (Document Review / Markup performance in `project-workspace-prototype.html`):
+  - **GPU-composited mouse-wheel zoom (`reviewWheelZoom` / `reviewCommitWheelZoom`):** applies smooth rAF-interpolated `translate3d(...) scale(...)` CSS transform around the live cursor at 60fps (with seamless `ed.lastWheelZoom` handoff if zooming resumes mid-render) and commits a single crisp PDF.js re-render `130ms` after wheel settles, normalizing `deltaMode` and tuning wheel sensitivity (~25%/notch instead of jerky 50% jumps).
+  - **Instant `Ctrl+Scroll` page transitions:** fixed scale mismatch in `reviewAheadJob` and `reviewShowCachedView` (both now use `reviewFitScale(base, sc)` instead of fit-width-only so Single Full Page hits the cache 100%); prioritized adjacent pages `[+1, -1]` before sidebar thumbnails and added `[+2, -2]` pre-rendering up to `2.5x` zoom; expanded in-memory page cache (`REVIEW_KEEP_PAGES = 10`, `REVIEW_KEEP_PX = 44e6`); added instant thumbnail stand-in on uncached jumps; lowered `Ctrl+Scroll` throttle from `160ms` to `70ms`; skipped hidden thread DOM rebuilds during `reviewGoPage`.
+  - **Lag-free panning:** coalesced middle-mouse and touch pan scroll updates inside `requestAnimationFrame`; added `ed.midPan`, `ed.pan`, and `ed.wheelZoom` to `reviewBusy()` and suppressed background/detail PDF.js renders and SVG/link hit-testing during active pan; promoted `.review-page-frame` (`contain: layout style`) and canvases (`translateZ(0)`).
+- Changed (tests/announcements): added GPU wheel zoom and exact-scale page-ahead cache tests in `tests/document-review-workflow.test.mjs` and a What's New entry in `announcements.json`.
+- Live: pending owner approval to merge to `main`.
+- Decided: owner 2026-12-26 19:37 — make Ctrl+Scroll page transitions, panning, and scroll-wheel zooming as smooth as possible.
+
 ### 2026-12-26 19:26 — Antigravity — `feat/pdf-hyperlinks` (merged into `main`)
 - Changed (Document Review / Markup workspace in `project-workspace-prototype.html`):
   - Added embedded **PDF Hyperlink Layer** (`#reviewLinkLayer` + `reviewRenderLinks()` using PDF.js `page.getAnnotations({ intent: 'display' })` and `reviewPdfRectToViewport()` affine transform, cached per source page) so internal PDF page links (`dest` array or named string destination), named PDF actions (`NextPage`, `PrevPage`, `FirstPage`, `LastPage`), and safe `http(s)://` URLs are clickable in Select mode (working on upright and rotated CAD sheets, in both Single Full Page and Scroll Pages modes).

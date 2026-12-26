@@ -963,6 +963,30 @@ t('Remove deletes the document and its review notes', !(await dbGet('documents',
   t('Right-click while any drawing tool is active automatically switches back to Select tool',
     w.eval('reviewEditor.tool') === 'select' && w.document.getElementById('reviewLinkLayer').classList.contains('active'));
 
+  // Performance: GPU-accelerated wheel zoom commits cleanly once after rapid wheel ticks, and Single-page pre-render matches reviewFitScale
+  w.reviewSetViewMode('single');
+  await until(() => ready(w) && w.eval('reviewEditor.zoom === 1 && reviewEditor.page === 2'));
+  const pfPerf = w.document.getElementById('reviewPageFrame');
+  const fireWheelPerf = (deltaY) => {
+    const ev = new w.Event('wheel', { bubbles: true, cancelable: true });
+    Object.defineProperty(ev, 'deltaY', { value: deltaY });
+    Object.defineProperty(ev, 'ctrlKey', { value: false });
+    Object.defineProperty(ev, 'clientX', { value: 240 });
+    Object.defineProperty(ev, 'clientY', { value: 200 });
+    scMid.dispatchEvent(ev);
+  };
+  fireWheelPerf(-100);
+  fireWheelPerf(-100);
+  const wheelActiveNow = w.eval('!!reviewEditor.wheelZoom && reviewEditor.zoom > 1.3');
+  await until(() => w.eval('!reviewEditor.wheelZoom && !reviewEditor.lastWheelZoom') && pfPerf.style.transform === '', 4000);
+  t('Smooth GPU wheel zoom coalesces rapid wheel ticks, updates zoom immediately, and commits cleanly to sharp render',
+    wheelActiveNow && w.eval('reviewEditor.zoom > 1.3') && pfPerf.style.transform === '');
+  w.reviewZoom(0);
+  await until(() => w.eval('reviewEditor.zoom === 1 && reviewEditor.sharp === 2'));
+  await until(() => w.eval('(reviewEditor.kept || []).some(e => e.n === 3)'), 5000);
+  t('Background page-ahead pre-renders adjacent sheets at exact reviewFitScale for instant Ctrl+Scroll hits',
+    w.eval('(function(){var p3=(reviewEditor.kept||[]).find(e=>e.n===3);var b=reviewEditor.pageBase[2];var sc=document.getElementById("reviewPageScroll");return !!(p3 && b && Math.abs(p3.scale - reviewFitScale({width:b.w,height:b.h},sc)) < 2e-3)})()'));
+
   w.eval('reviewEditor.isNew=false'); w.eval('closeModal()');
   t('no page script errors in the PDF hyperlinks session', errors.length === 0, errors.slice(0, 3).join(' | '));
 }

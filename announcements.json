@@ -2,6 +2,25 @@
   "note": "App-wide notices shown in every account's bell (software updates, terms and policy changes). Newest first. The newest \"update\" entry is also shown once to each account as a What's new card the first time the app opens after it is deployed. Every pull request with a change users will notice adds its entry here (id unique, never reused; items and items_id are the short lines of the card, technical terms in English in both languages).",
   "items": [
     {
+      "id": "2026-12-26-smooth-cad-review-perf",
+      "type": "update",
+      "date": "2026-12-26T19:45:00+07:00",
+      "title": "What's new: Smoother CAD zooming, panning, and instant Ctrl+Scroll page flips",
+      "title_id": "Yang baru: Zoom, geser, dan pindah halaman Ctrl+Scroll jauh lebih mulus",
+      "body": "Document review zooming, panning, and Ctrl+Scroll sheet transitions have been upgraded with GPU-composited wheel zoom, 60fps panning, and exact-scale page-ahead caching.",
+      "body_id": "Zoom, geser (pan), dan perpindahan halaman Ctrl+Scroll di pemeriksaan dokumen kini jauh lebih mulus berkat zoom roda mouse berbasis GPU, geser 60fps, dan cache pratinjau halaman berikutnya.",
+      "items": [
+        "Silky GPU wheel zoom: scrolling the mouse wheel smoothly glides zoom around your cursor at 60fps and renders one sharp PDF pass when you stop—no lag between wheel ticks.",
+        "Instant Ctrl+Scroll sheet transitions: adjacent sheets (+1/-1, +2/-2) are now pre-rendered first at the exact Single Full Page fit scale with a 10-page memory cache and instant stand-ins.",
+        "Lag-free panning: middle-mouse and touch panning are frame-coalesced (rAF) and pause background/detail renders and SVG hit-testing while you drag."
+      ],
+      "items_id": [
+        "Zoom roda mouse super mulus berbasis GPU: memutar roda mouse langsung memperbesar/memperkecil mulus 60fps di sekitar kursor lalu merender satu gambar tajam saat berhenti—tanpa patah-patah.",
+        "Perpindahan lembar Ctrl+Scroll instan: lembar bersebelahan (+1/-1, +2/-2) diprioritaskan pre-render pada skala pas halaman yang tepat dengan cache memori 10 halaman.",
+        "Geser (pan) bebas lag: geser tombol tengah mouse dan sentuhan disinkronkan per frame (rAF) serta menjeda render latar belakang saat Anda menggeser."
+      ]
+    },
+    {
       "id": "2026-12-26-pdf-hyperlinks",
       "type": "update",
       "date": "2026-12-26T18:40:00+07:00",
