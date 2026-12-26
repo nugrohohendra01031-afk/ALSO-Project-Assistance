@@ -781,5 +781,191 @@ w.eval('closeModal()');
 w.ocdaRemove(doc2); await sleep(300);
 t('Remove deletes the document and its review notes', !(await dbGet('documents', doc2)) && !(await dbGet('reviews', doc2)));
 
+// ---- Embedded PDF Hyperlinks (internal sheet jumps, named actions, safe external URLs & Back pill) ----
+{
+  const { PDFDocument, PDFName, PDFString } = await import('pdf-lib');
+  const linked = await PDFDocument.create();
+  const p1 = linked.addPage([600, 400]);
+  const p2 = linked.addPage([600, 400]);
+  const p3 = linked.addPage([600, 400]);
+  p1.drawText('S-000 INDEX — GO TO S-002', { x: 40, y: 340, size: 16 });
+  p2.drawText('S-001 KEY PLAN', { x: 40, y: 340, size: 16 });
+  p3.drawText('S-002 SCHEDULE', { x: 40, y: 340, size: 16 });
+  // Link 1: internal GoTo Page 3 via explicit /Dest [p3Ref /Fit]
+  const aGoto3 = linked.context.register(linked.context.obj({
+    Type: 'Annot', Subtype: 'Link', Rect: [40, 320, 260, 360], Border: [0, 0, 0],
+    Dest: [p3.ref, PDFName.of('Fit')]
+  }));
+  // Link 2: named action NextPage
+  const aNext = linked.context.register(linked.context.obj({
+    Type: 'Annot', Subtype: 'Link', Rect: [300, 320, 420, 360], Border: [0, 0, 0],
+    A: { Type: 'Action', S: 'Named', N: 'NextPage' }
+  }));
+  // Link 3: external https URL
+  const aUrl = linked.context.register(linked.context.obj({
+    Type: 'Annot', Subtype: 'Link', Rect: [440, 320, 560, 360], Border: [0, 0, 0],
+    A: { Type: 'Action', S: 'URI', URI: PDFString.of('https://alsoengineers.com') }
+  }));
+  p1.node.set(PDFName.of('Annots'), linked.context.obj([aGoto3, aNext, aUrl]));
+  const linkedBytes = await linked.save();
+
+  ({ w, errors } = loadPage({ width: 1180 }));
+  await register(w, linkedBytes, 'SR-MRG-S-000 Linked.pdf', 'SR-MRG-S-000 Linked');
+  await until(() => ready(w) && w.document.querySelectorAll('#reviewLinkLayer .review-pdf-link').length === 3);
+  const layer = w.document.getElementById('reviewLinkLayer');
+  const go3 = layer.querySelector('[data-link-page="3"]');
+  const goNext = layer.querySelector('[data-link-action="NextPage"]');
+  const extUrl = layer.querySelector('[data-link-url^="https://alsoengineers.com"]');
+  t('Embedded PDF hyperlinks render clickable overlays for internal page jump, named action, and safe https URL',
+    layer.classList.contains('active') && !!go3 && !!goNext && !!extUrl && extUrl.getAttribute('target') === '_blank');
+  go3.click();
+  t('Clicking an internal PDF hyperlink jumps straight to its target page and shows the Back pill',
+    await until(() => w.eval('reviewEditor.page') === 3) &&
+    !w.document.getElementById('reviewLinkBack').hidden &&
+    /Back to page 1/.test(w.document.getElementById('reviewLinkBack').textContent));
+  w.document.getElementById('reviewLinkBack').click();
+  t('Clicking the Back pill returns to the original page and hides the pill',
+    await until(() => w.eval('reviewEditor.page') === 1) && w.document.getElementById('reviewLinkBack').hidden);
+  await until(() => !!w.document.querySelector('#reviewLinkLayer [data-link-action="NextPage"]'));
+  w.document.querySelector('#reviewLinkLayer [data-link-action="NextPage"]').click();
+  t('Named NextPage PDF link advances to page 2', await until(() => w.eval('reviewEditor.page') === 2));
+  w.reviewSetTool('pen');
+  t('Switching to a drawing tool deactivates the hyperlink layer so markups never trigger accidental jumps',
+    !w.document.getElementById('reviewLinkLayer').classList.contains('active'));
+  w.reviewSetTool('select');
+  t('Returning to Select tool re-activates PDF hyperlinks',
+    w.document.getElementById('reviewLinkLayer').classList.contains('active'));
+  // Middle mouse button pan works even while a drawing tool (e.g. pen) is selected
+  w.reviewSetTool('pen');
+  const scMid = w.document.getElementById('reviewPageScroll');
+  scMid.scrollLeft = 120; scMid.scrollTop = 100;
+  const mkMid = (type, x, y) => {
+    const ev = new w.Event(type, { bubbles: true, cancelable: true });
+    Object.defineProperty(ev, 'pointerType', { value: 'mouse' });
+    Object.defineProperty(ev, 'button', { value: 1 });
+    Object.defineProperty(ev, 'pointerId', { value: 77 });
+    Object.defineProperty(ev, 'clientX', { value: x });
+    Object.defineProperty(ev, 'clientY', { value: y });
+    return ev;
+  };
+  const midDown = mkMid('pointerdown', 300, 300);
+  scMid.dispatchEvent(midDown);
+  w.dispatchEvent(mkMid('pointermove', 250, 260));
+  const midPanningDuring = scMid.classList.contains('mid-panning');
+  w.dispatchEvent(mkMid('pointerup', 250, 260));
+  t('Middle mouse button pans the drawing cleanly even while Pen tool is active without creating a markup',
+    midDown.defaultPrevented && midPanningDuring && !scMid.classList.contains('mid-panning') &&
+    scMid.scrollLeft === 170 && scMid.scrollTop === 140 && markups(w).length === 0);
+
+  // CAD Ortho (Shift key): badge visibility, straight arrow/measure, orthogonal area/polyline, straight pen, and Shift-edit
+  const badge = w.document.getElementById('reviewOrthoBadge');
+  w.document.dispatchEvent(new w.KeyboardEvent('keydown', { key: 'Shift', shiftKey: true, bubbles: true }));
+  const badgeOn = !!badge && !badge.hidden;
+  w.document.dispatchEvent(new w.KeyboardEvent('keyup', { key: 'Shift', shiftKey: false, bubbles: true }));
+  t('Holding Shift shows the ORTHO badge and releasing Shift hides it', badgeOn && !!badge && badge.hidden);
+
+  const ptrShift = (type, fx, fy, shiftKey = true) => {
+    const s = overlay(w), r = s.getBoundingClientRect();
+    s['on' + type]({ type, currentTarget: s, target: s, clientX: r.left + fx * r.width, clientY: r.top + fy * r.height, button: 0, pointerId: 1, shiftKey });
+  };
+  // 1) Arrow horizontal snap (near-horizontal drag snaps y2 === y)
+  w.reviewSetTool('arrow');
+  ptrShift('pointerdown', 0.20, 0.30, true);
+  ptrShift('pointermove', 0.60, 0.34, true);
+  ptrShift('pointerup', 0.60, 0.34, true);
+  const orthoArrow = markups(w).at(-1);
+  t('Shift Ortho locks a near-horizontal arrow strictly horizontal (y2 === y)',
+    orthoArrow && orthoArrow.kind === 'arrow' && Math.abs(orthoArrow.geometry.y2 - 0.30) < 1e-6 && Math.abs(orthoArrow.geometry.x2 - 0.60) < 1e-6);
+
+  // 2) Measure vertical snap (near-vertical drag snaps x2 === x)
+  w.reviewSetTool('measure');
+  ptrShift('pointerdown', 0.50, 0.20, true);
+  ptrShift('pointermove', 0.53, 0.70, true);
+  ptrShift('pointerup', 0.53, 0.70, true);
+  const orthoMeasure = markups(w).at(-1);
+  t('Shift Ortho locks a near-vertical measurement strictly vertical (x2 === x)',
+    orthoMeasure && orthoMeasure.kind === 'measure' && Math.abs(orthoMeasure.geometry.x2 - 0.50) < 1e-6 && Math.abs(orthoMeasure.geometry.y2 - 0.70) < 1e-6);
+
+  // 3) Area orthogonal polygon + magnet-close click back to vertex 0 (press-lift per vertex)
+  const clickShift = (fx, fy, shiftKey = true) => { ptrShift('pointerdown', fx, fy, shiftKey); ptrShift('pointerup', fx, fy, shiftKey); };
+  w.reviewSetTool('area');
+  clickShift(0.20, 0.20, true);
+  clickShift(0.55, 0.23, true); // snaps to (0.55, 0.20)
+  clickShift(0.52, 0.60, true); // snaps to (0.55, 0.60)
+  clickShift(0.20, 0.63, true); // snaps to (0.20, 0.60)
+  clickShift(0.20, 0.20, true); // magnet-closes area at vertex 0
+  const orthoArea = markups(w).at(-1);
+  const ap = orthoArea && orthoArea.geometry && orthoArea.geometry.points;
+  t('Shift Ortho snaps Area vertices strictly 0°/90° and still closes when clicking vertex 0',
+    orthoArea && orthoArea.kind === 'area' && Array.isArray(ap) && ap.length === 4 &&
+    Math.abs(ap[1].y - ap[0].y) < 1e-6 && Math.abs(ap[2].x - ap[1].x) < 1e-6 && Math.abs(ap[3].y - ap[2].y) < 1e-6);
+
+  // 4) Pen with Shift draws a clean 2-point straight orthogonal line
+  w.reviewSetTool('pen');
+  ptrShift('pointerdown', 0.15, 0.80, true);
+  ptrShift('pointermove', 0.40, 0.82, true);
+  ptrShift('pointermove', 0.75, 0.83, true);
+  ptrShift('pointerup', 0.75, 0.83, true);
+  const orthoPen = markups(w).at(-1);
+  const pp = orthoPen && orthoPen.geometry && orthoPen.geometry.points;
+  t('Shift Ortho turns Pen drag into a dead-straight 2-point orthogonal line',
+    orthoPen && orthoPen.kind === 'pen' && Array.isArray(pp) && pp.length === 2 &&
+    Math.abs(pp[1].y - pp[0].y) < 1e-6 && Math.abs(pp[1].x - 0.75) < 1e-6);
+
+  // 5) Editing an existing arrow endpoint (p2) with Shift snaps orthogonally to p1
+  w.reviewSetTool('select');
+  w.reviewSelectMarkup(orthoArrow.id);
+  const sEdit = overlay(w), rEdit = sEdit.getBoundingClientRect();
+  const hP2 = sEdit.querySelector('[data-handle="p2"]');
+  sEdit.onpointerdown({ type: 'pointerdown', currentTarget: sEdit, target: hP2, clientX: rEdit.left + 0.60 * rEdit.width, clientY: rEdit.top + 0.30 * rEdit.height, button: 0, pointerId: 9, pointerType: 'mouse' });
+  sEdit.onpointermove({ type: 'pointermove', currentTarget: sEdit, target: sEdit, clientX: rEdit.left + 0.22 * rEdit.width, clientY: rEdit.top + 0.75 * rEdit.height, button: 0, pointerId: 9, pointerType: 'mouse', shiftKey: true });
+  sEdit.onpointerup({ type: 'pointerup', currentTarget: sEdit, target: sEdit, clientX: rEdit.left + 0.22 * rEdit.width, clientY: rEdit.top + 0.75 * rEdit.height, button: 0, pointerId: 9, pointerType: 'mouse', shiftKey: true });
+  t('Shift Ortho snaps dragged arrow/measure endpoints (p2) strictly orthogonal to p1',
+    Math.abs(orthoArrow.geometry.x2 - orthoArrow.geometry.x) < 1e-6 && Math.abs(orthoArrow.geometry.y2 - 0.75) < 1e-6);
+
+  // CAD Right-click: cancels any in-progress operation and automatically activates the Select tool
+  const mkRight = (type) => {
+    const ev = new w.Event(type, { bubbles: true, cancelable: true });
+    Object.defineProperty(ev, 'pointerType', { value: 'mouse' });
+    Object.defineProperty(ev, 'button', { value: 2 });
+    Object.defineProperty(ev, 'pointerId', { value: 88 });
+    return ev;
+  };
+  const beforeRightCount = markups(w).length;
+  // 1) Right-click during an unfinished Area cancels the polygon (and poly bar) and switches to Select
+  w.reviewSetTool('area');
+  clickShift(0.15, 0.15, false);
+  clickShift(0.40, 0.15, false);
+  const rc1 = mkRight('pointerdown');
+  scMid.dispatchEvent(rc1);
+  const ctx1 = mkRight('contextmenu');
+  scMid.dispatchEvent(ctx1);
+  t('Right-click cancels an unfinished Area polygon, suppresses the browser context menu, and activates Select tool',
+    rc1.defaultPrevented && ctx1.defaultPrevented &&
+    w.eval('reviewEditor.poly === null && !reviewEditor.polyDrag') && w.eval('reviewEditor.tool') === 'select' &&
+    w.document.getElementById('reviewPolyBar').hidden &&
+    markups(w).length === beforeRightCount);
+
+  // 2) Right-click mid-drag (Arrow) cancels the stroke and activates Select without adding a markup
+  w.reviewSetTool('arrow');
+  ptrShift('pointerdown', 0.25, 0.25, false);
+  ptrShift('pointermove', 0.65, 0.25, false);
+  scMid.dispatchEvent(mkRight('pointerdown'));
+  ptrShift('pointerup', 0.65, 0.25, false);
+  t('Right-click mid-drag cancels the active drawing stroke and activates Select without saving a markup',
+    w.eval('reviewEditor.drawing === false') && w.eval('reviewEditor.tool') === 'select' &&
+    markups(w).length === beforeRightCount);
+
+  // 3) Right-click when idle on a drawing tool (e.g. Pen) switches straight back to Select
+  w.reviewSetTool('pen');
+  w.eval('reviewEditor._rightCancelAt = 0');
+  scMid.dispatchEvent(mkRight('contextmenu'));
+  t('Right-click while any drawing tool is active automatically switches back to Select tool',
+    w.eval('reviewEditor.tool') === 'select' && w.document.getElementById('reviewLinkLayer').classList.contains('active'));
+
+  w.eval('reviewEditor.isNew=false'); w.eval('closeModal()');
+  t('no page script errors in the PDF hyperlinks session', errors.length === 0, errors.slice(0, 3).join(' | '));
+}
+
 console.log(`\n${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);
