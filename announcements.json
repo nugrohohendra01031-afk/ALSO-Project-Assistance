@@ -2,6 +2,25 @@
   "note": "App-wide notices shown in every account's bell (software updates, terms and policy changes). Newest first. The newest \"update\" entry is also shown once to each account as a What's new card the first time the app opens after it is deployed. Every pull request with a change users will notice adds its entry here (id unique, never reused; items and items_id are the short lines of the card, technical terms in English in both languages).",
   "items": [
     {
+      "id": "2026-12-27-measure-unit-options",
+      "type": "update",
+      "date": "2026-12-27T02:55:00+07:00",
+      "title": "What's new: Per-Measurement Unit, Decimal Places & Show/Hide Unit Symbol",
+      "title_id": "Yang baru: Pengaturan Satuan, Desimal & Tampil/Sembunyikan Satuan per Pengukuran",
+      "body": "Right-clicking any Length, Polyline, or Area measurement now includes its own Units & Precision section — so you can display structural dimensions in mm with no unit symbol (e.g. 4500) while keeping areas in m² on the exact same sheet.",
+      "body_id": "Klik kanan pengukuran Panjang, Polyline, atau Luas kini menampilkan bagian Satuan & Desimal tersendiri — sehingga Anda dapat menampilkan dimensi struktur dalam mm tanpa simbol satuan (mis. 4500) sembari tetap menampilkan luas dalam m² di lembar yang sama.",
+      "items": [
+        "Per-markup Unit & Decimal overrides: choose Sheet Scale (inherit) or set mm, cm, m, in, or ft, Decimal Places (Scale / Auto / 0–4), and Show/Hide Unit Symbol independently on any Length, Polyline, or Area markup.",
+        "Reusable across your workflow: per-markup unit settings save into Set as Default and My Toolbox presets and copy cleanly with Match Properties (Ctrl+Alt+C).",
+        "Aligned inline checkboxes in Scale Calibration, Scale Block, and Measurement Properties dialogs."
+      ],
+      "items_id": [
+        "Pengaturan Satuan & Desimal per markup: ikuti Skala Lembar atau pilih sendiri mm, cm, m, in, atau ft, Angka Desimal (Skala / Auto / 0–4), serta Tampilkan/Sembunyikan Simbol Satuan pada setiap markup Panjang, Polyline, atau Luas.",
+        "Dapat disimpan & disalin: pengaturan satuan per markup ikut tersimpan di Jadikan Bawaan dan preset My Toolbox, serta tersalin otomatis lewat Samakan Properti (Ctrl+Alt+C).",
+        "Perataan kotak centang sebaris yang rapi pada dialog Kalibrasi Skala, Blok Skala, dan Properti Pengukuran."
+      ]
+    },
+    {
       "id": "2026-12-27-zero-bounce-wheel-zoom",
       "type": "update",
       "date": "2026-12-27T02:40:00+07:00",

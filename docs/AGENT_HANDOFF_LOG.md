@@ -43,6 +43,14 @@ Shared record for every contributor (Claude, ChatGPT/Codex, people). **Read this
 
 ## Log
 
+### 2026-12-27 02:55 — Antigravity — `feat/measure-unit-options`
+- Changed (app / tests / announcements):
+  - **Per-Measurement Units & Precision (`project-workspace-prototype.html`):** added `reviewMeasureFactor(m)` and `reviewApplyMeasUnitProp()` so individual Length (`measure`), Polyline (`polyline`), and Area (`area`) markups can independently override Display Unit (`Scale` inherit or `mm`/`cm`/`m`/`in`/`ft`), Decimal Places (`Scale` inherit, `Auto`, or `0–4`), and Show/Hide Unit Symbol right in Right-Click → **Data & QTO** (matching the Scale Block controls).
+  - **Workflow persistence & checkbox polish:** wired `unitOverride`, `decimalsOverride`, and `showUnitOverride` into `Set as Default`, `My Toolbox`, `Match Properties (Ctrl+Alt+C)`, `Reset`, and unit-normalized Family Total calculations; fixed `.review-style-chk` CSS so the `"Show unit symbol"` checkbox aligns cleanly inline beside its label in Scale Block, Scale Calibration, and Measurement Properties.
+- Live: pending owner approval to merge `feat/measure-unit-options` into `main`.
+- Decided: owner 2026-12-27 02:50 — requested per-measurement unit, decimal places, and show/hide unit symbol options matching the Scale Block inspector.
+- Open: merge to `main` on owner's explicit yes.
+
 ### 2026-12-27 02:40 — Antigravity — `fix/smooth-wheel-zoom`
 - Changed (app / tests / announcements):
   - **Zero-Bounce Mouse-Wheel Zoom (`project-workspace-prototype.html`):** eliminated the 3 compounding causes of wheel-zoom bouncing: (1) replaced the CSS `translate3d/scale` preview + commit swap in `reviewWheelZoom`/`reviewCommitWheelZoom` with direct synchronous in-place layout resizing (`#reviewPageFrame`, canvas, overlay, and all `.review-scroll-slot`s) + immediate cursor-locked scroll anchoring, followed by off-screen sharp canvas swap with zero scroll movement; (2) made `reviewFitScale` use `reviewScrollBox(sc)` (`offsetWidth`/`offsetHeight` with `clientWidth`/`clientHeight` fallback) so scrollbar appearance/disappearance never shifts scale; (3) updated `reviewSyncScrollStack` to resize slots in-place instead of wiping `stack.innerHTML` on zoom (preserving pinch transform via `lastPinch` guard too) and updated `reviewRenderScrollSlots` to render neighboring sheets off-screen before swapping.

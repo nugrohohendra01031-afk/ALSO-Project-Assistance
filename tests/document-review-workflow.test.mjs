@@ -1716,6 +1716,37 @@ t('Remove deletes the document and its review notes', !(await dbGet('documents',
     tbOpenedInline && tbGeomOk && hasBorderControls && tbBorderOk && emptyCancelClean,
     `inline=${tbOpenedInline} geom=${tbGeomOk} ctrls=${hasBorderControls} border=${tbBorderOk} cancel=${emptyCancelClean}`);
 
+  // 19) Per-markup Length/Polyline/Area Units & Precision options (Unit, Decimal Places, Show/Hide Unit Symbol) + Match/My Toolbox
+  w.reviewOpenScaleStylePop(0, 200, 200);
+  w.reviewApplyScaleUnitProp('dispUnit', 'm');
+  w.reviewApplyScaleUnitProp('decimals', 'auto');
+  w.reviewApplyScaleUnitProp('showUnit', true);
+  w.reviewCloseStylePop();
+  const lenA = w.reviewNewMarkup('measure', { x: 0.25, y: 0.34, x2: 0.50, y2: 0.34 });
+  const lenB = w.reviewNewMarkup('measure', { x: 0.25, y: 0.38, x2: 0.50, y2: 0.38 });
+  const lenInheritOk = w.reviewMeasureText(lenA) === '3 m';
+  w.reviewOpenStylePop(lenA.id, 200, 200, 'data');
+  const measUnitCtrlsOk = !!w.document.querySelector('#reviewStylePop [data-meas-du="mm"]') &&
+    !!w.document.querySelector('#reviewStylePop [data-meas-dec="2"]') &&
+    !!w.document.querySelector('#reviewStylePop [data-meas-showunit]');
+  w.reviewApplyMeasUnitProp('unitOverride', 'mm');
+  w.reviewApplyMeasUnitProp('decimalsOverride', '0');
+  w.reviewApplyMeasUnitProp('showUnitOverride', false);
+  const lenMmNoSym = w.reviewMeasureText(lenA) === '3000' && w.reviewMeasureText(lenB) === '3 m';
+  w.reviewApplyMeasUnitProp('unitOverride', 'm');
+  w.reviewApplyMeasUnitProp('decimalsOverride', '2');
+  w.reviewApplyMeasUnitProp('showUnitOverride', true);
+  const lenM2Sym = w.reviewMeasureText(lenA) === '3.00 m';
+  // Match Properties copies per-measurement unit/decimal/showUnit override onto lenB
+  w.reviewCloseStylePop();
+  w.reviewStartMatchProps(lenA.id);
+  w.reviewApplyMatchProps([lenB.id]);
+  const matchUnitOk = w.reviewMeasureText(lenB) === '3.00 m';
+  w.reviewCancelToSelect();
+  t('Length/Polyline/Area Properties support per-markup Unit, Decimal Places, and Show/Hide Unit Symbol (independent of sheet scale, copied by Match Properties)',
+    lenInheritOk && measUnitCtrlsOk && lenMmNoSym && lenM2Sym && matchUnitOk,
+    `inh=${lenInheritOk} ctrls=${measUnitCtrlsOk} mmNo=${lenMmNoSym}(${w.reviewMeasureText(lenA)}) m2=${lenM2Sym} match=${matchUnitOk}(${w.reviewMeasureText(lenB)})`);
+
   w.eval('reviewEditor.isNew=false'); w.eval('closeModal()');
   t('no page script errors in the PDF hyperlinks session', errors.length === 0, errors.slice(0, 3).join(' | '));
 }
