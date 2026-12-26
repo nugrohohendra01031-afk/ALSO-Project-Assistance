@@ -499,12 +499,21 @@ window.moveLocal=async()=>{const list=localProjects();if(!list.length)return;
 window.openProject=(id,setup)=>{location.href="project-workspace-prototype.html?project="+encodeURIComponent(id)+"&lang="+uiLanguage+(setup?"&setup=folder":"")+"&build=15a9e1c#connect"};
 
 // ---------- Owner-only Project Archiving, Unarchiving & Move to Trash ----------
-window.updateArchivePreview=pid=>{
-  const p=(projects||[]).find(x=>x.id===pid),box=$("#archMsgPreview");if(!p||!box)return;
-  const r=document.querySelector('input[name="archReason"]:checked')?.value||"completed";
-  const note=String(($("#archNote")||{}).value||"").trim();
-  const ownerName=(p.memberInfo&&p.memberInfo[user.uid]&&p.memberInfo[user.uid].name)||displayName(user)||user.email||"Owner";
-  box.textContent=D.archiveReasonMessage({projectName:p.name,ownerName,reason:r,note,lang:uiLanguage});
+window.updateArchivePreview=(pid,force=false)=>{
+  const p=(projects||[]).find(x=>x.id===pid),box=$("#archMsgInput"),cnt=$("#archMsgCount");if(!p||!box)return;
+  if(force||box.dataset.edited!=="1"){
+    const r=document.querySelector('input[name="archReason"]:checked')?.value||"completed";
+    const note=String(($("#archNote")||{}).value||"").trim();
+    const ownerName=(p.memberInfo&&p.memberInfo[user.uid]&&p.memberInfo[user.uid].name)||displayName(user)||user.email||"Owner";
+    box.value=D.archiveReasonMessage({projectName:p.name,ownerName,reason:r,note,lang:uiLanguage});
+    if(force)box.dataset.edited="";
+  }
+  if(cnt)cnt.textContent=`${box.value.length}/300`;
+};
+window.onArchiveMsgInput=()=>{
+  const box=$("#archMsgInput"),cnt=$("#archMsgCount");if(!box)return;
+  box.dataset.edited="1";
+  if(cnt)cnt.textContent=`${box.value.length}/300`;
 };
 window.openArchiveProjectModal=pid=>{
   const p=(projects||[]).find(x=>x.id===pid);if(!p||p.ownerUid!==user.uid)return;
@@ -516,16 +525,17 @@ window.openArchiveProjectModal=pid=>{
       <div class="template-grid">${D.ARCHIVE_REASONS.map((r,i)=>`<label class="template-option"><input type="radio" name="archReason" value="${esc(r.id)}" ${i===0?"checked":""} onchange="updateArchivePreview('${esc(p.id)}')"><b>${esc(t(r.label,r.labelId))}</b><small>${esc(t(r.desc,r.descId))}</small></label>`).join("")}</div>
     </div>
     <div class="field full"><label>${t("OPTIONAL CLOSEOUT NOTE","CATATAN PENUTUPAN (OPSIONAL)")}</label><input id="archNote" type="text" maxlength="300" placeholder="${t("e.g. Final handover BA signed on 26 Dec","mis. BA Serah Terima ditandatangani 26 Des")}" oninput="updateArchivePreview('${esc(p.id)}')"></div>
-    <div class="field full"><label>${t("AUTOMATIC MESSAGE TO ALL MEMBERS","PESAN OTOMATIS KE SEMUA ANGGOTA")} (${others})</label><div id="archMsgPreview" class="notice" style="margin:0;font-size:12px"></div></div>
+    <div class="field full"><div style="display:flex;align-items:center;justify-content:space-between;gap:8px"><label for="archMsgInput" style="margin:0">${t("MESSAGE TO ALL MEMBERS (EDITABLE)","PESAN KE SEMUA ANGGOTA (DAPAT DIEDIT)")} (${others})</label><div style="display:flex;align-items:center;gap:8px"><span id="archMsgCount" class="tiny muted">0/300</span><button type="button" class="btn small" onclick="updateArchivePreview('${esc(p.id)}',true)">${t("Reset template","Reset templat")}</button></div></div><textarea id="archMsgInput" rows="3" maxlength="300" oninput="onArchiveMsgInput()" placeholder="${t("Edit the notification message sent to all project members…","Edit pesan notifikasi yang dikirim ke semua anggota proyek…")}"></textarea></div>
     <div class="field full"><p class="field-help" style="margin:0">${t("Archiving automatically notifies all project members, removes their access to this project, packs the Google Drive working folder into ARCHIVED PROJECTS with an archive summary, and revokes team Drive access. Only you as Owner can unarchive or move it to Trash.","Pengarsipan otomatis mengirim notifikasi ke seluruh anggota proyek, mencabut akses mereka, mengemas folder kerja Google Drive ke ARCHIVED PROJECTS beserta ringkasan arsip, dan mencabut izin Drive tim. Hanya Anda sebagai Owner yang dapat membuka arsip atau memindahkan ke Sampah.")}</p></div>
     <div class="field full" style="display:flex;justify-content:flex-end;gap:8px;flex-direction:row"><button type="button" class="btn" onclick="closeModal()">${t("Cancel","Batal")}</button><button type="button" class="btn primary" id="confirmArchiveBtn" data-confirm-archive onclick="confirmArchiveProject('${esc(p.id)}')">${t("Archive project","Arsipkan proyek")}</button></div>
   </div>`);
-  window.updateArchivePreview(p.id);
+  window.updateArchivePreview(p.id,true);
 };
 window.confirmArchiveProject=async pid=>{
   const p=(projects||[]).find(x=>x.id===pid),btn=$("#confirmArchiveBtn");if(!p||p.ownerUid!==user.uid||!btn)return;
   const reason=document.querySelector('input[name="archReason"]:checked')?.value||"completed";
   const note=String(($("#archNote")||{}).value||"").trim();
+  const message=String(($("#archMsgInput")||{}).value||"").trim();
   btn.disabled=true;btn.textContent=t("Archiving & packing…","Mengarsipkan & mengemas…");
   let driveMsg="";
   try{
@@ -538,7 +548,7 @@ window.confirmArchiveProject=async pid=>{
         if(packed.packed)driveMsg=t(" Google Drive folder packed into ARCHIVED PROJECTS."," Folder Google Drive dikemas ke ARCHIVED PROJECTS.");
       }catch(de){console.warn("ALSO archive Drive pack:",de?.code||de);driveMsg=t(" (Google Drive packing skipped—connect Drive later if needed.)"," (Pengemasan Google Drive dilewati—hubungkan Drive nanti jika perlu.)");}
     }
-    const res=await D.archiveProject(p,user,{reason,note,lang:uiLanguage});
+    const res=await D.archiveProject(p,user,{reason,note,message,lang:uiLanguage});
     closeModal();
     toast(t(`Archived "${p.name}". ${res.notified} member(s) notified and removed.${driveMsg}`,`"${p.name}" diarsipkan. ${res.notified} anggota diberitahu dan dikeluarkan.${driveMsg}`));
   }catch(e){toast(D.errorText(e));btn.disabled=false;btn.textContent=t("Archive project","Arsipkan proyek");}

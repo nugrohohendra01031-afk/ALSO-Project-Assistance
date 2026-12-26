@@ -44,7 +44,9 @@ Shared record for every contributor (Claude, ChatGPT/Codex, people). **Read this
 ## Log
 
 ### 2026-12-27 03:27 — Antigravity — `fix/light-theme-notice-and-modal-surfaces`
-- Changed (app / tests): mapped `.notice`, `.notice.warn`, `.notice code`, `.pick-list`, `.person`, `.invite-card`, `.modalbox .chip`, and `.btn.danger` to readable Light Theme surfaces in `assets/css/also-app-theme.css` (fixing the dark-navy `#archMsgPreview` archive message preview box and modal surfaces in Light Theme); added contract assertions in `tests/app-theme-palette.test.mjs`.
+- Changed (app / tests):
+  - Turned the Archive modal's automatic-message box (`project-management.html`, `assets/js/also-data.js`) into an **editable `<textarea>`** (`#archMsgInput`, 300-char limit with live counter & **Reset template** button) pre-filled from the selected ISO 19650 archive reason and sent directly to all members when archiving.
+  - Mapped `.notice`, `.notice.warn`, `.notice code`, `.pick-list`, `.person`, `.invite-card`, `.modalbox .chip`, and `.btn.danger` to readable Light Theme surfaces in `assets/css/also-app-theme.css`; added contract assertions in `tests/app-theme-palette.test.mjs`.
 - Live: pending owner approval to merge `fix/light-theme-notice-and-modal-surfaces` into `main`.
 
 ### 2026-12-27 03:22 — Antigravity — `fix/login-social-buttons-theme`

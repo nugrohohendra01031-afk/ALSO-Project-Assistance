@@ -205,17 +205,18 @@ async function cancelAllProjectInvites(pid){
     return snap.docs.length;
   }catch(e){console.warn("ALSO cancel invites:",e?.code||e);return 0}
 }
-export async function archiveProject(project,u,{reason="completed",note="",lang="en"}={}){
+export async function archiveProject(project,u,{reason="completed",note="",message="",lang="en"}={}){
   if(!project||!project.id||!u||!u.uid)throw new Error("Project details are missing.");
   if(project.ownerUid!==u.uid)throw new Error("Only the Project Owner can archive this project.");
   const r=ARCHIVE_REASONS.some(x=>x.id===reason)?reason:"other";
   const cleanNote=String(note||"").trim().slice(0,300);
+  const customMessage=String(message||"").replace(/\s+/g," ").trim().slice(0,300);
   const ownerName=(project.memberInfo&&project.memberInfo[u.uid]&&project.memberInfo[u.uid].name)||displayName(u)||u.email||"Owner";
   const others=(project.memberUids||[]).filter(uid=>uid&&uid!==u.uid);
   // 1. Send reason-specific archive notification to every current member BEFORE removing access (best-effort so it never blocks member removal)
   let notified=0;
   if(others.length){
-    const text=archiveReasonMessage({projectName:project.name,ownerName,reason:r,note:cleanNote,lang});
+    const text=customMessage||archiveReasonMessage({projectName:project.name,ownerName,reason:r,note:cleanNote,lang});
     const base={kind:"archive",projectId:project.id,projectName:String(project.name||"").slice(0,120),channel:"archive",fromUid:u.uid,fromName:String(ownerName).slice(0,120),text,link:"",read:false,at:serverTimestamp()};
     for(let i=0;i<others.length;i+=200){
       const chunk=others.slice(i,i+200);
