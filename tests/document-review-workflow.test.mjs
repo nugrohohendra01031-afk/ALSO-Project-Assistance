@@ -289,7 +289,7 @@ t('no page script errors after reload', errors.length === 0, errors.slice(0, 3).
   const id3 = w.eval('reviewEditor.record.id'), svg = overlay(w);
   const box = w.document.getElementById('reviewToolbox');
   const toolBtns = [...box.querySelectorAll('[data-review-tool]')];
-  t('toolbox: every tool is an icon button with a name and tooltip, no text', toolBtns.length === 14 && toolBtns.every(b => b.querySelector('svg.review-icon') && b.getAttribute('aria-label') && b.title === b.getAttribute('aria-label') && b.textContent.trim() === ''), toolBtns.map(b => b.dataset.reviewTool).join());
+  t('toolbox: every tool is an icon button with a name and tooltip, no text', toolBtns.length === 15 && toolBtns.every(b => b.querySelector('svg.review-icon') && b.getAttribute('aria-label') && b.title === b.getAttribute('aria-label') && b.textContent.trim() === ''), toolBtns.map(b => b.dataset.reviewTool).join());
   t('layout: page list, toolbox and comment panel are open beside the page on a desktop', w.document.getElementById('reviewShell').classList.contains('show-pages') && w.document.getElementById('reviewShell').classList.contains('show-right'));
   t('page list shows 3 page thumbnails in order', await until(() => [...w.document.querySelectorAll('#reviewThumbs .review-thumb')].map(b => b.dataset.page).join() === '1,2,3'));
 
@@ -1469,6 +1469,69 @@ t('Remove deletes the document and its review notes', !(await dbGet('documents',
   t('Cloud callout & Text boxes wrap multi-line text without truncation, resize width via handle/slider, and support Left/Center/Right/Justify alignment',
     noTrunc && cloudWidthAdjusted && hasAlignBtns && centerOk && rightOk && justOk && txtOk,
     `noTrunc=${noTrunc}(${cTexts.length}) bw=${cloudWidthAdjusted} btns=${hasAlignBtns} c=${centerOk} r=${rightOk} j=${justOk} txt=${txtOk}(${txtLines.length})`);
+
+  // 10) Arrow Style & Size customization across Arrow, Length Measurement, Cloud Leader & Polyline (Open, Filled, Slash /, Tick |, Dot, None + Size + Both Ends)
+  const arrM = w.reviewNewMarkup('arrow', { x: 0.15, y: 0.85, x2: 0.40, y2: 0.85 });
+  w.reviewSelectMarkup(arrM.id, false);
+  w.reviewOpenStylePop(arrM.id, 240, 200, 'appearance');
+  const hasArrowCtrls = ['open', 'closed', 'tick', 'perp', 'dot', 'none'].every(k => !!w.document.querySelector(`#reviewStylePop [data-st-arrow="${k}"]`)) &&
+    !!w.document.getElementById('reviewStArrSz') && !!w.document.querySelector('#reviewStylePop [data-st-arrboth]');
+  w.reviewApplyStyleProp('arrowStyle', 'closed');
+  w.reviewApplyStyleProp('arrowSize', 1.8);
+  w.reviewApplyStyleProp('arrowBoth', true);
+  w.reviewCloseStylePop();
+  const arrCaps = [...sSn.querySelectorAll(`[data-markup-id="${arrM.id}"] polygon[data-arrow-style="closed"]`)];
+  const arrOk = hasArrowCtrls && arrCaps.length === 2 && arrCaps[0].getAttribute('data-arrow-size') === '1.8';
+  // Measurement dimension arrows: switch from perp ticks to Architectural Slash (tick) and Filled CAD arrows (closed)
+  const dimM = w.reviewNewMarkup('measure', { x: 0.45, y: 0.85, x2: 0.75, y2: 0.85 });
+  w.reviewSelectMarkup(dimM.id, false);
+  w.reviewOpenStylePop(dimM.id, 240, 200, 'appearance');
+  w.reviewApplyStyleProp('arrowStyle', 'tick');
+  w.reviewApplyStyleProp('arrowSize', 1.5);
+  const dimTicks = sSn.querySelectorAll(`[data-markup-id="${dimM.id}"] line[data-arrow-style="tick"]`).length;
+  w.reviewApplyStyleProp('arrowStyle', 'closed');
+  const dimClosed = sSn.querySelectorAll(`[data-markup-id="${dimM.id}"] polygon[data-arrow-style="closed"]`).length;
+  w.reviewCloseStylePop();
+  // Cloud leader arrow: switch to Dot
+  w.reviewSelectMarkup(cloudTxt.id, false);
+  w.reviewOpenStylePop(cloudTxt.id, 240, 200, 'appearance');
+  w.reviewApplyStyleProp('arrowStyle', 'dot');
+  w.reviewApplyStyleProp('arrowSize', 1.4);
+  const cloudDot = sSn.querySelectorAll(`[data-markup-id="${cloudTxt.id}"] circle[data-arrow-style="dot"]`).length;
+  w.reviewCloseStylePop();
+  t('Arrow Style (Open/Filled/Slash/Tick/Dot/None), Arrow Size (40%-300%) and Both Ends work across Arrow, Measurement & Cloud Leader',
+    arrOk && dimTicks === 2 && dimClosed === 2 && cloudDot === 1,
+    `arr=${arrOk}(${arrCaps.length}) dimTick=${dimTicks} dimClosed=${dimClosed} cloudDot=${cloudDot}`);
+
+  // 11) Match Properties (Ctrl+Alt+C -> Paintbrush cursor -> click target copies Appearance + Arrow + QTO metadata, Esc exits, 1 Undo reverts)
+  const targetArr = w.reviewNewMarkup('arrow', { x: 0.15, y: 0.90, x2: 0.40, y2: 0.90 });
+  w.reviewSelectMarkup(arrM.id, false);
+  w.reviewOpenStylePop(arrM.id, 240, 200, 'data');
+  w.reviewApplyMetaProp('cat', 'Leader Struktur');
+  w.reviewCloseStylePop();
+  // Trigger Ctrl+Alt+C shortcut while arrM is selected -> activates Match Properties with paintbrush cursor
+  w.document.dispatchEvent(new w.KeyboardEvent('keydown', { key: 'c', ctrlKey: true, altKey: true, bubbles: true, cancelable: true }));
+  const brushActive = w.eval('reviewEditor.tool === "match" && !!reviewEditor.matchSource') && /data:image\/svg\+xml/.test(sSn.style.cursor || '');
+  const tgtNode = sSn.querySelector(`[data-markup-id="${targetArr.id}"]`);
+  sSn.onpointerdown({ type: 'pointerdown', currentTarget: sSn, target: tgtNode, clientX: rSn.left + 0.25 * rSn.width, clientY: rSn.top + 0.90 * rSn.height, button: 0, pointerId: 67, pointerType: 'mouse' });
+  const matchedOk = targetArr.geometry.st && targetArr.geometry.st.arrowStyle === 'closed' && targetArr.geometry.st.arrowSize === 1.8 && targetArr.geometry.st.arrowBoth === true && targetArr.geometry.cat === 'Leader Struktur';
+  w.document.dispatchEvent(new w.KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
+  const escExits = w.eval('reviewEditor.tool === "select" && !reviewEditor.matchSource');
+  w.reviewUndo();
+  const targetAfterUndo = markups(w).find(m => m.id === targetArr.id);
+  const matchUndoOk = !!targetAfterUndo && !(targetAfterUndo.geometry.st && targetAfterUndo.geometry.st.arrowStyle === 'closed' && targetAfterUndo.geometry.cat === 'Leader Struktur');
+  t('Match Properties (Ctrl+Alt+C + paintbrush cursor) copies graphic, arrow & QTO properties to targets, exits on Esc, and reverts cleanly on Undo',
+    brushActive && matchedOk && escExits && matchUndoOk,
+    `brush=${brushActive} match=${matchedOk} esc=${escExits} undo=${matchUndoOk}`);
+
+  // 12) Vector Snap button uses distinct ON (active reticle) vs OFF (slashed) icons
+  const snapBtn = w.document.getElementById('reviewSnapBtn');
+  w.reviewToggleSnap(true);
+  const snapOnIcon = snapBtn && snapBtn.dataset.icon === 'snap' && !!snapBtn.querySelector('circle');
+  w.reviewToggleSnap(false);
+  const snapOffIcon = snapBtn && snapBtn.dataset.icon === 'snapOff' && !!snapBtn.querySelector('line[x1="3"][y1="3"][x2="21"][y2="21"]');
+  w.reviewToggleSnap(true);
+  t('Vector Snap button swaps between distinct ON (active reticle) and OFF (slashed) icons', snapOnIcon && snapOffIcon);
 
   w.eval('reviewEditor.isNew=false'); w.eval('closeModal()');
   t('no page script errors in the PDF hyperlinks session', errors.length === 0, errors.slice(0, 3).join(' | '));
