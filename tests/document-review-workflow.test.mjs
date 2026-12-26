@@ -184,8 +184,9 @@ w.reviewSetTool('pen'); drag(w, [0.1, 0.6], [0.3, 0.7], 6);
 w.reviewSetTool('cloud'); drag(w, [0.5, 0.5], [0.8, 0.7]);
 w.reviewSetTool('arrow'); drag(w, [0.2, 0.9], [0.4, 0.8]);
 w.reviewSetTool('highlight'); drag(w, [0.6, 0.1], [0.9, 0.2]);
-w.prompt = () => 'Column size to be verified';
-w.reviewSetTool('text'); pointer(w, 'pointerdown', 0.55, 0.92); pointer(w, 'pointerup', 0.55, 0.92);
+w.reviewSetTool('text'); drag(w, [0.55, 0.86], [0.85, 0.94]);
+const txEdit1 = w.document.getElementById('reviewTextEdit');
+if (txEdit1) { txEdit1.value = 'Column size to be verified'; txEdit1.dispatchEvent(new w.KeyboardEvent('keydown', { key: 'Enter', bubbles: true })); }
 ms = markups(w);
 t('pen, cloud, arrow, highlight and text note all created', ms.map(m => m.kind).join() === 'pin,pen,cloud,arrow,highlight,text', ms.map(m => m.kind).join());
 t('every markup has its own empty discussion except the pin', ms.slice(1).every(m => Array.isArray(m.comments) && m.comments.length === 0) && new Set(ms.map(m => m.id)).size === ms.length);
@@ -349,11 +350,13 @@ t('no page script errors after reload', errors.length === 0, errors.slice(0, 3).
     t('Delete in its box takes the cloud off and closes the box', !cloud() && w.document.getElementById('reviewPop').hidden);
     w.reviewUndo();
     t('…and Undo brings it back', !!cloud());
-    // A text note: type over it, make it bigger
-    w.prompt = () => 'Rebar lap'; w.reviewSetTool('text'); pointer(w, 'pointerdown', 0.5, 0.2); pointer(w, 'pointerup', 0.5, 0.2);
+    // A text box: drag to draw, type directly in box, edit & resize
+    w.reviewSetTool('text'); drag(w, [0.5, 0.2], [0.72, 0.28]);
+    const txEdit2 = w.document.getElementById('reviewTextEdit');
+    if (txEdit2) { txEdit2.value = 'Rebar lap'; txEdit2.dispatchEvent(new w.KeyboardEvent('keydown', { key: 'Enter', bubbles: true })); }
     const note = () => markups(w).find(m => m.kind === 'text');
     w.reviewSetTool('select'); w.reviewSelectMarkup(note().id, 'pop');
-    at('pointerdown', 0.5, 0.2, node(note().id, '.review-text')); at('pointerup', 0.5, 0.2);
+    at('pointerdown', 0.52, 0.22, node(note().id, '.review-text')); at('pointerup', 0.52, 0.22);
     const ed2 = w.document.getElementById('reviewTextEdit');
     t('a tap on a picked text note opens it for typing', !!ed2 && ed2.value === 'Rebar lap');
     ed2.value = 'Rebar lap 40D'; ed2.dispatchEvent(new w.KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
@@ -1647,6 +1650,68 @@ t('Remove deletes the document and its review notes', !(await dbGet('documents',
   t('Rectangle & Circle tools support 100% white fill, borderless style, and Flatten (renders beneath live markups, skips Undo, kept in A1)',
     shapesCreatedOk && rect100WhiteOk && beforeFlatRectA1 && flatUnderLiveOk && afterFlatRectA1 && flatSurvivesUndo,
     `created=${shapesCreatedOk} w100=${rect100WhiteOk}(max=${fillSliderMax}) pre=${beforeFlatRectA1} z=${flatUnderLiveOk} post=${afterFlatRectA1} undo=${flatSurvivesUndo}`);
+
+  // 17) My Toolbox auto-sorts and groups presets by Tool Type (with collapsible headers and Grid/List toggle)
+  w.localStorage.removeItem('also.review.myToolboxUi');
+  w.reviewSaveMyToolbox([
+    { id: 'MT-A2', name: 'Zone B Slab', kind: 'area', st: { color: '#6D28D9', fill: '#6D28D9', fillOpacity: 0.2, dash: 'dashed' } },
+    { id: 'MT-CNT', name: 'Door D1', kind: 'count', st: { color: '#176B9A' }, meta: { icon: 'door' } },
+    { id: 'MT-CLD', name: 'Revision Orange', kind: 'cloud', st: { color: '#D97706', fill: '#D97706', fillOpacity: 0.15 } },
+    { id: 'MT-A1', name: 'Zone A Slab', kind: 'area', st: { color: '#B94B50', fill: '#B94B50', fillOpacity: 0.2, dash: 'dashed' } },
+  ]);
+  w.reviewRenderMyToolbox();
+  const grpEls = [...w.document.querySelectorAll('#reviewMyToolbox [data-mytool-group]')];
+  const grpOrder = grpEls.map(g => g.getAttribute('data-mytool-group')).join(',');
+  const areaOrder = [...w.document.querySelectorAll('#reviewMyToolbox [data-mytool-group="area"] [data-mytool-id]')].map(x => x.getAttribute('data-mytool-id')).join(',');
+  // Collapse Area group and toggle Grid -> List view
+  w.document.querySelector('#reviewMyToolbox [data-mytool-grp-toggle="area"]').click();
+  const areaCollapsedOk = w.document.querySelector('#reviewMyToolbox [data-mytool-group="area"]').classList.contains('collapsed');
+  w.document.querySelector('#reviewMyToolbox [data-mytool-view]').click();
+  const listViewOk = !!w.document.querySelector('#reviewMyToolbox .review-mytoolbox-list') &&
+    /Revision Orange/.test((w.document.querySelector('#reviewMyToolbox [data-mytool-id="MT-CLD"] .review-mytool-name') || {}).textContent || '');
+  w.document.querySelector('#reviewMyToolbox [data-mytool-view]').click();
+  t('My Toolbox auto-sorts & groups presets by Tool Type (canonical order, alphabetical inside group, collapsible & Grid/List toggle)',
+    grpOrder === 'cloud,area,count' && areaOrder === 'MT-A1,MT-A2' && areaCollapsedOk && listViewOk,
+    `grps=${grpOrder} areas=${areaOrder} coll=${areaCollapsedOk} list=${listViewOk}`);
+
+  // 18) Drag-to-draw Text Box (no browser prompt) with customizable Border Style, Fill & Text Style
+  let promptCalled = false;
+  w.prompt = () => { promptCalled = true; return 'SHOULD NOT RUN'; };
+  w.reviewSetTool('text');
+  const rTx = sSn.getBoundingClientRect();
+  sSn.onpointerdown({ type: 'pointerdown', currentTarget: sSn, target: sSn, clientX: rTx.left + 0.12 * rTx.width, clientY: rTx.top + 0.62 * rTx.height, button: 0, pointerId: 91, pointerType: 'mouse' });
+  sSn.onpointermove({ type: 'pointermove', currentTarget: sSn, target: sSn, clientX: rTx.left + 0.44 * rTx.width, clientY: rTx.top + 0.76 * rTx.height, button: 0, pointerId: 91, pointerType: 'mouse' });
+  sSn.onpointerup({ type: 'pointerup', currentTarget: sSn, target: sSn, clientX: rTx.left + 0.44 * rTx.width, clientY: rTx.top + 0.76 * rTx.height, button: 0, pointerId: 91, pointerType: 'mouse' });
+  const tbInp = w.document.getElementById('reviewTextEdit');
+  const tbOpenedInline = !promptCalled && !!tbInp && tbInp.dataset.isNew === '1';
+  tbInp.value = 'Note Line 1\nNote Line 2';
+  tbInp.dispatchEvent(new w.KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+  const tbM = markups(w).at(-1);
+  const tbGeomOk = tbM && tbM.kind === 'text' && tbM.geometry.isBox === true &&
+    Math.abs(tbM.geometry.bw - 0.32) < 0.03 && Math.abs(tbM.geometry.bh - 0.14) < 0.03 &&
+    tbM.geometry.text === 'Note Line 1\nNote Line 2';
+  // Customize Border Style (dashed red 2.5px) + Text Style + verify rendered SVG rect
+  w.reviewOpenStylePop(tbM.id, 200, 200, 'appearance');
+  const hasBorderControls = !!w.document.querySelector('#reviewStylePop [data-st-dash="dashed"]') &&
+    !!w.document.querySelector('#reviewStylePop [data-st-prop="color"][data-st-val="none"]');
+  w.reviewApplyStyleProp('color', '#B94B50');
+  w.reviewApplyStyleProp('dash', 'dashed');
+  w.reviewApplyStyleProp('width', 2.5);
+  w.reviewApplyStyleProp('textAlign', 'center');
+  w.reviewCloseStylePop();
+  const tbRectEl = sSn.querySelector(`[data-markup-id="${tbM.id}"] rect.review-text-box`);
+  const tbBorderOk = !!tbRectEl && tbRectEl.getAttribute('stroke') === '#B94B50' &&
+    tbRectEl.getAttribute('stroke-width') === '2.5' && !!tbRectEl.getAttribute('stroke-dasharray');
+  // Dragging and cancelling an empty Text Box removes the draft cleanly
+  const cntBeforeCancel = markups(w).length;
+  sSn.onpointerdown({ type: 'pointerdown', currentTarget: sSn, target: sSn, clientX: rTx.left + 0.50 * rTx.width, clientY: rTx.top + 0.62 * rTx.height, button: 0, pointerId: 92, pointerType: 'mouse' });
+  sSn.onpointerup({ type: 'pointerup', currentTarget: sSn, target: sSn, clientX: rTx.left + 0.70 * rTx.width, clientY: rTx.top + 0.70 * rTx.height, button: 0, pointerId: 92, pointerType: 'mouse' });
+  const tbEsc = w.document.getElementById('reviewTextEdit');
+  if (tbEsc) tbEsc.dispatchEvent(new w.KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+  const emptyCancelClean = markups(w).length === cntBeforeCancel;
+  t('Text tool drags a rectangular Text Box with inline typing (no prompt), customizable Border/Fill/Text style, and clean empty cancel',
+    tbOpenedInline && tbGeomOk && hasBorderControls && tbBorderOk && emptyCancelClean,
+    `inline=${tbOpenedInline} geom=${tbGeomOk} ctrls=${hasBorderControls} border=${tbBorderOk} cancel=${emptyCancelClean}`);
 
   w.eval('reviewEditor.isNew=false'); w.eval('closeModal()');
   t('no page script errors in the PDF hyperlinks session', errors.length === 0, errors.slice(0, 3).join(' | '));
