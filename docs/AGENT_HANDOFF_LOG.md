@@ -43,6 +43,10 @@ Shared record for every contributor (Claude, ChatGPT/Codex, people). **Read this
 
 ## Log
 
+### 2026-12-27 03:22 — Antigravity — `fix/login-social-buttons-theme`
+- Changed (app / tests): mapped `#login .social` (Continue with Google / Microsoft) and `#login .login-lang` divider explicitly in `assets/css/also-app-theme.css` so Light Theme uses a crisp white `#FFFFFF` surface with `#C9D5DC` border and `#172B3A` text (hover `#F7F9FA` / `#176B9A`), while Dark Theme keeps the dark `var(--s2)` surface; added contract checks in `tests/app-theme-palette.test.mjs`.
+- Live: pending owner approval to merge `fix/login-social-buttons-theme` into `main`.
+
 ### 2026-12-27 03:20 — Antigravity — `fix/archive-safety-and-self-leave`
 - Changed (rules / app / tests / announcements):
   - **Direct Self-Leave without Owner approval (`firestore.rules`, `assets/js/also-data.js`, `assets/js/also-inbox.js`, `project-management.html`, `project-workspace-prototype.html`):** added strict `selfLeaveUpdate()` in `firestore.rules` allowing any non-owner member (`admin`, `contributor`, `member`, `viewer`) to remove only themselves from `roles`, `memberUids`, and `memberInfo` on an active project (and send a best-effort `leave` bell notice to the Project Owner); replaced the heavy handover + Owner approval exit workflow in Workspace → Members with a direct **Leave project** confirmation dialog, and added a **Leave** button + Owner name on shared project cards/rows in `project-management.html` (Board & List views).

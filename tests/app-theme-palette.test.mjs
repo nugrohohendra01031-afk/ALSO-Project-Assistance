@@ -14,6 +14,8 @@ for (const token of [
 
 assert.match(css, /:root\[data-also-theme="light"\]/, "light theme selectors exist");
 assert.match(css, /:root\[data-also-theme="dark"\]/, "dark theme selectors exist");
+assert.match(css, /:root\[data-also-theme="light"\] #login \.social\{[^}]*background:#FFFFFF/, "light theme maps login social buttons to crisp light surface");
+assert.match(css, /:root\[data-also-theme="dark"\] #login \.social\{/, "dark theme maps login social buttons to dark surface");
 assert.match(css, /--also-gold:#C6A76A/, "champagne gold is available as a restrained accent token");
 assert.equal((css.match(/{/g) || []).length, (css.match(/}/g) || []).length, "theme CSS braces balance");
 

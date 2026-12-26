@@ -93,9 +93,13 @@
 :root[data-also-theme="light"] #login .brand .bar{background:#176B9A!important}
 :root[data-also-theme="light"] #login .foot{color:#61717D!important}
 :root[data-also-theme="light"] #login .login-side{background:#fff!important;border:1px solid #DCE3E7!important;border-radius:18px}
+:root[data-also-theme="light"] #login .card{box-shadow:0 12px 32px #172b3a12!important}
 :root[data-also-theme="light"] #login .field{background:#fff!important;border-color:#C9D5DC!important;color:#172B3A!important}
 :root[data-also-theme="light"] #login .ghost{background:#F7F9FA!important;border-color:#DCE3E7!important;color:#526572!important}
 :root[data-also-theme="light"] #login .primary{background:#176B9A!important;border-color:#176B9A!important;color:#fff!important}
+:root[data-also-theme="light"] #login .social{background:#FFFFFF!important;border-color:#C9D5DC!important;color:#172B3A!important;font-weight:600}
+:root[data-also-theme="light"] #login .social:hover{background:#F7F9FA!important;border-color:#176B9A!important;color:#0C496F!important}
+:root[data-also-theme="light"] #login .login-lang{border-color:#DCE3E7!important}
 :root[data-also-theme="light"] #login .options a,
 :root[data-also-theme="light"] #login .signup a{color:#176B9A!important}
 :root[data-also-theme="light"] #login .or{color:#61717D!important}
@@ -234,6 +238,13 @@
 :root[data-also-theme="dark"] #login .primary{
   background:var(--b)!important;border-color:var(--b)!important;color:#fff!important
 }
+:root[data-also-theme="dark"] #login .social{
+  background:var(--s2)!important;border-color:var(--line)!important;color:var(--t)!important
+}
+:root[data-also-theme="dark"] #login .social:hover{
+  background:var(--s)!important;border-color:var(--c)!important;color:#fff!important
+}
+:root[data-also-theme="dark"] #login .login-lang{border-color:var(--line)!important}
 :root[data-also-theme="dark"] #login .options a,
 :root[data-also-theme="dark"] #login .signup a{color:var(--c)!important}
 :root[data-also-theme="dark"] #login .or{color:var(--m)!important}
