@@ -64,6 +64,10 @@ service cloud.firestore {
     function projectData(pid) { return get(/databases/$(database)/documents/projects/$(pid)).data; }
     function isManager(pid) { return roleOf(projectData(pid), me()) in ['owner', 'admin']; }
     function inviteRole(r) { return r in ['admin', 'contributor', 'member', 'viewer']; }
+    function validPhoto(p) {
+      return p is string && p.size() <= 65000
+        && (p == '' || p.matches('^data:image/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$') || p.matches('^https://[^ ]+$'));
+    }
 
     // ---------- find people by email ----------
     match /userEmails/{email} {
@@ -72,8 +76,28 @@ service cloud.firestore {
       allow create, update: if serviceOpen() && (verified() && email == myEmail()
         && request.resource.data.uid == me()
         && request.resource.data.email == email
-        && request.resource.data.keys().hasOnly(['uid', 'email', 'name', 'updatedAt']));
+        && request.resource.data.keys().hasOnly(['uid', 'email', 'name', 'title', 'company', 'photo', 'updatedAt'])
+        && request.resource.data.get('name', '') is string && request.resource.data.get('name', '').size() <= 120
+        && request.resource.data.get('title', '') is string && request.resource.data.get('title', '').size() <= 80
+        && request.resource.data.get('company', '') is string && request.resource.data.get('company', '').size() <= 100
+        && validPhoto(request.resource.data.get('photo', '')));
       allow delete: if serviceOpen() && (verified() && email == myEmail());
+    }
+
+    // ---------- user profiles (display name, avatar photo, title, company, about me) ----------
+    // Any signed-in account can read one person's profile card by uid; nobody can list all users.
+    match /userProfiles/{uid} {
+      allow get: if serviceOpen() && (signedIn());
+      allow list: if false;
+      allow create, update: if serviceOpen() && (signedIn() && uid == me()
+        && request.resource.data.keys().hasOnly(['name', 'title', 'company', 'about', 'photo', 'updatedAt'])
+        && request.resource.data.name is string && request.resource.data.name.size() >= 1 && request.resource.data.name.size() <= 120
+        && request.resource.data.get('title', '') is string && request.resource.data.get('title', '').size() <= 80
+        && request.resource.data.get('company', '') is string && request.resource.data.get('company', '').size() <= 100
+        && request.resource.data.get('about', '') is string && request.resource.data.get('about', '').size() <= 400
+        && validPhoto(request.resource.data.get('photo', ''))
+        && request.resource.data.updatedAt == request.time);
+      allow delete: if serviceOpen() && (signedIn() && uid == me());
     }
 
     // ---------- app-level contact invitations ----------
@@ -209,6 +233,30 @@ service cloud.firestore {
           && d.createdBy == resource.data.createdBy
           && rolesValid(d);
       }
+      // Any current project member may sync only their own profile card (memberInfo[me()]) on an active project.
+      function selfProfileUpdate() {
+        let d = request.resource.data;
+        let changed = d.diff(resource.data).affectedKeys();
+        let info = d.memberInfo.get(me(), {});
+        return roleOf(resource.data, me()) in ['owner', 'admin', 'contributor', 'member', 'viewer']
+          && resource.data.get('archived', false) != true
+          && changed.hasOnly(['memberInfo', 'updatedAt'])
+          && changed.hasAny(['memberInfo'])
+          && (!('memberInfo' in resource.data)
+              ? d.memberInfo.keys().hasOnly([me()])
+              : d.memberInfo.diff(resource.data.memberInfo).affectedKeys() == [me()].toSet())
+          && info is map
+          && info.keys().hasOnly(['name', 'email', 'title', 'company', 'about', 'photo'])
+          && info.get('name', '') is string && info.get('name', '').size() >= 1 && info.get('name', '').size() <= 120
+          && info.get('email', '') is string && info.get('email', '').size() <= 200
+          && info.get('title', '') is string && info.get('title', '').size() <= 80
+          && info.get('company', '') is string && info.get('company', '').size() <= 100
+          && info.get('about', '') is string && info.get('about', '').size() <= 400
+          && validPhoto(info.get('photo', ''))
+          && (!changed.hasAny(['updatedAt']) || d.updatedAt == request.time)
+          && d.ownerUid == resource.data.ownerUid
+          && d.createdBy == resource.data.createdBy;
+      }
       // Accepting an email invitation adds yourself with the invited role (active projects only).
       function inviteeJoins() {
         let invitePath = /databases/$(database)/documents/projects/$(pid)/invites/$(myEmail());
@@ -230,7 +278,7 @@ service cloud.firestore {
         && request.resource.data.roles.keys() == [me()]
         && request.resource.data.roles[me()] == 'owner'
         && request.resource.data.memberUids == [me()]);
-      allow update: if serviceOpen() && (signedIn() && (managerUpdate() || ownerArchiveUpdate() || selfLeaveUpdate() || inviteeJoins()));
+      allow update: if serviceOpen() && (signedIn() && (managerUpdate() || ownerArchiveUpdate() || selfLeaveUpdate() || selfProfileUpdate() || inviteeJoins()));
       allow delete: if serviceOpen() && (signedIn() && roleOf(resource.data, me()) == 'owner');
 
 

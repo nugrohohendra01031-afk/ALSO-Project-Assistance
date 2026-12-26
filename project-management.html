@@ -262,6 +262,7 @@ import * as B from "./assets/js/also-badge.js";
 import * as P from "./assets/js/also-push.js";
 import * as G from "./assets/js/also-drive.js";
 import * as FT from "./assets/js/also-folder-templates.js";
+import * as UP from "./assets/js/also-profile.js";
 import { packProjectArchiveInDrive, unpackProjectArchiveInDrive, trashProjectInDrive } from "./assets/js/also-drive-project.js";
 import { sendEmailVerification } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-auth.js";
 
@@ -436,7 +437,7 @@ function renderProjects(){
 
 function renderContacts(){
   const inc=contacts.filter(c=>c.incoming),out=contacts.filter(c=>c.status==="pending"&&!c.incoming),acc=accepted();
-  const person=(c,acts,live)=>`<div class="person"><span class="avatar">${esc(initials(c.other.name||c.other.email))}</span><div class="who"><b>${live?`<span data-presence-uid="${esc(c.other.uid)}"></span>`:""}${esc(c.other.name||c.other.email)}</b><small>${esc(c.other.email||"")}${live?` · <span class="presence-line" data-presence-text="${esc(c.other.uid)}"></span>`:""}</small></div><div class="acts">${acts}</div></div>`;
+  const person=(c,acts,live)=>`<div class="person">${UP.avatarSpanHTML(c.other)}<div class="who"><b>${live?`<span data-presence-uid="${esc(c.other.uid)}"></span>`:""}${esc(c.other.name||c.other.email)}</b><small>${esc(c.other.email||"")}${live?` · <span class="presence-line" data-presence-text="${esc(c.other.uid)}"></span>`:""}</small></div><div class="acts">${acts}</div></div>`;
   $("#contactsView").innerHTML=`
   <section class="portfolio-hero"><span class="eyebrow">${t("CONTACTS","KONTAK")}</span><h1>${t("Your contacts","Kontak Anda")}</h1><p>${t("People you work with who have an ALSO account. Add them by email; once they accept, you can add them to any of your projects. Nobody is added to a project unless you pick them.","Orang yang bekerja dengan Anda dan memiliki akun ALSO. Tambahkan lewat email; setelah mereka menerima, Anda dapat menambahkan mereka ke proyek Anda.")}</p></section>
   ${user&&!user.emailVerified?`<div class="notice warn">${t("Your email address is not confirmed yet, so other people can't find you by email and you can't see invitations sent to it. Requests you send still work.","Alamat email Anda belum dikonfirmasi, jadi orang lain belum bisa menemukan Anda lewat email dan undangan ke email Anda belum terlihat. Permintaan yang Anda kirim tetap berfungsi.")} <button type="button" class="btn small" onclick="sendConfirm()">${t("Send confirmation email","Kirim email konfirmasi")}</button></div>`:""}
@@ -722,6 +723,7 @@ if(user){
   // Pick up an email confirmation made in another tab or on the phone since the last sign-in.
   if(!user.emailVerified){try{await user.reload()}catch(e){}}
   showSignedInUser(user,{nameEl:$(".topright .tiny"),avatarEl:$(".topright .avatar"),afterEl:$(".topright .tiny"),label:t("Sign out","Keluar")});
+  window.alsoProfileMenu=UP.mountUserProfileMenu({user,lang:uiLanguage,getProjects:()=>projects,onProfileChange:()=>{if(view==="projects")renderProjects()},openModal,closeModal,toast});
   try{await D.ensureProfile(user)}catch(e){console.error("ALSO: account profile synchronisation failed",e);toast(t("Your ALSO account profile could not be synchronised. Account discovery may be unavailable until this is resolved.","Profil akun ALSO gagal disinkronkan. Pencarian akun mungkin belum tersedia."))}
   const fail=e=>{console.error("ALSO database:",e);projectError=D.errorText(e)+" "+t("If this keeps happening, the shared database may not be set up yet.","Jika terus terjadi, database bersama mungkin belum disiapkan.");render()};
   D.watchMyProjects(user,list=>{projects=list;projectError="";render()},fail);

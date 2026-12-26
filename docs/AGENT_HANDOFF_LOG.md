@@ -43,6 +43,15 @@ Shared record for every contributor (Claude, ChatGPT/Codex, people). **Read this
 
 ## Log
 
+### 2026-12-27 03:38 — Antigravity — `feat/user-profile-settings`
+- Changed (rules / app / tests / announcements):
+  - **Firestore rules (`firestore.rules`):** added `userProfiles/{uid}` (`get` by signed-in users, no `list`, self-write with strict photo/size validation), extended `userEmails/{email}` with optional `title`/`company`/`photo`, and added `selfProfileUpdate()` on `projects/{pid}` so any active member can sync only their own `memberInfo[me()]`.
+  - **Profile storage & sync (`assets/js/also-data.js`, `assets/js/also-firebase.js`):** added `getUserProfile`, `watchUserProfile`, `saveUserProfile` (updates `userProfiles/{uid}`, Firebase Auth `displayName`, `userEmails/{email}`, and active projects' `memberInfo.{uid}`), and `cleanProfilePhoto`.
+  - **Shared Account Dropdown & Profile Settings (`assets/js/also-profile.js`, `project-management.html`, `project-workspace-prototype.html`):** replaced the static top-right avatar/name + standalone Sign out & Theme buttons with a clickable Account Menu (Profile Settings, EN/ID Language toggle, Light/Dark Theme toggle, Sign out); built Profile Settings modal with client-side `160×160` avatar photo crop/upload, Display Name, optional Job Title & Company, and About Me bio; rendered member avatar photos + clickable teammate profile cards in Workspace → Members and Contacts.
+  - **Tests:** added 10 Firestore emulator rule assertions in `tests/firestore-rules.test.mjs` and updated `tests/workspace-chat-page.test.mjs` module stub.
+- Decided (owner, 2026-12-27): keep Profile Settings simple (Avatar photo, Display Name, optional Title/Company, About Me), tidy the top bar with a Profile dropdown menu (Settings, Language, Theme, Sign out), and sync updates automatically across active projects.
+- Live: pending owner approval to merge `feat/user-profile-settings` into `main`.
+
 ### 2026-12-27 03:27 — Antigravity — `fix/light-theme-notice-and-modal-surfaces`
 - Changed (app / tests):
   - Turned the Archive modal's automatic-message box (`project-management.html`, `assets/js/also-data.js`) into an **editable `<textarea>`** (`#archMsgInput`, 300-char limit with live counter & **Reset template** button) pre-filled from the selected ISO 19650 archive reason and sent directly to all members when archiving.
