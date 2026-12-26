@@ -991,10 +991,13 @@ t('Remove deletes the document and its review notes', !(await dbGet('documents',
   };
   fireWheelPerf(-100);
   fireWheelPerf(-100);
-  const wheelActiveNow = w.eval('!!reviewEditor.wheelZoom && reviewEditor.zoom > 1.3');
-  await until(() => w.eval('!reviewEditor.wheelZoom && !reviewEditor.lastWheelZoom') && pfPerf.style.transform === '', 4000);
-  t('Smooth GPU wheel zoom coalesces rapid wheel ticks, updates zoom immediately, and commits cleanly to sharp render',
-    wheelActiveNow && w.eval('reviewEditor.zoom > 1.3') && pfPerf.style.transform === '');
+  const wheelWBeforeCommit = parseFloat(pfPerf.style.width) || 0;
+  const wheelActiveNow = w.eval('!!reviewEditor.wheelZoom && reviewEditor.zoom > 1.3') && pfPerf.style.transform === '' && wheelWBeforeCommit > 0;
+  await until(() => w.eval('!reviewEditor.wheelZoom && !reviewEditor.lastWheelZoom && reviewEditor.sharp === 2'), 4000);
+  const wheelWAfterCommit = parseFloat(pfPerf.style.width) || 0;
+  t('Zero-bounce wheel zoom resizes directly in-place (no transform snap-back) and commits sharp render at identical width',
+    wheelActiveNow && w.eval('reviewEditor.zoom > 1.3') && pfPerf.style.transform === '' && Math.abs(wheelWAfterCommit - wheelWBeforeCommit) <= 1.5,
+    `active=${wheelActiveNow} before=${wheelWBeforeCommit.toFixed(1)} after=${wheelWAfterCommit.toFixed(1)}`);
   w.reviewZoom(0);
   await until(() => w.eval('reviewEditor.zoom === 1 && reviewEditor.sharp === 2'));
   await until(() => w.eval('(reviewEditor.kept || []).some(e => e.n === 3)'), 5000);

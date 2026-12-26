@@ -42,6 +42,13 @@ Shared record for every contributor (Claude, ChatGPT/Codex, people). **Read this
 
 ## Log
 
+### 2026-12-27 02:40 — Antigravity — `fix/smooth-wheel-zoom`
+- Changed (app / tests / announcements):
+  - **Zero-Bounce Mouse-Wheel Zoom (`project-workspace-prototype.html`):** eliminated the 3 compounding causes of wheel-zoom bouncing: (1) replaced the CSS `translate3d/scale` preview + commit swap in `reviewWheelZoom`/`reviewCommitWheelZoom` with direct synchronous in-place layout resizing (`#reviewPageFrame`, canvas, overlay, and all `.review-scroll-slot`s) + immediate cursor-locked scroll anchoring, followed by off-screen sharp canvas swap with zero scroll movement; (2) made `reviewFitScale` use `reviewScrollBox(sc)` (`offsetWidth`/`offsetHeight` with `clientWidth`/`clientHeight` fallback) so scrollbar appearance/disappearance never shifts scale; (3) updated `reviewSyncScrollStack` to resize slots in-place instead of wiping `stack.innerHTML` on zoom (preserving pinch transform via `lastPinch` guard too) and updated `reviewRenderScrollSlots` to render neighboring sheets off-screen before swapping.
+- Live: pending owner approval to merge `fix/smooth-wheel-zoom` into `main`.
+- Decided: owner 2026-12-27 02:34 — reported bouncing/position-readjustment sensation when zooming in/out with the mouse wheel in the document markup window and requested diagnosis & fix before Phase 1.
+- Open: merge to `main` on owner's explicit yes.
+
 ### 2026-12-27 01:35 — Antigravity — `feat/mytoolbox-auto-sort`
 - Changed (app / tests / announcements):
   - **Auto-Sorted & Grouped My Toolbox (`#reviewMyToolbox` in `project-workspace-prototype.html`):** upgraded `reviewRenderMyToolbox()` with `reviewSortedMyToolboxGroups()` so saved custom presets automatically group and sort by canonical Tool Type (`REVIEW_MYTOOL_ORDER`: Pin, Pen, Cloud, Arrow, Highlight, Rectangle, Circle, Text, Measure, Polyline, Area, Count, Image) and sort naturally by name inside each group, with collapsible per-type headers (`data-mytool-group`, `data-mytool-grp-toggle`) and a Grid vs Named List view toggle (`data-mytool-view`) persisted in `localStorage['also.review.myToolboxUi']`.
