@@ -28,7 +28,7 @@
 - [x] Set `maintenanceOn() { return false; }` in `firestore.rules` (verified equal by `tests/maintenance-switch.test.mjs`).
 - [x] Updated `website/public/project-assistant.html` (and `website/public/site-i18n.js`): restored live **`Launch web application`** (`/login`) CTA, refreshed Slide 3 (`03 — DOCUMENT CONTROL & REVIEW` → `AVAILABLE NOW`), replaced the maintenance notice with an Early Access launch summary + Privacy/Terms links, preserving owner-approved qualified ISO 19650 wording.
 - [x] Added bilingual `website/public/terms.html` (`https://alsoengineers.com/terms`), linked `/terms` in all website footers, and added `/terms` assertions to `tests/website-routes.test.mjs`.
-- [ ] **Owner approval:** Merge `app/soft-launch-reopen` to `main` to deploy both app + Firestore rules + website live, then smoke-test sign-up, Google Sign-In, Drive connect, and project creation with a fresh non-team account.
+- [x] **Owner approval:** Merged `app/soft-launch-reopen` to `main` (reopening `https://also-project-assistance.web.app`, Firestore rules, and `https://alsoengineers.com` + `/terms`). Ready for fresh non-team account smoke test.
 
 ### Step 5 — Optional (Before or Immediately After Soft Launch)
 - [ ] **Closed-app Push Notifications:** Complete the free ~20-minute FCM + Google Apps Script setup in `docs/PUSH_NOTIFICATIONS_SETUP.md` and paste `vapidKey` + `senderUrl` into `assets/js/also-push-config.js`.

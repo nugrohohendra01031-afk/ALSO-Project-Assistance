@@ -1351,6 +1351,52 @@ t('Remove deletes the document and its review notes', !(await dbGet('documents',
     cntLegRows.length === 1 && cntLegRows[0].cat === 'Pintu P1' && cntLegRows[0].qty === 2;
   t('Count / Symbol Stamp supports rotatable built-in CAD icons, safe SVG sanitization, My Toolbox presets, and live Legend accumulation', cntOk);
 
+  // 6) Dragging Area (Region) or Polyline diagonally automatically draws a rectangular shape (with live preview & OSNAP)
+  w.reviewSetTool('area');
+  sSn.onpointerdown({ type: 'pointerdown', currentTarget: sSn, target: sSn, clientX: rSn.left + 0.252 * rSn.width, clientY: rSn.top + 0.252 * rSn.height, button: 0, pointerId: 62, pointerType: 'mouse' });
+  sSn.onpointermove({ type: 'pointermove', currentTarget: sSn, target: sSn, clientX: rSn.left + 0.748 * rSn.width, clientY: rSn.top + 0.748 * rSn.height, button: 0, buttons: 1, pointerId: 62, pointerType: 'mouse' });
+  await sleep(40);
+  const areaDragPreview = !!sSn.querySelector('[data-review-preview] polygon.review-area');
+  sSn.onpointerup({ type: 'pointerup', currentTarget: sSn, target: sSn, clientX: rSn.left + 0.748 * rSn.width, clientY: rSn.top + 0.748 * rSn.height, button: 0, pointerId: 62, pointerType: 'mouse' });
+  const dragArea = markups(w).at(-1);
+  const dragAreaOk = areaDragPreview && dragArea && dragArea.kind === 'area' && dragArea.geometry.points.length === 4 &&
+    !w.eval('reviewEditor.poly') &&
+    Math.abs(dragArea.geometry.points[0].x - 0.25) < 1e-4 && Math.abs(dragArea.geometry.points[0].y - 0.25) < 1e-4 &&
+    Math.abs(dragArea.geometry.points[2].x - 0.75) < 1e-4 && Math.abs(dragArea.geometry.points[2].y - 0.75) < 1e-4;
+  t('Dragging Area (Region) diagonally previews and commits a 4-corner rectangle immediately (with OSNAP)', dragAreaOk);
+
+  w.reviewSetTool('polyline');
+  sSn.onpointerdown({ type: 'pointerdown', currentTarget: sSn, target: sSn, clientX: rSn.left + 0.252 * rSn.width, clientY: rSn.top + 0.252 * rSn.height, button: 0, pointerId: 63, pointerType: 'mouse' });
+  sSn.onpointermove({ type: 'pointermove', currentTarget: sSn, target: sSn, clientX: rSn.left + 0.748 * rSn.width, clientY: rSn.top + 0.748 * rSn.height, button: 0, buttons: 1, pointerId: 63, pointerType: 'mouse' });
+  await sleep(40);
+  const polyDragPreview = !!sSn.querySelector('[data-review-preview] polyline.review-measure');
+  sSn.onpointerup({ type: 'pointerup', currentTarget: sSn, target: sSn, clientX: rSn.left + 0.748 * rSn.width, clientY: rSn.top + 0.748 * rSn.height, button: 0, pointerId: 63, pointerType: 'mouse' });
+  const dragPoly = markups(w).at(-1);
+  const dragPolyOk = polyDragPreview && dragPoly && dragPoly.kind === 'polyline' && dragPoly.geometry.points.length === 5 &&
+    !w.eval('reviewEditor.poly') &&
+    Math.abs(dragPoly.geometry.points[0].x - dragPoly.geometry.points[4].x) < 1e-6 &&
+    Math.abs(dragPoly.geometry.points[0].y - dragPoly.geometry.points[4].y) < 1e-6 &&
+    Math.abs(dragPoly.geometry.points[2].x - 0.75) < 1e-4 && Math.abs(dragPoly.geometry.points[2].y - 0.75) < 1e-4;
+  t('Dragging Polyline diagonally previews and commits a closed 4-sided rectangular perimeter immediately', dragPolyOk);
+
+  // 7) Ctrl+Shift+Left Mouse Drag = Copy & Move (original stays in place, copy moves freely, 1 Undo removes copy)
+  w.reviewSetTool('select');
+  const countBeforeCopy = markups(w).length;
+  const origAreaX0 = dragArea.geometry.points[0].x, origAreaY0 = dragArea.geometry.points[0].y;
+  const areaNode = sSn.querySelector(`[data-markup-id="${dragArea.id}"]`);
+  sSn.onpointerdown({ type: 'pointerdown', currentTarget: sSn, target: areaNode, clientX: rSn.left + 0.50 * rSn.width, clientY: rSn.top + 0.50 * rSn.height, button: 0, ctrlKey: true, shiftKey: true, pointerId: 64, pointerType: 'mouse' });
+  sSn.onpointermove({ type: 'pointermove', currentTarget: sSn, target: areaNode, clientX: rSn.left + 0.62 * rSn.width, clientY: rSn.top + 0.60 * rSn.height, button: 0, buttons: 1, ctrlKey: true, shiftKey: true, pointerId: 64, pointerType: 'mouse' });
+  await sleep(30);
+  sSn.onpointerup({ type: 'pointerup', currentTarget: sSn, target: areaNode, clientX: rSn.left + 0.62 * rSn.width, clientY: rSn.top + 0.60 * rSn.height, button: 0, ctrlKey: true, shiftKey: true, pointerId: 64, pointerType: 'mouse' });
+  const copiedArea = markups(w).at(-1);
+  const copyMovedOk = markups(w).length === countBeforeCopy + 1 &&
+    copiedArea && copiedArea.id !== dragArea.id && copiedArea.kind === 'area' &&
+    Math.abs(dragArea.geometry.points[0].x - origAreaX0) < 1e-6 && Math.abs(dragArea.geometry.points[0].y - origAreaY0) < 1e-6 &&
+    Math.abs(copiedArea.geometry.points[0].x - (origAreaX0 + 0.12)) < 1e-3 && Math.abs(copiedArea.geometry.points[0].y - (origAreaY0 + 0.10)) < 1e-3;
+  w.reviewUndo();
+  const copyUndoOk = markups(w).length === countBeforeCopy;
+  t('Ctrl+Shift+left mouse drag copies and moves markup freely (leaving original intact, 1 Undo removes copy)', copyMovedOk && copyUndoOk);
+
   w.eval('reviewEditor.isNew=false'); w.eval('closeModal()');
   t('no page script errors in the PDF hyperlinks session', errors.length === 0, errors.slice(0, 3).join(' | '));
 }
