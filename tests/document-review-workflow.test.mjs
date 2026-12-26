@@ -289,7 +289,7 @@ t('no page script errors after reload', errors.length === 0, errors.slice(0, 3).
   const id3 = w.eval('reviewEditor.record.id'), svg = overlay(w);
   const box = w.document.getElementById('reviewToolbox');
   const toolBtns = [...box.querySelectorAll('[data-review-tool]')];
-  t('toolbox: every tool is an icon button with a name and tooltip, no text', toolBtns.length === 13 && toolBtns.every(b => b.querySelector('svg.review-icon') && b.getAttribute('aria-label') && b.title === b.getAttribute('aria-label') && b.textContent.trim() === ''), toolBtns.map(b => b.dataset.reviewTool).join());
+  t('toolbox: every tool is an icon button with a name and tooltip, no text', toolBtns.length === 14 && toolBtns.every(b => b.querySelector('svg.review-icon') && b.getAttribute('aria-label') && b.title === b.getAttribute('aria-label') && b.textContent.trim() === ''), toolBtns.map(b => b.dataset.reviewTool).join());
   t('layout: page list, toolbox and comment panel are open beside the page on a desktop', w.document.getElementById('reviewShell').classList.contains('show-pages') && w.document.getElementById('reviewShell').classList.contains('show-right'));
   t('page list shows 3 page thumbnails in order', await until(() => [...w.document.querySelectorAll('#reviewThumbs .review-thumb')].map(b => b.dataset.page).join() === '1,2,3'));
 
@@ -1236,6 +1236,120 @@ t('Remove deletes the document and its review notes', !(await dbGet('documents',
   const freeArrowOk = freeArrow && Math.abs(freeArrow.geometry.x - 0.255) < 1e-3 && Math.abs(freeArrow.geometry.x - 0.25) > 0.002;
   w.reviewToggleSnap(true);
   t('Vector OSNAP works for Arrow/linework tools and F3 toggles snapping OFF/ON cleanly', arrowSnappedOk && snapOffState && freeArrowOk);
+
+  // ---- Movable Measurement Labels, Data & QTO Properties Inspector, My Toolbox Family Auto-Accumulation, AutoCAD Window/Crossing Box Selection, Grouping & Live Legend ----
+  // 1) Concave L-shaped Area places its default label strictly inside the polygon (not on the inner corner) and label can be dragged anywhere
+  w.localStorage.removeItem('also.review.myToolbox');
+  w.localStorage.removeItem('also.review.toolDefaults');
+  const lPts = [{ x: 0.10, y: 0.50 }, { x: 0.30, y: 0.50 }, { x: 0.30, y: 0.30 }, { x: 0.50, y: 0.30 }, { x: 0.50, y: 0.70 }, { x: 0.10, y: 0.70 }];
+  const lArea = w.reviewNewMarkup('area', { points: lPts });
+  const lPos = w.reviewMeasLabelPos(lArea, w.eval('reviewEditor.pageWidth'), w.eval('reviewEditor.pageHeight'));
+  const lPosInside = w.reviewPointInPoly(lPos.x / w.eval('reviewEditor.pageWidth'), lPos.y / w.eval('reviewEditor.pageHeight'), lPts);
+  w.reviewSetTool('select');
+  w.reviewSelectMarkup(lArea.id, 'pop');
+  const measLblEl = sSn.querySelector(`[data-markup-id="${lArea.id}"] [data-meas-label]`);
+  sSn.onpointerdown({ type: 'pointerdown', currentTarget: sSn, target: measLblEl, clientX: rSn.left + lPos.x, clientY: rSn.top + lPos.y, button: 0, pointerId: 50, pointerType: 'mouse' });
+  sSn.onpointermove({ type: 'pointermove', currentTarget: sSn, target: sSn, clientX: rSn.left + 0.18 * rSn.width, clientY: rSn.top + 0.62 * rSn.height, button: 0, pointerId: 50, pointerType: 'mouse' });
+  sSn.onpointerup({ type: 'pointerup', currentTarget: sSn, target: sSn, clientX: rSn.left + 0.18 * rSn.width, clientY: rSn.top + 0.62 * rSn.height, button: 0, pointerId: 50, pointerType: 'mouse' });
+  const lblMovedOk = typeof lArea.geometry.tx === 'number' && Math.abs(lArea.geometry.tx - (lPos.x / w.eval('reviewEditor.pageWidth') + (0.18 * rSn.width - lPos.x) / rSn.width)) < 0.02;
+  t('Concave L-shaped Area places default label strictly inside fill and dragging the label moves it freely', lPosInside && lblMovedOk);
+
+  // 2) Professional 2-tab Properties Inspector (Data & QTO + Appearance) + My Toolbox Family Auto-Accumulation
+  w.reviewOpenStylePop(lArea.id, 240, 200);
+  const propPop = w.document.getElementById('reviewStylePop');
+  const hasTabs = !!propPop.querySelector('[data-style-tab="data"][aria-selected="true"]') && !!propPop.querySelector('[data-style-tab="appearance"]');
+  w.reviewApplyMetaProp('cat', 'Pelat Lantai S1');
+  w.reviewApplyMetaProp('spec', "fc' 25 MPa");
+  w.reviewApplyMetaProp('depth', '0.12');
+  const qtoVolText = w.document.getElementById('reviewQtoVol')?.textContent || '';
+  propPop.querySelector('[data-style-send-toolbox]').click();
+  w.reviewCloseStylePop();
+  // Activate the saved My Toolbox tool and create a 2nd Area -> auto-inherits Category, Spec & Depth
+  const famToolBtn = w.document.querySelector('#reviewMyToolbox [data-mytool-btn]');
+  famToolBtn.click();
+  const area2 = w.reviewNewMarkup('area', { points: [{ x: 0.60, y: 0.30 }, { x: 0.80, y: 0.30 }, { x: 0.80, y: 0.50 }, { x: 0.60, y: 0.50 }] });
+  t('Properties Inspector stores Category/Spec/Depth with live Volume and My Toolbox presets auto-inherit family metadata',
+    hasTabs && /m³/.test(qtoVolText) && area2.geometry.cat === 'Pelat Lantai S1' && area2.geometry.spec === "fc' 25 MPa" && area2.geometry.depth === 0.12);
+
+  // 3) AutoCAD Drag-Box Selection: Left->Right (Blue Window = fully inside) vs Right->Left (Green Crossing = touching/crossing)
+  w.reviewSetTool('select');
+  w.reviewDeselect();
+  // Window (Left->Right) fully enclosing area2 (0.60..0.80, 0.30..0.50), only partially overlapping lArea (0.10..0.50)
+  sSn.onpointerdown({ type: 'pointerdown', currentTarget: sSn, target: sSn, clientX: rSn.left + 0.55 * rSn.width, clientY: rSn.top + 0.25 * rSn.height, button: 0, pointerId: 51, pointerType: 'mouse' });
+  sSn.onpointermove({ type: 'pointermove', currentTarget: sSn, target: sSn, clientX: rSn.left + 0.85 * rSn.width, clientY: rSn.top + 0.55 * rSn.height, button: 0, pointerId: 51, pointerType: 'mouse' });
+  const winModeOk = sSn.querySelector('[data-review-boxsel]')?.getAttribute('data-boxsel-mode') === 'window';
+  sSn.onpointerup({ type: 'pointerup', currentTarget: sSn, target: sSn, clientX: rSn.left + 0.85 * rSn.width, clientY: rSn.top + 0.55 * rSn.height, button: 0, pointerId: 51, pointerType: 'mouse' });
+  const winSelectedOnlyArea2 = w.eval('reviewSelectedIds().length === 1 && reviewSelectedIds()[0]') === area2.id;
+  // Crossing (Right->Left) touching both area2 and lArea
+  w.reviewDeselect();
+  sSn.onpointerdown({ type: 'pointerdown', currentTarget: sSn, target: sSn, clientX: rSn.left + 0.65 * rSn.width, clientY: rSn.top + 0.45 * rSn.height, button: 0, pointerId: 52, pointerType: 'mouse' });
+  sSn.onpointermove({ type: 'pointermove', currentTarget: sSn, target: sSn, clientX: rSn.left + 0.45 * rSn.width, clientY: rSn.top + 0.55 * rSn.height, button: 0, pointerId: 52, pointerType: 'mouse' });
+  const crossModeOk = sSn.querySelector('[data-review-boxsel]')?.getAttribute('data-boxsel-mode') === 'crossing';
+  sSn.onpointerup({ type: 'pointerup', currentTarget: sSn, target: sSn, clientX: rSn.left + 0.45 * rSn.width, clientY: rSn.top + 0.55 * rSn.height, button: 0, pointerId: 52, pointerType: 'mouse' });
+  const crossSelectedBoth = w.eval('reviewSelectedIds()').includes(lArea.id) && w.eval('reviewSelectedIds()').includes(area2.id);
+  const selBarVisible = !w.document.getElementById('reviewSelBar').hidden && /m²/.test(w.document.getElementById('reviewSelBar').textContent);
+  t('AutoCAD-style drag-box selection: Left->Right Window picks fully inside, Right->Left Crossing picks touched items and shows Selection Bar',
+    winModeOk && winSelectedOnlyArea2 && crossModeOk && crossSelectedBoth && selBarVisible);
+
+  // 4) Grouping + Live Auto-Updating CAD Quantity Legend + Batch Delete with single Undo
+  w.reviewGroupSelected();
+  const groupedOk = !!lArea.geometry.groupId && lArea.geometry.groupId === area2.geometry.groupId;
+  w.reviewDeselect();
+  // Clicking one grouped markup re-selects the whole group
+  const area2Node = sSn.querySelector(`[data-markup-id="${area2.id}"]`);
+  sSn.onpointerdown({ type: 'pointerdown', currentTarget: sSn, target: area2Node, clientX: rSn.left + 0.7 * rSn.width, clientY: rSn.top + 0.4 * rSn.height, button: 0, pointerId: 53, pointerType: 'mouse' });
+  const groupReselectOk = w.eval('reviewSelectedIds()').includes(lArea.id) && w.eval('reviewSelectedIds()').includes(area2.id);
+  // Create Live Quantity Legend from selection
+  const leg = w.reviewCreateLegendFromSelection();
+  const legRows2 = w.reviewLegendRows(leg);
+  const pelat2 = legRows2.find(r => r.cat === 'Pelat Lantai S1');
+  const legBeforeOk = leg && w.reviewIsLegend(leg) && !!pelat2 && pelat2.qty === 2 && !!sSn.querySelector(`[data-markup-id="${leg.id}"][data-legend="1"]`);
+  // Draw a 3rd Area with the same family -> Legend auto-accumulates live to qty 3!
+  w.document.querySelector('#reviewMyToolbox [data-mytool-btn]').click();
+  const area3 = w.reviewNewMarkup('area', { points: [{ x: 0.60, y: 0.55 }, { x: 0.70, y: 0.55 }, { x: 0.70, y: 0.65 }, { x: 0.60, y: 0.65 }] });
+  const legRows3 = w.reviewLegendRows(leg);
+  const pelat3 = legRows3.find(r => r.cat === 'Pelat Lantai S1');
+  const legLiveUpdateOk = !!pelat3 && pelat3.qty === 3 && pelat3.total > pelat2.total;
+  // Batch delete area2 & area3 in 1 Undo step, then Undo restores both
+  w.reviewSetTool('select');
+  w.reviewSetSelection([lArea.id, area2.id, area3.id]);
+  w.reviewUngroupSelected();
+  w.reviewSetSelection([area2.id, area3.id]);
+  w.reviewDeleteSelection();
+  const deletedBoth = !markups(w).some(m => m.id === area2.id || m.id === area3.id);
+  w.reviewUndo();
+  const undoRestoredBoth = markups(w).some(m => m.id === area2.id) && markups(w).some(m => m.id === area3.id);
+  t('Grouping, Live Auto-Updating Quantity Legend (auto-accumulates same family to qty 3), and Batch Delete + Undo all work cleanly',
+    groupedOk && groupReselectOk && legBeforeOk && legLiveUpdateOk && deletedBoth && undoRestoredBoth,
+    `grp=${groupedOk} resel=${groupReselectOk} leg2=${legBeforeOk}(${pelat2?.qty}) leg3=${legLiveUpdateOk}(${pelat3?.qty}) del=${deletedBoth} undo=${undoRestoredBoth}`);
+
+  // 5) Count / Symbol Stamp Tool: built-in icons (Check, X, Diamond, Dot, Door, Window, Tree...), Rotation handle, safe SVG sanitizer, My Toolbox & Legend accumulation
+  w.reviewSetTool('count');
+  sSn.onpointerdown({ type: 'pointerdown', currentTarget: sSn, target: sSn, clientX: rSn.left + 0.254 * rSn.width, clientY: rSn.top + 0.254 * rSn.height, button: 0, pointerId: 60, pointerType: 'mouse' });
+  const cnt1 = markups(w).at(-1);
+  const cntPlacedOk = cnt1 && w.reviewIsCount(cnt1) && Math.abs(cnt1.geometry.x - 0.25) < 1e-4 && w.document.getElementById('reviewPop').hidden;
+  w.reviewSetTool('select');
+  w.reviewSelectMarkup(cnt1.id, false);
+  const hasRotHandle = !!sSn.querySelector('[data-handle="rot"]');
+  w.reviewOpenStylePop(cnt1.id, 240, 200, 'appearance');
+  w.reviewApplyCountIcon('door');
+  w.reviewApplyCountProp('rot', 90);
+  w.reviewApplyMetaProp('cat', 'Pintu P1');
+  const san = w.reviewSanitizeSvgSymbol('<svg viewBox="0 0 24 24"><script>alert(1)</script><path d="M2 2L22 22" stroke="#000" onclick="evil()"/></svg>');
+  const sanOk = !!san && !/script|onclick/i.test(san.svg) && /currentColor/.test(san.svg);
+  // Save Door count to My Toolbox and stamp a 2nd Door -> accumulates in Count Legend!
+  w.document.querySelector('#reviewStylePop [data-style-send-toolbox]').click();
+  w.reviewCloseStylePop();
+  const cntBtns = [...w.document.querySelectorAll('#reviewMyToolbox [data-mytool-btn]')];
+  cntBtns[cntBtns.length - 1].click();
+  sSn.onpointerdown({ type: 'pointerdown', currentTarget: sSn, target: sSn, clientX: rSn.left + 0.746 * rSn.width, clientY: rSn.top + 0.254 * rSn.height, button: 0, pointerId: 61, pointerType: 'mouse' });
+  const cnt2 = markups(w).at(-1);
+  const cntLeg = w.reviewCreateLegendFromSelection(cnt2.id);
+  const cntLegRows = w.reviewLegendRows(cntLeg);
+  const cntOk = cntPlacedOk && hasRotHandle && cnt1.geometry.icon === 'door' && cnt1.geometry.rot === 90 && sanOk &&
+    cnt2 && w.reviewIsCount(cnt2) && cnt2.geometry.icon === 'door' && cnt2.geometry.rot === 90 && cnt2.geometry.cat === 'Pintu P1' &&
+    cntLegRows.length === 1 && cntLegRows[0].cat === 'Pintu P1' && cntLegRows[0].qty === 2;
+  t('Count / Symbol Stamp supports rotatable built-in CAD icons, safe SVG sanitization, My Toolbox presets, and live Legend accumulation', cntOk);
 
   w.eval('reviewEditor.isNew=false'); w.eval('closeModal()');
   t('no page script errors in the PDF hyperlinks session', errors.length === 0, errors.slice(0, 3).join(' | '));

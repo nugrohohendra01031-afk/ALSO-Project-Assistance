@@ -2,6 +2,31 @@
   "note": "App-wide notices shown in every account's bell (software updates, terms and policy changes). Newest first. The newest \"update\" entry is also shown once to each account as a What's new card the first time the app opens after it is deployed. Every pull request with a change users will notice adds its entry here (id unique, never reused; items and items_id are the short lines of the card, technical terms in English in both languages).",
   "items": [
     {
+      "id": "2026-12-26-qto-legend-cad-select",
+      "type": "update",
+      "date": "2026-12-26T22:00:00+07:00",
+      "title": "What's new: Movable Labels, QTO Properties, AutoCAD Selection & Live Legends",
+      "title_id": "Yang baru: Teks Bisa Digeser, Properti QTO, Seleksi AutoCAD & Legenda Aktif",
+      "body": "Measurement text can now be dragged anywhere, Right-Click Properties now stores Category/Family, Spec, Zone & Thickness/Volume, Select supports AutoCAD Window/Crossing region selection with Grouping, and Quantity Legends auto-accumulate every markup of the same family live.",
+      "body_id": "Teks pengukuran kini dapat digeser ke mana saja, Properti Klik Kanan kini menyimpan Kategori/Famili, Spek, Zona & Tebal/Volume, alat Pilih mendukung seleksi kotak ala AutoCAD lengkap dengan Grup, dan Legenda Kuantitas otomatis menjumlahkan semua markup satu famili secara langsung.",
+      "items": [
+        "Freely movable measurement labels: drag any Area, Polyline, or Length label to any clear spot on the drawing; concave L-shaped areas automatically place their default label cleanly inside the shaded fill.",
+        "Professional 2-tab Properties Inspector (Data & QTO + Appearance): store Category/Family, Type/Tag, Spec/Code, Location/Zone, Thickness/Depth (auto-computing Volume in m³), and Engineering Notes—and save both Data & Graphic Style together into My Toolbox so new markups auto-inherit and accumulate.",
+        "AutoCAD-style drag-box region selection: left-to-right drag performs a blue Window selection (fully inside), right-to-left drag performs a green Crossing selection (touching/crossing), plus Shift+click multi-select and a Touch box-select toggle on tablets.",
+        "Group / Ungroup & Batch Actions: select multiple markups to Group/Ungroup, assign a shared Category/Family, Delete in 1 Undo step, or generate a Quantity Legend directly from the floating Selection Bar or right-click menu.",
+        "Live Auto-Updating CAD Quantity Legend: drops a draggable table (Symbol, Category/Family, Qty, Total m²/m) onto the drawing that automatically recalculates whenever you add, reshape, or delete markups of the same family—customizable for This Page or All Pages and printed cleanly.",
+        "Rotatable Count / Symbol Stamp tool: rapidly count fixtures and elements with built-in symbols (Check, Cross X, Diamond, Dot, Square, Triangle, Door, Window, Tree, Column) or import custom .svg / .alsosym symbol packs, rotate on canvas (with Shift 15° snap) or in Properties, save to My Toolbox, and auto-accumulate in Quantity Legends."
+      ],
+      "items_id": [
+        "Teks pengukuran bebas digeser: seret teks Luas, Polyline, atau Panjang ke posisi mana pun di gambar; area berbentuk L otomatis menempatkan teks bawaan rapi di dalam arsiran.",
+        "Panel Properti 2-tab profesional (Data & Kuantitas + Tampilan Grafis): simpan Kategori/Famili, Tipe/Tag, Kode/Spek, Lokasi/Zona, Tebal/Tinggi (otomatis menghitung Volume m³), dan Catatan Teknis—lalu kirim ke My Toolbox agar markup baru otomatis mewarisi data dan terakumulasi.",
+        "Seleksi kotak ala AutoCAD: seret kiri-ke-kanan untuk seleksi Jendela biru (sepenuhnya di dalam), seret kanan-ke-kiri untuk seleksi Melintas hijau (menyentuh/memotong), lengkap dengan Shift+klik dan opsi Pilih kotak sentuh untuk tablet.",
+        "Grup / Pisah Grup & Aksi Massal: pilih beberapa markup sekaligus untuk digabung grup, ubah Kategori/Famili serentak, hapus dalam 1 langkah Undo, atau buat Legenda langsung dari bilah pilihan atau klik kanan.",
+        "Legenda Kuantitas CAD aktif otomatis: menaruh tabel (Simbol, Kategori/Famili, Jml, Total m²/m) di atas gambar yang otomatis memperbarui jumlah setiap kali Anda menambah, mengubah titik, atau menghapus markup sefamili—mendukung Halaman Ini atau Semua Halaman serta tercetak rapi.",
+        "Alat Hitung / Stempel Simbol dapat diputar: hitung cepat pintu, jendela, pohon, kolom, atau titik menggunakan simbol bawaan (Centang, Silang X, Berlian, Titik, Kotak, Segitiga, Pintu, Jendela, Pohon, Kolom) atau impor paket simbol .svg / .alsosym, putar langsung di gambar (tahan Shift untuk kelipatan 15°), simpan ke My Toolbox, dan terakumulasi otomatis di Legenda."
+      ]
+    },
+    {
       "id": "2026-12-26-vector-pdf-osnap",
       "type": "update",
       "date": "2026-12-26T21:15:00+07:00",
