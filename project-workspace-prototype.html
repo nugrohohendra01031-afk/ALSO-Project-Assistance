@@ -342,6 +342,47 @@ btn.onclick=function(){var u=new URL(location.href);u.searchParams.set("v",nb);l
 .review-pop-list{max-height:132px;overflow:auto;padding:0 10px;border-top:1px solid var(--line);touch-action:pan-y}.review-pop-msg{padding:6px 0;border-bottom:1px solid var(--line);font-size:var(--fs-read,13px);line-height:1.45}.review-pop-msg:last-child{border-bottom:0}.review-pop-msg time{color:var(--m);font-size:var(--fs-label,11px);margin-left:4px}.review-pop-msg div{white-space:pre-wrap;overflow-wrap:anywhere}
 .review-pop-compose{position:relative;display:flex;align-items:flex-end;gap:6px;padding:6px;border-top:1px solid var(--line)}.review-pop-compose .review-mention-suggestions{left:0;right:0}
 .review-composer textarea:focus,.review-pop-compose textarea:focus{outline:none;border-color:var(--b);box-shadow:0 0 0 1px var(--b)}
+/* Dedicated My Toolbox section inside the main toolbox rail + Right-click Element Customization popup */
+.review-mytoolbox{display:flex;flex-direction:column;gap:5px;padding:6px 4px;border:1px solid var(--line);border-radius:8px;background:var(--s2)}
+.review-mytoolbox-head{display:flex;align-items:center;justify-content:space-between;gap:4px;padding:0 2px;font-size:9.5px;font-weight:800;letter-spacing:.06em;color:var(--m);text-transform:uppercase}
+.review-mytoolbox-count{display:inline-flex;align-items:center;justify-content:center;min-width:16px;height:16px;padding:0 4px;border-radius:8px;background:var(--b,#176B9A);color:#fff;font-size:10px;font-weight:800}
+.review-mytoolbox-grid{display:grid;grid-template-columns:repeat(2,36px);gap:4px;justify-content:center}
+.review-mytool-wrap{position:relative;width:36px;height:36px}
+.review-mytool-btn{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;width:36px;height:36px;padding:0;border:1.5px solid var(--line);border-radius:7px;background:var(--s);color:var(--t);cursor:pointer;overflow:hidden}
+.review-mytool-btn:hover{border-color:var(--b,#176B9A)}
+.review-mytool-btn[aria-pressed="true"]{border-color:var(--b,#176B9A);background:var(--s2);box-shadow:0 0 0 1.5px var(--b,#176B9A)}
+.review-mytool-btn .review-icon{width:18px;height:18px}
+.review-mytool-swatch{position:absolute;left:3px;right:3px;bottom:2px;height:3px;border-radius:2px;pointer-events:none}
+.review-mytool-fill{position:absolute;top:2px;right:2px;width:7px;height:7px;border-radius:50%;border:1px solid var(--line);pointer-events:none}
+.review-mytool-del{position:absolute;top:-5px;right:-5px;width:16px;height:16px;padding:0;border:1px solid var(--line);border-radius:50%;background:var(--s);color:var(--m);font-size:11px;line-height:1;display:none;align-items:center;justify-content:center;cursor:pointer;z-index:2}
+.review-mytool-wrap:hover .review-mytool-del,.review-mytool-del:focus-visible{display:inline-flex}
+.review-mytool-del:hover{background:#B94B50;border-color:#B94B50;color:#fff}
+.review-mytoolbox-empty{font-size:10px;line-height:1.35;color:var(--m);text-align:center;padding:3px 2px}
+.review-style-pop{position:absolute;z-index:16;left:12px;top:12px;width:292px;max-width:calc(100% - 16px);max-height:calc(100% - 16px);display:flex;flex-direction:column;border:1px solid var(--line);border-top:3px solid var(--b,#176B9A);border-radius:12px;background:var(--s);color:var(--t);box-shadow:0 10px 32px rgba(11,35,70,.32);overflow:hidden}
+.review-style-pop[hidden]{display:none!important}
+.review-style-head{display:flex;align-items:center;justify-content:space-between;gap:6px;padding:7px 8px 7px 12px;border-bottom:1px solid var(--line);font-size:var(--fs-meta,12px);font-weight:800}
+.review-style-head b{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.review-style-body{flex:1;min-height:0;overflow-y:auto;padding:8px 11px;display:flex;flex-direction:column;gap:9px;font-size:var(--fs-label,11px)}
+.review-style-sec{display:flex;flex-direction:column;gap:5px;padding-bottom:8px;border-bottom:1px solid var(--line)}
+.review-style-sec:last-child{padding-bottom:0;border-bottom:0}
+.review-style-sec-title{font-size:10px;font-weight:800;letter-spacing:.06em;color:var(--m);text-transform:uppercase}
+.review-style-swatches{display:flex;align-items:center;flex-wrap:wrap;gap:5px}
+.review-style-swatch{width:22px;height:22px;padding:0;border:2px solid transparent;border-radius:50%;cursor:pointer;position:relative;flex:none}
+.review-style-swatch.on{border-color:var(--t);box-shadow:0 0 0 1.5px var(--s) inset}
+.review-style-swatch.none{background:linear-gradient(135deg,transparent 44%,#B94B50 45%,#B94B50 55%,transparent 56%),var(--s2);border:1.5px solid var(--line)}
+.review-style-swatch.none.on{border-color:var(--b,#176B9A)}
+.review-style-colorpick{width:24px;height:22px;padding:0;border:1px solid var(--line);border-radius:6px;background:transparent;cursor:pointer}
+.review-style-row{display:flex;align-items:center;gap:7px}
+.review-style-row label{flex:0 0 68px;color:var(--m);font-size:11px;font-weight:600}
+.review-style-row input[type=range]{flex:1;min-width:0;accent-color:var(--b,#176B9A)}
+.review-style-val{flex:0 0 36px;text-align:right;font-size:11px;font-weight:700;color:var(--t)}
+.review-style-pills{display:flex;gap:4px;flex-wrap:wrap}
+.review-style-pill{flex:1 1 auto;min-height:28px;padding:3px 7px;border:1px solid var(--line);border-radius:6px;background:var(--s2);color:var(--t);font-size:11px;font-weight:700;cursor:pointer}
+.review-style-pill[aria-pressed="true"]{background:var(--b,#176B9A);border-color:var(--b,#176B9A);color:#fff}
+.review-style-name{width:100%;padding:6px 8px;border:1px solid var(--line);border-radius:7px;background:var(--s2);color:var(--t);font-size:12px}
+.review-style-foot{display:flex;flex-direction:column;gap:6px;padding:8px 11px;border-top:1px solid var(--line);background:var(--s2)}
+.review-style-foot-btns{display:flex;gap:6px;flex-wrap:wrap}
+.review-style-foot-btns .btn{flex:1 1 auto;min-height:32px;padding:5px 8px;font-size:11.5px;font-weight:700;text-align:center}
 /* Standalone Stylus-Only switch (separated from toolbox, like the theme switch) */
 .review-stylus-switch{flex:none}
 .review-stylus-switch .review-icon{width:19px;height:19px}
@@ -1758,7 +1799,8 @@ var REVIEW_ICONS={
  edit:'<path d="M12 5v14M5 12h14"/>',
  singlePage:'<rect x="5" y="3" width="14" height="18" rx="2"/><path d="M9 8h6M9 12h6M9 16h4"/>',
  scrollPages:'<rect x="5" y="2.5" width="14" height="8" rx="1.5"/><rect x="5" y="13.5" width="14" height="8" rx="1.5"/>',
- more:'<circle cx="5" cy="12" r="1.7" fill="currentColor"/><circle cx="12" cy="12" r="1.7" fill="currentColor"/><circle cx="19" cy="12" r="1.7" fill="currentColor"/>'};
+ more:'<circle cx="5" cy="12" r="1.7" fill="currentColor"/><circle cx="12" cy="12" r="1.7" fill="currentColor"/><circle cx="19" cy="12" r="1.7" fill="currentColor"/>',
+ style:'<line x1="4" y1="6" x2="20" y2="6"/><circle cx="9" cy="6" r="2" fill="currentColor"/><line x1="4" y1="12" x2="20" y2="12"/><circle cx="15" cy="12" r="2" fill="currentColor"/><line x1="4" y1="18" x2="20" y2="18"/><circle cx="10" cy="18" r="2" fill="currentColor"/>'};
 function reviewIcon(k){return '<svg class="review-icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">'+(REVIEW_ICONS[k]||'')+'</svg>'}
 /* An icon button: the label is the tooltip and the screen-reader name, in English or Indonesian. */
 /* A class given in attrs replaces the default one (a second class attribute would be ignored by the browser). */
@@ -1791,7 +1833,9 @@ function reviewOpenHtml(){
  '<div class="review-layout">'+
  '<aside id="reviewToolsPanel" class="review-tools" aria-label="'+T('Markup tools','Alat markup')+'"><div class="review-panel-head"><span class="review-panel-btns">'+reviewPinBtn('tools')+reviewIconBtn('close',T('Hide the markup tools','Sembunyikan alat markup'),'class="btn review-ibtn" onclick="reviewTogglePanel(\'tools\',false)"')+'</span></div>'+
  '<div id="reviewToolbox" class="review-toolbox" role="toolbar" aria-label="'+T('Markup toolbox','Kotak alat markup')+'"><div class="review-tb-grid">'+tools.map(tb).join('')+
- reviewIconBtn('finish',T('Finish the line or area','Selesaikan garis atau luas'),'id="reviewFinishPoly" hidden onclick="reviewFinishPoly()"')+'</div><div class="review-tb-grid">'+
+ reviewIconBtn('finish',T('Finish the line or area','Selesaikan garis atau luas'),'id="reviewFinishPoly" hidden onclick="reviewFinishPoly()"')+'</div>'+
+ '<div id="reviewMyToolbox" class="review-mytoolbox" role="group" aria-label="'+T('My Toolbox','My Toolbox')+'"></div>'+
+ '<div class="review-tb-grid">'+
  reviewIconBtn('undo',T('Undo','Batalkan'),'id="reviewUndoBtn" onclick="reviewUndo()"')+reviewIconBtn('redo',T('Redo','Ulangi'),'id="reviewRedoBtn" onclick="reviewRedo()"')+reviewIconBtn('trash',T('Delete selected markup','Hapus markup terpilih'),'id="reviewDeleteBtn" class="btn review-ibtn review-btn-danger" onclick="reviewDeleteSelected()"')+
  reviewIconBtn('cloudOutline',T('Cloud: outline','Awan: garis'),'id="reviewCloudOutline" aria-pressed="true" onclick="reviewSetCloudStyle(\'outline\')"')+reviewIconBtn('cloudFilled',T('Cloud: filled','Awan: terisi'),'id="reviewCloudFilled" aria-pressed="false" onclick="reviewSetCloudStyle(\'filled\')"')+'</div><div class="review-tb-grid">'+
  reviewIconBtn('prev',T('Previous page','Halaman sebelumnya'),'onclick="reviewPageStep(-1)"')+reviewIconBtn('next',T('Next page','Halaman berikutnya'),'onclick="reviewPageStep(1)"')+reviewIconBtn('zoomOut',T('Zoom out','Perkecil'),'onclick="reviewZoom(-1)"')+reviewIconBtn('fit',T('Fit to width','Pas lebar'),'onclick="reviewZoom(0)"')+reviewIconBtn('zoomIn',T('Zoom in','Perbesar'),'onclick="reviewZoom(1)"')+'</div>'+
@@ -1805,7 +1849,7 @@ function reviewOpenHtml(){
  '<div id="reviewOrthoBadge" class="review-ortho-badge" hidden aria-live="polite">ORTHO · 0°/90°</div>'+
  '<button type="button" id="reviewLinkBack" class="btn review-link-back" hidden onclick="reviewLinkGoBack()"></button>'+
  '<div id="reviewPolyBar" class="review-poly-bar" role="toolbar" aria-label="'+T('Polyline or area points','Titik polyline atau luas')+'" hidden><span id="reviewPolyCount" class="review-poly-count"></span>'+'<button type="button" class="btn review-poly-btn" id="reviewPolyUndo" aria-label="'+T('Undo point','Batalkan titik')+'" onpointerup="reviewPolyBtn(event,\'undo\')" onclick="reviewPolyBtn(event,\'undo\')">'+reviewIcon('undo')+'<span>'+T('Undo point','Batalkan titik')+'</span></button>'+'<button type="button" class="btn review-poly-btn" id="reviewPolyCancel" aria-label="'+T('Cancel','Batal')+'" onpointerup="reviewPolyBtn(event,\'cancel\')" onclick="reviewPolyBtn(event,\'cancel\')">'+reviewIcon('close')+'<span>'+T('Cancel','Batal')+'</span></button>'+'<button type="button" class="btn primary review-poly-btn" id="reviewPolyDone" aria-label="'+T('Done','Selesai')+'" onpointerup="reviewPolyBtn(event,\'done\')" onclick="reviewPolyBtn(event,\'done\')">'+reviewIcon('finish')+'<span>'+T('Done','Selesai')+'</span></button></div>'+
- '<div id="reviewFav" class="review-fav" role="toolbar" aria-label="'+T('Favourite tools','Alat favorit')+'"></div><div id="reviewPop" class="review-pop" role="dialog" aria-label="'+T('Comment','Komentar')+'" hidden></div><div id="reviewFavEdit" class="review-fav-edit" role="dialog" aria-label="'+T('Choose favourite tools','Pilih alat favorit')+'" hidden></div></section>'+
+ '<div id="reviewFav" class="review-fav" role="toolbar" aria-label="'+T('Favourite tools','Alat favorit')+'"></div><div id="reviewPop" class="review-pop" role="dialog" aria-label="'+T('Comment','Komentar')+'" hidden></div><div id="reviewStylePop" class="review-style-pop" role="dialog" aria-label="'+T('Customize element','Sesuaikan elemen')+'" hidden></div><div id="reviewFavEdit" class="review-fav-edit" role="dialog" aria-label="'+T('Choose favourite tools','Pilih alat favorit')+'" hidden></div></section>'+
  '<aside class="review-right" aria-label="'+T('Comment control','Kontrol komentar')+'"><div class="review-panel-head"><span class="review-sheet-grab" aria-hidden="true"></span>'+T('COMMENT CONTROL','KONTROL KOMENTAR')+'<span class="review-panel-btns">'+reviewIconBtn('info',T('About comments','Tentang komentar'),'id="reviewInfoBtn" aria-expanded="false" onclick="reviewToggleInfo()"')+reviewPinBtn('right')+reviewIconBtn('close',T('Close panel','Tutup panel'),'class="btn review-ibtn review-pane-close" onclick="reviewTogglePanel(\'right\',false)"')+'</span></div>'+
  '<div id="reviewInfo" class="review-info" hidden><p>'+T('The whole review conversation of this revision stays here. Swipe a message to the left (or press Reply) to answer it. Print gives the document exactly as submitted, with the markups on it.','Seluruh percakapan pemeriksaan revisi ini tetap di sini. Geser pesan ke kiri (atau tekan Balas) untuk membalasnya. Cetak menghasilkan dokumen persis seperti diajukan, dengan markup di atasnya.')+'</p><p>'+T('@mentions are posted to the project chat (#general).','@sebutan dikirim ke obrolan proyek (#general).')+'</p><p>'+T('Original file is not modified. Markups and comments are stored separately.','File asli tidak diubah. Markup dan komentar disimpan terpisah.')+' '+(reviewIsShared(r)?T('Shared with project members who can see this document. Their comments appear here as they write them.','Dibagikan ke anggota proyek yang dapat melihat dokumen ini. Komentar mereka muncul di sini saat ditulis.'):T('Local prototype only — not yet shared with other project members.','Hanya prototipe lokal — belum dibagikan ke anggota proyek lain.'))+'</p></div>'+
  '<div class="review-tabs" role="tablist"><button type="button" role="tab" id="reviewTabThread" aria-selected="true" onclick="reviewSetCommentTab(\'thread\')">'+T('Thread','Diskusi')+'</button><button type="button" role="tab" id="reviewTabMarkups" aria-selected="false" onclick="reviewSetCommentTab(\'markups\')">'+T('Markups','Markup')+'</button><button type="button" role="tab" id="reviewTabHistory" aria-selected="false" onclick="reviewSetCommentTab(\'history\')">'+T('Activity','Aktivitas')+'</button></div>'+
@@ -1884,7 +1928,7 @@ function reviewOpenPop(id,focus){var ed=reviewEditor,el=document.getElementById(
  var once=function(){document.removeEventListener('click',once,true);setTimeout(f,0)};document.addEventListener('click',once,true);setTimeout(function(){document.removeEventListener('click',once,true)},700)}}
 function reviewClosePop(){var ed=reviewEditor,el=document.getElementById('reviewPop');ed.popId=null;if(el){el.hidden=true;el.innerHTML='';el.removeAttribute('data-for')}}
 function reviewRenderPop(){var ed=reviewEditor,el=document.getElementById('reviewPop');if(!el||!ed.popId)return;var m=ed.markups.find(function(x){return x.id===ed.popId});if(!m||m.pageIndex!==ed.page-1){reviewClosePop();return}
- if(el.getAttribute('data-for')!==m.id){el.setAttribute('data-for',m.id);var pm=ed.markups.find(function(x){return x.id===ed.popId});el.innerHTML='<div class="review-pop-head"><b></b>'+(pm&&reviewTextOf(pm)!==null&&!reviewLockedWhy(pm)?reviewIconBtn('text',reviewT('Edit the text','Ubah teks'),'data-pop-act="text" onclick="reviewStartTextEdit(reviewEditor.popId)"'):'')+(pm&&!reviewLockedWhy(pm)?reviewIconBtn('trash',reviewT('Delete this markup','Hapus markup ini'),'data-pop-act="delete" onclick="reviewDeleteMarkup(reviewEditor.popId)"')+reviewIconBtn('lock',reviewT('Lock in place (no moving; unlock any time)','Kunci posisi (tidak bisa dipindah; bisa dibuka lagi)'),'data-pop-act="lock" onclick="reviewToggleLock(reviewEditor.popId)"')+(pm.kind!=='stamp'?'':reviewIconBtn('flatten',reviewT('Flatten: make it permanent in the document','Flatten: jadikan permanen di dokumen'),'data-pop-act="flatten" onclick="reviewFlattenMarkup(reviewEditor.popId)"')):'')+(pm&&reviewCanToggleLock(pm)&&reviewIsLocked(pm)?reviewIconBtn('unlock',reviewT('Unlock: move it again','Buka kunci: bisa dipindah lagi'),'data-pop-act="unlock" onclick="reviewToggleLock(reviewEditor.popId)"'):'')+(pm&&reviewIsFlat(pm)?'<span class="review-pop-lock" title="'+reviewEsc(reviewLockedWhy(pm))+'">'+reviewIcon('flatten')+'</span>':'')+reviewIconBtn('comments',reviewT('Open the comment panel','Buka panel komentar'),'onclick="reviewOpenComments(\'thread\')"')+reviewIconBtn('close',reviewT('Close','Tutup'),'onclick="reviewClosePop()"')+'</div><div class="review-pop-list" hidden></div><div class="review-pop-compose"><div id="reviewPopMentions" class="review-mention-suggestions"></div><textarea id="reviewPopInput" rows="1" placeholder="'+reviewT('Comment · @ to mention','Komentar · @ untuk menyebut')+'" oninput="reviewAutoGrow(this);reviewMentionSuggest(this)" onkeydown="reviewPopKey(event)"></textarea>'+reviewIconBtn('send',reviewT('Send','Kirim'),'class="btn primary review-ibtn review-send" onclick="reviewAddComment(\'reviewPopInput\')"')+'</div>'}
+ if(el.getAttribute('data-for')!==m.id){el.setAttribute('data-for',m.id);var pm=ed.markups.find(function(x){return x.id===ed.popId});el.innerHTML='<div class="review-pop-head"><b></b>'+(pm&&pm.kind!=='stamp'&&!reviewLockedWhy(pm)?reviewIconBtn('style',reviewT('Customize style (line, fill, text, default, My Toolbox)','Sesuaikan gaya (garis, isi, teks, bawaan, My Toolbox)'),'data-pop-act="style" onclick="reviewOpenStylePop(reviewEditor.popId)"'):'')+(pm&&reviewTextOf(pm)!==null&&!reviewLockedWhy(pm)?reviewIconBtn('text',reviewT('Edit the text','Ubah teks'),'data-pop-act="text" onclick="reviewStartTextEdit(reviewEditor.popId)"'):'')+(pm&&!reviewLockedWhy(pm)?reviewIconBtn('trash',reviewT('Delete this markup','Hapus markup ini'),'data-pop-act="delete" onclick="reviewDeleteMarkup(reviewEditor.popId)"')+reviewIconBtn('lock',reviewT('Lock in place (no moving; unlock any time)','Kunci posisi (tidak bisa dipindah; bisa dibuka lagi)'),'data-pop-act="lock" onclick="reviewToggleLock(reviewEditor.popId)"')+(pm.kind!=='stamp'?'':reviewIconBtn('flatten',reviewT('Flatten: make it permanent in the document','Flatten: jadikan permanen di dokumen'),'data-pop-act="flatten" onclick="reviewFlattenMarkup(reviewEditor.popId)"')):'')+(pm&&reviewCanToggleLock(pm)&&reviewIsLocked(pm)?reviewIconBtn('unlock',reviewT('Unlock: move it again','Buka kunci: bisa dipindah lagi'),'data-pop-act="unlock" onclick="reviewToggleLock(reviewEditor.popId)"'):'')+(pm&&reviewIsFlat(pm)?'<span class="review-pop-lock" title="'+reviewEsc(reviewLockedWhy(pm))+'">'+reviewIcon('flatten')+'</span>':'')+reviewIconBtn('comments',reviewT('Open the comment panel','Buka panel komentar'),'onclick="reviewOpenComments(\'thread\')"')+reviewIconBtn('close',reviewT('Close','Tutup'),'onclick="reviewClosePop()"')+'</div><div class="review-pop-list" hidden></div><div class="review-pop-compose"><div id="reviewPopMentions" class="review-mention-suggestions"></div><textarea id="reviewPopInput" rows="1" placeholder="'+reviewT('Comment · @ to mention','Komentar · @ untuk menyebut')+'" oninput="reviewAutoGrow(this);reviewMentionSuggest(this)" onkeydown="reviewPopKey(event)"></textarea>'+reviewIconBtn('send',reviewT('Send','Kirim'),'class="btn primary review-ibtn review-send" onclick="reviewAddComment(\'reviewPopInput\')"')+'</div>'}
  el.querySelector('.review-pop-head b').textContent=reviewMarkupRef(m)+' · '+reviewStatusLabel(m.status);
  var l=el.querySelector('.review-pop-list'),cs=m.comments||[];l.hidden=!cs.length;l.innerHTML=cs.map(function(c){return '<div class="review-pop-msg"><b>'+reviewEsc(c.authorName||reviewT('Project member','Anggota proyek'))+'</b><time>'+reviewEsc(reviewWib(c.createdAt))+'</time><div>'+reviewMentionBody(c)+'</div></div>'}).join('');l.scrollTop=l.scrollHeight;reviewPlaceSoon()}
 /* Beside its markup, kept inside the drawing area and above the on-screen keyboard. */
@@ -1911,7 +1955,7 @@ async function openDocumentReview(record,isNew){
  if(wasOpen){['showPages','showRight','showTools','pinPages','pinTools','pinRight','focus','cloudStyle','commentTab','sheet','fav'].forEach(function(k){ed[k]=prev[k]})}
  reviewEditor=ed;
  openModal(reviewT('Document review','Pemeriksaan dokumen'),reviewOpenHtml());var modal=document.getElementById('modal'),box=document.querySelector('#modal .modalbox');if(modal)modal.classList.add('review-open');if(box)box.classList.add('review-modalbox');
- reviewApplyPanels();reviewBindGestures();reviewBindSheet();reviewRenderFav();reviewRefreshDocList();reviewSetCommentTab(ed.commentTab);reviewUpdateTools();
+ reviewApplyPanels();reviewBindGestures();reviewBindSheet();reviewRenderFav();reviewRenderMyToolbox();reviewRefreshDocList();reviewSetCommentTab(ed.commentTab);reviewUpdateTools();
  var loaded={list:[],scales:{},log:[],pageOrder:null,migrate:false};
  try{loaded=isNew?{list:Array.isArray(record.reviewMarkups)?record.reviewMarkups:[],scales:{},log:[],pageOrder:null,migrate:false}:await reviewLoadMarkups(record)}catch(e){console.error('ALSO review load:',e);toast(reviewT('Saved markups could not be read: ','Markup tersimpan tidak dapat dibaca: ')+e.message)}
  if(reviewEditor!==ed)return;
@@ -2025,7 +2069,7 @@ function reviewSetCommentTab(t){var ed=reviewEditor;ed.commentTab=['thread','mar
 function reviewSetCloudStyle(v){var ed=reviewEditor;ed.cloudStyle=v==='filled'?'filled':'outline';var m=reviewCurrentMarkup();if(m&&m.kind==='cloud'&&(m.style||'outline')!==ed.cloudStyle){reviewRecord();m.style=ed.cloudStyle;reviewLog('style',m,ed.cloudStyle==='filled'?reviewT('filled','terisi'):reviewT('outline','garis'));reviewAfterChange()}else reviewUpdateTools();reviewSavePrefs()}
 /* Toolbox state: pressed tool, undo/redo/delete availability, finish button, cloud style and the page scale. */
 function reviewUpdateTools(){var ed=reviewEditor,t=ed.tool;document.querySelectorAll('[data-review-tool]').forEach(function(b){b.setAttribute('aria-pressed',b.dataset.reviewTool===t?'true':'false')});var s=document.getElementById('reviewOverlay');if(s){s.style.cursor=t==='select'?'default':t==='erase'?'not-allowed':'crosshair';s.style.touchAction=t==='select'&&!ed.placing&&!reviewSelEditable()?'pan-x pan-y':'none'}var ll=document.getElementById('reviewLinkLayer');if(ll)ll.classList.toggle('active',t==='select'&&!ed.placing);var im=reviewInputMode(),sw=document.getElementById('reviewStylusSwitch');if(sw){var on=im==='pen';sw.setAttribute('aria-checked',String(on));/* One icon that swaps, like the theme and lock toggles (owner, 2026-12-26): a pointing finger while the finger draws, a pen in stylus-only mode. */var want=on?'stylus':'finger';if(sw.dataset.icon!==want){sw.dataset.icon=want;sw.innerHTML=reviewIcon(want)}var sl=on?reviewT('Stylus-only mode: only the stylus draws; a finger moves the drawing. Tap for finger mode.','Mode khusus stylus: AKTIF (hanya stylus yang menggambar; jari menggeser tanpa coretan tak sengaja). Ketuk untuk mematikan.'):reviewT('Finger draws (finger mode). Tap for stylus-only mode, so a finger never draws by accident.','Mode khusus stylus: MATI (jari menggambar). Ketuk untuk mengaktifkan dan mencegah coretan jari tak sengaja.');sw.title=sl;sw.setAttribute('aria-label',sl)}var vm=reviewViewMode(),vmb=document.getElementById('reviewViewModeBtn');if(vmb){var isScr=vm==='scroll';vmb.setAttribute('aria-pressed',String(isScr));vmb.innerHTML=reviewIcon(isScr?'scrollPages':'singlePage');var vl=isScr?reviewT('Page view: Scroll pages (wheel scrolls pages, Ctrl+wheel zooms). Click for Single full page.','Tampilan halaman: Gulir halaman (scroll menggulir halaman, Ctrl+scroll memperbesar). Klik untuk Satu halaman penuh.'):reviewT('Page view: Single full page (wheel zooms, Ctrl+wheel flips pages). Click for Scroll pages.','Tampilan halaman: Satu halaman penuh (scroll memperbesar, Ctrl+scroll ganti halaman). Klik untuk Gulir halaman.');vmb.title=vl;vmb.setAttribute('aria-label',vl)}var set=function(id,dis){var e=document.getElementById(id);if(e)e.disabled=dis};set('reviewUndoBtn',!ed.history.length);set('reviewRedoBtn',!ed.future.length);set('reviewDeleteBtn',!ed.selectedMarkupId);document.querySelectorAll('[data-fav-act]').forEach(function(b){var a=b.getAttribute('data-fav-act');if(a==='undo')b.disabled=!ed.history.length;else if(a==='redo')b.disabled=!ed.future.length;else if(a==='delete')b.disabled=!ed.selectedMarkupId;else if(a==='comments')b.setAttribute('aria-pressed',String(!!ed.showRight&&!ed.focus));else if(a==='sheets')b.setAttribute('aria-pressed',String(!!ed.showPages&&!ed.focus));else if(a==='input')b.setAttribute('aria-pressed',String(reviewInputMode()==='pen'))});var mini=document.querySelector('.review-fav-mini');if(mini)mini.innerHTML=reviewIcon(t);var f=document.getElementById('reviewFinishPoly');if(f)f.hidden=!(ed.poly&&ed.poly.length);reviewPolyBarUpdate();var sel=reviewCurrentMarkup(),cs=sel&&sel.kind==='cloud'?(sel.style||'outline'):ed.cloudStyle,o=document.getElementById('reviewCloudOutline'),fl=document.getElementById('reviewCloudFilled');if(o)o.setAttribute('aria-pressed',String(cs==='outline'));if(fl)fl.setAttribute('aria-pressed',String(cs==='filled'));var pc=document.getElementById('reviewPageCount');if(pc)pc.textContent='/ '+(ed.pdf?reviewPageCountNow():(ed.record?1:'—'));var pin=document.getElementById('reviewPageInput');if(pin&&ed.pdf)pin.max=String(reviewPageCountNow());var si=document.getElementById('reviewScaleInfo');if(si){var sc=ed.scales[String(ed.page-1)];si.textContent=sc?reviewT('Scale: ','Skala: ')+reviewFmt(sc.length)+' '+sc.unit:reviewT('No scale on this page','Belum ada skala di halaman ini');si.classList.toggle('set',!!sc)}}
-function reviewSetTool(t){var ed=reviewEditor;/* Switching to Select starts with nothing picked, so one finger scrolls the page until a markup is tapped. */if(t==='select'&&ed.tool!=='select'&&ed.selectedMarkupId){reviewEndTextEdit(true);ed.selectedMarkupId=null;reviewDrawMarkups()}if(ed.poly&&t!==ed.polyKind){ed.poly=null;ed.polyKind=null;ed.hover=null;reviewDrawMarkups()}ed.tool=t;reviewUpdateTools();if(t==='lasso')toast(reviewT('Lasso: draw a loop around the markups to delete. Undo brings them back.','Laso: lingkari markup yang akan dihapus. Batalkan mengembalikannya.'));if((t==='measure'||t==='polyline'||t==='area')&&!ed.scales[String(ed.page-1)])toast(reviewT('Calibrate this page first: draw a line over a known dimension.','Kalibrasi halaman ini dulu: tarik garis pada dimensi yang diketahui.'))}
+function reviewSetTool(t,keepCustom){var ed=reviewEditor;if(!keepCustom)ed.activeCustomToolId=null;reviewCloseStylePop();/* Switching to Select starts with nothing picked, so one finger scrolls the page until a markup is tapped. */if(t==='select'&&ed.tool!=='select'&&ed.selectedMarkupId){reviewEndTextEdit(true);ed.selectedMarkupId=null;reviewDrawMarkups()}if(ed.poly&&t!==ed.polyKind){ed.poly=null;ed.polyKind=null;ed.hover=null;reviewDrawMarkups()}ed.tool=t;reviewUpdateTools();reviewRenderMyToolbox();if(t==='lasso')toast(reviewT('Lasso: draw a loop around the markups to delete. Undo brings them back.','Laso: lingkari markup yang akan dihapus. Batalkan mengembalikannya.'));if((t==='measure'||t==='polyline'||t==='area')&&!ed.scales[String(ed.page-1)])toast(reviewT('Calibrate this page first: draw a line over a known dimension.','Kalibrasi halaman ini dulu: tarik garis pada dimensi yang diketahui.'))}
 /* Activity record: who did what and exactly when (ISO time), kept with the review and never undone. */
 function reviewLog(type,m,detail){var ed=reviewEditor,p=reviewPerson();ed.log.push({at:new Date().toISOString(),byUid:p.uid,byName:p.name||'',type:type,markupId:m?m.id:null,label:m?reviewKindLabel(m.kind)+' · '+reviewT('page ','halaman ')+(m.pageIndex+1):'',detail:String(detail||'').slice(0,400)});if(ed.log.length>3000)ed.log.splice(0,ed.log.length-3000)}
 /* Undo / redo: a snapshot of markups, scales and page order before every change (create, erase, delete, reply, status, style, scale, page move). */
@@ -2075,7 +2119,7 @@ function reviewPolyBtn(e,act){var ed=reviewEditor;if(e.type==='pointerup'){if(e.
 function reviewPolyBarUpdate(){var ed=reviewEditor,b=document.getElementById('reviewPolyBar');if(!b)return;var on=!!(ed.poly&&ed.poly.length);b.hidden=!on;if(!on)return;var n=ed.poly.length,k=ed.polyKind,dn=document.getElementById('reviewPolyDone'),c=document.getElementById('reviewPolyCount');if(dn)dn.disabled=n<reviewPolyNeed(k);if(c)c.textContent=n+reviewT(n===1?' point':' points',' titik')+(n>=3?reviewT(' · back to the first point closes',' · kembali ke titik pertama menutup'):'');reviewPolyBarPlace(b)}
 /* The points bar sits at the bottom of the drawing, or at the top, whichever is clear of the floating favourite tools bar (it can be moved anywhere); if both are taken it sits just above or below that bar. */
 function reviewPolyBarPlace(b){var pn=b.parentElement,fv=document.getElementById('reviewFav');if(!pn)return;b.style.top='';b.style.bottom='';if(!fv||!fv.offsetWidth)return;var P=pn.getBoundingClientRect(),F=fv.getBoundingClientRect(),hit=function(){var r=b.getBoundingClientRect();return !(r.right<=F.left||r.left>=F.right||r.bottom<=F.top-4||r.top>=F.bottom+4)};if(!hit())return;b.style.bottom='auto';b.style.top='12px';if(!hit())return;var h=b.offsetHeight||44,up=F.top-P.top-h-8;b.style.top=Math.round(up>=4?up:Math.min(P.height-h-4,F.bottom-P.top+8))+'px'}
-function reviewNewMarkup(kind,g){var ed=reviewEditor,p=reviewPerson(),m={id:reviewId(),kind:kind,pageIndex:reviewEditor.page-1,geometry:g,comments:[],events:[],status:'open',authorUid:p.uid,authorName:p.name||'Current user',createdAt:new Date().toISOString()};if(kind==='cloud'){m.style=ed.cloudStyle;var c=reviewCloudCallout(g);g.cx=c.cx;g.cy=c.cy}reviewRecord();reviewMarkups().push(m);reviewLog('created',m,kind==='text'?g.text:'');ed.selectedMarkupId=m.id;reviewAfterChange();if(kind==='measure'||kind==='polyline'||kind==='area')reviewLogDetail(m);return m}
+function reviewNewMarkup(kind,g){var ed=reviewEditor,p=reviewPerson(),st=reviewActiveStyleFor(kind);if(st){g=Object.assign({},g,{st:st});if(st.fontSize&&st.fontSize!==1)g.ls=st.fontSize}var m={id:reviewId(),kind:kind,pageIndex:reviewEditor.page-1,geometry:g,comments:[],events:[],status:'open',authorUid:p.uid,authorName:p.name||'Current user',createdAt:new Date().toISOString()};if(kind==='cloud'){m.style=(st&&st.fill&&st.fill!=='none')?'filled':(st&&st.fill==='none'?'outline':ed.cloudStyle);var c=reviewCloudCallout(g);g.cx=c.cx;g.cy=c.cy}reviewRecord();reviewMarkups().push(m);reviewLog('created',m,kind==='text'?g.text:'');ed.selectedMarkupId=m.id;reviewAfterChange();if(kind==='measure'||kind==='polyline'||kind==='area')reviewLogDetail(m);return m}
 function reviewLogDetail(m){var last=reviewEditor.log[reviewEditor.log.length-1];if(last&&last.markupId===m.id&&last.type==='created'&&!last.detail)last.detail=reviewMeasureText(m)}
 /* Placed markups (owner, 2026-12-25): tap one with Select to pick it, drag it to move it, drag a handle to resize it,
    tap its text (or the pencil in its box) to type over it, delete or flatten it from its box, or delete it with the Delete
@@ -2103,7 +2147,7 @@ function reviewTextSize(a,w,h){return Math.max(11,Math.min(w,h)*.022)*Math.max(.
 function reviewCalloutBox(m,w,h){var a=m.geometry||{},x=(a.x||0)*w,x2=(a.x2||0)*w,R=Math.max(x,x2),cx=a.cx*w,cy=a.cy*h,own=a.label!=null&&a.label!==''?a.label:(m.comments&&m.comments[0]&&m.comments[0].text)||'',txt=own||reviewKindLabel('cloud')+' · '+reviewStatusLabel(m.status);if(txt.length>60)txt=txt.slice(0,59)+'…';
  var fs=Math.max(11,Math.min(w,h)*.016)*Math.max(.4,Math.min(4,Number(a.ls)||1)),bw=Math.min(w*.6,txt.length*fs*.56+14),right=cx>=R;return {x:right?cx:cx-bw,y:cy-fs*1.5,w:bw,h:fs*2.1,fs:fs,own:own,txt:txt}}
 function reviewSelEditable(){var ed=reviewEditor,m=reviewCurrentMarkup();return !!(m&&ed.tool==='select'&&m.pageIndex===ed.page-1&&!reviewLockedWhy(m))}
-function reviewDeselect(){var ed=reviewEditor;reviewEndTextEdit(true);ed.selectedMarkupId=null;reviewDrawMarkups();reviewRenderMarkupList();reviewUpdateTools()}
+function reviewDeselect(){var ed=reviewEditor;reviewEndTextEdit(true);reviewCloseStylePop();ed.selectedMarkupId=null;reviewDrawMarkups();reviewRenderMarkupList();reviewUpdateTools()}
 function reviewSvgUnit(){var s=document.getElementById('reviewOverlay'),r=s&&s.getBoundingClientRect?s.getBoundingClientRect():null;return r&&r.width?reviewEditor.pageWidth/r.width:1}
 function reviewHandlesFor(m,w,h){var a=m.geometry||{},k=m.kind,out=[],bx=null;
  if(k==='cloud'||k==='highlight'){var L=Math.min(a.x,a.x2)*w,T=Math.min(a.y,a.y2)*h,R=Math.max(a.x,a.x2)*w,B=Math.max(a.y,a.y2)*h;bx={l:L,t:T,r:R,b:B};out.push({k:'nw',x:L,y:T},{k:'ne',x:R,y:T},{k:'sw',x:L,y:B},{k:'se',x:R,y:B})}
@@ -2136,6 +2180,7 @@ function reviewCancelToSelect(){
  if(document.getElementById('reviewStampMenu')){reviewStampMenu(false);cancelled=true}
  if(document.getElementById('reviewPageMenu')){reviewPageMenu(null);cancelled=true}
  if(document.getElementById('reviewTextEdit')){reviewEndTextEdit(false);cancelled=true}
+ if(document.getElementById('reviewStylePop')&&!document.getElementById('reviewStylePop').hidden){reviewCloseStylePop();cancelled=true}
  if(ed.placing){reviewStampCancel();cancelled=true}
  if(ed.edit){
   var E=ed.edit;ed.edit=null;
@@ -2526,19 +2571,33 @@ function reviewBindGestures(){var sc=document.getElementById('reviewPageScroll')
   var up=function(ev){if(ev.pointerId!==st.id)return;if(st.raf&&window.cancelAnimationFrame)cancelAnimationFrame(st.raf);apply();ed.midPan=false;sc.classList.remove('mid-panning');window.removeEventListener('pointermove',mv);window.removeEventListener('pointerup',up);window.removeEventListener('pointercancel',up);if(reviewEditor.capped)reviewQueueDetail();reviewBgSoon(reviewEditor,120)};
   window.addEventListener('pointermove',mv);window.addEventListener('pointerup',up);window.addEventListener('pointercancel',up);
  },true);
- // Desktop CAD-style right-click: cancels any in-progress operation (area, polyline, drawing stroke, stamp placement, edit) and automatically activates the Select tool.
+ // Desktop CAD-style right-click: on a selected editable element opens Element Customization (line style, fill, text style, Set as Default, Send to My Toolbox); otherwise cancels any in-progress operation and activates Select.
+ function reviewRightClickTargetMarkup(e){
+  var ed=reviewEditor;
+  if(!ed.record||ed.tool!=='select'||!ed.selectedMarkupId||ed.drawing||ed.poly||ed.polyDrag||ed.placing||ed.edit)return null;
+  var tg=e.target&&e.target.closest?e.target:null;if(!tg)return null;
+  var mg=tg.closest('[data-markup-id]'),su=tg.closest('[data-sel-ui]');
+  if((mg&&mg.getAttribute('data-markup-id')===ed.selectedMarkupId)||su)return ed.selectedMarkupId;
+  return null;
+ }
  sc.addEventListener('pointerdown',function(e){
   var ed=reviewEditor;if(!ed.record||e.pointerType!=='mouse'||e.button!==2)return;
   if(e.target&&e.target.closest&&e.target.closest('input,textarea'))return;
   e.preventDefault();e.stopPropagation();
   ed._rightCancelAt=Date.now();
+  var mid=reviewRightClickTargetMarkup(e);
+  if(mid){reviewOpenStylePop(mid,e.clientX,e.clientY);return}
   reviewCancelToSelect();
  },true);
  sc.addEventListener('contextmenu',function(e){
   var ed=reviewEditor;if(!ed.record)return;
   if(e.target&&e.target.closest&&e.target.closest('input,textarea'))return;
   e.preventDefault();e.stopPropagation();
-  if(!ed._rightCancelAt||Date.now()-ed._rightCancelAt>350)reviewCancelToSelect();
+  if(!ed._rightCancelAt||Date.now()-ed._rightCancelAt>350){
+   var mid=reviewRightClickTargetMarkup(e);
+   if(mid){reviewOpenStylePop(mid,e.clientX,e.clientY);return}
+   reviewCancelToSelect();
+  }
  },true);
  // Count fingers before the drawing tools see them: a second finger cancels the markup being drawn.
  sc.addEventListener('pointerdown',function(e){var ed=reviewEditor;if(!ed.record)return;if(reviewPanelFloats('pages')&&ed.showPages)reviewTogglePanel('left',false,true);if(e.pointerType!=='touch')return;ed.touchIds=ed.touchIds||{};ed.touchIds[e.pointerId]=1;if(Object.keys(ed.touchIds).length>=2)reviewGestureBegin()},true);
@@ -2575,7 +2634,7 @@ function reviewBindGestures(){var sc=document.getElementById('reviewPageScroll')
  },{passive:false});
  sc.addEventListener('scroll',function(){var ed=reviewEditor;if(ed.capped&&!ed.midPan&&!ed.pan&&!ed.wheelZoom&&!ed.pinch)reviewQueueDetail();if(ed.popId)reviewPlaceSoon();if(reviewViewMode()==='scroll')reviewScheduleScrollSync()},{passive:true});
  if(window.visualViewport&&!window.__reviewVV){window.__reviewVV=1;window.visualViewport.addEventListener('resize',function(){if(reviewEditor.record)reviewPlaceSoon()})}
- document.addEventListener('keydown',function(e){var ed=reviewEditor,tg=e.target&&e.target.tagName;if(e.key==='Escape'&&document.getElementById('reviewMoreMenu')){reviewMoreMenu(false);return}if(e.key==='Escape'&&document.getElementById('reviewPageMenu')){reviewPageMenu(null);return}if((e.key==='Delete'||e.key==='Backspace')&&ed.record&&ed.selectedMarkupId&&!/^(INPUT|TEXTAREA|SELECT)$/.test(tg||'')&&!(e.target&&e.target.isContentEditable)){e.preventDefault();reviewDeleteSelected();return}if(e.key==='Escape'&&document.getElementById('reviewStampMenu')){reviewStampMenu(false);return}if(e.key==='Escape'&&reviewEditor.placing){reviewStampCancel();return}if(e.key==='Escape'&&reviewEditor.focus&&!document.fullscreenElement)reviewToggleFocus(false)})}
+ document.addEventListener('keydown',function(e){var ed=reviewEditor,tg=e.target&&e.target.tagName;if(e.key==='Escape'&&document.getElementById('reviewStylePop')&&!document.getElementById('reviewStylePop').hidden){reviewCloseStylePop();return}if(e.key==='Escape'&&document.getElementById('reviewMoreMenu')){reviewMoreMenu(false);return}if(e.key==='Escape'&&document.getElementById('reviewPageMenu')){reviewPageMenu(null);return}if((e.key==='Delete'||e.key==='Backspace')&&ed.record&&ed.selectedMarkupId&&!/^(INPUT|TEXTAREA|SELECT)$/.test(tg||'')&&!(e.target&&e.target.isContentEditable)){e.preventDefault();reviewDeleteSelected();return}if(e.key==='Escape'&&document.getElementById('reviewStampMenu')){reviewStampMenu(false);return}if(e.key==='Escape'&&reviewEditor.placing){reviewStampCancel();return}if(e.key==='Escape'&&reviewEditor.focus&&!document.fullscreenElement)reviewToggleFocus(false)})}
 function reviewGestureBegin(){var ed=reviewEditor;ed.gesture=true;ed.pendingTap=null;ed.pan=null;if(ed.polyDrag){ed.polyDrag=null;ed.hover=null;ed.snap=false;reviewDrawPreview()}if(ed.edit){var ce=ed.edit;ed.edit=null;if(ce.moved)reviewAfterChange()}ed.placeDrag=null;reviewBgStop(ed);if(ed.detailTask){try{ed.detailTask.cancel()}catch(_){}}if(ed.lastPinch&&ed.renderTask){try{ed.renderTask.cancel()}catch(_){}ed.renderTask=null;ed.renderToken++}if(ed.drawing){ed.drawing=false;ed.points=[];ed.start=null;ed.end=null;var s=document.getElementById('reviewOverlay'),n=s&&s.querySelector('[data-review-preview]');if(n)n.remove();if(ed.poly)reviewDrawPreview()}}
 function reviewPinchStart(touches){var ed=reviewEditor,f=document.getElementById('reviewPageFrame'),sc=document.getElementById('reviewPageScroll');if(!ed.record||!f||f.hidden||!sc||!ed.pageWidth)return;var a=touches[0],b=touches[1],c={x:(a.clientX+b.clientX)/2,y:(a.clientY+b.clientY)/2},d=Math.max(10,Math.hypot(a.clientX-b.clientX,a.clientY-b.clientY)),p=ed.pinch;
  if(!p&&ed.lastPinch&&f.style.transform){p=ed.pinch=Object.assign({},ed.lastPinch);ed.lastPinch=null;ed.zoomAnchor=null;ed.zoom=p.z0;if(ed.renderTask){try{ed.renderTask.cancel()}catch(_){}ed.renderTask=null;ed.renderToken++}}
@@ -2632,23 +2691,236 @@ function reviewCloudCallout(g){var right=Math.max(g.x,g.x2),left=Math.min(g.x,g.
 function reviewCloudPath(x,y,w,h){var seg=Math.max(8,Math.min(22,Math.min(w,h)/3||8));function edge(x1,y1,x2,y2){var L=Math.hypot(x2-x1,y2-y1),n=Math.max(1,Math.round(L/seg)),d='',r=(L/n/2).toFixed(2);for(var i=1;i<=n;i++)d+=' A'+r+' '+r+' 0 0 1 '+(x1+(x2-x1)*i/n).toFixed(2)+' '+(y1+(y2-y1)*i/n).toFixed(2);return d}return 'M'+x.toFixed(2)+' '+y.toFixed(2)+edge(x,y,x+w,y)+edge(x+w,y,x+w,y+h)+edge(x+w,y+h,x,y+h)+edge(x,y+h,x,y)+' Z'}
 function reviewArrowHead(x1,y1,x2,y2){var a=Math.atan2(y2-y1,x2-x1),L=Math.max(9,Math.min(22,Math.hypot(x2-x1,y2-y1)*.35)),b1=a+Math.PI*.85,b2=a-Math.PI*.85;return 'M'+(x2+L*Math.cos(b1))+' '+(y2+L*Math.sin(b1))+' L'+x2+' '+y2+' L'+(x2+L*Math.cos(b2))+' '+(y2+L*Math.sin(b2))}
 function reviewLabel(x,y,text,cls,anchor){var g=reviewSvg('g',{}),fs=Math.max(11,Math.min(reviewEditor.pageWidth,reviewEditor.pageHeight)*.018),n=reviewSvg('text',{x:x,y:y,class:cls||'review-measure-text','font-size':fs.toFixed(1),'text-anchor':anchor||'middle'});n.textContent=text;g.appendChild(n);return g}
+/* ---- Element Style Customization (Right-click on selected markup), Tool Defaults & Dedicated "My Toolbox" ----------- */
+var REVIEW_STYLE_COLORS=['#B94B50','#176B9A','#0A7834','#D97706','#6D28D9','#0D1B26','#61717D','#E11D48'];
+var REVIEW_DASH_MAP={solid:'',dashed:'8 5',dotted:'2 5',dashdot:'10 4 2 4'};
+function reviewLoadToolDefaults(){try{var d=JSON.parse(localStorage.getItem('also.review.toolDefaults')||'{}');return d&&typeof d==='object'?d:{}}catch(_){return {}}}
+function reviewSaveToolDefault(kind,st){try{var all=reviewLoadToolDefaults();if(st)all[kind]=st;else delete all[kind];localStorage.setItem('also.review.toolDefaults',JSON.stringify(all))}catch(_){}}
+function reviewLoadMyToolbox(){try{var l=JSON.parse(localStorage.getItem('also.review.myToolbox')||'[]');return Array.isArray(l)?l.filter(function(x){return x&&x.id&&x.kind&&x.st}):[]}catch(_){return []}}
+function reviewSaveMyToolbox(list){try{localStorage.setItem('also.review.myToolbox',JSON.stringify((list||[]).slice(0,40)))}catch(_){}}
+function reviewBaseStyleFor(kind,m){
+ var isMeas=['measure','polyline','area','calibrate'].indexOf(kind)>=0,isHi=kind==='highlight',isPin=kind==='pin';
+ var base={
+  color:isPin?'#176B9A':isHi?'#A66D22':isMeas?'#176B9A':'#B94B50',
+  width:isHi?2:isMeas?2.5:3,
+  dash:'solid',
+  fill:isHi?'#E8C76A':(kind==='area'?'#176B9A':(kind==='cloud'&&m&&m.style==='filled'?'#B94B50':'none')),
+  fillOpacity:isHi?.28:kind==='area'?.14:.16,
+  opacity:1,
+  textColor:isMeas?'#176B9A':'#B94B50',
+  fontSize:Math.max(.5,Math.min(3,Number((m&&m.geometry&&m.geometry.ls)||1))),
+  fontWeight:'700',
+  fontStyle:'normal'
+ };
+ var st=(m&&m.geometry&&m.geometry.st)||null;
+ if(st&&typeof st==='object')Object.keys(st).forEach(function(k){if(st[k]!==undefined&&st[k]!==null)base[k]=st[k]});
+ return base;
+}
+function reviewActiveStyleFor(kind){
+ var ed=reviewEditor;
+ if(ed.activeCustomToolId){
+  var hit=reviewLoadMyToolbox().find(function(x){return x.id===ed.activeCustomToolId&&x.kind===kind});
+  if(hit&&hit.st)return JSON.parse(JSON.stringify(hit.st));
+ }
+ var def=reviewLoadToolDefaults()[kind];
+ return def&&typeof def==='object'?JSON.parse(JSON.stringify(def)):null;
+}
+function reviewApplySvgStyle(node,st,opts){
+ if(!node||!st)return;opts=opts||{};
+ var tag=String(node.tagName||'').toLowerCase();
+ if(tag==='text'){
+  var tc=st.textColor||st.color;
+  if(tc)node.style.fill=tc;
+  if(st.fontWeight)node.style.fontWeight=String(st.fontWeight);
+  if(st.fontStyle)node.style.fontStyle=String(st.fontStyle);
+  if(typeof st.opacity==='number'&&st.opacity<1)node.style.opacity=String(st.opacity);
+  return;
+ }
+ if(opts.calloutBox){
+  if(st.color)node.style.stroke=st.color;
+  if(typeof st.opacity==='number'&&st.opacity<1)node.style.opacity=String(st.opacity);
+  return;
+ }
+ if(opts.pinCircle){
+  if(st.color)node.style.fill=st.color;
+  if(typeof st.opacity==='number'&&st.opacity<1)node.style.opacity=String(st.opacity);
+  return;
+ }
+ if(st.color)node.style.stroke=st.color;
+ if(typeof st.width==='number'&&isFinite(st.width))node.style.strokeWidth=String(opts.leader?Math.max(1,st.width*.7):st.width);
+ if(st.dash&&REVIEW_DASH_MAP[st.dash]!==undefined){
+  var da=REVIEW_DASH_MAP[st.dash];
+  if(da)node.setAttribute('stroke-dasharray',da);else node.removeAttribute('stroke-dasharray');
+ }
+ if(opts.fillable&&st.fill!==undefined){
+  if(st.fill==='none'){node.style.fill='none';node.style.fillOpacity='0'}
+  else{node.style.fill=st.fill;node.style.fillOpacity=String(typeof st.fillOpacity==='number'?st.fillOpacity:.2)}
+ }
+ if(typeof st.opacity==='number'&&st.opacity<1)node.style.opacity=String(st.opacity);
+}
+function reviewRenderMyToolbox(){
+ var box=document.getElementById('reviewMyToolbox');if(!box)return;
+ var list=reviewLoadMyToolbox(),ed=reviewEditor,T=reviewT;
+ var head='<div class="review-mytoolbox-head"><span>'+T('My Toolbox','My Toolbox')+'</span>'+(list.length?'<span class="review-mytoolbox-count">'+list.length+'</span>':'')+'</div>';
+ if(!list.length){
+  box.innerHTML=head+'<div class="review-mytoolbox-empty">'+T('Right-click a selected markup to save custom tools','Klik kanan markup terpilih untuk simpan alat kustom')+'</div>';
+  return;
+ }
+ box.innerHTML=head+'<div class="review-mytoolbox-grid">'+list.map(function(p){
+  var active=ed.activeCustomToolId===p.id&&ed.tool===p.kind;
+  var col=(p.st&&p.st.color)||'#176B9A',fill=(p.st&&p.st.fill&&p.st.fill!=='none')?p.st.fill:'',dash=(p.st&&p.st.dash)||'solid';
+  var dashCss=dash==='dashed'?'dashed':dash==='dotted'?'dotted':'solid';
+  var tip=(p.name||reviewKindLabel(p.kind))+' ('+reviewKindLabel(p.kind)+')';
+  return '<div class="review-mytool-wrap" data-mytool-id="'+reviewEsc(p.id)+'"><button type="button" class="review-mytool-btn" data-mytool-btn="'+reviewEsc(p.id)+'" aria-pressed="'+active+'" title="'+reviewEsc(tip)+'" aria-label="'+reviewEsc(tip)+'" style="color:'+reviewEsc(col)+'" onclick="reviewUseCustomTool(\''+reviewEsc(p.id)+'\')">'+
+   reviewIcon(p.kind)+
+   (fill?'<span class="review-mytool-fill" style="background:'+reviewEsc(fill)+'"></span>':'')+
+   '<span class="review-mytool-swatch" style="border-top:2.5px '+dashCss+' '+reviewEsc(col)+'"></span></button>'+
+   '<button type="button" class="review-mytool-del" data-mytool-del="'+reviewEsc(p.id)+'" title="'+reviewEsc(T('Remove from My Toolbox','Hapus dari My Toolbox'))+'" aria-label="'+reviewEsc(T('Remove from My Toolbox','Hapus dari My Toolbox'))+'" onclick="reviewRemoveCustomTool(\''+reviewEsc(p.id)+'\')">×</button></div>';
+ }).join('')+'</div>';
+}
+function reviewUseCustomTool(id){
+ var list=reviewLoadMyToolbox(),p=list.find(function(x){return x.id===id});if(!p)return;
+ var ed=reviewEditor;ed.activeCustomToolId=p.id;
+ reviewSetTool(p.kind,true);
+ toast(reviewT('Active My Toolbox tool: ','Alat My Toolbox aktif: ')+(p.name||reviewKindLabel(p.kind)));
+}
+function reviewRemoveCustomTool(id){
+ var list=reviewLoadMyToolbox().filter(function(x){return x.id!==id});
+ reviewSaveMyToolbox(list);
+ if(reviewEditor.activeCustomToolId===id)reviewEditor.activeCustomToolId=null;
+ reviewRenderMyToolbox();
+ toast(reviewT('Removed from My Toolbox.','Dihapus dari My Toolbox.'));
+}
+function reviewCloseStylePop(){
+ var el=document.getElementById('reviewStylePop');
+ if(el){el.hidden=true;el.innerHTML='';el.removeAttribute('data-for')}
+ reviewEditor.stylePopId=null;reviewEditor.stylePopRecorded=false;
+}
+function reviewOpenStylePop(id,cx,cy){
+ var ed=reviewEditor,m=ed.markups.find(function(x){return x.id===id});if(!m)return;
+ var lk=reviewLockedWhy(m);if(lk){toast(lk);return}
+ if(m.kind==='stamp'){toast(reviewT('Approval stamps use standard ISO 19650 colors.','Stempel persetujuan menggunakan warna standar ISO 19650.'));return}
+ reviewCloseFavEdit();
+ var el=document.getElementById('reviewStylePop');if(!el)return;
+ ed.stylePopId=id;ed.stylePopRecorded=false;
+ var st=reviewBaseStyleFor(m.kind,m),T=reviewT;
+ var hasStroke=['pen','arrow','cloud','highlight','measure','polyline','area','pin'].indexOf(m.kind)>=0;
+ var hasLineStyle=['pen','arrow','cloud','highlight','measure','polyline','area'].indexOf(m.kind)>=0;
+ var hasFill=['cloud','area','highlight'].indexOf(m.kind)>=0;
+ var hasText=['text','cloud','measure','polyline','area'].indexOf(m.kind)>=0;
+ var swatches=function(prop,cur,includeNone){
+  var out=includeNone?'<button type="button" class="review-style-swatch none'+(cur==='none'?' on':'')+'" data-st-prop="'+prop+'" data-st-val="none" title="'+T('No fill','Tanpa isi')+'" aria-label="'+T('No fill','Tanpa isi')+'" onclick="reviewApplyStyleProp(\''+prop+'\',\'none\')"></button>':'';
+  out+=REVIEW_STYLE_COLORS.map(function(c){
+   return '<button type="button" class="review-style-swatch'+(String(cur||'').toLowerCase()===c.toLowerCase()?' on':'')+'" data-st-prop="'+prop+'" data-st-val="'+c+'" style="background:'+c+'" title="'+c+'" aria-label="'+c+'" onclick="reviewApplyStyleProp(\''+prop+'\',\''+c+'\')"></button>';
+  }).join('');
+  var safeHex=/^#[0-9a-f]{6}$/i.test(String(cur||''))?cur:'#176B9A';
+  out+='<input type="color" class="review-style-colorpick" data-st-pick="'+prop+'" value="'+safeHex+'" aria-label="'+T('Custom color','Warna kustom')+'" oninput="reviewApplyStyleProp(\''+prop+'\',this.value)">';
+  return out;
+ };
+ var dashes=[['solid',T('Solid','Penuh')],['dashed',T('Dashed','Putus')],['dotted',T('Dotted','Titik')],['dashdot',T('Dash-Dot','Garis-Titik')]];
+ var defaultName=reviewKindLabel(m.kind)+' · '+(st.dash!=='solid'?st.dash+' ':'')+(st.color||'');
+ el.setAttribute('data-for',m.id);
+ el.innerHTML=
+  '<div class="review-style-head"><b>'+reviewEsc(reviewMarkupRef(m))+' · '+T('Customize','Sesuaikan')+'</b>'+reviewIconBtn('close',T('Close','Tutup'),'onclick="reviewCloseStylePop()"')+'</div>'+
+  '<div class="review-style-body">'+
+   (hasStroke?'<div class="review-style-sec"><div class="review-style-sec-title">'+T(m.kind==='pin'?'Pin Color':'Line Style',m.kind==='pin'?'Warna Pin':'Gaya Garis')+'</div>'+
+    '<div class="review-style-swatches">'+swatches('color',st.color,false)+'</div>'+
+    (hasLineStyle?'<div class="review-style-pills">'+dashes.map(function(d){return '<button type="button" class="review-style-pill" data-st-dash="'+d[0]+'" aria-pressed="'+(st.dash===d[0])+'" onclick="reviewApplyStyleProp(\'dash\',\''+d[0]+'\')">'+d[1]+'</button>'}).join('')+'</div>'+
+    '<div class="review-style-row"><label for="reviewStWidth">'+T('Thickness','Tebal')+'</label><input id="reviewStWidth" type="range" min="1" max="8" step="0.5" value="'+st.width+'" oninput="reviewApplyStyleProp(\'width\',Number(this.value))"><span class="review-style-val" id="reviewStWidthVal">'+st.width+'px</span></div>':'')+
+   '</div>':'')+
+   (hasFill?'<div class="review-style-sec"><div class="review-style-sec-title">'+T('Object Fill','Isi Objek')+'</div>'+
+    '<div class="review-style-swatches">'+swatches('fill',st.fill,true)+'</div>'+
+    '<div class="review-style-row"><label for="reviewStFillOp">'+T('Fill Opacity','Opasitas Isi')+'</label><input id="reviewStFillOp" type="range" min="0" max="80" step="5" value="'+Math.round((st.fillOpacity||0)*100)+'" oninput="reviewApplyStyleProp(\'fillOpacity\',Number(this.value)/100)"><span class="review-style-val" id="reviewStFillOpVal">'+Math.round((st.fillOpacity||0)*100)+'%</span></div>'+
+   '</div>':'')+
+   (hasText?'<div class="review-style-sec"><div class="review-style-sec-title">'+T('Text Style','Gaya Teks')+'</div>'+
+    '<div class="review-style-swatches">'+swatches('textColor',st.textColor,false)+'</div>'+
+    '<div class="review-style-row"><label for="reviewStFontSz">'+T('Text Size','Ukuran Teks')+'</label><input id="reviewStFontSz" type="range" min="60" max="250" step="10" value="'+Math.round((st.fontSize||1)*100)+'" oninput="reviewApplyStyleProp(\'fontSize\',Number(this.value)/100)"><span class="review-style-val" id="reviewStFontSzVal">'+Math.round((st.fontSize||1)*100)+'%</span></div>'+
+    '<div class="review-style-pills"><button type="button" class="review-style-pill" data-st-bold aria-pressed="'+(st.fontWeight==='700'||st.fontWeight==='bold')+'" onclick="reviewApplyStyleProp(\'fontWeight\',(this.getAttribute(\'aria-pressed\')===\'true\'?\'400\':\'700\'))"><b>B</b> '+T('Bold','Tebal')+'</button>'+
+    '<button type="button" class="review-style-pill" data-st-italic aria-pressed="'+(st.fontStyle==='italic')+'" onclick="reviewApplyStyleProp(\'fontStyle\',(this.getAttribute(\'aria-pressed\')===\'true\'?\'normal\':\'italic\'))"><i>I</i> '+T('Italic','Miring')+'</button></div>'+
+   '</div>':'')+
+   '<div class="review-style-sec"><div class="review-style-row"><label for="reviewStOp">'+T('Opacity','Opasitas')+'</label><input id="reviewStOp" type="range" min="20" max="100" step="5" value="'+Math.round((st.opacity==null?1:st.opacity)*100)+'" oninput="reviewApplyStyleProp(\'opacity\',Number(this.value)/100)"><span class="review-style-val" id="reviewStOpVal">'+Math.round((st.opacity==null?1:st.opacity)*100)+'%</span></div></div>'+
+  '</div>'+
+  '<div class="review-style-foot">'+
+   '<input id="reviewStyleToolName" type="text" class="review-style-name" maxlength="40" value="'+reviewEsc(defaultName)+'" placeholder="'+T('Tool name for My Toolbox','Nama alat untuk My Toolbox')+'" aria-label="'+T('Tool name for My Toolbox','Nama alat untuk My Toolbox')+'">'+
+   '<div class="review-style-foot-btns">'+
+    '<button type="button" class="btn" data-style-default onclick="reviewSetStyleDefault()">'+T('Set as Default','Jadikan Bawaan')+'</button>'+
+    '<button type="button" class="btn primary" data-style-send-toolbox onclick="reviewSendToMyToolbox()">'+T('Send to My Toolbox','Kirim ke My Toolbox')+'</button>'+
+   '</div>'+
+   '<div class="review-style-foot-btns"><button type="button" class="btn" data-style-reset onclick="reviewResetMarkupStyle()">'+T('Reset to Standard','Reset ke Standar')+'</button></div>'+
+  '</div>';
+ el.hidden=false;
+ var p=el.parentElement;
+ if(p&&p.getBoundingClientRect){
+  var q=p.getBoundingClientRect(),W=q.width||600,H=q.height||500,w=el.offsetWidth||292,h=el.offsetHeight||360;
+  var x=(cx!=null?cx-q.left+10:W/2-w/2),y=(cy!=null?cy-q.top-20:H/2-h/2);
+  el.style.left=Math.round(Math.max(8,Math.min(W-w-8,x)))+'px';
+  el.style.top=Math.round(Math.max(8,Math.min(H-h-8,y)))+'px';
+ }
+}
+function reviewApplyStyleProp(prop,val){
+ var ed=reviewEditor,m=ed.markups.find(function(x){return x.id===ed.stylePopId});if(!m)return;
+ if(!ed.stylePopRecorded){reviewRecord();ed.stylePopRecorded=true}
+ var g=m.geometry=m.geometry||{},st=reviewBaseStyleFor(m.kind,m);
+ st[prop]=val;
+ if(prop==='fill'&&val!=='none'&&(!st.fillOpacity||st.fillOpacity<=0))st.fillOpacity=.2;
+ g.st=st;
+ if(prop==='fontSize')g.ls=val;
+ if(m.kind==='cloud'&&(prop==='fill'||prop==='fillOpacity'))m.style=(st.fill&&st.fill!=='none'&&(st.fillOpacity||0)>0)?'filled':'outline';
+ reviewAfterChange();
+ var pop=document.getElementById('reviewStylePop');if(!pop)return;
+ pop.querySelectorAll('[data-st-prop="'+prop+'"]').forEach(function(b){b.classList.toggle('on',String(b.getAttribute('data-st-val')||'').toLowerCase()===String(val).toLowerCase())});
+ if(prop==='dash')pop.querySelectorAll('[data-st-dash]').forEach(function(b){b.setAttribute('aria-pressed',String(b.getAttribute('data-st-dash')===val))});
+ if(prop==='width'){var wv=document.getElementById('reviewStWidthVal');if(wv)wv.textContent=val+'px'}
+ if(prop==='fillOpacity'){var fv=document.getElementById('reviewStFillOpVal');if(fv)fv.textContent=Math.round(val*100)+'%'}
+ if(prop==='fontSize'){var sv=document.getElementById('reviewStFontSzVal');if(sv)sv.textContent=Math.round(val*100)+'%'}
+ if(prop==='opacity'){var ov=document.getElementById('reviewStOpVal');if(ov)ov.textContent=Math.round(val*100)+'%'}
+ if(prop==='fontWeight'){var bb=pop.querySelector('[data-st-bold]');if(bb)bb.setAttribute('aria-pressed',String(val==='700'||val==='bold'))}
+ if(prop==='fontStyle'){var ib=pop.querySelector('[data-st-italic]');if(ib)ib.setAttribute('aria-pressed',String(val==='italic'))}
+}
+function reviewSetStyleDefault(){
+ var ed=reviewEditor,m=ed.markups.find(function(x){return x.id===ed.stylePopId});if(!m)return;
+ var st=reviewBaseStyleFor(m.kind,m);
+ reviewSaveToolDefault(m.kind,st);
+ toast(reviewT('Saved as default style for ','Disimpan sebagai gaya bawaan untuk ')+reviewKindLabel(m.kind)+'.');
+}
+function reviewSendToMyToolbox(){
+ var ed=reviewEditor,m=ed.markups.find(function(x){return x.id===ed.stylePopId});if(!m)return;
+ var st=reviewBaseStyleFor(m.kind,m),inp=document.getElementById('reviewStyleToolName');
+ var name=String((inp&&inp.value)||'').trim().slice(0,40)||reviewKindLabel(m.kind);
+ var list=reviewLoadMyToolbox();
+ var item={id:'MT-'+Date.now().toString(36)+'-'+Math.random().toString(36).slice(2,6),name:name,kind:m.kind,st:st};
+ list.push(item);
+ reviewSaveMyToolbox(list);
+ reviewRenderMyToolbox();
+ toast(reviewT('Sent to My Toolbox: ','Dikirim ke My Toolbox: ')+name);
+}
+function reviewResetMarkupStyle(){
+ var ed=reviewEditor,m=ed.markups.find(function(x){return x.id===ed.stylePopId});if(!m)return;
+ reviewRecord();ed.stylePopRecorded=true;
+ if(m.geometry){delete m.geometry.st;delete m.geometry.ls}
+ if(m.kind==='cloud')m.style=ed.cloudStyle||'outline';
+ reviewAfterChange();
+ reviewOpenStylePop(m.id);
+ toast(reviewT('Style reset to standard.','Gaya dikembalikan ke standar.'));
+}
 /* Builds the SVG for one markup from normalized geometry (0–1 of the page), so it follows every zoom level. */
-function reviewShapeNodes(kind,a,w,h,m){var x=(a.x||0)*w,y=(a.y||0)*h,x2=(a.x2||0)*w,y2=(a.y2||0)*h,out=[];
- if(kind==='pen'&&a.points&&a.points.length>1)out.push(reviewSvg('path',{d:a.points.map((p,j)=>(j?'L':'M')+p.x*w+' '+p.y*h).join(' '),class:'review-shape'}));
- else if(kind==='arrow'){out.push(reviewSvg('line',{x1:x,y1:y,x2:x2,y2:y2,class:'review-shape'}));out.push(reviewSvg('path',{d:reviewArrowHead(x,y,x2,y2),class:'review-shape'}))}
- else if(kind==='cloud'){var L=Math.min(x,x2),T=Math.min(y,y2),R=Math.max(x,x2),B=Math.max(y,y2);out.push(reviewSvg('path',{d:reviewCloudPath(L,T,R-L,B-T),class:'review-shape'+((m&&m.style)==='filled'?' review-cloud-filled':'')}));
-  if(m&&a.cx!=null){var cx=a.cx*w,cy=a.cy*h,ax=cx>=R?R:L,ay=T,cb=reviewCalloutBox(m,w,h),own=cb.own,txt=cb.txt;out.push(reviewSvg('line',{x1:cx,y1:cy,x2:ax,y2:ay,class:'review-shape review-leader'}));out.push(reviewSvg('path',{d:reviewArrowHead(cx,cy,ax,ay),class:'review-shape review-leader'}));/* In print only the reviewer's own words go in the callout, never the app's "Cloud · Open" placeholder (owner, 2026-12-25). */if(own||!reviewEditor.printSvg){var fs=cb.fs,bx=cb.x,by=cb.y;out.push(reviewSvg('rect',{x:bx,y:by,width:cb.w,height:cb.h,rx:4,class:'review-callout','data-callout':'1'}));var tn=reviewSvg('text',{x:bx+7,y:by+fs*1.4,class:'review-callout-text','font-size':fs.toFixed(1),'data-callout':'1'});tn.textContent=txt;out.push(tn)}}}
- else if(kind==='highlight')out.push(reviewSvg('rect',{x:Math.min(x,x2),y:Math.min(y,y2),width:Math.abs(x2-x),height:Math.abs(y2-y),rx:2,class:'review-highlight'}));
- else if(kind==='measure'||kind==='calibrate'){var cls=kind==='calibrate'?'review-scale-line':'review-measure';out.push(reviewSvg('line',{x1:x,y1:y,x2:x2,y2:y2,class:cls}));var an=Math.atan2(y2-y,x2-x)+Math.PI/2,tk=7;[[x,y],[x2,y2]].forEach(function(q){out.push(reviewSvg('line',{x1:q[0]+tk*Math.cos(an),y1:q[1]+tk*Math.sin(an),x2:q[0]-tk*Math.cos(an),y2:q[1]-tk*Math.sin(an),class:cls}))});if(m)out.push(reviewLabel((x+x2)/2,(y+y2)/2-6,kind==='calibrate'?m.label:reviewMeasureText(m)))}
- else if(kind==='polyline'&&a.points&&a.points.length>1){out.push(reviewSvg('polyline',{points:a.points.map(p=>(p.x*w)+','+(p.y*h)).join(' '),class:'review-measure'}));if(m){var lp=a.points[a.points.length-1];out.push(reviewLabel(lp.x*w,lp.y*h-8,reviewMeasureText(m)))}}
- else if(kind==='area'&&a.points&&a.points.length){var pts=a.points.map(p=>(p.x*w)+','+(p.y*h)).join(' ');out.push(reviewSvg(a.open?'polyline':'polygon',{points:pts,class:'review-area'}));if(m&&!a.open){var c=a.points.reduce((s,p)=>({x:s.x+p.x/a.points.length,y:s.y+p.y/a.points.length}),{x:0,y:0});out.push(reviewLabel(c.x*w,c.y*h,reviewMeasureText(m)))}}
+function reviewShapeNodes(kind,a,w,h,m){var x=(a.x||0)*w,y=(a.y||0)*h,x2=(a.x2||0)*w,y2=(a.y2||0)*h,out=[],st=(a&&a.st)||(m&&m.geometry&&m.geometry.st)||null,measFs=st&&st.fontSize?Math.max(11,Math.min(w,h)*.018)*st.fontSize:null;
+ var mkLabel=function(lx,ly,txt){var lg=reviewLabel(lx,ly,txt);if(st){var tn=lg.querySelector('text');if(tn){if(measFs)tn.setAttribute('font-size',measFs.toFixed(1));reviewApplySvgStyle(tn,st)}}return lg};
+ if(kind==='pen'&&a.points&&a.points.length>1){var pn=reviewSvg('path',{d:a.points.map((p,j)=>(j?'L':'M')+p.x*w+' '+p.y*h).join(' '),class:'review-shape'});reviewApplySvgStyle(pn,st);out.push(pn)}
+ else if(kind==='arrow'){var al=reviewSvg('line',{x1:x,y1:y,x2:x2,y2:y2,class:'review-shape'}),ah=reviewSvg('path',{d:reviewArrowHead(x,y,x2,y2),class:'review-shape'});reviewApplySvgStyle(al,st);reviewApplySvgStyle(ah,st?Object.assign({},st,{dash:'solid'}):null);out.push(al,ah)}
+ else if(kind==='cloud'){var L=Math.min(x,x2),T=Math.min(y,y2),R=Math.max(x,x2),B=Math.max(y,y2),cp=reviewSvg('path',{d:reviewCloudPath(L,T,R-L,B-T),class:'review-shape'+((m&&m.style)==='filled'?' review-cloud-filled':'')});reviewApplySvgStyle(cp,st,{fillable:true});out.push(cp);
+  if(m&&a.cx!=null){var cx=a.cx*w,cy=a.cy*h,ax=cx>=R?R:L,ay=T,cb=reviewCalloutBox(m,w,h),own=cb.own,txt=cb.txt,ll=reviewSvg('line',{x1:cx,y1:cy,x2:ax,y2:ay,class:'review-shape review-leader'}),la=reviewSvg('path',{d:reviewArrowHead(cx,cy,ax,ay),class:'review-shape review-leader'});reviewApplySvgStyle(ll,st,{leader:true});reviewApplySvgStyle(la,st?Object.assign({},st,{dash:'solid'}):null,{leader:true});out.push(ll,la);/* In print only the reviewer's own words go in the callout, never the app's "Cloud · Open" placeholder (owner, 2026-12-25). */if(own||!reviewEditor.printSvg){var fs=cb.fs,bx=cb.x,by=cb.y,cr=reviewSvg('rect',{x:bx,y:by,width:cb.w,height:cb.h,rx:4,class:'review-callout','data-callout':'1'}),tn=reviewSvg('text',{x:bx+7,y:by+fs*1.4,class:'review-callout-text','font-size':fs.toFixed(1),'data-callout':'1'});tn.textContent=txt;reviewApplySvgStyle(cr,st,{calloutBox:true});reviewApplySvgStyle(tn,st);out.push(cr,tn)}}}
+ else if(kind==='highlight'){var hr=reviewSvg('rect',{x:Math.min(x,x2),y:Math.min(y,y2),width:Math.abs(x2-x),height:Math.abs(y2-y),rx:2,class:'review-highlight'});reviewApplySvgStyle(hr,st,{fillable:true});out.push(hr)}
+ else if(kind==='measure'||kind==='calibrate'){var cls=kind==='calibrate'?'review-scale-line':'review-measure',ml=reviewSvg('line',{x1:x,y1:y,x2:x2,y2:y2,class:cls});reviewApplySvgStyle(ml,st);out.push(ml);var an=Math.atan2(y2-y,x2-x)+Math.PI/2,tk=7;[[x,y],[x2,y2]].forEach(function(q){var tl=reviewSvg('line',{x1:q[0]+tk*Math.cos(an),y1:q[1]+tk*Math.sin(an),x2:q[0]-tk*Math.cos(an),y2:q[1]-tk*Math.sin(an),class:cls});reviewApplySvgStyle(tl,st?Object.assign({},st,{dash:'solid'}):null);out.push(tl)});if(m)out.push(mkLabel((x+x2)/2,(y+y2)/2-6,kind==='calibrate'?m.label:reviewMeasureText(m)))}
+ else if(kind==='polyline'&&a.points&&a.points.length>1){var pln=reviewSvg('polyline',{points:a.points.map(p=>(p.x*w)+','+(p.y*h)).join(' '),class:'review-measure'});reviewApplySvgStyle(pln,st);out.push(pln);if(m){var lp=a.points[a.points.length-1];out.push(mkLabel(lp.x*w,lp.y*h-8,reviewMeasureText(m)))}}
+ else if(kind==='area'&&a.points&&a.points.length){var pts=a.points.map(p=>(p.x*w)+','+(p.y*h)).join(' '),arn=reviewSvg(a.open?'polyline':'polygon',{points:pts,class:'review-area'});reviewApplySvgStyle(arn,st,{fillable:!a.open});out.push(arn);if(m&&!a.open){var c=a.points.reduce((s,p)=>({x:s.x+p.x/a.points.length,y:s.y+p.y/a.points.length}),{x:0,y:0});out.push(mkLabel(c.x*w,c.y*h,reviewMeasureText(m)))}}
  return out}
-function reviewDrawPreview(){var ed=reviewEditor,s=document.getElementById('reviewOverlay');if(!s)return;var w=ed.pageWidth,h=ed.pageHeight,a=ed.start,b=ed.end||a,k=ed.tool,nodes=[];
- if(!ed.poly&&(k==='pen'||k==='lasso')&&ed.drawing){if(ed.points.length<2)return;if(!ed.penNode||!ed.penNode.isConnected){var o=s.querySelector('[data-review-preview]');if(o)o.remove();var g0=reviewSvg('g',{'data-review-preview':'1'});ed.penNode=reviewSvg('path',{class:k==='lasso'?'review-lasso':'review-shape'});ed.penD='';ed.penN=0;g0.appendChild(ed.penNode);s.appendChild(g0)}for(;ed.penN<ed.points.length;ed.penN++){var q=ed.points[ed.penN];ed.penD+=(ed.penN?' L':'M')+(q.x*w).toFixed(1)+' '+(q.y*h).toFixed(1)}ed.penNode.setAttribute('d',ed.penD+(k==='lasso'?' Z':''));return}
- var old=s.querySelector('[data-review-preview]');if(old)old.remove();ed.penNode=null;if(ed.poly||ed.polyDrag){var base=ed.poly||[ed.polyDrag.start],closing=!!(ed.snap&&ed.poly),pts=closing?base.slice():base.concat(ed.hover?[ed.hover]:[]),pk=ed.poly?ed.polyKind:ed.tool;nodes=pts.length>1?reviewShapeNodes(closing||pk==='area'?'area':'polyline',{points:pts,open:!closing},w,h):[];var f0=base[0];if(ed.poly&&ed.poly.length>=3)nodes.push(reviewSvg('circle',{cx:f0.x*w,cy:f0.y*h,r:closing?18:11,class:closing?'review-snap-ring on':'review-snap-ring'}));pts.forEach(function(p,i){nodes.push(reviewSvg('circle',{cx:p.x*w,cy:p.y*h,r:i===0?5:4,class:i===0?'review-vertex review-vertex-first':'review-vertex'}))})}else if(k==='pen'){if(ed.points.length<2)return;nodes=reviewShapeNodes('pen',{points:ed.points},w,h)}else if(a&&b)nodes=reviewShapeNodes(k==='erase'?'':k,{x:a.x,y:a.y,x2:b.x,y2:b.y},w,h);if(!nodes.length)return;var g=reviewSvg('g',{'data-review-preview':'1'});nodes.forEach(n=>g.appendChild(n));s.appendChild(g)}
+function reviewDrawPreview(){var ed=reviewEditor,s=document.getElementById('reviewOverlay');if(!s)return;var w=ed.pageWidth,h=ed.pageHeight,a=ed.start,b=ed.end||a,k=ed.tool,nodes=[],actSt=reviewActiveStyleFor(k);
+ if(!ed.poly&&(k==='pen'||k==='lasso')&&ed.drawing){if(ed.points.length<2)return;if(!ed.penNode||!ed.penNode.isConnected){var o=s.querySelector('[data-review-preview]');if(o)o.remove();var g0=reviewSvg('g',{'data-review-preview':'1'});ed.penNode=reviewSvg('path',{class:k==='lasso'?'review-lasso':'review-shape'});if(k==='pen'&&actSt)reviewApplySvgStyle(ed.penNode,actSt);ed.penD='';ed.penN=0;g0.appendChild(ed.penNode);s.appendChild(g0)}for(;ed.penN<ed.points.length;ed.penN++){var q=ed.points[ed.penN];ed.penD+=(ed.penN?' L':'M')+(q.x*w).toFixed(1)+' '+(q.y*h).toFixed(1)}ed.penNode.setAttribute('d',ed.penD+(k==='lasso'?' Z':''));return}
+ var old=s.querySelector('[data-review-preview]');if(old)old.remove();ed.penNode=null;if(ed.poly||ed.polyDrag){var base=ed.poly||[ed.polyDrag.start],closing=!!(ed.snap&&ed.poly),pts=closing?base.slice():base.concat(ed.hover?[ed.hover]:[]),pk=ed.poly?ed.polyKind:ed.tool,pSt=reviewActiveStyleFor(closing?'area':pk);nodes=pts.length>1?reviewShapeNodes(closing||pk==='area'?'area':'polyline',{points:pts,open:!closing,st:pSt},w,h):[];var f0=base[0];if(ed.poly&&ed.poly.length>=3)nodes.push(reviewSvg('circle',{cx:f0.x*w,cy:f0.y*h,r:closing?18:11,class:closing?'review-snap-ring on':'review-snap-ring'}));pts.forEach(function(p,i){nodes.push(reviewSvg('circle',{cx:p.x*w,cy:p.y*h,r:i===0?5:4,class:i===0?'review-vertex review-vertex-first':'review-vertex'}))})}else if(k==='pen'){if(ed.points.length<2)return;nodes=reviewShapeNodes('pen',{points:ed.points,st:actSt},w,h)}else if(a&&b)nodes=reviewShapeNodes(k==='erase'?'':k,{x:a.x,y:a.y,x2:b.x,y2:b.y,st:actSt},w,h,k==='cloud'&&actSt?{style:actSt.fill&&actSt.fill!=='none'?'filled':'outline'}:null);if(!nodes.length)return;var g=reviewSvg('g',{'data-review-preview':'1'});nodes.forEach(n=>g.appendChild(n));s.appendChild(g)}
 function reviewPointerUp(e){var ed=reviewEditor;if(ed.edit&&e.pointerId===ed.edit.id){reviewEditUp(e);return}if(ed.pan&&e.pointerId===ed.pan.id){reviewPanEnd(e);return}if(ed.placeDrag&&e.pointerId===ed.placeDrag.id){ed.placeDrag=null;return}if(ed.polyDrag&&e.pointerId===ed.polyDrag.id){var pd=ed.polyDrag;ed.polyDrag=null;if(ed.gesture||e.type==='pointercancel'){ed.hover=null;ed.snap=false;reviewDrawPreview();return}reviewPolyLift(pd,e);return}if(ed.gesture){ed.pendingTap=null;return}var tap=ed.pendingTap;if(tap&&e.pointerId===tap.pointerId){ed.pendingTap=null;if(e.type!=='pointercancel')reviewPointerDown(tap);return}if(!ed.drawing)return;ed.drawing=false;var rawP=reviewPoint(e),a=ed.start,k=ed.tool,ortho=!!(e.shiftKey||ed.shiftDown),p=(ortho&&a&&['arrow','measure','calibrate','pen'].includes(k))?reviewSnapOrtho(a,rawP,ed):rawP,g=null,far=a&&(Math.abs(p.x-a.x)+Math.abs(p.y-a.y)>.003),lasso=k==='lasso'?ed.points.slice():null;if(k==='pen'&&ortho&&a&&far)g={points:[a,p]};else if(k==='pen'&&ed.points.length>1)g={points:ed.points.slice()};else if(['arrow','cloud','highlight','measure'].includes(k)&&far)g={x:a.x,y:a.y,x2:p.x,y2:p.y};ed.points=[];ed.start=null;ed.end=null;ed.lastRawPt=null;var s=document.getElementById('reviewOverlay'),n=s&&s.querySelector('[data-review-preview]');if(n)n.remove();ed.penNode=null;if(lasso){reviewLassoFinish(lasso);return}if(k==='calibrate'&&far){reviewSetScale(a,p);return}if(g){var nm=reviewNewMarkup(k,g);if(k==='cloud')reviewOpenPop(nm.id,true)}}
 function reviewSvg(tag,attrs){var n=document.createElementNS('http://www.w3.org/2000/svg',tag);Object.keys(attrs||{}).forEach(k=>n.setAttribute(k,attrs[k]));return n}
-function reviewDrawMarkup(m,i){var s=document.getElementById('reviewOverlay');if(!s||m.pageIndex!==reviewEditor.page-1)return;var w=reviewEditor.pageWidth,h=reviewEditor.pageHeight,a=m.geometry||{},x=(a.x||0)*w,y=(a.y||0)*h,g=reviewSvg('g',{'data-markup-id':m.id,'class':m.id===reviewEditor.selectedMarkupId?'review-selected':''}),n;if(m.kind==='pin'){var rad=Math.max(13,Math.min(w,h)*.018);g.appendChild(reviewSvg('circle',{cx:x,cy:y,r:rad,class:'review-pin'}));n=reviewSvg('text',{x:x,y:y+1,class:'review-pin-text'});n.textContent=String(i+1);g.appendChild(n)}else if(m.kind==='text'){n=reviewSvg('text',{x:x,y:y,class:'review-text','font-size':reviewTextSize(a,w,h).toFixed(1)});n.textContent=a.text||'Review note';g.appendChild(n)}else if(m.kind==='stamp')reviewStampNodes(a,w,h).forEach(z=>g.appendChild(z));else reviewShapeNodes(m.kind,a,w,h,m).forEach(z=>g.appendChild(z));/* A finger can't land on a thin line: each line gets a wide see-through edge that picks it (screen only, never printed). */var hu=reviewEditor.svgU||1;[].slice.call(g.querySelectorAll('path,line,polyline,polygon')).forEach(function(z){if(z.getAttribute('data-callout'))return;var c=z.cloneNode(false);c.setAttribute('class','review-hitline');c.setAttribute('stroke-width',(24*hu).toFixed(2));c.removeAttribute('data-callout');g.insertBefore(c,g.firstChild)});var fl=reviewIsFlat(m);if(fl||reviewIsLocked(m)){var lb=m.kind==='stamp'?{r:(a.x||0)+(a.w||0),t:a.y||0}:{r:Math.max(a.x||0,a.x2==null?(a.x||0):a.x2),t:Math.min(a.y||0,a.y2==null?(a.y||0):a.y2)},lu=hu,lx=lb.r*w+4*lu,ly=Math.max(0,lb.t*h-18*lu);
+function reviewDrawMarkup(m,i){var s=document.getElementById('reviewOverlay');if(!s||m.pageIndex!==reviewEditor.page-1)return;var w=reviewEditor.pageWidth,h=reviewEditor.pageHeight,a=m.geometry||{},st=a.st||null,x=(a.x||0)*w,y=(a.y||0)*h,g=reviewSvg('g',{'data-markup-id':m.id,'class':m.id===reviewEditor.selectedMarkupId?'review-selected':''}),n;if(m.kind==='pin'){var rad=Math.max(13,Math.min(w,h)*.018),pc=reviewSvg('circle',{cx:x,cy:y,r:rad,class:'review-pin'});reviewApplySvgStyle(pc,st,{pinCircle:true});g.appendChild(pc);n=reviewSvg('text',{x:x,y:y+1,class:'review-pin-text'});n.textContent=String(i+1);g.appendChild(n)}else if(m.kind==='text'){n=reviewSvg('text',{x:x,y:y,class:'review-text','font-size':reviewTextSize(a,w,h).toFixed(1)});n.textContent=a.text||'Review note';reviewApplySvgStyle(n,st);g.appendChild(n)}else if(m.kind==='stamp')reviewStampNodes(a,w,h).forEach(z=>g.appendChild(z));else reviewShapeNodes(m.kind,a,w,h,m).forEach(z=>g.appendChild(z));/* A finger can't land on a thin line: each line gets a wide see-through edge that picks it (screen only, never printed). */var hu=reviewEditor.svgU||1;[].slice.call(g.querySelectorAll('path,line,polyline,polygon')).forEach(function(z){if(z.getAttribute('data-callout'))return;var c=z.cloneNode(false);c.removeAttribute('style');c.setAttribute('class','review-hitline');c.setAttribute('stroke-width',(24*hu).toFixed(2));c.removeAttribute('data-callout');g.insertBefore(c,g.firstChild)});var fl=reviewIsFlat(m);if(fl||reviewIsLocked(m)){var lb=m.kind==='stamp'?{r:(a.x||0)+(a.w||0),t:a.y||0}:{r:Math.max(a.x||0,a.x2==null?(a.x||0):a.x2),t:Math.min(a.y||0,a.y2==null?(a.y||0):a.y2)},lu=hu,lx=lb.r*w+4*lu,ly=Math.max(0,lb.t*h-18*lu);
    if(m.kind!=='stamp'&&(a.points||[]).length){var bx=reviewBoxOf(m);lx=bx.r*w+4*lu;ly=Math.max(0,bx.t*h-18*lu)}
    if(fl){var fk=reviewSvg('g',{class:'review-lock review-flat-mark','data-flat':'1'});fk.appendChild(reviewSvg('path',{d:'M'+(lx+6*lu)+' '+ly+'v'+(8*lu)+'M'+(lx+2.5*lu)+' '+(ly+4.5*lu)+'l'+(3.5*lu)+' '+(3.5*lu)+' '+(3.5*lu)+' '+(-3.5*lu)+'M'+lx+' '+(ly+11*lu)+'h'+(12*lu)+'M'+lx+' '+(ly+14.5*lu)+'h'+(12*lu),fill:'none','stroke-width':(1.8*lu).toFixed(2)}));g.appendChild(fk)}
    else{var lk=reviewSvg('g',{class:'review-lock','data-lock':'1'});lk.appendChild(reviewSvg('rect',{x:lx,y:ly+6*lu,width:12*lu,height:9*lu,rx:2*lu}));lk.appendChild(reviewSvg('path',{d:'M'+(lx+3*lu)+' '+(ly+6*lu)+'v-2a'+(3*lu)+' '+(3*lu)+' 0 0 1 '+(6*lu)+' 0v2',fill:'none','stroke-width':(1.6*lu).toFixed(2)}));g.appendChild(lk)}}if(g.childNodes.length)s.appendChild(g)}

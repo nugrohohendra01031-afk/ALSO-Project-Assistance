@@ -4,20 +4,24 @@
     {
       "id": "2026-12-26-smooth-cad-review-perf",
       "type": "update",
-      "date": "2026-12-26T19:45:00+07:00",
-      "title": "What's new: Smoother CAD zooming, panning, and instant Ctrl+Scroll page flips",
-      "title_id": "Yang baru: Zoom, geser, dan pindah halaman Ctrl+Scroll jauh lebih mulus",
-      "body": "Document review zooming, panning, and Ctrl+Scroll sheet transitions have been upgraded with GPU-composited wheel zoom, 60fps panning, and exact-scale page-ahead caching.",
-      "body_id": "Zoom, geser (pan), dan perpindahan halaman Ctrl+Scroll di pemeriksaan dokumen kini jauh lebih mulus berkat zoom roda mouse berbasis GPU, geser 60fps, dan cache pratinjau halaman berikutnya.",
+      "date": "2026-12-26T19:50:00+07:00",
+      "title": "What's new: Smoother CAD Zoom/Pan/Flips, Right-Click Element Styling & My Toolbox",
+      "title_id": "Yang baru: Zoom/Geser/Pindah Halaman Lebih Mulus, Kustomisasi Klik Kanan & My Toolbox",
+      "body": "Document review now features 60fps GPU wheel zoom, smoother panning, instant Ctrl+Scroll page flips, plus a right-click Element Customization popup (line style, fill, text style, Set as Default) and a dedicated My Toolbox section.",
+      "body_id": "Pemeriksaan dokumen kini memiliki zoom roda mouse 60fps berbasis GPU, geser lebih mulus, pindah halaman Ctrl+Scroll instan, ditambah jendela Kustomisasi Elemen lewat klik kanan (gaya garis, isi, teks, Jadikan Bawaan) dan kotak khusus My Toolbox.",
       "items": [
         "Silky GPU wheel zoom: scrolling the mouse wheel smoothly glides zoom around your cursor at 60fps and renders one sharp PDF pass when you stop—no lag between wheel ticks.",
-        "Instant Ctrl+Scroll sheet transitions: adjacent sheets (+1/-1, +2/-2) are now pre-rendered first at the exact Single Full Page fit scale with a 10-page memory cache and instant stand-ins.",
-        "Lag-free panning: middle-mouse and touch panning are frame-coalesced (rAF) and pause background/detail renders and SVG hit-testing while you drag."
+        "Instant Ctrl+Scroll sheet transitions: adjacent sheets (+1/-1, +2/-2) are pre-rendered first at the exact Single Full Page fit scale with a 10-page memory cache and instant stand-ins.",
+        "Lag-free panning: middle-mouse and touch panning are frame-coalesced (rAF) and pause background/detail renders and SVG hit-testing while you drag.",
+        "Right-click a selected markup (or tap the Sliders icon in its popup on tablet) to customize Line Style (color, solid/dashed/dotted/dash-dot, thickness), Object Fill (color & opacity), Text Style (color, size, Bold, Italic), and overall Opacity.",
+        "Set as Default applies your custom style to all future markups of that tool, and Send to My Toolbox saves reusable named presets into the dedicated My Toolbox box inside the main toolbox."
       ],
       "items_id": [
         "Zoom roda mouse super mulus berbasis GPU: memutar roda mouse langsung memperbesar/memperkecil mulus 60fps di sekitar kursor lalu merender satu gambar tajam saat berhenti—tanpa patah-patah.",
         "Perpindahan lembar Ctrl+Scroll instan: lembar bersebelahan (+1/-1, +2/-2) diprioritaskan pre-render pada skala pas halaman yang tepat dengan cache memori 10 halaman.",
-        "Geser (pan) bebas lag: geser tombol tengah mouse dan sentuhan disinkronkan per frame (rAF) serta menjeda render latar belakang saat Anda menggeser."
+        "Geser (pan) bebas lag: geser tombol tengah mouse dan sentuhan disinkronkan per frame (rAF) serta menjeda render latar belakang saat Anda menggeser.",
+        "Klik kanan pada markup yang dipilih (atau ketuk ikon pengatur gaya pada popup di tablet) untuk mengubah Gaya Garis (warna, penuh/putus/titik/garis-titik, ketebalan), Isi Objek (warna & opasitas), Gaya Teks (warna, ukuran, Tebal, Miring), dan Opasitas.",
+        "Jadikan Bawaan menerapkan gaya kustom ke semua markup berikutnya untuk alat tersebut, dan Kirim ke My Toolbox menyimpan preset kustom yang siap dipakai ulang di kotak khusus My Toolbox pada kotak alat utama."
       ]
     },
     {

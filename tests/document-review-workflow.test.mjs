@@ -987,6 +987,73 @@ t('Remove deletes the document and its review notes', !(await dbGet('documents',
   t('Background page-ahead pre-renders adjacent sheets at exact reviewFitScale for instant Ctrl+Scroll hits',
     w.eval('(function(){var p3=(reviewEditor.kept||[]).find(e=>e.n===3);var b=reviewEditor.pageBase[2];var sc=document.getElementById("reviewPageScroll");return !!(p3 && b && Math.abs(p3.scale - reviewFitScale({width:b.w,height:b.h},sc)) < 2e-3)})()'));
 
+  // Element Customization (Right-click on selected markup) + Set as Default + Send to My Toolbox
+  w.localStorage.removeItem('also.review.toolDefaults');
+  w.localStorage.removeItem('also.review.myToolbox');
+  w.reviewSetTool('cloud');
+  ptrShift('pointerdown', 0.25, 0.25, false);
+  ptrShift('pointermove', 0.55, 0.45, false);
+  ptrShift('pointerup', 0.55, 0.45, false);
+  const custCloud = markups(w).at(-1);
+  w.reviewSetTool('select');
+  w.reviewSelectMarkup(custCloud.id, 'pop');
+  const cloudNode = overlay(w).querySelector(`[data-markup-id="${custCloud.id}"]`);
+  const rcOnSelected = new w.Event('pointerdown', { bubbles: true, cancelable: true });
+  Object.defineProperty(rcOnSelected, 'pointerType', { value: 'mouse' });
+  Object.defineProperty(rcOnSelected, 'button', { value: 2 });
+  Object.defineProperty(rcOnSelected, 'clientX', { value: 260 });
+  Object.defineProperty(rcOnSelected, 'clientY', { value: 220 });
+  cloudNode.dispatchEvent(rcOnSelected);
+  const stylePop = w.document.getElementById('reviewStylePop');
+  t('Right-clicking a selected markup opens the Element Customization popup instead of deselecting',
+    rcOnSelected.defaultPrevented && !!stylePop && !stylePop.hidden && stylePop.getAttribute('data-for') === custCloud.id && w.eval('reviewEditor.selectedMarkupId') === custCloud.id);
+
+  // Customize line color, dashed linestyle, fill color, and bold/italic text style
+  stylePop.querySelector('[data-st-prop="color"][data-st-val="#176B9A"]').click();
+  stylePop.querySelector('[data-st-dash="dashed"]').click();
+  stylePop.querySelector('[data-st-prop="fill"][data-st-val="#0A7834"]').click();
+  stylePop.querySelector('[data-st-italic]').click();
+  t('Customizing line style, color, object fill, and text style updates the selected markup live',
+    custCloud.geometry.st && custCloud.geometry.st.color === '#176B9A' &&
+    custCloud.geometry.st.dash === 'dashed' && custCloud.geometry.st.fill === '#0A7834' &&
+    custCloud.geometry.st.fontStyle === 'italic' && custCloud.style === 'filled');
+
+  // Set as Default -> future clouds automatically inherit the custom style
+  stylePop.querySelector('[data-style-default]').click();
+  w.reviewSetTool('cloud');
+  ptrShift('pointerdown', 0.60, 0.25, false);
+  ptrShift('pointermove', 0.80, 0.45, false);
+  ptrShift('pointerup', 0.80, 0.45, false);
+  const defCloud = markups(w).at(-1);
+  t('Set as Default applies the saved style automatically to newly drawn markups of that tool',
+    defCloud && defCloud.id !== custCloud.id && defCloud.geometry.st &&
+    defCloud.geometry.st.color === '#176B9A' && defCloud.geometry.st.dash === 'dashed' && defCloud.geometry.st.fill === '#0A7834');
+
+  // Send to My Toolbox -> appears in dedicated #reviewMyToolbox box and draws with that custom preset when clicked
+  w.reviewSetTool('select');
+  w.reviewSelectMarkup(custCloud.id, 'pop');
+  w.reviewOpenStylePop(custCloud.id, 260, 220);
+  w.document.getElementById('reviewStyleToolName').value = 'Blue Dashed Cloud';
+  w.document.querySelector('#reviewStylePop [data-style-send-toolbox]').click();
+  const myTbBtn = w.document.querySelector('#reviewMyToolbox [data-mytool-btn]');
+  t('Send to My Toolbox adds the custom tool into the dedicated My Toolbox section in the main toolbox',
+    !!myTbBtn && /Blue Dashed Cloud/.test(myTbBtn.getAttribute('title') || ''));
+
+  // Change default back to another color, then click the My Toolbox button and verify it draws with the My Toolbox preset
+  w.localStorage.removeItem('also.review.toolDefaults');
+  myTbBtn.click();
+  ptrShift('pointerdown', 0.25, 0.55, false);
+  ptrShift('pointermove', 0.45, 0.75, false);
+  ptrShift('pointerup', 0.45, 0.75, false);
+  const tbCloud = markups(w).at(-1);
+  t('Activating a saved tool from My Toolbox draws new markups using that custom preset style',
+    tbCloud && tbCloud.geometry.st && tbCloud.geometry.st.color === '#176B9A' && tbCloud.geometry.st.dash === 'dashed');
+
+  // Remove custom tool from My Toolbox
+  w.document.querySelector('#reviewMyToolbox [data-mytool-del]').click();
+  t('Removing a custom tool from My Toolbox cleans it up cleanly',
+    !w.document.querySelector('#reviewMyToolbox [data-mytool-btn]'));
+
   w.eval('reviewEditor.isNew=false'); w.eval('closeModal()');
   t('no page script errors in the PDF hyperlinks session', errors.length === 0, errors.slice(0, 3).join(' | '));
 }
