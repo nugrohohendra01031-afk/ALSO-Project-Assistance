@@ -2,6 +2,27 @@
   "note": "App-wide notices shown in every account's bell (software updates, terms and policy changes). Newest first. The newest \"update\" entry is also shown once to each account as a What's new card the first time the app opens after it is deployed. Every pull request with a change users will notice adds its entry here (id unique, never reused; items and items_id are the short lines of the card, technical terms in English in both languages).",
   "items": [
     {
+      "id": "2026-12-27-mytoolbox-auto-sort",
+      "type": "update",
+      "date": "2026-12-27T01:35:00+07:00",
+      "title": "What's new: Auto-Sorted My Toolbox & Drag-to-Draw Text Box",
+      "title_id": "Yang baru: My Toolbox Terurut Otomatis & Kotak Teks Seret-dan-Ketik",
+      "body": "My Toolbox now automatically sorts and groups saved custom tools by tool type with collapsible headers and a Grid / Named List view toggle, and the Text tool now draws an interactive rectangular Text Box right on the drawing with full Border, Fill, and Text Style customization (no more browser prompt).",
+      "body_id": "My Toolbox kini otomatis mengelompokkan dan mengurutkan alat kustom menurut jenis alat lengkap dengan grup yang dapat dilipat dan tampilan Ikon / Daftar Bernama, dan alat Teks kini menggambar Kotak Teks persegi panjang langsung di gambar dengan penyesuaian Garis Tepi, Isi, dan Gaya Teks penuh (tanpa dialog prompt browser).",
+      "items": [
+        "Interactive Drag-to-Draw Text Box: select the Text (T) tool, drag a rectangle on the drawing (or tap for a quick box), and type multi-line notes right inside the box — Shift+Enter for new line, Enter or click outside to finish, Esc to cancel.",
+        "Full Text Box Border, Fill & Text Styling: right-click any Text Box to adjust Border color (including No Border), dash pattern (Solid/Dashed/Dotted/Dash-Dot), thickness, Fill color & opacity (0–100%), text color/size/alignment/bold/italic, and drag width, height, or font-scale handles on canvas.",
+        "Auto-sorted & grouped My Toolbox: saved presets are automatically grouped in canonical Toolbox order (Cloud, Arrow, Rectangle, Circle, Text, Polyline, Area, Count, etc.) and sorted cleanly by name inside each collapsible group.",
+        "Compact Grid / Named List toggle in My Toolbox: switch between compact icon tiles and a Bluebeam-style named list showing each preset's title and spec/sub-label."
+      ],
+      "items_id": [
+        "Kotak Teks Seret-dan-Ketik interaktif: pilih alat Teks (T), seret persegi panjang di gambar (atau ketuk cepat), lalu langsung ketik catatan multi-baris di dalam kotak — Shift+Enter untuk baris baru, Enter atau klik di luar untuk selesai, Esc untuk batal.",
+        "Penyesuaian Garis Tepi, Isi & Gaya Teks lengkap: klik kanan Kotak Teks untuk mengatur warna garis tepi (termasuk Tanpa Garis Tepi), pola garis (Penuh/Putus/Titik/Garis-Titik), tebal garis, warna & opasitas isi (0–100%), gaya/perataan teks, serta pegangan lebar, tinggi, dan skala teks langsung di gambar.",
+        "My Toolbox terurut & terkelompok otomatis: alat kustom tersimpan langsung dikelompokkan mengikuti urutan Kotak Alat dan diurutkan rapi berdasarkan nama di dalam tiap grup yang dapat dilipat.",
+        "Tombol tampilan Ikon Ringkas / Daftar Bernama di My Toolbox: beralih cepat antara ubin ikon ringkas dan daftar bernama ala Bluebeam yang menampilkan nama serta spek setiap preset."
+      ]
+    },
+    {
       "id": "2026-12-27-scale-unit-precision",
       "type": "update",
       "date": "2026-12-27T01:05:00+07:00",

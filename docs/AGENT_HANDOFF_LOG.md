@@ -42,6 +42,14 @@ Shared record for every contributor (Claude, ChatGPT/Codex, people). **Read this
 
 ## Log
 
+### 2026-12-27 01:35 — Antigravity — `feat/mytoolbox-auto-sort`
+- Changed (app / tests / announcements):
+  - **Auto-Sorted & Grouped My Toolbox (`#reviewMyToolbox` in `project-workspace-prototype.html`):** upgraded `reviewRenderMyToolbox()` with `reviewSortedMyToolboxGroups()` so saved custom presets automatically group and sort by canonical Tool Type (`REVIEW_MYTOOL_ORDER`: Pin, Pen, Cloud, Arrow, Highlight, Rectangle, Circle, Text, Measure, Polyline, Area, Count, Image) and sort naturally by name inside each group, with collapsible per-type headers (`data-mytool-group`, `data-mytool-grp-toggle`) and a Grid vs Named List view toggle (`data-mytool-view`) persisted in `localStorage['also.review.myToolboxUi']`.
+  - **Interactive Drag-to-Draw Text Box (`kind: 'text'` in `project-workspace-prototype.html`):** replaced the browser `window.prompt` on the Text (`T`) tool with drag-to-draw rectangular Text Boxes (`isBox: true`, exact dragged `bw`/`bh`, live dashed preview, Vector OSNAP) that open an inline `<textarea>` directly inside the drawn box (`reviewStartTextEdit(..., { isNew: true })`, clean empty-cancel removal, click-away commit), added independent **Border Style** (color including `No border`, Solid/Dashed/Dotted/Dash-Dot, thickness `1–8px`) alongside Fill (`0–100%`) and Text Style in Properties (`#reviewStylePop`), and added a bottom height resize handle (`th`) alongside width (`tw`) and font-size (`ts`).
+- Live: pending owner approval to merge `feat/mytoolbox-auto-sort` into `main`.
+- Decided: owner 2026-12-27 01:27–01:29 — requested auto-sorting My Toolbox by tool type and turning the Text tool into an interactive rectangular Text Box with adjustable border & text style.
+- Open: merge to `main` on owner's explicit yes.
+
 ### 2026-12-27 01:05 — Antigravity — `feat/scale-unit-precision`
 - Changed (app / rules / tests / announcements):
   - **CAD Scale Calibration & Unit Setup Dialog (`#reviewCalibPop` in `project-workspace-prototype.html`):** replaced the browser `window.prompt` during interactive scale calibration with an in-app bilingual CAD dialog (`reviewOpenCalibDialog`, `reviewCommitScale`) configuring Reference Length & Unit, Display Unit (`mm`, `cm`, `m`, `in`, `ft` with exact metric/imperial conversion via `REVIEW_SCALE_UNIT_MM`), Decimal Places (`Auto`, `0`, `1`, `2`, `3`, `4`), and Show/Hide Unit Symbol (`showUnit`), complete with live formatted preview & `1 : N` ratio readout, plus live **Units & Precision** controls in the Right-Click Scale Block inspector (`reviewOpenScaleStylePop`).
