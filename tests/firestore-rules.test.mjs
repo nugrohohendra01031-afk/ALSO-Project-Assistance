@@ -203,6 +203,35 @@ await t('member (bob) cannot write invalid photo into memberInfo', no(updateDoc(
   'memberInfo.bob':{name:'Bob',email:'bob@x.com',title:'',company:'',about:'',photo:'http://insecure.example/x.png'},updatedAt:serverTimestamp()
 })));
 await ok(deleteDoc(doc(A,'projects/'+PP)));
+
+// ---- Project Overview Phase 1: Configurable Milestones ----
+const PM = 'proj_milestones_test';
+await setDoc(doc(A,'projects/'+PM),{
+  name:'SR Merangin',ownerUid:'alice',createdBy:'alice',roles:{alice:'owner'},memberUids:['alice'],memberInfo:{alice:{name:'Alice',email:'alice@x.com'}}
+});
+await updateDoc(doc(A,'projects/'+PM),{'roles.bob':'admin',memberUids:arrayUnion('bob'),lastAddedUid:'bob','memberInfo.bob':{name:'Bob',email:'bob@x.com'}});
+await setDoc(doc(A,'projects/'+PM+'/invites/carol@x.com'),{email:'carol@x.com',projectId:PM,projectName:'SR Merangin',role:'viewer',invitedBy:'alice'});
+{ const b=writeBatch(C); b.update(doc(C,'projects/'+PM),{'roles.carol':'viewer',memberUids:arrayUnion('carol'),'memberInfo.carol':{name:'Carol',email:'carol@x.com'}}); b.delete(doc(C,'projects/'+PM+'/invites/carol@x.com')); await b.commit(); }
+const msRec = (uid, x={}) => ({
+  title:'Detailed Engineering Design',displayOrder:0,status:'in_progress',plannedDate:'2026-12-30',completedAt:'',summary:'Foundation drawings underway.',isPublished:false,
+  createdBy:uid,createdAt:serverTimestamp(),updatedBy:uid,updatedAt:serverTimestamp(),...x
+});
+await t('owner creates a published milestone', ok(setDoc(doc(A,'projects/'+PM+'/milestones/m1'), msRec('alice',{isPublished:true,publishedBy:'alice',publishedAt:serverTimestamp()}))));
+await t('admin creates an unpublished draft milestone', ok(setDoc(doc(B,'projects/'+PM+'/milestones/m2'), msRec('bob',{title:'Procurement',displayOrder:1,isPublished:false}))));
+await t('admin cannot create a Client-published milestone', no(setDoc(doc(B,'projects/'+PM+'/milestones/m3'), msRec('bob',{title:'Handover',displayOrder:2,isPublished:true,publishedBy:'bob',publishedAt:serverTimestamp()}))));
+await t('admin cannot publish an unpublished draft milestone', no(updateDoc(doc(B,'projects/'+PM+'/milestones/m2'),{isPublished:true,publishedBy:'bob',publishedAt:serverTimestamp(),updatedBy:'bob',updatedAt:serverTimestamp()})));
+await t('admin cannot edit an owner-published milestone', no(updateDoc(doc(B,'projects/'+PM+'/milestones/m1'),{title:'Tampered',updatedBy:'bob',updatedAt:serverTimestamp()})));
+await t('admin cannot delete an owner-published milestone', no(deleteDoc(doc(B,'projects/'+PM+'/milestones/m1'))));
+await t('admin updates and deletes own unpublished draft milestone', ok(updateDoc(doc(B,'projects/'+PM+'/milestones/m2'),{status:'on_hold',updatedBy:'bob',updatedAt:serverTimestamp()})));
+await t('admin deletes unpublished draft milestone', ok(deleteDoc(doc(B,'projects/'+PM+'/milestones/m2'))));
+await t('viewer (carol) reads project milestones', ok(getDocs(collection(C,'projects/'+PM+'/milestones'))));
+await t('viewer (carol) cannot create a milestone', no(setDoc(doc(C,'projects/'+PM+'/milestones/m4'), msRec('carol',{title:'Viewer hack'}))));
+await t('outsider (dave) cannot read project milestones', no(getDocs(collection(D,'projects/'+PM+'/milestones'))));
+await t('extra internal task fields on milestone are rejected (Client-safe schema)', no(setDoc(doc(A,'projects/'+PM+'/milestones/m5'), msRec('alice',{internalNotes:'secret'}))));
+await t('owner unpublishes and deletes milestone cleanly', ok(Promise.all([
+  updateDoc(doc(A,'projects/'+PM+'/milestones/m1'),{isPublished:false,publishedBy:deleteField(),publishedAt:deleteField(),updatedBy:'alice',updatedAt:serverTimestamp()}),
+]).then(()=>deleteDoc(doc(A,'projects/'+PM+'/milestones/m1')))));
+await ok(deleteDoc(doc(A,'projects/'+PM)));
 // Contact invitation for someone who signs up later (appInvites)
 const E = env.authenticatedContext('erin', tok('erin@x.com')).firestore();
 const erinReq={users:['alice','erin'],requestedBy:'alice',requestedTo:'erin',status:'pending',info:{}};

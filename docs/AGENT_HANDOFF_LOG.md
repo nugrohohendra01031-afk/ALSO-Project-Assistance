@@ -43,6 +43,14 @@ Shared record for every contributor (Claude, ChatGPT/Codex, people). **Read this
 
 ## Log
 
+### 2026-12-27 05:30 — Antigravity — `feat/project-overview-phase-1`
+- Changed (rules / app / tests / docs / announcements):
+  - **Firestore rules (`firestore.rules`):** added `projects/{pid}/milestones/{milestoneId}` with Client-safe schema (zero internal task fields); Owner has full CRUD + exclusive `isPublished` publish/unpublish control; Admin may CRUD unpublished drafts only; all project members read; outsiders denied.
+  - **Data helpers (`assets/js/also-data.js`):** added `watchProjectMilestones`, `createProjectMilestone`, `updateProjectMilestone`, `reorderProjectMilestones`, and `deleteProjectMilestone`.
+  - **Live Overview module (`assets/js/also-overview.js`, `project-workspace-prototype.html`):** replaced the hardcoded prototype `overview()` (eliminating all dummy numbers `42%`, `48 / 55`, `01 Sep 2026`, `SM/SE/AC/PM`) with live KPI cards, configurable Project Milestones (reorder, Edit, Delete, starter AEC stages, Owner *Publish to Client* toggle), clickable Document Register lifecycle breakdown, upgraded editable Project Profile (`contractPeriod`, `clientName`, `status`, Drive CDE link, Owner avatar), and live Recent Documents & Recent Reports (lazy-loaded on Overview visit to stay Spark-friendly).
+  - **Tests & docs:** added 13 Firestore emulator milestone rule assertions (`tests/firestore-rules.test.mjs`), new unit test suite `tests/project-overview.test.mjs`, updated `tests/workspace-chat-page.test.mjs`, `announcements.json`, and `docs/PROJECT_OVERVIEW_CLIENT_PORTAL_PLAN.md`.
+- Live: pending owner approval to merge `feat/project-overview-phase-1` into `main`.
+
 ### 2026-12-27 03:38 — Antigravity — `feat/user-profile-settings`
 - Changed (rules / app / tests / announcements):
   - **Firestore rules (`firestore.rules`):** added `userProfiles/{uid}` (`get` by signed-in users, no `list`, self-write with strict photo/size validation), extended `userEmails/{email}` with optional `title`/`company`/`photo`, and added `selfProfileUpdate()` on `projects/{pid}` so any active member can sync only their own `memberInfo[me()]`.
