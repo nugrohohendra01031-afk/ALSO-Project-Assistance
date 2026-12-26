@@ -1,7 +1,7 @@
 // ALSO Project Assistant: shared Firebase Authentication setup for every page.
 import { initializeApp } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-app.js";
 import { initializeAuth, indexedDBLocalPersistence, browserLocalPersistence, browserSessionPersistence,
-  browserPopupRedirectResolver, setPersistence, signOut, connectAuthEmulator } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-auth.js";
+  browserPopupRedirectResolver, setPersistence, signOut, connectAuthEmulator, updateProfile } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-auth.js";
 import { MAINTENANCE, teamAccess, forgetTeamAccess } from "./also-maintenance.js";
 
 // Google and Microsoft sign-in return to "<authDomain>/__/auth/handler" in the SAME tab.
@@ -47,6 +47,10 @@ export async function setRememberChoice(remember){
 
 export const isAcceptedUser=u=>!!u&&!(u.providerData.length>0&&u.providerData.every(p=>p.providerId==="password")&&!u.emailVerified);
 export const displayName=u=>u?.displayName||u?.email?.split("@")[0]||"Member";
+export async function updateAuthDisplayName(u,name){
+  if(!u||!name)return;
+  try{await updateProfile(u,{displayName:String(name).trim().slice(0,120)})}catch(e){console.warn("ALSO auth displayName:",e?.code||e)}
+}
 
 export async function requireUser(){
   await auth.authStateReady();

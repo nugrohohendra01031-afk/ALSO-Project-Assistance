@@ -40,7 +40,33 @@ export const canManage=role=>role==="owner"||role==="admin";
 export const normEmail=e=>String(e||"").trim().toLowerCase();
 export const isEmail=e=>/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(normEmail(e));
 export const pairId=(a,b)=>a<b?a+"_"+b:b+"_"+a;
-const me=u=>({name:displayName(u),email:normEmail(u.email)});
+const myProfileCache=new Map();
+export function cleanProfilePhoto(p){
+  const s=String(p||"").trim();
+  if(!s||s.length>65000)return "";
+  if(/^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(s))return s;
+  if(/^https:\/\/[^\s]+$/.test(s))return s;
+  return "";
+}
+export function cleanUserProfile(raw={},u=null){
+  const name=String(raw?.name??(u?displayName(u):"")).trim().slice(0,120);
+  const title=String(raw?.title||"").trim().slice(0,80);
+  const company=String(raw?.company||"").trim().slice(0,100);
+  const about=String(raw?.about||"").trim().slice(0,400);
+  const hasPhoto=Object.prototype.hasOwnProperty.call(raw||{}, "photo");
+  const photo=cleanProfilePhoto(hasPhoto?raw.photo:(u?.photoURL||""));
+  return {name,title,company,about,photo};
+}
+const me=u=>{
+  const cached=u?.uid?myProfileCache.get(u.uid):null;
+  const base={name:(cached?.name)||displayName(u),email:normEmail(u.email)};
+  if(cached?.title)base.title=cached.title;
+  if(cached?.company)base.company=cached.company;
+  if(cached?.about)base.about=cached.about;
+  if(cached?.photo)base.photo=cached.photo;
+  else if(cleanProfilePhoto(u?.photoURL))base.photo=cleanProfilePhoto(u.photoURL);
+  return base;
+};
 // Plain-language text for a database error.
 export function errorText(e){
   const c=e?.code||"";
@@ -50,7 +76,52 @@ export function errorText(e){
   return e?.message||"Something went wrong.";
 }
 
-// ---------- your account card (so others can find you by email) ----------
+// ---------- your account card & profile (so others can find you by email and see your avatar/bio) ----------
+export async function getUserProfile(uid){
+  if(!uid)return null;
+  const s=await getDoc(doc(db,"userProfiles",uid));
+  return s.exists()?{uid:s.id,...s.data()}:null;
+}
+export function watchUserProfile(u,cb,onError){
+  if(!u?.uid){cb(null);return ()=>{};}
+  return onSnapshot(doc(db,"userProfiles",u.uid),s=>{
+    const prof=s.exists()?cleanUserProfile(s.data(),u):cleanUserProfile({},u);
+    if(!prof.name)prof.name=displayName(u);
+    myProfileCache.set(u.uid,prof);
+    cb({...prof,uid:u.uid,email:normEmail(u.email),exists:s.exists()});
+  },onError);
+}
+export async function saveUserProfile(u,fields,{projects=null}={}){
+  if(!u?.uid)throw new Error("Sign in to update your profile.");
+  const clean=cleanUserProfile(fields,u);
+  if(!clean.name)throw new Error("Enter your display name.");
+  await setDoc(doc(db,"userProfiles",u.uid),{...clean,updatedAt:serverTimestamp()});
+  myProfileCache.set(u.uid,clean);
+  if(typeof F.updateAuthDisplayName==="function")await F.updateAuthDisplayName(u,clean.name);
+  if(u.email&&u.emailVerified){
+    try{
+      await freshIdToken(u);
+      const email=normEmail(u.email);
+      await setDoc(doc(db,"userEmails",email),{
+        uid:u.uid,email,name:clean.name,title:clean.title,company:clean.company,photo:clean.photo,updatedAt:serverTimestamp()
+      });
+    }catch(e){console.warn("ALSO userEmails sync:",e?.code||e)}
+  }
+  // Sync Display Name, Title, Company, About & Avatar across all active projects so teammates see updates right away.
+  let syncedProjects=0;
+  try{
+    let list=Array.isArray(projects)?projects:null;
+    if(!list){
+      const snap=await getDocs(query(collection(db,"projects"),where("memberUids","array-contains",u.uid)));
+      list=snap.docs.map(d=>({id:d.id,...d.data()}));
+    }
+    const active=list.filter(p=>p&&p.id&&p.archived!==true);
+    const info={name:clean.name,email:normEmail(u.email),title:clean.title,company:clean.company,about:clean.about,photo:clean.photo};
+    const res=await Promise.allSettled(active.map(p=>updateDoc(doc(db,"projects",p.id),{[`memberInfo.${u.uid}`]:info,updatedAt:serverTimestamp()})));
+    syncedProjects=res.filter(r=>r.status==="fulfilled").length;
+  }catch(e){console.warn("ALSO project memberInfo sync:",e?.code||e)}
+  return {profile:{...clean,uid:u.uid,email:normEmail(u.email)},syncedProjects};
+}
 // Runs once per browser session (not on every page), which saves a write and a read per page opened.
 export async function ensureProfile(u){
   if(!u?.email||!u.emailVerified)return;
@@ -58,7 +129,12 @@ export async function ensureProfile(u){
   try{if(typeof sessionStorage!=="undefined"&&sessionStorage.getItem(doneKey))return}catch(e){}
   await freshIdToken(u);
   const email=normEmail(u.email);
-  await setDoc(doc(db,"userEmails",email),{uid:u.uid,email,name:displayName(u),updatedAt:serverTimestamp()});
+  let saved=null;
+  try{saved=await getUserProfile(u.uid)}catch(e){}
+  const prof=saved?cleanUserProfile(saved,u):cleanUserProfile({},u);
+  if(!prof.name)prof.name=displayName(u);
+  myProfileCache.set(u.uid,prof);
+  await setDoc(doc(db,"userEmails",email),{uid:u.uid,email,name:prof.name,title:prof.title,company:prof.company,photo:prof.photo,updatedAt:serverTimestamp()});
   const inviteRef=doc(db,"appInvites",email);
   const inviteSnap=await getDoc(inviteRef);
   if(inviteSnap.exists()){

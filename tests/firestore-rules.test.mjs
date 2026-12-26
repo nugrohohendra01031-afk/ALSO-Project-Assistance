@@ -168,6 +168,41 @@ await t('owner still cannot self-leave their own project', no(updateDoc(doc(A,'p
   'roles.alice':deleteField(),memberUids:arrayRemove('alice'),'memberInfo.alice':deleteField(),updatedAt:serverTimestamp()
 })));
 await ok(deleteDoc(doc(A,'projects/'+PL)));
+
+// ---- User Profiles & Self-Profile Teammate Sync ----
+const samplePhoto = 'data:image/webp;base64,UklGRh4AAABXRUJQVlA4TBEAAAAvAAAAAAfQ//73v/+BiOh/AAA=';
+await t('alice writes her own userProfile with avatar photo and About Me', ok(setDoc(doc(A,'userProfiles/alice'),{
+  name:'Alice Wijaya',title:'Principal Structural Engineer',company:'ALSO Engineers',about:'Foundation and seismic engineering.',photo:samplePhoto,updatedAt:serverTimestamp()
+})));
+await t('bob reads alice\'s userProfile by uid', ok(getDoc(doc(B,'userProfiles/alice'))));
+await t('nobody can list all userProfiles', no(getDocs(collection(B,'userProfiles'))));
+await t('bob cannot overwrite alice\'s userProfile', no(setDoc(doc(B,'userProfiles/alice'),{
+  name:'Hacked',title:'',company:'',about:'',photo:'',updatedAt:serverTimestamp()
+})));
+await t('invalid photo URL (javascript:) in userProfile is rejected', no(setDoc(doc(A,'userProfiles/alice'),{
+  name:'Alice',title:'',company:'',about:'',photo:'javascript:alert(1)',updatedAt:serverTimestamp()
+})));
+await t('alice updates userEmails card with title, company, and photo', ok(setDoc(doc(A,'userEmails/alice@x.com'),{
+  uid:'alice',email:'alice@x.com',name:'Alice Wijaya',title:'Principal Structural Engineer',company:'ALSO Engineers',photo:samplePhoto,updatedAt:serverTimestamp()
+})));
+const PP = 'proj_profile_sync_test';
+await setDoc(doc(A,'projects/'+PP),{
+  name:'Tower B',ownerUid:'alice',createdBy:'alice',roles:{alice:'owner'},memberUids:['alice'],memberInfo:{alice:{name:'Alice',email:'alice@x.com'}}
+});
+await updateDoc(doc(A,'projects/'+PP),{'roles.bob':'member',memberUids:arrayUnion('bob'),lastAddedUid:'bob','memberInfo.bob':{name:'Bob',email:'bob@x.com'}});
+await t('member (bob) syncs own profile (name, title, company, about, photo) into active project memberInfo', ok(updateDoc(doc(B,'projects/'+PP),{
+  'memberInfo.bob':{name:'Bob Santoso',email:'bob@x.com',title:'Civil Drafter',company:'ALSO Team',about:'BIM & rebar detailing.',photo:samplePhoto},updatedAt:serverTimestamp()
+})));
+await t('member (bob) cannot overwrite alice\'s memberInfo while syncing profile', no(updateDoc(doc(B,'projects/'+PP),{
+  'memberInfo.alice':{name:'Spoofed',email:'alice@x.com',title:'',company:'',about:'',photo:''},updatedAt:serverTimestamp()
+})));
+await t('member (bob) cannot rename project while syncing profile', no(updateDoc(doc(B,'projects/'+PP),{
+  name:'Hijacked','memberInfo.bob':{name:'Bob',email:'bob@x.com',title:'',company:'',about:'',photo:''},updatedAt:serverTimestamp()
+})));
+await t('member (bob) cannot write invalid photo into memberInfo', no(updateDoc(doc(B,'projects/'+PP),{
+  'memberInfo.bob':{name:'Bob',email:'bob@x.com',title:'',company:'',about:'',photo:'http://insecure.example/x.png'},updatedAt:serverTimestamp()
+})));
+await ok(deleteDoc(doc(A,'projects/'+PP)));
 // Contact invitation for someone who signs up later (appInvites)
 const E = env.authenticatedContext('erin', tok('erin@x.com')).firestore();
 const erinReq={users:['alice','erin'],requestedBy:'alice',requestedTo:'erin',status:'pending',info:{}};

@@ -1410,6 +1410,7 @@ import { createProjectDrive, projectDriveErrorText, initialsOf } from "./assets/
 import * as FolderTemplates from "./assets/js/also-folder-templates.js";
 import * as LifecyclePdf from "./assets/js/also-lifecycle-pdf.js";
 import * as SheetStatus from "./assets/js/also-sheet-status.js";
+import * as UP from "./assets/js/also-profile.js";
 const user=await requireUser();
 if(user){
   const isID=()=>window.workspaceLanguage==="id",t=(en,id)=>isID()?id:en;
@@ -1420,6 +1421,8 @@ if(user){
   const roleOptions=(sel,roles=D.INVITE_ROLES)=>roles.map(r=>`<option value="${r}" ${r===sel?"selected":""}>${roleLabel(r)}</option>`).join("");
   const lang=new URLSearchParams(location.search).get("lang")==="id";
   showSignedInUser(user,{nameEl:$("#workspaceUser"),avatarEl:$(".topright .avatar"),afterEl:$("#workspaceUser"),label:lang?"Keluar":"Sign out"});
+  const userProfileMenu=UP.mountUserProfileMenu({user,lang:lang?"id":"en",getProjects:()=>null,onProfileChange:p=>{if(p&&p.name&&window.alsoCurrentUser)window.alsoCurrentUser.name=p.name},openModal,closeModal,toast});
+  window.alsoProfileMenu=userProfileMenu;
   try{await D.ensureProfile(user)}catch(e){console.error("ALSO: account profile synchronisation failed",e);}
 
   const projectId=new URLSearchParams(location.search).get("project")||"";
@@ -1458,7 +1461,8 @@ if(user){
         if(manage&&!owner&&!self)acts=`<select aria-label="Role" onchange="alsoMembers.setRole('${esc(m.uid)}',this.value)">${roleOptions(m.role)}</select><button class="btn small danger" onclick="alsoMembers.remove('${esc(m.uid)}')">${t("Remove","Keluarkan")}</button>`;
         else acts=`<span class="role-badge ${esc(m.role)}">${esc(roleLabel(m.role))}</span>`+(self&&!owner?`<button class="btn small danger" data-leave-project-btn onclick="alsoMembers.leave()">${t("Leave project","Keluar dari proyek")}</button>`:"");
         const contactBtn=self?"":window.alsoMembers.contactButton(m.uid);
-        return `<div class="person"><span class="avatar">${esc(initials(m.name||m.email))}</span><div class="who"><b>${self?"":`<span data-presence-uid="${esc(m.uid)}"></span>`}${esc(m.name||m.email||t("Member","Anggota"))}${self?` <span class="tiny muted">(${t("you","Anda")})</span>`:""}</b><small>${esc(m.email||"")}${self?"":` · <span class="presence-line" data-presence-text="${esc(m.uid)}"></span>`}</small></div><div class="acts">${contactBtn}${acts}</div></div>`;
+        const sub=[m.title,m.company].filter(Boolean).join(" · ");
+        return `<div class="person">${UP.avatarSpanHTML(m)}<div class="who"><b>${self?"":`<span data-presence-uid="${esc(m.uid)}"></span>`}<button type="button" class="also-member-link" onclick="alsoMembers.viewProfile('${esc(m.uid)}')">${esc(m.name||m.email||t("Member","Anggota"))}</button>${self?` <span class="tiny muted">(${t("you","Anda")})</span>`:""}</b>${sub?`<small>${esc(sub)}</small>`:""}<small>${esc(m.email||"")}${self?"":` · <span class="presence-line" data-presence-text="${esc(m.uid)}"></span>`}</small></div><div class="acts">${contactBtn}${acts}</div></div>`;
       };
       return `<div class="people-card"><div class="sectiontop" style="margin-bottom:6px"><h2>${list.length} ${t(list.length===1?"member":"members","anggota")}</h2><span class="role-badge ${esc(myRole())}">${t("Your role","Peran Anda")}: ${esc(roleLabel(myRole()))}</span></div>
         <p class="lead">${manage?t("You can add people from your contacts, invite others by email, change roles and remove people. The Owner can't be removed.","Anda dapat menambah orang dari kontak, mengundang lewat email, mengubah peran, dan mengeluarkan orang."):t("Only the Owner and Admins can add or remove people. Any member can leave at any time.","Hanya Owner dan Admin yang dapat menambah atau mengeluarkan orang. Anggota dapat keluar kapan saja.")}</p>
@@ -1468,6 +1472,15 @@ if(user){
         <div class="people-card"><h2>${t("Roles","Peran")}</h2>${D.ROLES.map(r=>`<div class="person"><span class="role-badge ${r}" style="min-width:64px;justify-content:center">${roleLabel(r)}</span><div class="who"><small style="white-space:normal">${esc(D.ROLE_HELP[r])}</small></div></div>`).join("")}</div>`;
     },
     async setRole(uid,role){try{await D.setMemberRole(projectId,uid,role);toast(t("Role changed.","Peran diubah."))}catch(e){toast(D.errorText(e));rerender()}},
+    async viewProfile(uid){
+      const m=members().find(x=>x.uid===uid);if(!m)return;
+      if(uid===user.uid){userProfileMenu.openSettings();return}
+      let enriched={...m};
+      if(!enriched.about||!enriched.photo){
+        try{const p=await D.getUserProfile(uid);if(p)enriched={...enriched,name:p.name||enriched.name,title:p.title||enriched.title||"",company:p.company||enriched.company||"",about:p.about||enriched.about||"",photo:p.photo||enriched.photo||""}}catch(e){}
+      }
+      userProfileMenu.openMemberCard(enriched,{roleText:roleLabel(m.role)});
+    },
     async remove(uid){const m=members().find(x=>x.uid===uid);if(!m)return;
       if(!confirm(t(`Remove ${m.name||m.email} from this project?`,`Keluarkan ${m.name||m.email} dari proyek ini?`)))return;
       try{await D.removeMember(projectId,uid);toast(t("Removed from the project.","Dikeluarkan dari proyek."))}catch(e){toast(D.errorText(e))}},
@@ -1839,6 +1852,7 @@ if(user){
     window.mentions=members().map(m=>`${m.name||m.email} · ${roleLabel(m.role)}`);
     const n=(project.memberUids||[]).length,el=$("#memberCountNav");if(el)el.textContent=n;
     const wu=$("#workspaceUser");if(wu)wu.dataset.custom="1";if(wu)wu.textContent=`${(project.memberInfo?.[user.uid]?.name)||user.displayName||user.email} · ${roleLabel(myRole())}`;
+    if(userProfileMenu&&typeof userProfileMenu.setRoleLabel==="function")userProfileMenu.setRoleLabel(roleLabel(myRole()));
   };
   // ---------- online status (green dot, "Active now" / "Last seen …") ----------
   const wsLang=()=>isID()?"id":"en";

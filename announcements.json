@@ -2,6 +2,25 @@
   "note": "App-wide notices shown in every account's bell (software updates, terms and policy changes). Newest first. The newest \"update\" entry is also shown once to each account as a What's new card the first time the app opens after it is deployed. Every pull request with a change users will notice adds its entry here (id unique, never reused; items and items_id are the short lines of the card, technical terms in English in both languages).",
   "items": [
     {
+      "id": "2026-12-27-user-profile-settings",
+      "type": "update",
+      "date": "2026-12-27T03:38:00+07:00",
+      "title": "What's new: User Profile Settings, Avatar Photo & Clean Account Menu",
+      "title_id": "Yang baru: Pengaturan Profil Pengguna, Foto Avatar & Menu Akun Rapi",
+      "body": "Click your avatar or name in the top-right bar to open your new Account Menu (Profile Settings, Language, Light/Dark Theme, and Sign out) and customize your avatar photo, display name, job title, company, and About Me — synced automatically to your active projects.",
+      "body_id": "Klik avatar atau nama Anda di pojok kanan atas untuk membuka Menu Akun baru (Pengaturan Profil, Bahasa, Tema Terang/Gelap, dan Keluar) serta mengatur foto avatar, nama tampilan, jabatan, perusahaan, dan Tentang Saya — otomatis tersinkron ke proyek aktif Anda.",
+      "items": [
+        "Tidy top-bar Account Menu: click your Avatar & Name to switch Language (EN/ID), toggle Light/Dark Theme, open Profile Settings, or Sign out from one clean menu.",
+        "Avatar Photo & About Me: upload a square avatar photo (auto-cropped and resized), or use your Google photo, and add your Display Name, Job Title, Company, and About Me bio.",
+        "Live teammate sync: profile updates sync automatically to your active projects, and clicking any teammate in Members shows their profile card and bio."
+      ],
+      "items_id": [
+        "Menu Akun yang lebih rapi: klik Avatar & Nama Anda untuk mengganti Bahasa (EN/ID), Tema Terang/Gelap, membuka Pengaturan Profil, atau Keluar dari satu menu.",
+        "Foto Avatar & Tentang Saya: unggah foto avatar (terpotong persegi dan diperkecil otomatis) atau pakai foto Google, serta atur Nama Tampilan, Jabatan, Perusahaan, dan bio Tentang Saya.",
+        "Sinkronisasi langsung ke tim: pembaruan profil otomatis tampil di proyek aktif Anda, dan mengklik rekan tim di tab Anggota menampilkan kartu profil dan bio mereka."
+      ]
+    },
+    {
       "id": "2026-12-27-direct-self-leave-and-archive-safety",
       "type": "update",
       "date": "2026-12-27T03:20:00+07:00",
