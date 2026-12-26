@@ -2,6 +2,25 @@
   "note": "App-wide notices shown in every account's bell (software updates, terms and policy changes). Newest first. The newest \"update\" entry is also shown once to each account as a What's new card the first time the app opens after it is deployed. Every pull request with a change users will notice adds its entry here (id unique, never reused; items and items_id are the short lines of the card, technical terms in English in both languages).",
   "items": [
     {
+      "id": "2026-12-27-zero-bounce-wheel-zoom",
+      "type": "update",
+      "date": "2026-12-27T02:40:00+07:00",
+      "title": "What's new: Zero-Bounce Mouse-Wheel Zoom in Document Review",
+      "title_id": "Yang baru: Zoom Scroll Mouse Bebas Memantul di Pemeriksaan Dokumen",
+      "body": "Fixed the jumping / bouncing sensation when zooming in and out with the mouse wheel. Zooming now resizes the sheet directly in place under your cursor with stable scrollbar-free fit calculation and seamless off-screen sharp rendering.",
+      "body_id": "Memperbaiki efek memantul/bergeser saat memperbesar atau memperkecil dengan scroll mouse. Zoom kini mengubah ukuran lembar langsung di posisi kursor tanpa lompatan, dengan perhitungan skala yang stabil dan perenderan tajam di latar belakang.",
+      "items": [
+        "Eliminated zoom bounce & snap-back: removed the temporary CSS transform swap during mouse-wheel zoom so the drawing resizes directly in place under your cursor and never jumps when the sharp render completes.",
+        "Scrollbar-immune fit sizing: appearance or disappearance of scrollbars while crossing 100% zoom no longer shifts the page scale.",
+        "Seamless Endless Scroll zooming: zooming in Scroll Mode now resizes all stacked sheets in place and swaps sharp neighbor canvases off-screen with zero white flash."
+      ],
+      "items_id": [
+        "Bebas pantulan & lompatan saat zoom: menghapus pergantian CSS transform sementara pada zoom scroll mouse sehingga gambar langsung menyesuaikan di bawah kursor dan tidak bergeser sedikit pun saat render tajam selesai.",
+        "Skala stabil terhadap scrollbar: kemunculan atau hilangnya scrollbar di sekitar zoom 100% tidak lagi mengubah ukuran lembar.",
+        "Zoom mulus di Mode Gulir Halaman: seluruh lembar yang tersusun ikut berubah ukuran di tempat dan memperbarui gambar tajam di belakang layar tanpa kedipan putih."
+      ]
+    },
+    {
       "id": "2026-12-27-mytoolbox-auto-sort",
       "type": "update",
       "date": "2026-12-27T01:35:00+07:00",
