@@ -43,6 +43,14 @@ Shared record for every contributor (Claude, ChatGPT/Codex, people). **Read this
 
 ## Log
 
+### 2026-12-27 03:20 — Antigravity — `fix/archive-safety-and-self-leave`
+- Changed (rules / app / tests / announcements):
+  - **Direct Self-Leave without Owner approval (`firestore.rules`, `assets/js/also-data.js`, `assets/js/also-inbox.js`, `project-management.html`, `project-workspace-prototype.html`):** added strict `selfLeaveUpdate()` in `firestore.rules` allowing any non-owner member (`admin`, `contributor`, `member`, `viewer`) to remove only themselves from `roles`, `memberUids`, and `memberInfo` on an active project (and send a best-effort `leave` bell notice to the Project Owner); replaced the heavy handover + Owner approval exit workflow in Workspace → Members with a direct **Leave project** confirmation dialog, and added a **Leave** button + Owner name on shared project cards/rows in `project-management.html` (Board & List views).
+  - **Project Archive & Trash Safety (`firestore.rules`, `assets/js/also-data.js`):** fixed three edge cases that could allow archived/deleted projects or invitations to linger: (1) allowed overwriting existing `archive` (and `leave`) inbox docs in `firestore.rules` and made archive notifications best-effort so re-archiving a previously unarchived project can never abort member removal; (2) blocked `inviteeJoins()` when `archived == true`; (3) automatically cancelled all pending `projects/{pid}/invites/*` docs during `archiveProject()` and `deleteArchivedProject()`.
+  - **CI test fix (`tests/push-rules.test.mjs`):** explicitly switched `maintenanceOn()` to `true` for the pause assertion so `push-rules.test.mjs` passes while the app is open (`maintenanceOn() == false`).
+- Decided (owner, 2026-12-27): *"now since all document is belong to project owneer. member should not require project owneer approval to leave."*
+- Live: pending owner approval to merge `fix/archive-safety-and-self-leave` into `main`.
+
 ### 2026-12-27 02:55 — Antigravity — `feat/measure-unit-options`
 - Changed (app / tests / announcements):
   - **Per-Measurement Units & Precision (`project-workspace-prototype.html`):** added `reviewMeasureFactor(m)` and `reviewApplyMeasUnitProp()` so individual Length (`measure`), Polyline (`polyline`), and Area (`area`) markups can independently override Display Unit (`Scale` inherit or `mm`/`cm`/`m`/`in`/`ft`), Decimal Places (`Scale` inherit, `Auto`, or `0–4`), and Show/Hide Unit Symbol right in Right-Click → **Data & QTO** (matching the Scale Block controls).

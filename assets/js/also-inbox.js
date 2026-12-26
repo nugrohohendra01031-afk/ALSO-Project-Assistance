@@ -10,6 +10,7 @@ export const inboxUnread = items => (items || []).filter(x => x && x.read === fa
 // Where an item leads: a document markup link from this app, or the project chat channel.
 export function inboxTarget(item, origin = location.origin) {
   if (item && item.kind === "archive") return "";
+  if (item && item.kind === "leave") { const u = new URL(origin + "/project-workspace-prototype.html"); u.searchParams.set("project", item.projectId); u.hash = "members"; return u.toString(); }
   if (item && item.kind === "notice") { try { const u = new URL(item.link, origin); if (u.protocol === "https:" || u.origin === origin) return u.toString() } catch (e) {} return "" }
   if (item && item.link) { try { const u = new URL(item.link); if (u.origin === origin && /\/project-workspace-prototype\.html$/.test(u.pathname)) return u.toString() } catch (e) {} }
   const u = new URL(origin + "/project-workspace-prototype.html");
@@ -27,6 +28,7 @@ function ago(ms, lang) {
 export function inboxTitle(item, lang = "en") {
   if (item.kind === "notice") return item.title || T(lang, "ALSO notice", "Pemberitahuan ALSO");
   if (item.kind === "archive") return T(lang, `Project archived: ${item.projectName || "a project"}`, `Proyek diarsipkan: ${item.projectName || "proyek"}`);
+  if (item.kind === "leave") return T(lang, `Member left: ${item.projectName || "a project"}`, `Anggota keluar: ${item.projectName || "proyek"}`);
   if (item.kind === "mention") return T(lang, `${item.fromName || "Someone"} mentioned you in ${item.projectName || "a project"}`, `${item.fromName || "Seseorang"} menyebut Anda di ${item.projectName || "proyek"}`);
   if (item.kind === "request") return T(lang, `${item.fromName || "A member"} asks for file access in ${item.projectName || "a project"}`, `${item.fromName || "Anggota"} meminta akses file di ${item.projectName || "proyek"}`);
   if (item.kind === "update") return T(lang, `Document update in ${item.projectName || "a project"}`, `Pembaruan dokumen di ${item.projectName || "proyek"}`);
@@ -100,7 +102,7 @@ export function inboxRowsHTML(items, { lang = "en", filter = "", onOpen = "alsoO
   return `<div class="inbox-head"><select class="inbox-filter" aria-label="${T(lang, "Show", "Tampilkan")}" onchange="${onFilter}(this.value)">${opts.map(o => `<option value="${esc(o[0])}"${o[0] === filter ? " selected" : ""}>${esc(o[1])}</option>`).join("")}</select>${unread ? `<button type="button" class="btn small" onclick="${onMarkAll}()">${T(lang, "Mark all as read", "Tandai semua dibaca")}</button>` : ""}</div>` +
     (list.length ? "" : `<p class="notif-empty">${T(lang, "Nothing here.", "Tidak ada.")}</p>`) +
     list.map(x => `<button type="button" class="inbox-row${x.read === false ? " unread" : ""}" data-inbox-id="${esc(x.id)}" onclick="${onOpen}('${esc(x.id)}')">` +
-      `<span class="inbox-kind ${x.kind}">${x.kind === "mention" ? "@" : x.kind === "notice" ? "i" : x.kind === "update" ? "▤" : "#"}</span>` +
+      `<span class="inbox-kind ${x.kind}">${x.kind === "mention" ? "@" : x.kind === "notice" ? "i" : x.kind === "update" ? "▤" : x.kind === "leave" ? "↩" : x.kind === "archive" ? "⬡" : "#"}</span>` +
       `<span class="inbox-text"><b>${esc(inboxTitle(x, lang))}</b><small>${x.kind === "notice" ? "" : esc(x.fromName || "") + (x.fromName ? ": " : "")}${esc(String(x.text || "").slice(0, 160))}</small><small class="muted">${esc(ago(x.at, lang))}</small></span>` +
       `${x.read === false ? `<span class="inbox-dot" aria-label="${T(lang, "Unread", "Belum dibaca")}"></span>` : ""}</button>`).join("");
 }

@@ -193,6 +193,18 @@ export function archiveReasonMessage({projectName="",ownerName="",reason="comple
   };
   return (map[reason]||map.other).slice(0,300);
 }
+async function cancelAllProjectInvites(pid){
+  try{
+    const snap=await getDocs(collection(db,"projects",pid,"invites"));
+    if(snap.empty)return 0;
+    for(let i=0;i<snap.docs.length;i+=200){
+      const b=writeBatch(db);
+      snap.docs.slice(i,i+200).forEach(d=>b.delete(d.ref));
+      await b.commit();
+    }
+    return snap.docs.length;
+  }catch(e){console.warn("ALSO cancel invites:",e?.code||e);return 0}
+}
 export async function archiveProject(project,u,{reason="completed",note="",lang="en"}={}){
   if(!project||!project.id||!u||!u.uid)throw new Error("Project details are missing.");
   if(project.ownerUid!==u.uid)throw new Error("Only the Project Owner can archive this project.");
@@ -200,20 +212,26 @@ export async function archiveProject(project,u,{reason="completed",note="",lang=
   const cleanNote=String(note||"").trim().slice(0,300);
   const ownerName=(project.memberInfo&&project.memberInfo[u.uid]&&project.memberInfo[u.uid].name)||displayName(u)||u.email||"Owner";
   const others=(project.memberUids||[]).filter(uid=>uid&&uid!==u.uid);
-  // 1. Send reason-specific archive notification to every current member BEFORE removing access
+  // 1. Send reason-specific archive notification to every current member BEFORE removing access (best-effort so it never blocks member removal)
+  let notified=0;
   if(others.length){
     const text=archiveReasonMessage({projectName:project.name,ownerName,reason:r,note:cleanNote,lang});
     const base={kind:"archive",projectId:project.id,projectName:String(project.name||"").slice(0,120),channel:"archive",fromUid:u.uid,fromName:String(ownerName).slice(0,120),text,link:"",read:false,at:serverTimestamp()};
     for(let i=0;i<others.length;i+=200){
-      const b=writeBatch(db),refs=[];
-      others.slice(i,i+200).forEach(uid=>{
-        const id=(project.id+"_archive").slice(0,200);
-        b.set(doc(inboxOf(uid),id),base);refs.push({uid,itemId:id});
-      });
-      await b.commit();afterInboxWrite(u,refs);
+      const chunk=others.slice(i,i+200);
+      try{
+        const b=writeBatch(db),refs=[];
+        chunk.forEach(uid=>{
+          const id=(project.id+"_archive").slice(0,200);
+          b.set(doc(inboxOf(uid),id),base);refs.push({uid,itemId:id});
+        });
+        await b.commit();notified+=chunk.length;afterInboxWrite(u,refs);
+      }catch(e){console.warn("ALSO archive notice:",e?.code||e)}
     }
   }
-  // 2. Snapshot removed members & kick all non-owner members out of the project
+  // 2. Cancel any pending email invitations so nobody can join an archived project via a stale invite
+  await cancelAllProjectInvites(project.id);
+  // 3. Snapshot removed members & kick all non-owner members out of the project
   const snapRoles={},snapInfo={};
   others.forEach(uid=>{
     const rl=project.roles&&project.roles[uid];
@@ -227,7 +245,7 @@ export async function archiveProject(project,u,{reason="completed",note="",lang=
     roles:{[u.uid]:"owner"},memberUids:[u.uid],memberInfo:{[u.uid]:ownerInfo},
     updatedAt:serverTimestamp()
   });
-  return {notified:others.length,removed:others.length,archivedMembers:{roles:snapRoles,memberInfo:snapInfo}};
+  return {notified,removed:others.length,archivedMembers:{roles:snapRoles,memberInfo:snapInfo}};
 }
 export async function unarchiveProject(project,u,{restoreMembers=false}={}){
   if(!project||!project.id||!u||!u.uid)throw new Error("Project details are missing.");
@@ -251,6 +269,7 @@ export async function unarchiveProject(project,u,{restoreMembers=false}={}){
 export async function deleteArchivedProject(project,u){
   if(!project||!project.id||!u||!u.uid)throw new Error("Project details are missing.");
   if(project.ownerUid!==u.uid)throw new Error("Only the Project Owner can remove this project.");
+  await cancelAllProjectInvites(project.id);
   return deleteDoc(doc(db,"projects",project.id));
 }
 
@@ -273,6 +292,29 @@ export const addContactToProject=(pid,c,role="member")=>updateDoc(doc(db,"projec
 export const setMemberRole=(pid,uid,role)=>updateDoc(doc(db,"projects",pid),{[`roles.${uid}`]:role,updatedAt:serverTimestamp()});
 export const removeMember=(pid,uid)=>updateDoc(doc(db,"projects",pid),{
   [`roles.${uid}`]:deleteField(),memberUids:arrayRemove(uid),[`memberInfo.${uid}`]:deleteField(),updatedAt:serverTimestamp()});
+// Direct self-leave: any non-owner member can leave immediately without Owner approval (all project files stay in the Owner's Drive).
+export async function leaveProject(project,u,{lang="en"}={}){
+  if(!project||!project.id||!u||!u.uid)throw new Error("Project details are missing.");
+  if(project.ownerUid===u.uid)throw new Error("The Project Owner cannot leave their own project. Archive or move it to Trash instead.");
+  const myName=(project.memberInfo&&project.memberInfo[u.uid]&&project.memberInfo[u.uid].name)||displayName(u)||u.email||"Member";
+  const projName=String(project.name||"Project").slice(0,120);
+  // Best-effort notification to the Project Owner right BEFORE removing self from the project.
+  if(project.ownerUid){
+    try{
+      const id=(project.id+"_leave_"+u.uid).slice(0,200);
+      const text=(lang==="id"?`${myName} keluar dari proyek "${projName}". Semua dokumen tetap aman di Google Drive Owner.`:`${myName} left project "${projName}". All project documents remain safely in the Owner's Google Drive.`).slice(0,300);
+      await setDoc(doc(inboxOf(project.ownerUid),id),{
+        kind:"leave",projectId:project.id,projectName:projName,channel:"members",
+        fromUid:u.uid,fromName:String(myName).slice(0,120),text,link:"",read:false,at:serverTimestamp()
+      });
+      afterInboxWrite(u,[{uid:project.ownerUid,itemId:id}]);
+    }catch(e){console.warn("ALSO leave notice:",e?.code||e)}
+  }
+  await updateDoc(doc(db,"projects",project.id),{
+    [`roles.${u.uid}`]:deleteField(),memberUids:arrayRemove(u.uid),[`memberInfo.${u.uid}`]:deleteField(),updatedAt:serverTimestamp()
+  });
+  return {left:true};
+}
  // Voluntary exit starts with a request; membership remains manager-controlled.
 export async function requestProjectExit(pid,u,{receiverUid,reason='',handoverSummary='',handoverLinks=''}={}){
   if(!receiverUid||receiverUid===u.uid)throw new Error('Choose another current project member to receive the handover.');

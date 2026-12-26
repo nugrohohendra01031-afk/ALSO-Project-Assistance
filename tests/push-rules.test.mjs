@@ -2,7 +2,7 @@
 // Run: firebase emulators:exec --only firestore "node tests/push-rules.test.mjs"
 import { initializeTestEnvironment } from '@firebase/rules-unit-testing';
 import { doc, setDoc, getDoc, getDocs, deleteDoc, collection, serverTimestamp, Timestamp } from 'firebase/firestore';
-import { openRules, rulesAsWritten } from './rules-for-tests.mjs';
+import { openRules, rulesAsWritten, MAINTENANCE_ON, MAINTENANCE_OFF } from './rules-for-tests.mjs';
 let pass=0,fail=0;const t=(n,c,extra='')=>{if(c){pass++;console.log('PASS',n,extra)}else{fail++;console.log('FAIL',n,extra)}};
 const ok=async p=>{try{await p;return true}catch(e){console.log('   ',e.code||e.message);return false}};
 const denied=async p=>{try{await p;return false}catch(e){return /permission/i.test(e.code||e.message)}};
@@ -29,8 +29,8 @@ t('the device id must be a plain id',await denied(setDoc(ref(me,'alice','a b'),r
 t('nobody else can delete your device',await denied(deleteDoc(ref(other))));
 t('you can remove your device (signing out, turning off)',await ok(deleteDoc(ref(me))));
 await env.cleanup();
-// With the maintenance pause on (rules as written), accounts outside the team are refused here too.
-const env2=await initializeTestEnvironment({projectId:'demo-also-push2',firestore:{host:'127.0.0.1',port:8085,rules:rulesAsWritten()}});
+// With the maintenance pause on, accounts outside the team are refused here too.
+const env2=await initializeTestEnvironment({projectId:'demo-also-push2',firestore:{host:'127.0.0.1',port:8085,rules:rulesAsWritten().replace(MAINTENANCE_OFF,MAINTENANCE_ON)}});
 const outsider=env2.authenticatedContext('carol',{email:'carol@x.test',email_verified:true}).firestore();
 t('during the pause an account outside the team cannot register a device',await denied(setDoc(doc(outsider,'pushDevices','carol','devices',DEV),rec())));
 await env2.cleanup();
