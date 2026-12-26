@@ -42,6 +42,15 @@ Shared record for every contributor (Claude, ChatGPT/Codex, people). **Read this
 
 ## Log
 
+### 2026-12-26 20:10 — Antigravity — `feat/resizable-vertical-left-panel`
+- Changed (Document Review left panel layout in `project-workspace-prototype.html`):
+  - Combined `#reviewSheetsPanel` (Pages, top) and `#reviewToolsPanel` (Toolbox, bottom) vertically inside a single resizable `#reviewLeftDock` with a draggable vertical-height splitter (`#reviewLeftSplitH`, persisted as `pagesH`) and a draggable right-edge width resizer (`#reviewLeftResizer`, `96–460 px`, persisted as `leftW`, double-click to reset).
+  - Updated `.review-tb-grid`, `.review-mytoolbox-grid`, and `.review-thumbs` to CSS `repeat(auto-fill, ...)` so tool icons, My Toolbox presets, and sheet thumbnails automatically reflow into multi-column grids as the user widens or shrinks the left panel.
+  - Removed the redundant `#reviewCloudOutline` and `#reviewCloudFilled` buttons from `#reviewToolbox` (superseded by Right-Click Element Customization + My Toolbox) and placed compact Prev/Next buttons neatly beside the page number input.
+- Changed (tests/announcements): updated `tests/document-review-workflow.test.mjs` with left-dock vertical stacking, resizer drag, and removed-button checks, plus a What's New entry in `announcements.json`.
+- Live: pending owner approval to merge to `main`.
+- Decided: owner 2026-12-26 20:04 — make the left panel extendable, use vertical arrangement (Pages top, Toolbox bottom), auto-arrange tool icons on resize, and remove the unused Cloud Outline/Filled buttons.
+
 ### 2026-12-26 19:45 — Antigravity — `feat/smooth-review-perf`
 - Changed (Document Review / Markup performance in `project-workspace-prototype.html`):
   - **GPU-composited mouse-wheel zoom (`reviewWheelZoom` / `reviewCommitWheelZoom`):** applies smooth rAF-interpolated `translate3d(...) scale(...)` CSS transform around the live cursor at 60fps (with seamless `ed.lastWheelZoom` handoff if zooming resumes mid-render) and commits a single crisp PDF.js re-render `130ms` after wheel settles, normalizing `deltaMode` and tuning wheel sensitivity (~25%/notch instead of jerky 50% jumps).

@@ -427,7 +427,7 @@ t('no page script errors after reload', errors.length === 0, errors.slice(0, 3).
   cbox.value = 'Check stirrup spacing at support'; w.reviewAddComment();
   t('the callout shows the cloud comment', cg().querySelector('.review-callout-text')?.textContent === 'Check stirrup spacing at support');
   w.reviewSetCloudStyle('filled');
-  t('Cloud style Filled fills the selected cloud', markups(w).at(-1).style === 'filled' && /review-cloud-filled/.test(cg().querySelector('path:not(.review-hitline)').getAttribute('class')) && w.document.getElementById('reviewCloudFilled').getAttribute('aria-pressed') === 'true');
+  t('Cloud style Filled fills the selected cloud', markups(w).at(-1).style === 'filled' && /review-cloud-filled/.test(cg().querySelector('path:not(.review-hitline)').getAttribute('class')));
   w.reviewSetStatus('resolved');
 
   // Page order (original PDF untouched)
@@ -1053,6 +1053,25 @@ t('Remove deletes the document and its review notes', !(await dbGet('documents',
   w.document.querySelector('#reviewMyToolbox [data-mytool-del]').click();
   t('Removing a custom tool from My Toolbox cleans it up cleanly',
     !w.document.querySelector('#reviewMyToolbox [data-mytool-btn]'));
+
+  // Vertical unified left dock (Pages on top, Toolbox below), resizable width & height, auto-reflow, removed redundant cloud outline/filled buttons
+  const leftDock = w.document.getElementById('reviewLeftDock');
+  const sheetsPanel = w.document.getElementById('reviewSheetsPanel');
+  const toolsPanel = w.document.getElementById('reviewToolsPanel');
+  const resW = w.document.getElementById('reviewLeftResizer');
+  const resH = w.document.getElementById('reviewLeftSplitH');
+  t('Left dock stacks Pages on top and Toolbox below inside #reviewLeftDock and removes redundant cloud outline/filled buttons',
+    !!leftDock && leftDock.contains(sheetsPanel) && leftDock.contains(toolsPanel) &&
+    !!resW && !!resH &&
+    !w.document.getElementById('reviewCloudOutline') && !w.document.getElementById('reviewCloudFilled'));
+
+  const wStart = w.eval('reviewEditor.leftW');
+  resW.dispatchEvent(new w.MouseEvent('pointerdown', { bubbles: true, cancelable: true, button: 0, clientX: wStart }));
+  w.dispatchEvent(new w.MouseEvent('pointermove', { bubbles: true, clientX: wStart + 110 }));
+  w.dispatchEvent(new w.MouseEvent('pointerup', { bubbles: true, clientX: wStart + 110 }));
+  const wAfter = w.eval('reviewEditor.leftW');
+  t('Dragging the left panel resizer widens the left dock and updates --review-left-w',
+    wAfter > wStart + 50 && w.document.getElementById('reviewShell').style.getPropertyValue('--review-left-w') === wAfter + 'px');
 
   w.eval('reviewEditor.isNew=false'); w.eval('closeModal()');
   t('no page script errors in the PDF hyperlinks session', errors.length === 0, errors.slice(0, 3).join(' | '));

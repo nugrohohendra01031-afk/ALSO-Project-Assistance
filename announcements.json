@@ -2,6 +2,25 @@
   "note": "App-wide notices shown in every account's bell (software updates, terms and policy changes). Newest first. The newest \"update\" entry is also shown once to each account as a What's new card the first time the app opens after it is deployed. Every pull request with a change users will notice adds its entry here (id unique, never reused; items and items_id are the short lines of the card, technical terms in English in both languages).",
   "items": [
     {
+      "id": "2026-12-26-resizable-vertical-left-panel",
+      "type": "update",
+      "date": "2026-12-26T20:10:00+07:00",
+      "title": "What's new: Resizable Vertical Left Dock (Pages + Toolbox) & Auto-Reflowing Icons",
+      "title_id": "Yang baru: Panel Kiri Vertikal Bisa Diperlebar (Halaman + Kotak Alat) & Ikon Otomatis Rapi",
+      "body": "Pages and Toolbox now stack cleanly vertically in one resizable left dock—drag its edge to widen or shrink, and tool icons automatically rearrange to fit.",
+      "body_id": "Halaman dan Kotak Alat kini tersusun vertikal dalam satu panel kiri yang dapat diperlebar atau dipersempit—ikon alat otomatis menata ulang mengikuti lebar panel.",
+      "items": [
+        "Unified vertical left dock: Pages sits on top and Toolbox sits below with a draggable horizontal divider so you save horizontal space for the drawing.",
+        "Extendable left panel width: drag the right edge of the left dock (up to 460 px) to widen or shrink it; tool icons and My Toolbox items auto-arrange into rows as you resize (double-click the divider to reset).",
+        "Removed redundant Cloud Outline / Cloud Filled buttons from the toolbox (now handled directly in Right-Click Customize and My Toolbox)."
+      ],
+      "items_id": [
+        "Panel kiri vertikal terpadu: Halaman berada di atas dan Kotak Alat di bawah dengan pembatas yang bisa digeser sehingga ruang gambar lebih luas.",
+        "Lebar panel kiri dapat diperpanjang: seret tepi kanan panel kiri (hingga 460 px) untuk memperlebar atau mempersempit; ikon alat dan My Toolbox otomatis menata baris sesuai lebar (klik ganda pembatas untuk reset).",
+        "Tombol Cloud Outline / Cloud Filled yang sudah tidak diperlukan dihapus dari kotak alat (kini diatur langsung melalui Kustomisasi Klik Kanan dan My Toolbox)."
+      ]
+    },
+    {
       "id": "2026-12-26-smooth-cad-review-perf",
       "type": "update",
       "date": "2026-12-26T19:50:00+07:00",
