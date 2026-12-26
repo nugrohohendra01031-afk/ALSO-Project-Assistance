@@ -1073,6 +1073,21 @@ t('Remove deletes the document and its review notes', !(await dbGet('documents',
   t('Dragging the left panel resizer widens the left dock and updates --review-left-w',
     wAfter > wStart + 50 && w.document.getElementById('reviewShell').style.getPropertyValue('--review-left-w') === wAfter + 'px');
 
+  // Independent Pin/Unpin of Pages and Toolbox + vertical split + floating height resize
+  const shDock = w.document.getElementById('reviewShell');
+  w.reviewTogglePin('tools');
+  const splitFloatToolsOk = shDock.classList.contains('split-float-tools') && !shDock.classList.contains('dock-both');
+  w.reviewTogglePin('pages');
+  const floatBothOk = shDock.classList.contains('float-left') && shDock.classList.contains('dock-both');
+  const resFH = w.document.getElementById('reviewLeftResizerH');
+  resFH.dispatchEvent(new w.MouseEvent('pointerdown', { bubbles: true, cancelable: true, button: 0, clientY: 500 }));
+  w.dispatchEvent(new w.MouseEvent('pointermove', { bubbles: true, clientY: 360 }));
+  w.dispatchEvent(new w.MouseEvent('pointerup', { bubbles: true, clientY: 360 }));
+  const floatHSet = w.eval('reviewEditor.floatH') >= 180;
+  w.reviewTogglePin('tools'); w.reviewTogglePin('pages');
+  t('Pages and Toolbox can each be pinned/unpinned independently and floating dock height is adjustable',
+    splitFloatToolsOk && floatBothOk && floatHSet && shDock.classList.contains('dock-both') && !shDock.classList.contains('float-left'));
+
   w.eval('reviewEditor.isNew=false'); w.eval('closeModal()');
   t('no page script errors in the PDF hyperlinks session', errors.length === 0, errors.slice(0, 3).join(' | '));
 }

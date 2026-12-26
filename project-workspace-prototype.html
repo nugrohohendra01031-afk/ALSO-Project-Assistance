@@ -159,24 +159,33 @@ btn.onclick=function(){var u=new URL(location.href);u.searchParams.set("v",nb);l
 .review-btn-danger{color:#B94B50!important}
 .review-layout{position:relative;flex:1;min-height:0;display:flex}
 /* Side areas are separate and never scale with the drawing: unified resizable left dock (Pages on top, Toolbox below),
-   and comment control on the right. Dragging the right edge of the left dock widens/shrinks it and auto-reflows tool icons. */
+   and comment control on the right. Every panel can still be independently pinned (docked) or unpinned (floating),
+   with draggable width and height adjustment and auto-reflowing tool icons. */
 .review-left-dock{position:relative;flex:none;display:none;flex-direction:column;width:var(--review-left-w,224px);min-width:96px;max-width:min(460px,48vw);min-height:0;border-right:1px solid var(--line);background:var(--s)}
 .review-shell.show-pages .review-left-dock,.review-shell.show-tools .review-left-dock{display:flex}
 .review-tools,.review-sheets{flex:1 1 auto;display:none;flex-direction:column;min-width:0;min-height:0;background:var(--s);overflow:hidden}
 .review-shell.show-tools .review-tools,.review-shell.show-pages .review-sheets{display:flex}
-.review-shell.show-pages.show-tools .review-sheets{flex:0 0 var(--review-pages-h,50%);min-height:110px}
-.review-shell.show-pages.show-tools .review-tools{flex:1 1 0;min-height:120px}
-.review-split-h{display:none;flex:none;height:7px;background:var(--s2);border-top:1px solid var(--line);border-bottom:1px solid var(--line);cursor:row-resize;position:relative;touch-action:none;user-select:none}
-.review-split-h::after{content:'';position:absolute;left:50%;top:50%;width:30px;height:3px;transform:translate(-50%,-50%);border-radius:2px;background:var(--line);transition:background .15s}
-.review-split-h:hover::after,.review-split-h.resizing::after{background:var(--b,#176B9A)}
-.review-shell.show-pages.show-tools .review-split-h{display:block}
+.review-shell.dock-both .review-sheets{flex:0 0 var(--review-pages-h,50%);min-height:110px}
+.review-shell.dock-both .review-tools{flex:1 1 0;min-height:120px}
+.review-split-h{display:none;flex:none;height:8px;background:var(--s2);border-top:1px solid var(--line);border-bottom:1px solid var(--line);cursor:row-resize;position:relative;touch-action:none;user-select:none}
+.review-split-h::after{content:'';position:absolute;left:50%;top:50%;width:32px;height:3px;transform:translate(-50%,-50%);border-radius:2px;background:var(--m);opacity:.5;transition:background .15s,opacity .15s}
+.review-split-h:hover::after,.review-split-h.resizing::after{background:var(--b,#176B9A);opacity:1}
+.review-shell.dock-both .review-split-h{display:block}
 .review-left-resizer{position:absolute;top:0;right:-4px;bottom:0;width:9px;z-index:8;cursor:col-resize;touch-action:none;user-select:none}
 .review-left-resizer::after{content:'';position:absolute;left:4px;top:0;bottom:0;width:2px;background:transparent;transition:background .15s}
 .review-left-resizer:hover::after,.review-left-resizer.resizing::after{background:var(--b,#176B9A)}
+.review-left-resizer-h{display:none;position:absolute;left:0;right:0;bottom:-4px;height:9px;z-index:8;cursor:row-resize;touch-action:none;user-select:none}
+.review-left-resizer-h::after{content:'';position:absolute;left:50%;top:3px;width:36px;height:3px;transform:translateX(-50%);border-radius:2px;background:var(--m);opacity:.45;transition:background .15s,opacity .15s}
+.review-left-resizer-h:hover::after,.review-left-resizer-h.resizing::after{background:var(--b,#176B9A);opacity:1}
 .review-pages-area{display:flex;flex:1;min-height:0;flex-direction:column}
 .review-panel-head{display:flex;align-items:center;justify-content:space-between;gap:4px;padding:4px 6px 4px 9px;border-bottom:1px solid var(--line);font-size:var(--fs-label,11px);font-weight:800;letter-spacing:.8px;color:var(--m);min-height:34px}
 .review-panel-btns{display:flex;gap:2px;flex:none}.review-panel-btns .review-ibtn{width:26px;height:26px;min-width:26px}.review-panel-btns .review-icon{width:15px;height:15px}
-.review-shell.float-left .review-left-dock{position:absolute;z-index:7;left:0;top:0;bottom:0;box-shadow:0 0 24px #172b3a40}
+/* All visible left panels unpinned -> whole left dock floats with adjustable width AND height */
+.review-shell.float-left .review-left-dock{position:absolute;z-index:8;left:8px;top:8px;height:var(--review-float-h,calc(100% - 16px));max-height:calc(100% - 16px);border:1px solid var(--line);border-radius:10px;box-shadow:0 6px 26px #172b3a44}
+.review-shell.float-left .review-left-resizer-h{display:block}
+/* One left panel pinned + the other unpinned -> unpinned panel floats cleanly beside the docked one, resizable via CSS resize:both */
+.review-shell.show-pages.show-tools.split-float-tools .review-tools{position:absolute;z-index:8;left:calc(100% + 8px);top:8px;width:210px;min-width:104px;max-width:min(420px,46vw);height:66%;min-height:180px;max-height:calc(100% - 16px);border:1px solid var(--line);border-radius:10px;box-shadow:0 6px 26px #172b3a44;resize:both}
+.review-shell.show-pages.show-tools.split-float-pages .review-sheets{position:absolute;z-index:8;left:calc(100% + 8px);top:8px;width:224px;min-width:140px;max-width:min(420px,46vw);height:calc(100% - 16px);min-height:180px;max-height:calc(100% - 16px);border:1px solid var(--line);border-radius:10px;box-shadow:0 6px 26px #172b3a44;resize:both}
 .review-shell.float-right .review-right{position:absolute;top:0;right:0;bottom:0;z-index:5;width:min(340px,88%);box-shadow:0 0 24px #172b3a40}
 .review-shell.review-focus .review-head,.review-shell.review-focus .review-left-dock,.review-shell.review-focus .review-tools,.review-shell.review-focus .review-sheets,.review-shell.review-focus .review-right{display:none!important}
 .review-focus-exit{position:absolute;top:10px;right:10px;z-index:8;display:inline-flex;align-items:center;gap:6px;height:40px;padding:0 12px!important;border-radius:20px!important;background:var(--s)!important;color:var(--b)!important;border:1px solid var(--line)!important;box-shadow:0 2px 12px #172b3a33;font-size:var(--fs-meta,12px);font-weight:700}
@@ -424,7 +433,7 @@ btn.onclick=function(){var u=new URL(location.href);u.searchParams.set("v",nb);l
  .review-more-btn{display:inline-flex!important}
  .review-layout{flex-direction:column}.review-canvas-panel{order:1}
  .review-shell .review-left-dock{position:absolute!important;left:0!important;top:0;bottom:0;width:clamp(160px,55vw,230px)!important;z-index:6;box-shadow:0 0 24px #172b3a40}
- .review-shell .review-tools,.review-shell .review-split-h,.review-shell .review-left-resizer{display:none!important}
+ .review-shell .review-tools,.review-shell .review-split-h,.review-shell .review-left-resizer,.review-shell .review-left-resizer-h{display:none!important}
  .review-shell .review-sheets{flex:1 1 auto!important;width:100%!important}
  .review-pin-btn{display:none!important}
  .review-page-scroll{padding:6px}
@@ -1856,6 +1865,7 @@ function reviewOpenHtml(){
  '<div class="review-tb-status">'+reviewIconBtn('prev',T('Previous page','Halaman sebelumnya'),'onclick="reviewPageStep(-1)"')+'<input id="reviewPageInput" type="number" min="1" value="1" aria-label="'+T('Page number','Nomor halaman')+'" onchange="reviewGoPage(this.value)"><span id="reviewPageCount">/ —</span>'+reviewIconBtn('next',T('Next page','Halaman berikutnya'),'onclick="reviewPageStep(1)"')+'<span id="reviewZoomLabel">100%</span></div><div id="reviewScaleInfo" class="review-scale-info"></div></div>'+
  '</aside>'+
  '<div id="reviewLeftResizer" class="review-left-resizer" role="separator" aria-orientation="vertical" aria-label="'+T('Resize left panel width','Ubah lebar panel kiri')+'" title="'+T('Drag to widen or shrink the left panel (double-click to reset)','Seret untuk memperlebar atau mempersempit panel kiri (klik ganda untuk reset)')+'"></div>'+
+ '<div id="reviewLeftResizerH" class="review-left-resizer-h" role="separator" aria-orientation="horizontal" aria-label="'+T('Resize floating left panel height','Ubah tinggi panel kiri mengambang')+'" title="'+T('Drag bottom edge to adjust floating panel height (double-click to reset)','Seret tepi bawah untuk ubah tinggi panel mengambang (klik ganda untuk reset)')+'"></div>'+
  '</div>'+
  '<section class="review-canvas-panel"><div id="reviewPageScroll" class="review-page-scroll"><div id="reviewCanvasMessage" class="review-empty">'+T('Preparing document preview…','Menyiapkan pratinjau dokumen…')+'</div><div id="reviewScrollStack" class="review-scroll-stack" hidden></div><div id="reviewPageFrame" class="review-page-frame" hidden><canvas id="reviewPdfCanvas"></canvas><canvas id="reviewDetailCanvas" class="review-detail" hidden></canvas><img id="reviewImage" alt="Document page" hidden><svg id="reviewOverlay" preserveAspectRatio="none"></svg><div id="reviewLinkLayer" class="review-link-layer" aria-label="'+T('Document hyperlinks','Tautan dokumen')+'"></div></div></div>'+
  '<button type="button" id="reviewFocusExit" class="btn review-focus-exit" hidden onclick="reviewSetView(\'normal\')" title="'+T('View: Drawing only. Tap for the normal view with the panels','Tampilan: Hanya gambar. Ketuk untuk tampilan normal dengan panel')+'" aria-label="'+T('View: Drawing only. Tap for the normal view with the panels','Tampilan: Hanya gambar. Ketuk untuk tampilan normal dengan panel')+'">'+reviewIcon('pages')+T('Panels','Panel')+reviewViewDots('drawing')+'</button>'+
@@ -1874,7 +1884,7 @@ function reviewOpenHtml(){
 }
 function reviewLoadPrefs(){try{return JSON.parse(localStorage.getItem('also.review.layout')||'{}')||{}}catch(_){return {}}}
 /* The full tool row is remembered apart for a phone (where it starts hidden: the favourite tools bar is there instead). */
-function reviewSavePrefs(){var ed=reviewEditor,old=reviewLoadPrefs(),ph=reviewIsPhone();try{localStorage.setItem('also.review.layout',JSON.stringify({pages:ed.showPages,tools:ph?(typeof old.tools==='boolean'?old.tools:true):ed.showTools,phoneTools:ph?ed.showTools:!!old.phoneTools,right:ed.showRight,pinPages:ed.pinPages,pinTools:ed.pinTools,pinRight:ed.pinRight,cloud:ed.cloudStyle,sheet:ed.sheet||'half',leftW:ed.leftW||224,pagesH:ed.pagesH||50}))}catch(_){}}
+function reviewSavePrefs(){var ed=reviewEditor,old=reviewLoadPrefs(),ph=reviewIsPhone();try{localStorage.setItem('also.review.layout',JSON.stringify({pages:ed.showPages,tools:ph?(typeof old.tools==='boolean'?old.tools:true):ed.showTools,phoneTools:ph?ed.showTools:!!old.phoneTools,right:ed.showRight,pinPages:ed.pinPages,pinTools:ed.pinTools,pinRight:ed.pinRight,cloud:ed.cloudStyle,sheet:ed.sheet||'half',leftW:ed.leftW||224,pagesH:ed.pagesH||50,floatH:ed.floatH||0}))}catch(_){}}
 /* ---- Phone and full-screen review (2026-12-24) -----------------------------------------------------------------
    Owner, on his phone: the comment panel took almost the whole screen. Now (1) on a phone the comment control is a
    bottom sheet under the drawing (text box only / half / full) and its helper sentences sit behind an (i) button;
@@ -1965,8 +1975,8 @@ async function openDocumentReview(record,isNew){
  var vw=window.innerWidth||1280,pref=reviewLoadPrefs(),wide=vw>=REVIEW_WIDE,bool=function(v,d){return typeof v==='boolean'?v:d};
  ed.pinPages=bool(pref.pinPages,wide);ed.pinTools=bool(pref.pinTools,true);ed.pinRight=bool(pref.pinRight,wide);ed.showTools=vw<760?false:bool(pref.tools,true);ed.sheet=['peek','half','full'].includes(pref.sheet)?pref.sheet:'half';
  ed.showPages=vw>=760&&pref.pages!==false&&(ed.pinPages||pref.pages===true);ed.showRight=vw>=760&&ed.pinRight&&pref.right!==false;ed.cloudStyle=pref.cloud==='filled'?'filled':'outline';
- ed.leftW=Math.max(96,Math.min(460,Number(pref.leftW)||224));ed.pagesH=Math.max(18,Math.min(82,Number(pref.pagesH)||50));
- if(wasOpen){['showPages','showRight','showTools','pinPages','pinTools','pinRight','focus','cloudStyle','commentTab','sheet','fav','leftW','pagesH'].forEach(function(k){ed[k]=prev[k]})}
+ ed.leftW=Math.max(96,Math.min(460,Number(pref.leftW)||224));ed.pagesH=Math.max(18,Math.min(82,Number(pref.pagesH)||50));ed.floatH=Number(pref.floatH)||0;
+ if(wasOpen){['showPages','showRight','showTools','pinPages','pinTools','pinRight','focus','cloudStyle','commentTab','sheet','fav','leftW','pagesH','floatH'].forEach(function(k){ed[k]=prev[k]})}
  reviewEditor=ed;
  openModal(reviewT('Document review','Pemeriksaan dokumen'),reviewOpenHtml());var modal=document.getElementById('modal'),box=document.querySelector('#modal .modalbox');if(modal)modal.classList.add('review-open');if(box)box.classList.add('review-modalbox');
  reviewApplyPanels();reviewBindGestures();reviewBindLeftResizers();reviewBindSheet();reviewRenderFav();reviewRenderMyToolbox();reviewRefreshDocList();reviewSetCommentTab(ed.commentTab);reviewUpdateTools();
@@ -2061,19 +2071,24 @@ function reviewPanelFloats(side){var ed=reviewEditor,ph=reviewIsPhone();return s
 function reviewDockKey(){var ed=reviewEditor;if(ed.focus)return 'focus';var leftDocked=(ed.showTools&&!reviewPanelFloats('tools'))||(ed.showPages&&!reviewPanelFloats('pages'));return [leftDocked?Math.round(ed.leftW||224):0,ed.showRight&&!reviewPanelFloats('right')].join()}
 function reviewApplyPanels(){var ed=reviewEditor,sh=document.getElementById('reviewShell');if(!sh)return;var ph=reviewIsPhone(),fp=reviewPanelFloats('pages'),ft=reviewPanelFloats('tools'),fr=reviewPanelFloats('right');
  if(ph)ed.showTools=false;
- var hasLeft=(ed.showPages||(!ph&&ed.showTools)),leftFloats=hasLeft&&((!ed.showPages||fp)&&(!(!ph&&ed.showTools)||ft));
- sh.classList.toggle('show-pages',ed.showPages);sh.classList.toggle('show-tools',!ph&&ed.showTools);sh.classList.toggle('show-right',ed.showRight);
- sh.classList.toggle('float-pages',fp);sh.classList.toggle('float-tools',ft);sh.classList.toggle('float-left',leftFloats);sh.classList.toggle('float-right',fr);sh.classList.toggle('review-focus',!!ed.focus);['peek','half','full'].forEach(function(k){sh.classList.toggle('sheet-'+k,(ed.sheet||'half')===k)});
+ var showP=!!ed.showPages,showT=!ph&&!!ed.showTools;
+ var hasLeft=showP||showT,leftFloats=hasLeft&&((!showP||fp)&&(!showT||ft));
+ var splitFloatT=showP&&showT&&!fp&&ft,splitFloatP=showP&&showT&&fp&&!ft,dockBoth=showP&&showT&&!splitFloatT&&!splitFloatP;
+ sh.classList.toggle('show-pages',showP);sh.classList.toggle('show-tools',showT);sh.classList.toggle('show-right',ed.showRight);
+ sh.classList.toggle('float-pages',fp);sh.classList.toggle('float-tools',ft);sh.classList.toggle('float-left',leftFloats);sh.classList.toggle('float-right',fr);
+ sh.classList.toggle('dock-both',dockBoth);sh.classList.toggle('split-float-tools',splitFloatT);sh.classList.toggle('split-float-pages',splitFloatP);
+ sh.classList.toggle('review-focus',!!ed.focus);['peek','half','full'].forEach(function(k){sh.classList.toggle('sheet-'+k,(ed.sheet||'half')===k)});
  var vm=reviewViewMode();sh.classList.toggle('view-scroll',vm==='scroll');sh.classList.toggle('view-single',vm!=='scroll');
  var sc=document.getElementById('reviewPageScroll');if(sc)sc.classList.toggle('view-scroll',vm==='scroll');
  sh.style.setProperty('--review-left-w',Math.max(96,Math.min(460,Math.round(ed.leftW||224)))+'px');
  sh.style.setProperty('--review-pages-h',Math.max(18,Math.min(82,Math.round(ed.pagesH||50)))+'%');
+ if(ed.floatH&&ed.floatH>=180)sh.style.setProperty('--review-float-h',Math.round(ed.floatH)+'px');else sh.style.removeProperty('--review-float-h');
  [['reviewToggleLeft',ed.showPages],['reviewToggleTools',ed.showTools],['reviewToggleRight',ed.showRight]].forEach(function(x){var b=document.getElementById(x[0]);if(b)b.setAttribute('aria-pressed',String(!!x[1]))});
  document.querySelectorAll('[data-review-pin]').forEach(function(b){var side=b.getAttribute('data-review-pin'),on=side==='tools'?ed.pinTools:side==='pages'?ed.pinPages:ed.pinRight,l=on?reviewT('Pinned beside the drawing. Tap to float it over the drawing','Disematkan di samping gambar. Ketuk agar mengambang di atas gambar'):reviewT('Floating over the drawing. Tap to pin it beside the drawing','Mengambang di atas gambar. Ketuk untuk menyematkan di samping gambar');b.setAttribute('aria-pressed',String(!!on));b.title=l;b.setAttribute('aria-label',l)});
  var ex=document.getElementById('reviewFocusExit');if(ex)ex.hidden=!ed.focus;
  reviewUpdateViewBtn();reviewPlaceSoon()}
 function reviewBindLeftResizers(){
- var resW=document.getElementById('reviewLeftResizer'),resH=document.getElementById('reviewLeftSplitH'),dock=document.getElementById('reviewLeftDock'),sh=document.getElementById('reviewShell');
+ var resW=document.getElementById('reviewLeftResizer'),resH=document.getElementById('reviewLeftSplitH'),resFH=document.getElementById('reviewLeftResizerH'),dock=document.getElementById('reviewLeftDock'),sh=document.getElementById('reviewShell');
  if(resW&&!resW.dataset.bound){
   resW.dataset.bound='1';
   resW.addEventListener('dblclick',function(){var ed=reviewEditor;ed.leftW=224;reviewApplyPanels();reviewSavePrefs();reviewKeepCentre();reviewRedrawPage()});
@@ -2095,6 +2110,18 @@ function reviewBindLeftResizers(){
    resH.classList.add('resizing');try{resH.setPointerCapture(e.pointerId)}catch(_){}
    var mv=function(ev){var pct=Math.max(18,Math.min(82,Math.round(((ev.clientY-dr.top)/H)*100)));ed.pagesH=pct;if(sh)sh.style.setProperty('--review-pages-h',pct+'%')};
    var up=function(){resH.classList.remove('resizing');window.removeEventListener('pointermove',mv);window.removeEventListener('pointerup',up);window.removeEventListener('pointercancel',up);reviewSavePrefs()};
+   window.addEventListener('pointermove',mv);window.addEventListener('pointerup',up);window.addEventListener('pointercancel',up);
+  });
+ }
+ if(resFH&&!resFH.dataset.bound){
+  resFH.dataset.bound='1';
+  resFH.addEventListener('dblclick',function(){var ed=reviewEditor;ed.floatH=0;reviewApplyPanels();reviewSavePrefs()});
+  resFH.addEventListener('pointerdown',function(e){
+   if(e.button!==undefined&&e.button!==0)return;
+   e.preventDefault();var ed=reviewEditor,lay=document.querySelector('.review-layout'),maxH=Math.max(240,((lay&&lay.clientHeight)||700)-16),startY=e.clientY,startH=(dock&&dock.getBoundingClientRect().height)||maxH;
+   resFH.classList.add('resizing');try{resFH.setPointerCapture(e.pointerId)}catch(_){}
+   var mv=function(ev){var h=Math.max(180,Math.min(maxH,Math.round(startH+(ev.clientY-startY))));ed.floatH=h;if(sh)sh.style.setProperty('--review-float-h',h+'px')};
+   var up=function(){resFH.classList.remove('resizing');window.removeEventListener('pointermove',mv);window.removeEventListener('pointerup',up);window.removeEventListener('pointercancel',up);reviewSavePrefs()};
    window.addEventListener('pointermove',mv);window.addEventListener('pointerup',up);window.addEventListener('pointercancel',up);
   });
  }
