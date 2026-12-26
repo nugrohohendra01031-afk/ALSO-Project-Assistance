@@ -505,8 +505,8 @@ btn.onclick=function(){var u=new URL(location.href);u.searchParams.set("v",nb);l
 .review-style-qto-cell span{font-size:9.5px;font-weight:700;text-transform:uppercase;letter-spacing:.05em;color:var(--m)}
 .review-style-qto-cell b{font-size:13px;font-weight:800;color:var(--b,#176B9A);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .review-style-checks{display:flex;flex-wrap:wrap;gap:8px 12px;padding-top:2px}
-.review-style-check{display:inline-flex;align-items:center;gap:5px;font-size:11.5px;font-weight:600;color:var(--t);cursor:pointer}
-.review-style-check input{accent-color:var(--b,#176B9A);margin:0}
+.review-style-check,.review-style-chk{display:inline-flex;align-items:center;gap:6px;font-size:11.5px;font-weight:600;color:var(--t);cursor:pointer}
+.review-style-check input,.review-style-chk input{accent-color:var(--b,#176B9A);margin:0;flex:none}
 .review-style-foot{display:flex;flex-direction:column;gap:6px;padding:8px 11px;border-top:1px solid var(--line);background:var(--s2)}
 .review-style-foot-btns{display:flex;gap:6px;flex-wrap:wrap}
 .review-style-foot-btns .btn{flex:1 1 auto;min-height:31px;padding:4px 8px;font-size:11.5px;font-weight:700;text-align:center}
@@ -2446,7 +2446,7 @@ function reviewApplyMatchProps(targetIds){
  if(!targets.length)return 0;
  reviewRecord();
  var stKeys=['color','dash','width','fill','fillOpacity','opacity','textColor','fontSize','fontWeight','fontStyle','textAlign','arrowStyle','arrowSize','arrowBoth'];
- var metaKeys=['cat','subLabel','spec','zone','depth','disp'];
+ var metaKeys=['cat','subLabel','spec','zone','depth','disp','unitOverride','decimalsOverride','showUnitOverride'];
  targets.forEach(function(m){
   var g=m.geometry=m.geometry||{},ek=reviewEffKind(m),curSt=reviewBaseStyleFor(ek,m);
   stKeys.forEach(function(k){if(src.st[k]!==undefined)curSt[k]=src.st[k]});
@@ -2482,7 +2482,15 @@ function reviewUndo(){var ed=reviewEditor;if(!ed.history.length)return;ed.future
 function reviewRedo(){var ed=reviewEditor;if(!ed.future.length)return;ed.history.push(reviewSnapshot(ed));reviewLog('redo',null,'');reviewRestore(ed.future.pop())}
 function reviewDeleteMarkup(id){var ed=reviewEditor,i=ed.markups.findIndex(m=>m.id===id);if(i<0)return;var lk=reviewLockedWhy(ed.markups[i]);if(lk){toast(lk);return}reviewEndTextEdit(false);reviewRecord();var m=ed.markups[i];if(reviewIsDecisionStamp(m))reviewLog('withdrawn',m,reviewDecisionWord(m.geometry.type));else reviewLog('deleted',m,m.comments.length?m.comments.length+reviewT(' comments',' komentar'):'');ed.markups.splice(i,1);if(ed.selectedMarkupId===id)ed.selectedMarkupId=null;if(ed.popId===id)reviewClosePop();reviewAfterChange();if(m.kind==='stamp')reviewRefreshStampBar()}
 function reviewFmtNum(v,decimals){if(typeof decimals==='number'&&isFinite(decimals)&&decimals>=0&&decimals<=4)return Number(v).toFixed(decimals);return reviewFmt(v)}
-function reviewMeasureText(m){var ed=reviewEditor,k=reviewFactor(m.pageIndex),base=ed.pageBase[m.pageIndex],g=m.geometry||{};if(!k||!base)return reviewT('Set scale','Atur skala');var suf=k.showUnit!==false?' '+k.unit:'';if(m.kind==='measure')return reviewFmtNum(reviewPageDist({x:g.x,y:g.y},{x:g.x2,y:g.y2},base)*k.f,k.decimals)+suf;var p=g.points||[];if(m.kind==='polyline'){var L=0;for(var i=1;i<p.length;i++)L+=reviewPageDist(p[i-1],p[i],base);return reviewFmtNum(L*k.f,k.decimals)+suf}if(m.kind==='area'){var A=0;for(var j=0;j<p.length;j++){var q=(j+1)%p.length;A+=p[j].x*base.w*p[q].y*base.h-p[q].x*base.w*p[j].y*base.h}return reviewFmtNum(Math.abs(A)/2*k.f*k.f,k.decimals)+(k.showUnit!==false?' '+k.unit+'²':'')}return ''}
+function reviewMeasureFactor(m){
+ var k=reviewFactor(m.pageIndex);if(!k)return null;
+ var g=(m&&m.geometry)||{},u=(g.unitOverride&&REVIEW_SCALE_UNIT_MM[g.unitOverride])?g.unitOverride:k.unit;
+ var conv=(REVIEW_SCALE_UNIT_MM[k.unit]||1000)/(REVIEW_SCALE_UNIT_MM[u]||1000);
+ var dec=(g.decimalsOverride!==undefined&&g.decimalsOverride!==null&&g.decimalsOverride!=='')?g.decimalsOverride:k.decimals;
+ var showU=typeof g.showUnitOverride==='boolean'?g.showUnitOverride:k.showUnit;
+ return {f:k.f*conv,unit:u,baseUnit:k.baseUnit,decimals:dec,showUnit:showU};
+}
+function reviewMeasureText(m){var ed=reviewEditor,k=reviewMeasureFactor(m),base=ed.pageBase[m.pageIndex],g=m.geometry||{};if(!k||!base)return reviewT('Set scale','Atur skala');var suf=k.showUnit!==false?' '+k.unit:'';if(m.kind==='measure')return reviewFmtNum(reviewPageDist({x:g.x,y:g.y},{x:g.x2,y:g.y2},base)*k.f,k.decimals)+suf;var p=g.points||[];if(m.kind==='polyline'){var L=0;for(var i=1;i<p.length;i++)L+=reviewPageDist(p[i-1],p[i],base);return reviewFmtNum(L*k.f,k.decimals)+suf}if(m.kind==='area'){var A=0;for(var j=0;j<p.length;j++){var q=(j+1)%p.length;A+=p[j].x*base.w*p[q].y*base.h-p[q].x*base.w*p[j].y*base.h}return reviewFmtNum(Math.abs(A)/2*k.f*k.f,k.decimals)+(k.showUnit!==false?' '+k.unit+'²':'')}return ''}
 function reviewCommitScale(a,b,opts){
  opts=opts||{};var ed=reviewEditor,pi=ed.page-1,def=reviewLoadToolDefaults()['scale']||null;
  var length=Number(opts.length),unit=opts.unit||'m',dispUnit=opts.dispUnit||unit;
@@ -2817,7 +2825,7 @@ function reviewPolyBtn(e,act){var ed=reviewEditor;if(e.type==='pointerup'){if(e.
 function reviewPolyBarUpdate(){var ed=reviewEditor,b=document.getElementById('reviewPolyBar');if(!b)return;var on=!!(ed.poly&&ed.poly.length);b.hidden=!on;if(!on)return;var n=ed.poly.length,k=ed.polyKind,twoPt=reviewPolyIsTwoPt(k),dn=document.getElementById('reviewPolyDone'),c=document.getElementById('reviewPolyCount');if(dn){dn.hidden=twoPt;dn.disabled=n<reviewPolyNeed(k)}if(c)c.textContent=twoPt?(n+' / 2 · '+reviewT('Pick second point (Shift = Ortho)','Pilih titik kedua (Shift = Orto)')):(n+reviewT(n===1?' point':' points',' titik')+(n>=3?reviewT(' · back to the first point closes',' · kembali ke titik pertama menutup'):''));reviewPolyBarPlace(b)}
 /* The points bar sits at the bottom of the drawing, or at the top, whichever is clear of the floating favourite tools bar (it can be moved anywhere); if both are taken it sits just above or below that bar. */
 function reviewPolyBarPlace(b){var pn=b.parentElement,fv=document.getElementById('reviewFav');if(!pn)return;b.style.top='';b.style.bottom='';if(!fv||!fv.offsetWidth)return;var P=pn.getBoundingClientRect(),F=fv.getBoundingClientRect(),hit=function(){var r=b.getBoundingClientRect();return !(r.right<=F.left||r.left>=F.right||r.bottom<=F.top-4||r.top>=F.bottom+4)};if(!hit())return;b.style.bottom='auto';b.style.top='12px';if(!hit())return;var h=b.offsetHeight||44,up=F.top-P.top-h-8;b.style.top=Math.round(up>=4?up:Math.min(P.height-h-4,F.bottom-P.top+8))+'px'}
-function reviewNewMarkup(kind,g){var ed=reviewEditor,p=reviewPerson(),effK=kind==='pin'&&g&&g.count?'count':kind,st=reviewActiveStyleFor(effK);if(st){g=Object.assign({},g);if(st._meta){['cat','subLabel','spec','zone','depth','disp','icon','customSvg','customVb','rot','sz','bw'].forEach(function(k){if(st._meta[k]!==undefined&&g[k]===undefined)g[k]=JSON.parse(JSON.stringify(st._meta[k]))});delete st._meta}g.st=st;if(st.fontSize&&st.fontSize!==1)g.ls=st.fontSize}if(effK==='count'){if(!g.icon)g.icon='check';if(g.rot==null)g.rot=0;if(g.sz==null)g.sz=1}var m={id:reviewId(),kind:kind,pageIndex:reviewEditor.page-1,geometry:g,comments:[],events:[],status:'open',authorUid:p.uid,authorName:p.name||'Current user',createdAt:new Date().toISOString()};if(kind==='cloud'){m.style=(st&&st.fill&&st.fill!=='none')?'filled':(st&&st.fill==='none'?'outline':ed.cloudStyle);var c=reviewCloudCallout(g);g.cx=c.cx;g.cy=c.cy}reviewRecord();reviewMarkups().push(m);reviewLog('created',m,kind==='text'?g.text:'');ed.selectedMarkupId=m.id;ed.selectedIds=[m.id];reviewAfterChange();if(kind==='measure'||kind==='polyline'||kind==='area')reviewLogDetail(m);return m}
+function reviewNewMarkup(kind,g){var ed=reviewEditor,p=reviewPerson(),effK=kind==='pin'&&g&&g.count?'count':kind,st=reviewActiveStyleFor(effK);if(st){g=Object.assign({},g);if(st._meta){['cat','subLabel','spec','zone','depth','disp','unitOverride','decimalsOverride','showUnitOverride','icon','customSvg','customVb','rot','sz','bw'].forEach(function(k){if(st._meta[k]!==undefined&&g[k]===undefined)g[k]=JSON.parse(JSON.stringify(st._meta[k]))});delete st._meta}g.st=st;if(st.fontSize&&st.fontSize!==1)g.ls=st.fontSize}if(effK==='count'){if(!g.icon)g.icon='check';if(g.rot==null)g.rot=0;if(g.sz==null)g.sz=1}var m={id:reviewId(),kind:kind,pageIndex:reviewEditor.page-1,geometry:g,comments:[],events:[],status:'open',authorUid:p.uid,authorName:p.name||'Current user',createdAt:new Date().toISOString()};if(kind==='cloud'){m.style=(st&&st.fill&&st.fill!=='none')?'filled':(st&&st.fill==='none'?'outline':ed.cloudStyle);var c=reviewCloudCallout(g);g.cx=c.cx;g.cy=c.cy}reviewRecord();reviewMarkups().push(m);reviewLog('created',m,kind==='text'?g.text:'');ed.selectedMarkupId=m.id;ed.selectedIds=[m.id];reviewAfterChange();if(kind==='measure'||kind==='polyline'||kind==='area')reviewLogDetail(m);return m}
 function reviewLogDetail(m){var last=reviewEditor.log[reviewEditor.log.length-1];if(last&&last.markupId===m.id&&last.type==='created'&&!last.detail)last.detail=reviewMeasureText(m)}
 /* Placed markups (owner, 2026-12-25): tap one with Select to pick it, drag it to move it, drag a handle to resize it,
    tap its text (or the pencil in its box) to type over it, delete or flatten it from its box, or delete it with the Delete
@@ -3000,7 +3008,7 @@ function reviewKnownCategories(ed){
  return out;
 }
 function reviewMeasureNumeric(m){
- var ed=reviewEditor,k=reviewFactor(m.pageIndex),base=ed.pageBase[m.pageIndex],g=m.geometry||{};
+ var ed=reviewEditor,k=reviewMeasureFactor(m),base=ed.pageBase[m.pageIndex],g=m.geometry||{};
  if(m.kind==='area'){
   if(!k||!base)return {val:0,unit:'',dim:'area',scaled:false,decimals:'auto',showUnit:true};
   var p=g.points||[],A=0;for(var j=0;j<p.length;j++){var q=(j+1)%p.length;A+=p[j].x*base.w*p[q].y*base.h-p[q].x*base.w*p[j].y*base.h}
@@ -4649,18 +4657,26 @@ function reviewOpenStylePop(id,cx,cy,tab){
   var isMeas=['area','polyline','measure'].indexOf(m.kind)>=0;
   var curCat=String(g.cat||''),curSub=String(g.subLabel||''),curSpec=String(g.spec||''),curZone=String(g.zone||''),curDepth=g.depth!=null&&g.depth!==''?String(g.depth):'',curNotes=String(g.notes||'');
   var disp=g.disp||{};var showVal=disp.val!==false,showCat=isCnt?!!disp.cat:disp.cat!==false,showVol=!!disp.vol;
-  var num=reviewMeasureNumeric(m),catName=reviewCategoryOf(m);
+  var num=reviewMeasureNumeric(m),catName=reviewCategoryOf(m),kSelf=isMeas?reviewMeasureFactor(m):null;
   var famMarks=ed.markups.filter(function(x){return !reviewIsLegend(x)&&x.pageIndex===m.pageIndex&&reviewCategoryOf(x).toLowerCase()===catName.toLowerCase()&&reviewMeasureNumeric(x).dim===num.dim});
-  var famSum=0;famMarks.forEach(function(x){var n2=reviewMeasureNumeric(x);if(n2.scaled)famSum+=n2.val});
+  var targetBaseU=(num.unit||'m').replace('²',''),targetMm=REVIEW_SCALE_UNIT_MM[targetBaseU]||1000;
+  var famSum=0;famMarks.forEach(function(x){var n2=reviewMeasureNumeric(x);if(n2.scaled){var u2=(n2.unit||'m').replace('²',''),c2=(REVIEW_SCALE_UNIT_MM[u2]||1000)/targetMm;famSum+=n2.val*(num.dim==='area'?c2*c2:c2)}});
   var depthNum=parseFloat(curDepth),volVal=isFinite(depthNum)&&depthNum>0&&num.scaled&&num.dim==='area'?num.val*depthNum:null;
+  var fmtMeas=function(val){return reviewFmtNum(val,num.decimals)+(num.showUnit!==false?' '+num.unit:'')};
   var knownCats=reviewKnownCategories(ed);
   headTitle=(curCat||reviewMarkupRef(m));
-  headSub=reviewMarkupRef(m)+(isMeas&&num.scaled?' · '+reviewFmt(num.val)+' '+num.unit:(isCnt?' · '+famMarks.length+' '+T('pcs','bh'):''));
+  headSub=reviewMarkupRef(m)+(isMeas&&num.scaled?' · '+fmtMeas(num.val):(isCnt?' · '+famMarks.length+' '+T('pcs','bh'):''));
   var qtoCard=isMeas?'<div class="review-style-qto-card">'+
-    '<div class="review-style-qto-cell"><span>'+T('Measured','Terukur')+'</span><b id="reviewQtoSelf">'+(num.scaled?reviewFmt(num.val)+' '+num.unit:T('Set scale','Atur skala'))+'</b></div>'+
-    '<div class="review-style-qto-cell"><span>'+T('Family Total','Total Famili')+' ('+famMarks.length+')</span><b id="reviewQtoFam">'+(num.scaled?reviewFmt(famSum)+' '+num.unit:'—')+'</b></div>'+
-    (m.kind==='area'?'<div class="review-style-qto-cell"><span>'+T('Volume','Volume')+'</span><b id="reviewQtoVol">'+(volVal!=null?reviewFmt(volVal)+' '+(num.unit.replace('²','')||'m')+'³':'—')+'</b></div>':'')+
+    '<div class="review-style-qto-cell"><span>'+T('Measured','Terukur')+'</span><b id="reviewQtoSelf">'+(num.scaled?fmtMeas(num.val):T('Set scale','Atur skala'))+'</b></div>'+
+    '<div class="review-style-qto-cell"><span>'+T('Family Total','Total Famili')+' ('+famMarks.length+')</span><b id="reviewQtoFam">'+(num.scaled?fmtMeas(famSum):'—')+'</b></div>'+
+    (m.kind==='area'?'<div class="review-style-qto-cell"><span>'+T('Volume','Volume')+'</span><b id="reviewQtoVol">'+(volVal!=null?reviewFmtNum(volVal,num.decimals)+(num.showUnit!==false?' '+(targetBaseU||'m')+'³':''):'—')+'</b></div>':'')+
    '</div>':(isCnt?'<div class="review-style-qto-card"><div class="review-style-qto-cell"><span>'+T('Family Count','Jumlah Famili')+'</span><b id="reviewQtoFam">'+famMarks.length+' '+T('pcs','bh')+'</b></div><div class="review-style-qto-cell"><span>'+T('Rotation','Rotasi')+'</span><b>'+Math.round(Number(g.rot)||0)+'°</b></div><div class="review-style-qto-cell"><span>'+T('Size','Ukuran')+'</span><b>'+Math.round((Number(g.sz)||1)*100)+'%</b></div></div>':'');
+  var curMeasU=g.unitOverride||'',curMeasD=(g.decimalsOverride!==undefined&&g.decimalsOverride!==null&&g.decimalsOverride!=='')?String(g.decimalsOverride):'',curMeasShow=typeof g.showUnitOverride==='boolean'?g.showUnitOverride:(kSelf?kSelf.showUnit!==false:true);
+  var unitSecHtml=isMeas?'<div class="review-style-sec"><div class="review-style-sec-title">'+T('Units & Precision','Satuan & Desimal')+'</div>'+
+    '<div class="review-style-pills">'+[['',T('Scale','Skala')],['mm','mm'],['cm','cm'],['m','m'],['in','in'],['ft','ft']].map(function(u){return '<button type="button" class="review-style-pill" data-meas-du="'+u[0]+'" aria-pressed="'+(curMeasU===u[0])+'" onclick="reviewApplyMeasUnitProp(\'unitOverride\',\''+u[0]+'\')">'+u[1]+'</button>'}).join('')+'</div>'+
+    '<div class="review-style-pills">'+[['',T('Scale','Skala')],['auto',T('Auto','Auto')],['0','0'],['1','1'],['2','2'],['3','3'],['4','4']].map(function(d){return '<button type="button" class="review-style-pill" data-meas-dec="'+d[0]+'" aria-pressed="'+(curMeasD===d[0])+'" onclick="reviewApplyMeasUnitProp(\'decimalsOverride\',\''+d[0]+'\')">'+d[1]+'</button>'}).join('')+'</div>'+
+    '<label class="review-style-chk"><input type="checkbox" data-meas-showunit'+(curMeasShow?' checked':'')+' onchange="reviewApplyMeasUnitProp(\'showUnitOverride\',this.checked)">'+T('Show unit symbol','Tampilkan simbol satuan')+'</label>'+
+   '</div>':'';
   var dataHtml=qtoCard+
    '<div class="review-style-sec">'+
     '<div class="review-style-field"><label for="reviewStCat">'+T('Category / Family','Kategori / Famili')+'</label><input id="reviewStCat" list="reviewCatList" type="text" class="review-style-inp" maxlength="60" value="'+reviewEsc(curCat)+'" placeholder="'+T('e.g. Pelat Lantai S1, Keramik 60x60','mis. Pelat Lantai S1, Keramik 60x60')+'" oninput="reviewApplyMetaProp(\'cat\',this.value)"><datalist id="reviewCatList">'+knownCats.map(function(c){return '<option value="'+reviewEsc(c)+'"></option>'}).join('')+'</datalist></div>'+
@@ -4670,10 +4686,11 @@ function reviewOpenStylePop(id,cx,cy,tab){
     '</div>'+
     '<div class="review-style-grid2">'+
      '<div class="review-style-field"><label for="reviewStZone">'+T('Location / Zone','Lokasi / Zona')+'</label><input id="reviewStZone" type="text" class="review-style-inp" maxlength="40" value="'+reviewEsc(curZone)+'" placeholder="'+T('e.g. Floor 1, Grid B-C','mis. Lt.1, As B-C')+'" oninput="reviewApplyMetaProp(\'zone\',this.value)"></div>'+
-     (m.kind==='area'?'<div class="review-style-field"><label for="reviewStDepth">'+T('Thickness / Depth','Tebal / Tinggi')+' ('+(num.unit?num.unit.replace('²',''):'m')+')</label><input id="reviewStDepth" type="number" step="0.01" min="0" class="review-style-inp" value="'+reviewEsc(curDepth)+'" placeholder="0.12" oninput="reviewApplyMetaProp(\'depth\',this.value)"></div>':'<div></div>')+
+     (m.kind==='area'?'<div class="review-style-field"><label for="reviewStDepth">'+T('Thickness / Depth','Tebal / Tinggi')+' ('+(targetBaseU||'m')+')</label><input id="reviewStDepth" type="number" step="0.01" min="0" class="review-style-inp" value="'+reviewEsc(curDepth)+'" placeholder="0.12" oninput="reviewApplyMetaProp(\'depth\',this.value)"></div>':'<div></div>')+
     '</div>'+
     '<div class="review-style-field"><label for="reviewStNotes">'+T('Engineering Notes','Catatan Teknis')+'</label><textarea id="reviewStNotes" class="review-style-textarea" maxlength="240" placeholder="'+T('Optional BOQ or specification notes…','Catatan BOQ atau spesifikasi opsional…')+'" oninput="reviewApplyMetaProp(\'notes\',this.value)">'+reviewEsc(curNotes)+'</textarea></div>'+
    '</div>'+
+   unitSecHtml+
    (isMeas||isCnt?'<div class="review-style-sec"><div class="review-style-sec-title">'+T('Display on Drawing','Tampilkan di Gambar')+(isMeas&&typeof g.tx==='number'?'<button type="button" class="btn" style="min-height:22px;padding:1px 7px;font-size:10px" onclick="reviewResetLabelPos()">'+T('Center label','Pusatkan teks')+'</button>':'')+'</div>'+
     '<div class="review-style-checks">'+
      (isMeas?'<label class="review-style-check"><input type="checkbox" '+(showVal?'checked':'')+' onchange="reviewApplyDispProp(\'val\',this.checked)">'+T('Measurement','Nilai ukur')+'</label>':'')+
@@ -4788,6 +4805,26 @@ function reviewApplyDispProp(prop,checked){
  var g=m.geometry=m.geometry||{};g.disp=g.disp||{};g.disp[prop]=!!checked;
  reviewAfterChange();
 }
+function reviewApplyMeasUnitProp(prop,val){
+ var ed=reviewEditor,m=ed.markups.find(function(x){return x.id===ed.stylePopId});if(!m)return;
+ if(!ed.stylePopRecorded){reviewRecord();ed.stylePopRecorded=true}
+ var g=m.geometry=m.geometry||{};
+ if(prop==='unitOverride'){if(val&&REVIEW_SCALE_UNIT_MM[val])g.unitOverride=val;else delete g.unitOverride}
+ else if(prop==='decimalsOverride'){if(val===''||val==null)delete g.decimalsOverride;else g.decimalsOverride=val==='auto'?'auto':Number(val)}
+ else if(prop==='showUnitOverride'){g.showUnitOverride=!!val}
+ reviewAfterChange();
+ var pop=document.getElementById('reviewStylePop');if(!pop)return;
+ if(prop==='unitOverride')pop.querySelectorAll('[data-meas-du]').forEach(function(b){b.setAttribute('aria-pressed',String(b.getAttribute('data-meas-du')===(g.unitOverride||'')))});
+ if(prop==='decimalsOverride'){var curD=(g.decimalsOverride!==undefined&&g.decimalsOverride!==null&&g.decimalsOverride!=='')?String(g.decimalsOverride):'';pop.querySelectorAll('[data-meas-dec]').forEach(function(b){b.setAttribute('aria-pressed',String(b.getAttribute('data-meas-dec')===curD))})}
+ var num=reviewMeasureNumeric(m),catName=reviewCategoryOf(m),tBase=(num.unit||'m').replace('²',''),tMm=REVIEW_SCALE_UNIT_MM[tBase]||1000;
+ var fm=ed.markups.filter(function(x){return !reviewIsLegend(x)&&x.pageIndex===m.pageIndex&&reviewCategoryOf(x).toLowerCase()===catName.toLowerCase()&&reviewMeasureNumeric(x).dim===num.dim});
+ var fs=0;fm.forEach(function(x){var n2=reviewMeasureNumeric(x);if(n2.scaled){var u2=(n2.unit||'m').replace('²',''),c2=(REVIEW_SCALE_UNIT_MM[u2]||1000)/tMm;fs+=n2.val*(num.dim==='area'?c2*c2:c2)}});
+ var fmtM=function(v){return reviewFmtNum(v,num.decimals)+(num.showUnit!==false?' '+num.unit:'')};
+ var qs=document.getElementById('reviewQtoSelf');if(qs)qs.textContent=num.scaled?fmtM(num.val):reviewT('Set scale','Atur skala');
+ var qf=document.getElementById('reviewQtoFam');if(qf)qf.textContent=num.scaled?fmtM(fs):'—';
+ var qv=document.getElementById('reviewQtoVol');if(qv)qv.textContent=g.depth>0&&num.scaled&&num.dim==='area'?reviewFmtNum(num.val*g.depth,num.decimals)+(num.showUnit!==false?' '+(tBase||'m')+'³':''):'—';
+ var hSub=pop.querySelector('.review-style-head-title small');if(hSub&&num.scaled)hSub.textContent=reviewMarkupRef(m)+' · '+fmtM(num.val);
+}
 function reviewResetLabelPos(){
  var ed=reviewEditor,m=ed.markups.find(function(x){return x.id===ed.stylePopId});if(!m||!m.geometry)return;
  reviewRecord();delete m.geometry.tx;delete m.geometry.ty;
@@ -4839,7 +4876,7 @@ function reviewApplyBoxWidth(val){
 }
 function reviewExtractPresetMeta(m){
  var g=(m&&m.geometry)||{},meta={};
- ['cat','subLabel','spec','zone','depth','disp','icon','customSvg','customVb','rot','sz','bw'].forEach(function(k){if(g[k]!==undefined&&g[k]!=='')meta[k]=JSON.parse(JSON.stringify(g[k]))});
+ ['cat','subLabel','spec','zone','depth','disp','unitOverride','decimalsOverride','showUnitOverride','icon','customSvg','customVb','rot','sz','bw'].forEach(function(k){if(g[k]!==undefined&&g[k]!=='')meta[k]=JSON.parse(JSON.stringify(g[k]))});
  return meta;
 }
 function reviewSetStyleDefault(){
@@ -4866,7 +4903,7 @@ function reviewSendToMyToolbox(){
 function reviewResetMarkupStyle(){
  var ed=reviewEditor,m=ed.markups.find(function(x){return x.id===ed.stylePopId});if(!m)return;
  reviewRecord();ed.stylePopRecorded=true;
- if(m.geometry){delete m.geometry.st;delete m.geometry.ls}
+ if(m.geometry){delete m.geometry.st;delete m.geometry.ls;delete m.geometry.unitOverride;delete m.geometry.decimalsOverride;delete m.geometry.showUnitOverride}
  if(m.kind==='cloud')m.style=ed.cloudStyle||'outline';
  reviewAfterChange();
  reviewOpenStylePop(m.id);
