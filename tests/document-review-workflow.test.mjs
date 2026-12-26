@@ -1533,6 +1533,34 @@ t('Remove deletes the document and its review notes', !(await dbGet('documents',
   w.reviewToggleSnap(true);
   t('Vector Snap button swaps between distinct ON (active reticle) and OFF (slashed) icons', snapOnIcon && snapOffIcon);
 
+  // 13) CAD Scale Calibration & Unit Setup Dialog + Scale Block Unit/Decimal/Show-Unit controls
+  w.reviewOpenCalibDialog({ x: 0.25, y: 0.25 }, { x: 0.75, y: 0.25 });
+  const calPop = w.document.getElementById('reviewCalibPop');
+  const calOpenOk = calPop && !calPop.hidden && !!w.document.getElementById('reviewCalLen') && !!w.document.getElementById('reviewCalShowUnit');
+  w.document.getElementById('reviewCalLen').value = '6';
+  w.document.getElementById('reviewCalUnit').value = 'm';
+  w.reviewCalibInputUnitChange('m');
+  w.reviewCalibSetDispUnit('mm');
+  w.reviewCalibSetDec(0);
+  w.reviewCalibSetShowUnit(false);
+  const calPrevText = (w.document.getElementById('reviewCalPreview') || {}).textContent || '';
+  const calPrevOk = calPrevText.includes('6000') && !calPrevText.includes('6000 mm');
+  w.reviewSubmitCalibDialog();
+  const unitDim = w.reviewNewMarkup('measure', { x: 0.25, y: 0.30, x2: 0.50, y2: 0.30 });
+  const mmNoSymOk = w.reviewMeasureText(unitDim) === '3000';
+  // Right-click Scale Block -> switch Display Unit to m, Decimals to 2, Show Unit ON -> "3.00 m", then Show Unit OFF -> "3.00"
+  w.reviewOpenScaleStylePop(0, 200, 200);
+  w.reviewApplyScaleUnitProp('dispUnit', 'm');
+  w.reviewApplyScaleUnitProp('decimals', 2);
+  w.reviewApplyScaleUnitProp('showUnit', true);
+  const m2DecSymOk = w.reviewMeasureText(unitDim) === '3.00 m';
+  w.reviewApplyScaleUnitProp('showUnit', false);
+  const m2DecNoSymOk = w.reviewMeasureText(unitDim) === '3.00';
+  w.reviewCloseStylePop();
+  t('Scale Calibration dialog & Scale Block inspector adjust Display Unit, Decimal Places (0-4/Auto) and Show/Hide Unit Symbol live',
+    calOpenOk && calPrevOk && mmNoSymOk && m2DecSymOk && m2DecNoSymOk,
+    `open=${calOpenOk} prev=${calPrevOk}(${calPrevText}) mm=${mmNoSymOk}(${w.reviewMeasureText(unitDim)}) m2=${m2DecSymOk} m2no=${m2DecNoSymOk}`);
+
   w.eval('reviewEditor.isNew=false'); w.eval('closeModal()');
   t('no page script errors in the PDF hyperlinks session', errors.length === 0, errors.slice(0, 3).join(' | '));
 }

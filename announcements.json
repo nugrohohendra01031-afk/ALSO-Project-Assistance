@@ -2,6 +2,25 @@
   "note": "App-wide notices shown in every account's bell (software updates, terms and policy changes). Newest first. The newest \"update\" entry is also shown once to each account as a What's new card the first time the app opens after it is deployed. Every pull request with a change users will notice adds its entry here (id unique, never reused; items and items_id are the short lines of the card, technical terms in English in both languages).",
   "items": [
     {
+      "id": "2026-12-27-scale-unit-precision",
+      "type": "update",
+      "date": "2026-12-27T00:30:00+07:00",
+      "title": "What's new: Scale Calibration Unit Setup, Decimal Places & Show/Hide Unit Symbol",
+      "title_id": "Yang baru: Pengaturan Satuan, Angka Desimal & Tampil/Sembunyikan Satuan pada Kalibrasi Skala",
+      "body": "Calibrating scale now opens a CAD Unit Setup dialog where you set reference length, display unit (mm/cm/m/in/ft), decimal places (Auto or 0–4), and show/hide unit symbols — and you can adjust them live anytime by right-clicking the Scale Block.",
+      "body_id": "Kalibrasi skala kini membuka dialog Pengaturan Satuan CAD untuk memilih panjang referensi, satuan tampilan (mm/cm/m/in/ft), jumlah angka desimal (Auto atau 0–4), serta menampilkan atau menyembunyikan simbol satuan — dan dapat diubah langsung kapan saja lewat klik kanan Blok Skala.",
+      "items": [
+        "All-in-one CAD Scale Calibration dialog: enter reference length & unit, pick Display Unit (e.g. calibrate 6 m and display in mm), choose Decimal Places (Auto, 0, 1, 2, 3, or 4), and toggle Show/Hide Unit Symbol with an instant live preview and ratio readout.",
+        "Hide unit symbol for clean CAD dimensions: match structural drawings directly (e.g. display 4500 instead of 4500 mm, or 4.50 instead of 4.50 m).",
+        "Live Scale Block adjustments & defaults: right-click the Scale Block anytime to switch Display Unit, Decimal Places, or Unit Symbol across all measurements, polylines, areas, and volume labels on that sheet — and save as Default for new sheets."
+      ],
+      "items_id": [
+        "Dialog Kalibrasi Skala CAD lengkap: masukkan panjang & satuan referensi, pilih Satuan Tampilan (mis. kalibrasi 6 m dan tampilkan dalam mm), atur Angka Desimal (Auto, 0, 1, 2, 3, atau 4), serta tampilkan/sembunyikan Simbol Satuan dengan pratinjau langsung dan rasio skala.",
+        "Sembunyikan simbol satuan untuk dimensi CAD yang rapi: cocokkan langsung dengan gambar struktur (mis. tampilkan 4500 bukan 4500 mm, atau 4.50 bukan 4.50 m).",
+        "Ubah langsung dari Blok Skala & simpan bawaan: klik kanan Blok Skala kapan saja untuk mengubah Satuan Tampilan, Desimal, atau Simbol Satuan di seluruh pengukuran, polyline, luas, dan volume pada lembar tersebut — lalu simpan sebagai Bawaan."
+      ]
+    },
+    {
       "id": "2026-12-27-arrow-style-size",
       "type": "update",
       "date": "2026-12-27T00:05:00+07:00",

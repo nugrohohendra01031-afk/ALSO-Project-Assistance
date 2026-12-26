@@ -42,6 +42,15 @@ Shared record for every contributor (Claude, ChatGPT/Codex, people). **Read this
 
 ## Log
 
+### 2026-12-27 00:30 — Antigravity — `feat/scale-unit-precision`
+- Changed (app / tests / announcements):
+  - **CAD Scale Calibration & Unit Setup Dialog (`#reviewCalibPop` in `project-workspace-prototype.html`):** replaced the browser `window.prompt` during interactive scale calibration with an in-app bilingual CAD dialog (`reviewOpenCalibDialog`, `reviewCommitScale`) configuring Reference Length & Unit, Display Unit (`mm`, `cm`, `m`, `in`, `ft` with exact metric/imperial conversion via `REVIEW_SCALE_UNIT_MM`), Decimal Places (`Auto`, `0`, `1`, `2`, `3`, `4`), and Show/Hide Unit Symbol (`showUnit`), complete with live formatted preview & `1 : N` ratio readout.
+  - **Live Unit & Precision Formatting:** updated `reviewFmtNum`, `reviewFactor`, `reviewMeasureText`, `reviewMeasureNumeric`, `reviewScaleMetrics`, volume labels, and `#reviewScaleInfo` so changing Display Unit, Decimal Places, or Show/Hide Unit Symbol updates every measurement, polyline, area, volume, and scale bar on that page in real time.
+  - **Scale Block Inspector (`reviewOpenScaleStylePop`):** added a **Units & Precision** section (`data-scale-du`, `data-scale-dec`, `data-scale-showunit`) so settings can also be fine-tuned live after calibration and persisted via **Set as Default**.
+- Live: pending owner approval to merge `feat/scale-unit-precision` into `main`.
+- Decided: owner 2026-12-27 00:25 — requested adjustable unit, decimal places, and show/hide unit symbol configured during scale calibration.
+- Open: merge to `main` on owner's explicit yes.
+
 ### 2026-12-27 00:05 — Antigravity — `feat/arrow-style-size`
 - Changed (app / tests / announcements):
   - **Customizable CAD Arrow Styles & Sizes (`project-workspace-prototype.html`):** added `reviewArrowCapNodes` supporting 6 arrowhead/end-cap styles (`open`, `closed` filled polygon, `tick` 45° architectural slash, `perp` 90° tick, `dot`, `none`), scalable `arrowSize` (`40%–300%`), and `arrowBoth` (double-ended toggle for Arrow & Polyline), wired across **Arrow**, **Length Measurement**, **Cloud Leader**, and **Polyline** (rendering consistently on screen, Print, and PDF overlay export, and persisted in **Set as Default** & **My Toolbox**).
