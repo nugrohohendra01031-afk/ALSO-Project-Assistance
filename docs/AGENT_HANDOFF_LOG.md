@@ -42,6 +42,16 @@ Shared record for every contributor (Claude, ChatGPT/Codex, people). **Read this
 
 ## Log
 
+### 2026-12-26 21:15 — Antigravity — `feat/vector-pdf-osnap`
+- Changed (CAD Vector Object Snap / OSNAP in `project-workspace-prototype.html`):
+  - Added PDF.js 6.5.438 vector geometry extraction (`reviewExtractVectorSnap`) via `page.getOperatorList()` with full CTM stack (`save`/`restore`/`transform`/`paintFormXObjectBegin`/`paintFormXObjectEnd`/`beginGroup`/`endGroup`), skipping invisible clip paths (`clip`/`eoClip`/`endPath`), decoding `DrawOPS` (`Float32Array`) + legacy/direct ops into a normalized `Float32Array` segment list + `40×40` spatial grid (capped cleanly at 45,000 segments, zero per-move GC allocations).
+  - Added real-time `reviewVectorSnap` & `reviewSnapCombine` finding exact **Endpoints (`□`)**, **on-demand local segment×segment Intersections (`×`)**, and **Midpoints (`△`)**, plus **Shift Ortho + OSNAP tracking** (projects snapped vector coordinates onto the active horizontal/vertical ortho axis with a dashed tracking guide).
+  - Added live screen-only OSNAP reticle (`reviewDrawSnapMarker`) showing color-coded `□ END`, `× INT`, `△ MID` indicators on hover (before Point 1!) and during active drawing/dragging across **every linework tool**: Calibrate Scale, Length Measurement, Polyline, Area / Region Fill, Arrow, Pen (Shift Ortho), Cloud, Highlight, and Select vertex/endpoint handles (`v:<i>`, `p1`, `p2`).
+  - Added `#reviewSnapBtn` OSNAP toggle in the review header (and More menu on mobile), `F3` keyboard shortcut, `Alt` momentary bypass, and `also.review.snap` persistence (ON by default).
+- Changed (tests/announcements): added real vector-grid PDF OSNAP tests in `tests/document-review-workflow.test.mjs` and a What's New entry in `announcements.json`.
+- Live: pending owner approval to merge to `main`.
+- Decided: owner 2026-12-26 21:08–21:09 — add vector PDF line snapping (OSNAP) across all linework tools (polyline, measurement, region fill, scale calibration, etc.) so start/end points don't have to be guessed.
+
 ### 2026-12-26 20:10 — Antigravity — `feat/resizable-vertical-left-panel`
 - Changed (Document Review left panel layout in `project-workspace-prototype.html`):
   - Combined `#reviewSheetsPanel` (Pages, top) and `#reviewToolsPanel` (Toolbox, bottom) vertically inside a single resizable `#reviewLeftDock` with a draggable vertical-height splitter (`#reviewLeftSplitH`, persisted as `pagesH`) and a draggable right-edge width resizer (`#reviewLeftResizer`, `96–460 px`, persisted as `leftW`, double-click to reset).

@@ -2,6 +2,27 @@
   "note": "App-wide notices shown in every account's bell (software updates, terms and policy changes). Newest first. The newest \"update\" entry is also shown once to each account as a What's new card the first time the app opens after it is deployed. Every pull request with a change users will notice adds its entry here (id unique, never reused; items and items_id are the short lines of the card, technical terms in English in both languages).",
   "items": [
     {
+      "id": "2026-12-26-vector-pdf-osnap",
+      "type": "update",
+      "date": "2026-12-26T21:15:00+07:00",
+      "title": "What's new: CAD Vector Snapping (OSNAP) for PDF Linework",
+      "title_id": "Yang baru: Snap Garis Vektor CAD (OSNAP) untuk PDF Vektor",
+      "body": "Vector PDF drawings now support live CAD Object Snap (Endpoint, Intersection, and Midpoint) across every linework tool—so starting and ending points lock precisely onto drawing lines and grid intersections.",
+      "body_id": "Gambar PDF vektor kini mendukung CAD Object Snap langsung (Ujung, Perpotongan, dan Titik Tengah) di semua alat garis—sehingga titik awal dan akhir terkunci presisi tepat di garis dan perpotongan grid.",
+      "items": [
+        "Live CAD Vector Snapping (OSNAP): extracts exact vector line geometry from PDF drawings and displays color-coded snap markers before you even click—green square (Endpoint), amber cross (Intersection), and blue triangle (Midpoint).",
+        "Works across all linework tools: Scale Calibration, Length Measurement, Polyline, Area / Region Fill, Arrow, Pen (Shift Ortho), Cloud, Highlight, and post-placement vertex/endpoint dragging.",
+        "Shift Ortho + Vector Snap tracking: hold Shift to stay strictly horizontal/vertical while automatically aligning to the exact X or Y coordinate of a snapped grid line.",
+        "Quick OSNAP control: toggle Vector Snap anytime from the review header button (or More menu on mobile), press F3 on desktop, or hold Alt to bypass snap for a single point."
+      ],
+      "items_id": [
+        "Snap Garis Vektor CAD Langsung (OSNAP): mengekstrak geometri garis vektor presisi dari PDF dan menampilkan penanda snap sebelum Anda klik—kotak hijau (Ujung), silang kuning (Perpotongan), dan segitiga biru (Titik Tengah).",
+        "Aktif di semua alat garis: Kalibrasi Skala, Pengukuran Panjang, Polyline, Area / Isi Wilayah, Panah, Pena (Shift Orto), Awan, Sorot, serta saat menggeser titik sudut/ujung markup.",
+        "Shift Orto + pelacakan Snap Vektor: tahan Shift agar garis tetap lurus horizontal/vertikal sambil otomatis menyelaraskan koordinat X atau Y ke garis grid yang di-snap.",
+        "Kontrol OSNAP cepat: aktifkan/matikan Snap Vektor dari tombol di header review (atau menu Lainnya di ponsel), tekan F3 di desktop, atau tahan Alt untuk melewati snap sementara."
+      ]
+    },
+    {
       "id": "2026-12-26-resizable-vertical-left-panel",
       "type": "update",
       "date": "2026-12-26T20:10:00+07:00",
