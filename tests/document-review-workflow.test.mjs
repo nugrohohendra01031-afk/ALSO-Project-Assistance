@@ -768,5 +768,84 @@ w.eval('closeModal()');
 w.ocdaRemove(doc2); await sleep(300);
 t('Remove deletes the document and its review notes', !(await dbGet('documents', doc2)) && !(await dbGet('reviews', doc2)));
 
+// ---- Embedded PDF Hyperlinks (internal sheet jumps, named actions, safe external URLs & Back pill) ----
+{
+  const { PDFDocument, PDFName, PDFString } = await import('pdf-lib');
+  const linked = await PDFDocument.create();
+  const p1 = linked.addPage([600, 400]);
+  const p2 = linked.addPage([600, 400]);
+  const p3 = linked.addPage([600, 400]);
+  p1.drawText('S-000 INDEX — GO TO S-002', { x: 40, y: 340, size: 16 });
+  p2.drawText('S-001 KEY PLAN', { x: 40, y: 340, size: 16 });
+  p3.drawText('S-002 SCHEDULE', { x: 40, y: 340, size: 16 });
+  // Link 1: internal GoTo Page 3 via explicit /Dest [p3Ref /Fit]
+  const aGoto3 = linked.context.register(linked.context.obj({
+    Type: 'Annot', Subtype: 'Link', Rect: [40, 320, 260, 360], Border: [0, 0, 0],
+    Dest: [p3.ref, PDFName.of('Fit')]
+  }));
+  // Link 2: named action NextPage
+  const aNext = linked.context.register(linked.context.obj({
+    Type: 'Annot', Subtype: 'Link', Rect: [300, 320, 420, 360], Border: [0, 0, 0],
+    A: { Type: 'Action', S: 'Named', N: 'NextPage' }
+  }));
+  // Link 3: external https URL
+  const aUrl = linked.context.register(linked.context.obj({
+    Type: 'Annot', Subtype: 'Link', Rect: [440, 320, 560, 360], Border: [0, 0, 0],
+    A: { Type: 'Action', S: 'URI', URI: PDFString.of('https://alsoengineers.com') }
+  }));
+  p1.node.set(PDFName.of('Annots'), linked.context.obj([aGoto3, aNext, aUrl]));
+  const linkedBytes = await linked.save();
+
+  ({ w, errors } = loadPage({ width: 1180 }));
+  await register(w, linkedBytes, 'SR-MRG-S-000 Linked.pdf', 'SR-MRG-S-000 Linked');
+  await until(() => ready(w) && w.document.querySelectorAll('#reviewLinkLayer .review-pdf-link').length === 3);
+  const layer = w.document.getElementById('reviewLinkLayer');
+  const go3 = layer.querySelector('[data-link-page="3"]');
+  const goNext = layer.querySelector('[data-link-action="NextPage"]');
+  const extUrl = layer.querySelector('[data-link-url^="https://alsoengineers.com"]');
+  t('Embedded PDF hyperlinks render clickable overlays for internal page jump, named action, and safe https URL',
+    layer.classList.contains('active') && !!go3 && !!goNext && !!extUrl && extUrl.getAttribute('target') === '_blank');
+  go3.click();
+  t('Clicking an internal PDF hyperlink jumps straight to its target page and shows the Back pill',
+    await until(() => w.eval('reviewEditor.page') === 3) &&
+    !w.document.getElementById('reviewLinkBack').hidden &&
+    /Back to page 1/.test(w.document.getElementById('reviewLinkBack').textContent));
+  w.document.getElementById('reviewLinkBack').click();
+  t('Clicking the Back pill returns to the original page and hides the pill',
+    await until(() => w.eval('reviewEditor.page') === 1) && w.document.getElementById('reviewLinkBack').hidden);
+  await until(() => !!w.document.querySelector('#reviewLinkLayer [data-link-action="NextPage"]'));
+  w.document.querySelector('#reviewLinkLayer [data-link-action="NextPage"]').click();
+  t('Named NextPage PDF link advances to page 2', await until(() => w.eval('reviewEditor.page') === 2));
+  w.reviewSetTool('pen');
+  t('Switching to a drawing tool deactivates the hyperlink layer so markups never trigger accidental jumps',
+    !w.document.getElementById('reviewLinkLayer').classList.contains('active'));
+  w.reviewSetTool('select');
+  t('Returning to Select tool re-activates PDF hyperlinks',
+    w.document.getElementById('reviewLinkLayer').classList.contains('active'));
+  // Middle mouse button pan works even while a drawing tool (e.g. pen) is selected
+  w.reviewSetTool('pen');
+  const scMid = w.document.getElementById('reviewPageScroll');
+  scMid.scrollLeft = 120; scMid.scrollTop = 100;
+  const mkMid = (type, x, y) => {
+    const ev = new w.Event(type, { bubbles: true, cancelable: true });
+    Object.defineProperty(ev, 'pointerType', { value: 'mouse' });
+    Object.defineProperty(ev, 'button', { value: 1 });
+    Object.defineProperty(ev, 'pointerId', { value: 77 });
+    Object.defineProperty(ev, 'clientX', { value: x });
+    Object.defineProperty(ev, 'clientY', { value: y });
+    return ev;
+  };
+  const midDown = mkMid('pointerdown', 300, 300);
+  scMid.dispatchEvent(midDown);
+  w.dispatchEvent(mkMid('pointermove', 250, 260));
+  const midPanningDuring = scMid.classList.contains('mid-panning');
+  w.dispatchEvent(mkMid('pointerup', 250, 260));
+  t('Middle mouse button pans the drawing cleanly even while Pen tool is active without creating a markup',
+    midDown.defaultPrevented && midPanningDuring && !scMid.classList.contains('mid-panning') &&
+    scMid.scrollLeft === 170 && scMid.scrollTop === 140 && markups(w).length === 0);
+  w.eval('reviewEditor.isNew=false'); w.eval('closeModal()');
+  t('no page script errors in the PDF hyperlinks session', errors.length === 0, errors.slice(0, 3).join(' | '));
+}
+
 console.log(`\n${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

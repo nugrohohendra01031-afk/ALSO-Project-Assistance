@@ -206,6 +206,14 @@ btn.onclick=function(){var u=new URL(location.href);u.searchParams.set("v",nb);l
 .review-page-frame [hidden]{display:none!important}
 .review-page-frame .review-detail{position:absolute;pointer-events:none}
 .review-page-frame svg{position:absolute;inset:0;width:100%;height:100%;touch-action:pan-x pan-y}
+/* Embedded PDF hyperlinks (sheet index, callouts, prev/next title block links): clickable in Select mode, never interfere with drawing tools. */
+.review-link-layer{position:absolute;inset:0;pointer-events:none;z-index:2}
+.review-pdf-link{position:absolute;display:block;border-radius:3px;border:1px solid transparent;background:transparent;cursor:pointer;pointer-events:none;touch-action:pan-x pan-y;transition:background .12s,border-color .12s}
+.review-link-layer.active .review-pdf-link{pointer-events:auto}
+.review-pdf-link:hover,.review-pdf-link:focus-visible{background:rgba(23,107,154,.14);border-color:rgba(23,107,154,.55);outline:none}
+.review-link-back{position:absolute;left:12px;bottom:14px;z-index:9;display:inline-flex;align-items:center;gap:6px;height:34px;padding:0 12px!important;border-radius:18px!important;background:var(--s)!important;color:var(--b)!important;border:1px solid var(--b)!important;box-shadow:0 4px 16px rgba(11,35,70,.22);font-size:var(--fs-meta,12px);font-weight:700}
+.review-link-back[hidden]{display:none!important}
+.review-page-scroll.mid-panning,.review-page-scroll.mid-panning *{cursor:grabbing!important;user-select:none!important}
 .review-empty{margin:auto;max-width:330px;padding:20px;text-align:center;color:var(--m);font-size:var(--fs-read,13px);line-height:1.6}
 .review-right{display:none;flex:0 0 330px;flex-direction:column;min-width:0;min-height:0;overflow:hidden;background:var(--s);border-left:1px solid var(--line)}
 .review-shell.show-right .review-right{display:flex}
@@ -1778,8 +1786,9 @@ function reviewOpenHtml(){
  '<aside id="reviewSheetsPanel" class="review-sheets" aria-label="'+T('Pages','Halaman')+'"><div class="review-pages-area"><div class="review-panel-head">'+T('PAGES','HALAMAN')+'<span class="review-panel-btns">'+reviewPinBtn('pages')+reviewIconBtn('close',T('Hide the page list','Sembunyikan daftar halaman'),'class="btn review-ibtn" onclick="reviewTogglePanel(\'left\',false)"')+'</span></div>'+
  '<label class="review-sr" for="reviewDocSelect">'+T('Document','Dokumen')+'</label><div class="review-docwrap"><select id="reviewDocSelect" class="review-docselect" onchange="if(this.value)openRegisteredDocument(this.value)"></select></div>'+
  '<div class="review-pane-title">'+T('PAGES','HALAMAN')+'<span class="review-page-actions" role="group" aria-label="'+T('Page actions','Aksi halaman')+'">'+reviewIconBtn('duplicate',T('Duplicate current page','Duplikat halaman aktif'),'class="btn review-ibtn review-duplicate-sheet" onclick="reviewDuplicatePage()"')+reviewIconBtn('trash',T('Delete selected copied page','Hapus salinan halaman yang dipilih'),'class="btn review-ibtn review-delete-sheet" onclick="reviewDeleteCopy(reviewEditor.page-1)" disabled')+'</span></div><div id="reviewThumbs" class="review-thumbs"></div></div></aside>'+
- '<section class="review-canvas-panel"><div id="reviewPageScroll" class="review-page-scroll"><div id="reviewCanvasMessage" class="review-empty">'+T('Preparing document preview…','Menyiapkan pratinjau dokumen…')+'</div><div id="reviewScrollStack" class="review-scroll-stack" hidden></div><div id="reviewPageFrame" class="review-page-frame" hidden><canvas id="reviewPdfCanvas"></canvas><canvas id="reviewDetailCanvas" class="review-detail" hidden></canvas><img id="reviewImage" alt="Document page" hidden><svg id="reviewOverlay" preserveAspectRatio="none"></svg></div></div>'+
+ '<section class="review-canvas-panel"><div id="reviewPageScroll" class="review-page-scroll"><div id="reviewCanvasMessage" class="review-empty">'+T('Preparing document preview…','Menyiapkan pratinjau dokumen…')+'</div><div id="reviewScrollStack" class="review-scroll-stack" hidden></div><div id="reviewPageFrame" class="review-page-frame" hidden><canvas id="reviewPdfCanvas"></canvas><canvas id="reviewDetailCanvas" class="review-detail" hidden></canvas><img id="reviewImage" alt="Document page" hidden><svg id="reviewOverlay" preserveAspectRatio="none"></svg><div id="reviewLinkLayer" class="review-link-layer" aria-label="'+T('Document hyperlinks','Tautan dokumen')+'"></div></div></div>'+
  '<button type="button" id="reviewFocusExit" class="btn review-focus-exit" hidden onclick="reviewToggleFocus(false)" aria-label="'+T('Show the panels again','Tampilkan panel lagi')+'">'+reviewIcon('pages')+T('Panels','Panel')+'</button>'+
+ '<button type="button" id="reviewLinkBack" class="btn review-link-back" hidden onclick="reviewLinkGoBack()"></button>'+
  '<div id="reviewFav" class="review-fav" role="toolbar" aria-label="'+T('Favourite tools','Alat favorit')+'"></div><div id="reviewPop" class="review-pop" role="dialog" aria-label="'+T('Comment','Komentar')+'" hidden></div><div id="reviewFavEdit" class="review-fav-edit" role="dialog" aria-label="'+T('Choose favourite tools','Pilih alat favorit')+'" hidden></div></section>'+
  '<aside class="review-right" aria-label="'+T('Comment control','Kontrol komentar')+'"><div class="review-panel-head"><span class="review-sheet-grab" aria-hidden="true"></span>'+T('COMMENT CONTROL','KONTROL KOMENTAR')+'<span class="review-panel-btns">'+reviewIconBtn('info',T('About comments','Tentang komentar'),'id="reviewInfoBtn" aria-expanded="false" onclick="reviewToggleInfo()"')+reviewPinBtn('right')+reviewIconBtn('close',T('Close panel','Tutup panel'),'class="btn review-ibtn review-pane-close" onclick="reviewTogglePanel(\'right\',false)"')+'</span></div>'+
  '<div id="reviewInfo" class="review-info" hidden><p>'+T('The whole review conversation of this revision stays here. Swipe a message to the left (or press Reply) to answer it. Print gives the document exactly as submitted, with the markups on it.','Seluruh percakapan pemeriksaan revisi ini tetap di sini. Geser pesan ke kiri (atau tekan Balas) untuk membalasnya. Cetak menghasilkan dokumen persis seperti diajukan, dengan markup di atasnya.')+'</p><p>'+T('@mentions are posted to the project chat (#general).','@sebutan dikirim ke obrolan proyek (#general).')+'</p><p>'+T('Original file is not modified. Markups and comments are stored separately.','File asli tidak diubah. Markup dan komentar disimpan terpisah.')+' '+(reviewIsShared(r)?T('Shared with project members who can see this document. Their comments appear here as they write them.','Dibagikan ke anggota proyek yang dapat melihat dokumen ini. Komentar mereka muncul di sini saat ditulis.'):T('Local prototype only — not yet shared with other project members.','Hanya prototipe lokal — belum dibagikan ke anggota proyek lain.'))+'</p></div>'+
@@ -1999,7 +2008,7 @@ function reviewOpenComments(tab){var ed=reviewEditor;if(ed.focus)reviewToggleFoc
 function reviewSetCommentTab(t){var ed=reviewEditor;ed.commentTab=['thread','markups','history'].includes(t)?t:'thread';[['Thread','thread'],['Markups','markups'],['History','history']].forEach(function(x){var tab=document.getElementById('reviewTab'+x[0]),pane=document.getElementById('review'+x[0]+'Pane');if(tab)tab.setAttribute('aria-selected',String(ed.commentTab===x[1]));if(pane)pane.hidden=ed.commentTab!==x[1]});if(ed.commentTab==='history')reviewRenderHistory();if(ed.commentTab==='markups')reviewRenderMarkupList()}
 function reviewSetCloudStyle(v){var ed=reviewEditor;ed.cloudStyle=v==='filled'?'filled':'outline';var m=reviewCurrentMarkup();if(m&&m.kind==='cloud'&&(m.style||'outline')!==ed.cloudStyle){reviewRecord();m.style=ed.cloudStyle;reviewLog('style',m,ed.cloudStyle==='filled'?reviewT('filled','terisi'):reviewT('outline','garis'));reviewAfterChange()}else reviewUpdateTools();reviewSavePrefs()}
 /* Toolbox state: pressed tool, undo/redo/delete availability, finish button, cloud style and the page scale. */
-function reviewUpdateTools(){var ed=reviewEditor,t=ed.tool;document.querySelectorAll('[data-review-tool]').forEach(function(b){b.setAttribute('aria-pressed',b.dataset.reviewTool===t?'true':'false')});var s=document.getElementById('reviewOverlay');if(s){s.style.cursor=t==='select'?'default':t==='erase'?'not-allowed':'crosshair';s.style.touchAction=t==='select'&&!ed.placing&&!reviewSelEditable()?'pan-x pan-y':'none'}var im=reviewInputMode(),sw=document.getElementById('reviewStylusSwitch');if(sw){var on=im==='pen';sw.setAttribute('aria-checked',String(on));/* One icon that swaps, like the theme and lock toggles (owner, 2026-12-26): a pointing finger while the finger draws, a pen in stylus-only mode. */var want=on?'stylus':'finger';if(sw.dataset.icon!==want){sw.dataset.icon=want;sw.innerHTML=reviewIcon(want)}var sl=on?reviewT('Stylus-only mode: only the stylus draws; a finger moves the drawing. Tap for finger mode.','Mode khusus stylus: AKTIF (hanya stylus yang menggambar; jari menggeser tanpa coretan tak sengaja). Ketuk untuk mematikan.'):reviewT('Finger draws (finger mode). Tap for stylus-only mode, so a finger never draws by accident.','Mode khusus stylus: MATI (jari menggambar). Ketuk untuk mengaktifkan dan mencegah coretan jari tak sengaja.');sw.title=sl;sw.setAttribute('aria-label',sl)}var vm=reviewViewMode(),vmb=document.getElementById('reviewViewModeBtn');if(vmb){var isScr=vm==='scroll';vmb.setAttribute('aria-pressed',String(isScr));vmb.innerHTML=reviewIcon(isScr?'scrollPages':'singlePage');var vl=isScr?reviewT('Page view: Scroll pages (wheel scrolls pages, Ctrl+wheel zooms). Click for Single full page.','Tampilan halaman: Gulir halaman (scroll menggulir halaman, Ctrl+scroll memperbesar). Klik untuk Satu halaman penuh.'):reviewT('Page view: Single full page (wheel zooms, Ctrl+wheel flips pages). Click for Scroll pages.','Tampilan halaman: Satu halaman penuh (scroll memperbesar, Ctrl+scroll ganti halaman). Klik untuk Gulir halaman.');vmb.title=vl;vmb.setAttribute('aria-label',vl)}var set=function(id,dis){var e=document.getElementById(id);if(e)e.disabled=dis};set('reviewUndoBtn',!ed.history.length);set('reviewRedoBtn',!ed.future.length);set('reviewDeleteBtn',!ed.selectedMarkupId);document.querySelectorAll('[data-fav-act]').forEach(function(b){var a=b.getAttribute('data-fav-act');if(a==='undo')b.disabled=!ed.history.length;else if(a==='redo')b.disabled=!ed.future.length;else if(a==='delete')b.disabled=!ed.selectedMarkupId;else if(a==='comments')b.setAttribute('aria-pressed',String(!!ed.showRight&&!ed.focus));else if(a==='sheets')b.setAttribute('aria-pressed',String(!!ed.showPages&&!ed.focus));else if(a==='input')b.setAttribute('aria-pressed',String(reviewInputMode()==='pen'))});var mini=document.querySelector('.review-fav-mini');if(mini)mini.innerHTML=reviewIcon(t);var f=document.getElementById('reviewFinishPoly');if(f)f.hidden=!(ed.poly&&ed.poly.length);var sel=reviewCurrentMarkup(),cs=sel&&sel.kind==='cloud'?(sel.style||'outline'):ed.cloudStyle,o=document.getElementById('reviewCloudOutline'),fl=document.getElementById('reviewCloudFilled');if(o)o.setAttribute('aria-pressed',String(cs==='outline'));if(fl)fl.setAttribute('aria-pressed',String(cs==='filled'));var pc=document.getElementById('reviewPageCount');if(pc)pc.textContent='/ '+(ed.pdf?reviewPageCountNow():(ed.record?1:'—'));var pin=document.getElementById('reviewPageInput');if(pin&&ed.pdf)pin.max=String(reviewPageCountNow());var si=document.getElementById('reviewScaleInfo');if(si){var sc=ed.scales[String(ed.page-1)];si.textContent=sc?reviewT('Scale: ','Skala: ')+reviewFmt(sc.length)+' '+sc.unit:reviewT('No scale on this page','Belum ada skala di halaman ini');si.classList.toggle('set',!!sc)}}
+function reviewUpdateTools(){var ed=reviewEditor,t=ed.tool;document.querySelectorAll('[data-review-tool]').forEach(function(b){b.setAttribute('aria-pressed',b.dataset.reviewTool===t?'true':'false')});var s=document.getElementById('reviewOverlay');if(s){s.style.cursor=t==='select'?'default':t==='erase'?'not-allowed':'crosshair';s.style.touchAction=t==='select'&&!ed.placing&&!reviewSelEditable()?'pan-x pan-y':'none'}var ll=document.getElementById('reviewLinkLayer');if(ll)ll.classList.toggle('active',t==='select'&&!ed.placing);var im=reviewInputMode(),sw=document.getElementById('reviewStylusSwitch');if(sw){var on=im==='pen';sw.setAttribute('aria-checked',String(on));/* One icon that swaps, like the theme and lock toggles (owner, 2026-12-26): a pointing finger while the finger draws, a pen in stylus-only mode. */var want=on?'stylus':'finger';if(sw.dataset.icon!==want){sw.dataset.icon=want;sw.innerHTML=reviewIcon(want)}var sl=on?reviewT('Stylus-only mode: only the stylus draws; a finger moves the drawing. Tap for finger mode.','Mode khusus stylus: AKTIF (hanya stylus yang menggambar; jari menggeser tanpa coretan tak sengaja). Ketuk untuk mematikan.'):reviewT('Finger draws (finger mode). Tap for stylus-only mode, so a finger never draws by accident.','Mode khusus stylus: MATI (jari menggambar). Ketuk untuk mengaktifkan dan mencegah coretan jari tak sengaja.');sw.title=sl;sw.setAttribute('aria-label',sl)}var vm=reviewViewMode(),vmb=document.getElementById('reviewViewModeBtn');if(vmb){var isScr=vm==='scroll';vmb.setAttribute('aria-pressed',String(isScr));vmb.innerHTML=reviewIcon(isScr?'scrollPages':'singlePage');var vl=isScr?reviewT('Page view: Scroll pages (wheel scrolls pages, Ctrl+wheel zooms). Click for Single full page.','Tampilan halaman: Gulir halaman (scroll menggulir halaman, Ctrl+scroll memperbesar). Klik untuk Satu halaman penuh.'):reviewT('Page view: Single full page (wheel zooms, Ctrl+wheel flips pages). Click for Scroll pages.','Tampilan halaman: Satu halaman penuh (scroll memperbesar, Ctrl+scroll ganti halaman). Klik untuk Gulir halaman.');vmb.title=vl;vmb.setAttribute('aria-label',vl)}var set=function(id,dis){var e=document.getElementById(id);if(e)e.disabled=dis};set('reviewUndoBtn',!ed.history.length);set('reviewRedoBtn',!ed.future.length);set('reviewDeleteBtn',!ed.selectedMarkupId);document.querySelectorAll('[data-fav-act]').forEach(function(b){var a=b.getAttribute('data-fav-act');if(a==='undo')b.disabled=!ed.history.length;else if(a==='redo')b.disabled=!ed.future.length;else if(a==='delete')b.disabled=!ed.selectedMarkupId;else if(a==='comments')b.setAttribute('aria-pressed',String(!!ed.showRight&&!ed.focus));else if(a==='sheets')b.setAttribute('aria-pressed',String(!!ed.showPages&&!ed.focus));else if(a==='input')b.setAttribute('aria-pressed',String(reviewInputMode()==='pen'))});var mini=document.querySelector('.review-fav-mini');if(mini)mini.innerHTML=reviewIcon(t);var f=document.getElementById('reviewFinishPoly');if(f)f.hidden=!(ed.poly&&ed.poly.length);var sel=reviewCurrentMarkup(),cs=sel&&sel.kind==='cloud'?(sel.style||'outline'):ed.cloudStyle,o=document.getElementById('reviewCloudOutline'),fl=document.getElementById('reviewCloudFilled');if(o)o.setAttribute('aria-pressed',String(cs==='outline'));if(fl)fl.setAttribute('aria-pressed',String(cs==='filled'));var pc=document.getElementById('reviewPageCount');if(pc)pc.textContent='/ '+(ed.pdf?reviewPageCountNow():(ed.record?1:'—'));var pin=document.getElementById('reviewPageInput');if(pin&&ed.pdf)pin.max=String(reviewPageCountNow());var si=document.getElementById('reviewScaleInfo');if(si){var sc=ed.scales[String(ed.page-1)];si.textContent=sc?reviewT('Scale: ','Skala: ')+reviewFmt(sc.length)+' '+sc.unit:reviewT('No scale on this page','Belum ada skala di halaman ini');si.classList.toggle('set',!!sc)}}
 function reviewSetTool(t){var ed=reviewEditor;/* Switching to Select starts with nothing picked, so one finger scrolls the page until a markup is tapped. */if(t==='select'&&ed.tool!=='select'&&ed.selectedMarkupId){reviewEndTextEdit(true);ed.selectedMarkupId=null;reviewDrawMarkups()}if(ed.poly&&t!==ed.polyKind){ed.poly=null;ed.polyKind=null;ed.hover=null;reviewDrawMarkups()}ed.tool=t;reviewUpdateTools();if(t==='lasso')toast(reviewT('Lasso: draw a loop around the markups to delete. Undo brings them back.','Laso: lingkari markup yang akan dihapus. Batalkan mengembalikannya.'));if((t==='measure'||t==='polyline'||t==='area')&&!ed.scales[String(ed.page-1)])toast(reviewT('Calibrate this page first: draw a line over a known dimension.','Kalibrasi halaman ini dulu: tarik garis pada dimensi yang diketahui.'))}
 /* Activity record: who did what and exactly when (ISO time), kept with the review and never undone. */
 function reviewLog(type,m,detail){var ed=reviewEditor,p=reviewPerson();ed.log.push({at:new Date().toISOString(),byUid:p.uid,byName:p.name||'',type:type,markupId:m?m.id:null,label:m?reviewKindLabel(m.kind)+' · '+reviewT('page ','halaman ')+(m.pageIndex+1):'',detail:String(detail||'').slice(0,400)});if(ed.log.length>3000)ed.log.splice(0,ed.log.length-3000)}
@@ -2133,7 +2142,7 @@ function openRegisteredDocument(id){var r=ocdaDocs.find(function(d){return d.id=
 /* Legacy build: same PDF.js release, with polyfills, so tablets that are not on the newest browser version can still render. */
 async function reviewEnsurePdfJs(){if(window.ALSO_PDFJS)return window.ALSO_PDFJS;if(!window.ALSO_PDFJS_PROMISE)window.ALSO_PDFJS_PROMISE=import('https://cdn.jsdelivr.net/npm/pdfjs-dist@6.5.438/legacy/build/pdf.min.mjs').then(function(lib){lib.GlobalWorkerOptions.workerSrc='https://cdn.jsdelivr.net/npm/pdfjs-dist@6.5.438/legacy/build/pdf.worker.min.mjs';/* Pages are drawn in PDF.js's renderer worker where the browser supports OffscreenCanvas (main-thread drawing otherwise). */try{lib.GlobalWorkerOptions.rendererSrc='https://cdn.jsdelivr.net/npm/pdfjs-dist@6.5.438/legacy/build/pdf.renderer.min.mjs'}catch(_){}window.ALSO_PDFJS=lib;return lib}).catch(function(e){window.ALSO_PDFJS_PROMISE=null;throw e});return window.ALSO_PDFJS_PROMISE}
 function reviewDestroyPdf(pdf){try{var task=pdf&&pdf.loadingTask;if(task&&task.destroy)task.destroy();else if(pdf&&pdf.destroy)pdf.destroy()}catch(e){console.error('ALSO PDF release:',e)}}
-function reviewReleaseDocument(ed){reviewUnwatch(ed);ed.renderToken++;ed.thumbToken++;ed.detailToken++;reviewBgStop(ed);clearTimeout(ed.bgTimer);clearTimeout(ed.detailTimer);clearTimeout(ed._scrollSyncT);if(ed.thumbObs){ed.thumbObs.disconnect();ed.thumbObs=null}if(ed.renderTask){try{ed.renderTask.cancel()}catch(_){}ed.renderTask=null}(ed.kept||[]).forEach(function(e){if(e.canvas.id!=='reviewPdfCanvas'){e.canvas.width=0;e.canvas.height=0}});ed.kept=[];ed.thumbPics={};if(ed.pdf){reviewDestroyPdf(ed.pdf);ed.pdf=null}if(ed.imageUrl){URL.revokeObjectURL(ed.imageUrl);ed.imageUrl=null}}
+function reviewReleaseDocument(ed){reviewUnwatch(ed);ed.renderToken++;ed.thumbToken++;ed.detailToken++;reviewBgStop(ed);clearTimeout(ed.bgTimer);clearTimeout(ed.detailTimer);clearTimeout(ed._scrollSyncT);if(ed.thumbObs){ed.thumbObs.disconnect();ed.thumbObs=null}if(ed.renderTask){try{ed.renderTask.cancel()}catch(_){}ed.renderTask=null}(ed.kept||[]).forEach(function(e){if(e.canvas.id!=='reviewPdfCanvas'){e.canvas.width=0;e.canvas.height=0}});ed.kept=[];ed.thumbPics={};ed.linkCache={};ed.linkHistory=[];if(ed.pdf){reviewDestroyPdf(ed.pdf);ed.pdf=null}if(ed.imageUrl){URL.revokeObjectURL(ed.imageUrl);ed.imageUrl=null}}
 async function reviewLoadDocument(ed){
  var r=ed.record,kind=String(r.type||ocdaType(r.fileName)).toLowerCase(),msg=document.getElementById('reviewCanvasMessage');
  try{if(kind==='pdf'||String(r.fileName).toLowerCase().endsWith('.pdf')){msg.textContent=reviewT('Loading PDF pages…','Memuat halaman PDF…');ed.fp=reviewFp(r);var libP=reviewEnsurePdfJs(),bytesP=ocdaBytes(r.blob);libP.catch(function(){});bytesP.catch(function(){});await reviewShowCachedView(ed,ed.page).catch(function(){return false});if(reviewEditor!==ed)return;var lib=await libP;if(reviewEditor!==ed)return;var pdf=await lib.getDocument({data:new Uint8Array(await bytesP),worker:reviewPdfWorker(lib)||undefined,cMapUrl:REVIEW_PDFJS_ROOT+'cmaps/',cMapPacked:true,standardFontDataUrl:REVIEW_PDFJS_ROOT+'standard_fonts/',wasmUrl:REVIEW_PDFJS_ROOT+'wasm/',iccUrl:REVIEW_PDFJS_ROOT+'iccs/'}).promise;if(reviewEditor!==ed){reviewDestroyPdf(pdf);return}ed.pdf=pdf;ed.pageCopies=reviewCleanCopies(ed.pageCopies,pdf.numPages);document.getElementById('reviewPageCount').textContent='/ '+reviewPageCountNow();document.getElementById('reviewPageInput').max=String(reviewPageCountNow());await reviewRenderPage();reviewRenderThumbs(ed)}
@@ -2154,14 +2163,133 @@ async function reviewRenderPage(){if(!reviewEditor.pdf)return;var ed=reviewEdito
  reviewSyncScrollStack(ed,v.width,v.height,scale);
  if(ed.bgRender){try{ed.bgRender.cancel()}catch(_){}}if(ed.zoom===1&&ed.aheadW!==sc.clientWidth){ed.ahead={};ed.aheadW=sc.clientWidth}
  // Already drawn at this size (back to a page, or drawn ahead in the background): shown at once, nothing to draw.
- var hit=reviewKeptCanvas(ed,n,scale);if(hit){if(ed.renderTask){try{ed.renderTask.cancel()}catch(_){}ed.renderTask=null}ed.detailToken++;reviewShowCanvas(ed,n,hit.canvas,v,scale,hit.k,dpr,false);reviewBgSoon(ed);return}
+ var hit=reviewKeptCanvas(ed,n,scale);if(hit){if(ed.renderTask){try{ed.renderTask.cancel()}catch(_){}ed.renderTask=null}ed.detailToken++;reviewShowCanvas(ed,n,hit.canvas,v,scale,hit.k,dpr,false);reviewRenderLinks(ed,n,p,v);reviewBgSoon(ed);return}
  // Another page is on screen: show this page's earlier drawing (any size) stretched, or the picture from the last visit, until the sharp one is ready.
  var cur=document.getElementById('reviewPdfCanvas');if(!cur||cur.dataset.page!==String(n)){var near=reviewKeptCanvas(ed,n,null);if(near)reviewShowCanvas(ed,n,near.canvas,v,scale,near.k,dpr,true);else reviewShowCachedView(ed,n)}
  // Drawn off-screen first and swapped in when ready, so the page never flashes blank while zooming.
  var c=document.createElement('canvas');c.width=Math.max(1,Math.floor(v.width*k));c.height=Math.max(1,Math.floor(v.height*k));c.style.width=v.width+'px';c.style.height=v.height+'px';
  if(ed.renderTask){try{ed.renderTask.cancel()}catch(_){}ed.renderTask=null}ed.detailToken++;
  var task=ed.renderTask=p.render({canvas:c,viewport:v,transform:[k,0,0,k,0,0]});try{await task.promise}catch(e){if(e&&e.name==='RenderingCancelledException')return;var fr=document.getElementById('reviewPageFrame');if(fr)fr.style.transform='';ed.zoomAnchor=null;ed.lastPinch=null;throw e}finally{if(ed.renderTask===task)ed.renderTask=null}if(token!==ed.renderToken||reviewEditor!==ed)return;
- reviewShowCanvas(ed,n,c,v,scale,k,dpr,false);reviewKeepCanvas(ed,n,c,scale,k);if(ed.zoom===1)reviewStoreView(ed,n,c,base,v);reviewBgSoon(ed)}
+ reviewShowCanvas(ed,n,c,v,scale,k,dpr,false);reviewRenderLinks(ed,n,p,v);reviewKeepCanvas(ed,n,c,scale,k);if(ed.zoom===1)reviewStoreView(ed,n,c,base,v);reviewBgSoon(ed)}
+/* ---- Embedded PDF Hyperlinks (internal sheet jumps, named actions, safe external URLs) ------------------------------ */
+function reviewUpdateLinkBack(){
+ var ed=reviewEditor,b=document.getElementById('reviewLinkBack');if(!b)return;
+ var hist=ed.linkHistory||[];
+ if(!hist.length){b.hidden=true;return}
+ var prev=hist[hist.length-1];
+ b.textContent='← '+reviewT('Back to page ','Kembali ke halaman ')+reviewPageLabel(prev-1,ed);
+ b.hidden=false;
+}
+function reviewLinkGoBack(){
+ var ed=reviewEditor,hist=ed.linkHistory||[];
+ if(!hist.length)return;
+ var prev=hist.pop();
+ reviewUpdateLinkBack();
+ reviewGoPage(prev);
+}
+function reviewPageForSrcIndex(srcIdx,ed){
+ var order=reviewOrder();
+ for(var i=0;i<order.length;i++){var pi=order[i];if(!reviewIsCopy(pi,ed)&&reviewSrcIndex(pi,ed)===srcIdx)return pi+1}
+ for(var j=0;j<order.length;j++){var pj=order[j];if(reviewSrcIndex(pj,ed)===srcIdx)return pj+1}
+ return Math.max(1,Math.min(reviewPageCountNow(),srcIdx+1));
+}
+async function reviewResolveLinkTarget(doc,a,ed){
+ if(a.action&&['NextPage','PrevPage','FirstPage','LastPage'].includes(a.action))return {action:a.action};
+ if(a.dest){
+  try{
+   var dest=typeof a.dest==='string'?await doc.getDestination(a.dest):a.dest;
+   if(Array.isArray(dest)&&dest.length){
+    var ref=dest[0],srcIdx=-1;
+    if(typeof ref==='number'&&isFinite(ref))srcIdx=ref;
+    else if(ref&&typeof ref==='object'&&doc.getPageIndex)srcIdx=await doc.getPageIndex(ref);
+    if(srcIdx>=0)return {page:reviewPageForSrcIndex(srcIdx,ed)};
+   }
+  }catch(_){}
+ }
+ var rawUrl=a.url||a.unsafeUrl||'';
+ if(/^https?:\/\//i.test(String(rawUrl).trim()))return {url:String(rawUrl).trim()};
+ return null;
+}
+function reviewPdfRectToViewport(rect,v){
+ if(v&&typeof v.convertToViewportRectangle==='function')return v.convertToViewportRectangle(rect);
+ if(v&&Array.isArray(v.transform)&&v.transform.length===6){
+  var t=v.transform;
+  return [
+   t[0]*rect[0]+t[2]*rect[1]+t[4], t[1]*rect[0]+t[3]*rect[1]+t[5],
+   t[0]*rect[2]+t[2]*rect[3]+t[4], t[1]*rect[2]+t[3]*rect[3]+t[5]
+  ];
+ }
+ return null;
+}
+async function reviewRenderLinks(ed,n,p,v){
+ var layer=document.getElementById('reviewLinkLayer');if(!layer||!ed.pdf)return;
+ var srcIdx=reviewSrcIndex(n-1,ed),token=ed.renderToken,doc=ed.pdf;
+ ed.linkCache=ed.linkCache||{};
+ var links=ed.linkCache[srcIdx];
+ if(!links){
+  var annots=[];
+  try{annots=await p.getAnnotations({intent:'display'})}catch(_){annots=[]}
+  if(reviewEditor!==ed||ed.renderToken!==token)return;
+  var resolved=[];
+  for(var i=0;i<annots.length;i++){
+   var a=annots[i];
+   if(!a||a.subtype!=='Link'||!Array.isArray(a.rect)||a.rect.length<4)continue;
+   var target=await reviewResolveLinkTarget(doc,a,ed);
+   if(target)resolved.push({rect:a.rect,target:target});
+  }
+  ed.linkCache[srcIdx]=links=resolved;
+ }
+ if(reviewEditor!==ed||ed.renderToken!==token)return;
+ layer.innerHTML='';
+ layer.classList.toggle('active',ed.tool==='select'&&!ed.placing);
+ links.forEach(function(item){
+  var rect=reviewPdfRectToViewport(item.rect,v);
+  if(!rect||rect.length<4)return;
+  var x=Math.min(rect[0],rect[2]),y=Math.min(rect[1],rect[3]),w=Math.abs(rect[2]-rect[0]),h=Math.abs(rect[3]-rect[1]);
+  if(w<2||h<2)return;
+  var tg=item.target,el=document.createElement('a');
+  el.className='review-pdf-link';
+  el.style.left=x.toFixed(1)+'px';el.style.top=y.toFixed(1)+'px';el.style.width=w.toFixed(1)+'px';el.style.height=h.toFixed(1)+'px';
+  if(tg.url){
+   el.href=tg.url;el.target='_blank';el.rel='noopener noreferrer';
+   el.title=reviewT('Open link: ','Buka tautan: ')+tg.url;
+   el.setAttribute('aria-label',el.title);
+   el.setAttribute('data-link-url',tg.url);
+  }else{
+   el.href='#';
+   if(tg.page){
+    el.setAttribute('data-link-page',String(tg.page));
+    el.title=reviewT('Go to page ','Buka halaman ')+reviewPageLabel(tg.page-1,ed);
+   }else if(tg.action){
+    el.setAttribute('data-link-action',tg.action);
+    el.title=({NextPage:reviewT('Next page','Halaman berikutnya'),PrevPage:reviewT('Previous page','Halaman sebelumnya'),FirstPage:reviewT('First page','Halaman pertama'),LastPage:reviewT('Last page','Halaman terakhir')})[tg.action]||tg.action;
+   }
+   el.setAttribute('aria-label',el.title);
+  }
+  var down=null;
+  el.addEventListener('pointerdown',function(e){down={x:e.clientX,y:e.clientY,moved:false}});
+  el.addEventListener('pointermove',function(e){if(down&&Math.hypot(e.clientX-down.x,e.clientY-down.y)>8)down.moved=true});
+  el.addEventListener('click',function(e){
+   if(down&&down.moved){e.preventDefault();down=null;return}
+   down=null;
+   if(tg.url)return;
+   e.preventDefault();e.stopPropagation();
+   var fromPage=ed.page,destPage=null;
+   if(tg.page)destPage=tg.page;
+   else if(tg.action==='NextPage')destPage=Math.min(reviewPageCountNow(),ed.page+1);
+   else if(tg.action==='PrevPage')destPage=Math.max(1,ed.page-1);
+   else if(tg.action==='FirstPage')destPage=1;
+   else if(tg.action==='LastPage')destPage=reviewPageCountNow();
+   if(!destPage||destPage===fromPage)return;
+   ed.linkHistory=ed.linkHistory||[];
+   ed.linkHistory.push(fromPage);
+   if(ed.linkHistory.length>30)ed.linkHistory.shift();
+   reviewUpdateLinkBack();
+   reviewGoPage(destPage);
+  });
+  layer.appendChild(el);
+ });
+}
 /* Puts a drawn page on screen. standIn: a stretched earlier drawing or last visit's picture, replaced as soon as the sharp page is ready. */
 function reviewShowCanvas(ed,n,c,v,scale,k,dpr,standIn){var old=document.getElementById('reviewPdfCanvas'),det=document.getElementById('reviewDetailCanvas');c.style.width=v.width+'px';c.style.height=v.height+'px';c.dataset.page=String(n);
  if(old!==c){if(old){old.replaceWith(c);old.removeAttribute('id');if(!reviewIsKept(ed,old)){old.width=0;old.height=0}}}c.id='reviewPdfCanvas';if(det)det.hidden=true;
@@ -2222,7 +2350,7 @@ function reviewObserveThumbs(ed,box){if(ed.thumbObs){ed.thumbObs.disconnect();ed
 /* The PDF engine: loaded once per visit (in the background as soon as Documents opens), and one engine worker shared by every document opened. */
 function reviewPdfWorker(lib){if(typeof Worker==='undefined'||!lib||!lib.PDFWorker)return null;try{if(!window.ALSO_PDF_WORKER||window.ALSO_PDF_WORKER.destroyed)window.ALSO_PDF_WORKER=new lib.PDFWorker({name:'also-review'});return window.ALSO_PDF_WORKER}catch(e){console.warn('ALSO PDF worker:',e&&e.message||e);return null}}
 function reviewWarmPdf(){if(window.ALSO_PDF_WARM)return;window.ALSO_PDF_WARM=1;reviewIdle(function(){reviewEnsurePdfJs().then(reviewPdfWorker).catch(function(){window.ALSO_PDF_WARM=0})},3000)}
-function reviewRenderImage(){var i=document.getElementById('reviewImage'),sc=document.getElementById('reviewPageScroll');if(!i||!sc||!i.naturalWidth)return;reviewSyncScrollStack(reviewEditor,0,0,1);var scale=reviewFitScale({width:i.naturalWidth,height:i.naturalHeight},sc)*reviewEditor.zoom,w=i.naturalWidth*scale,h=i.naturalHeight*scale;reviewEditor.pageBase[0]={w:i.naturalWidth,h:i.naturalHeight};i.style.width=w+'px';i.style.height=h+'px';reviewSetFrame(w,h,'image');document.getElementById('reviewZoomLabel').textContent=Math.round(scale*100)+'%';reviewDrawMarkups();reviewUpdateTools()}
+function reviewRenderImage(){var i=document.getElementById('reviewImage'),sc=document.getElementById('reviewPageScroll'),ll=document.getElementById('reviewLinkLayer');if(ll)ll.innerHTML='';if(!i||!sc||!i.naturalWidth)return;reviewSyncScrollStack(reviewEditor,0,0,1);var scale=reviewFitScale({width:i.naturalWidth,height:i.naturalHeight},sc)*reviewEditor.zoom,w=i.naturalWidth*scale,h=i.naturalHeight*scale;reviewEditor.pageBase[0]={w:i.naturalWidth,h:i.naturalHeight};i.style.width=w+'px';i.style.height=h+'px';reviewSetFrame(w,h,'image');document.getElementById('reviewZoomLabel').textContent=Math.round(scale*100)+'%';reviewDrawMarkups();reviewUpdateTools()}
 function reviewRedrawPage(){if(!reviewEditor.record)return;if(reviewEditor.pdf)reviewRenderPage().catch(function(e){console.error('ALSO PDF page:',e)});else reviewRenderImage()}
 /* Zoom is a factor of "fit to width": 50% to 800%. Buttons zoom around the middle of the drawing area. */
 var REVIEW_ZOOM_MIN=.5,REVIEW_ZOOM_MAX=8,REVIEW_CANVAS_MAX_PX=12e6;
@@ -2237,6 +2365,18 @@ function reviewApplyAnchor(){var ed=reviewEditor,a=ed.zoomAnchor;ed.lastPinch=nu
 function reviewBindGestures(){var sc=document.getElementById('reviewPageScroll'),sh=document.getElementById('reviewShell');if(!sc||sc.dataset.gestures)return;sc.dataset.gestures='1';
  // iOS Safari has its own page-zoom gesture events.
  if(sh)['gesturestart','gesturechange'].forEach(function(n){sh.addEventListener(n,function(e){e.preventDefault()},{passive:false})});
+ // Desktop CAD-style pan: middle mouse button (button === 1) drags to pan the drawing regardless of active tool.
+ sc.addEventListener('mousedown',function(e){if(e.button===1)e.preventDefault()},true);
+ sc.addEventListener('auxclick',function(e){if(e.button===1)e.preventDefault()},true);
+ sc.addEventListener('pointerdown',function(e){
+  var ed=reviewEditor;if(!ed.record||e.pointerType!=='mouse'||e.button!==1)return;
+  e.preventDefault();e.stopPropagation();
+  var st={id:e.pointerId,x:e.clientX,y:e.clientY,l:sc.scrollLeft,t:sc.scrollTop};
+  sc.classList.add('mid-panning');
+  var mv=function(ev){if(ev.pointerId!==st.id)return;sc.scrollLeft=st.l-(ev.clientX-st.x);sc.scrollTop=st.t-(ev.clientY-st.y)};
+  var up=function(ev){if(ev.pointerId!==st.id)return;sc.classList.remove('mid-panning');window.removeEventListener('pointermove',mv);window.removeEventListener('pointerup',up);window.removeEventListener('pointercancel',up);if(reviewEditor.capped)reviewQueueDetail()};
+  window.addEventListener('pointermove',mv);window.addEventListener('pointerup',up);window.addEventListener('pointercancel',up);
+ },true);
  // Count fingers before the drawing tools see them: a second finger cancels the markup being drawn.
  sc.addEventListener('pointerdown',function(e){var ed=reviewEditor;if(!ed.record)return;if(reviewPanelFloats('pages')&&ed.showPages)reviewTogglePanel('left',false,true);if(e.pointerType!=='touch')return;ed.touchIds=ed.touchIds||{};ed.touchIds[e.pointerId]=1;if(Object.keys(ed.touchIds).length>=2)reviewGestureBegin()},true);
  var lift=function(e){var ed=reviewEditor;if(e.pointerType!=='touch'||!ed.touchIds)return;delete ed.touchIds[e.pointerId];if(!Object.keys(ed.touchIds).length&&!ed.pinch)setTimeout(function(){if(!ed.pinch&&!(ed.touchIds&&Object.keys(ed.touchIds).length))ed.gesture=false},0)};

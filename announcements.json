@@ -2,6 +2,27 @@
   "note": "App-wide notices shown in every account's bell (software updates, terms and policy changes). Newest first. The newest \"update\" entry is also shown once to each account as a What's new card the first time the app opens after it is deployed. Every pull request with a change users will notice adds its entry here (id unique, never reused; items and items_id are the short lines of the card, technical terms in English in both languages).",
   "items": [
     {
+      "id": "2026-12-26-pdf-hyperlinks",
+      "type": "update",
+      "date": "2026-12-26T18:30:00+07:00",
+      "title": "What's new: Clickable PDF hyperlinks and Middle-Mouse Pan in drawings",
+      "title_id": "Yang baru: Hyperlink PDF dapat diklik dan Geser dengan Tombol Tengah Mouse",
+      "body": "Internal PDF hyperlinks (such as title-block GO TO links, sheet index tables, and prev/next sheet arrows) are now clickable inside the markup viewer with a one-tap Back button, and holding the middle mouse button now pans the drawing from any tool.",
+      "body_id": "Hyperlink PDF internal (seperti tautan GO TO di kop gambar, tabel indeks lembar, dan panah lembar sebelumnya/berikutnya) kini dapat diklik langsung di penampil markup dengan tombol Kembali sekali ketuk, dan menahan tombol tengah mouse kini menggeser gambar dari alat apa saja.",
+      "items": [
+        "Click or tap any internal PDF hyperlink in Select mode (e.g. GO TO: S-000 INDEX, S-001 KEY PLAN, < S-104, S-106 >) to jump straight to its target sheet—works in both Single Full Page and Scroll Pages modes.",
+        "One-tap ← Back to page pill appears after jumping so you can return to your previous sheet immediately.",
+        "Links deactivate automatically whenever a drawing or markup tool is selected so markups never trigger accidental page jumps.",
+        "CAD-style Middle-Mouse Pan: hold the middle mouse button (scroll wheel click) and drag to pan the drawing anytime without switching tools."
+      ],
+      "items_id": [
+        "Klik atau ketuk hyperlink PDF internal pada mode Pilih (misalnya GO TO: S-000 INDEX, S-001 KEY PLAN, < S-104, S-106 >) untuk langsung melompat ke lembar tujuan—berfungsi di mode Satu Halaman Penuh maupun Gulir Halaman.",
+        "Tombol ← Kembali ke halaman muncul otomatis setelah berpindah agar Anda dapat langsung kembali ke lembar sebelumnya.",
+        "Tautan otomatis nonaktif saat alat gambar/markup dipilih sehingga coretan tidak pernah memicu perpindahan halaman secara tidak sengaja.",
+        "Geser ala CAD dengan Tombol Tengah Mouse: tahan tombol tengah mouse (klik roda gulir) lalu seret untuk menggeser gambar kapan saja tanpa perlu mengganti alat."
+      ]
+    },
+    {
       "id": "2026-12-26-manage-channels-and-project-archive",
       "type": "update",
       "date": "2026-12-26T06:05:00+07:00",
