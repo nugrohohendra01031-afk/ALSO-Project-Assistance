@@ -583,6 +583,64 @@ export async function getProjectReport(pid,id){
   const s=await getDoc(doc(db,"projects",pid,"reports",id));if(!s.exists())throw new Error("This report is no longer available.");
   return {id:s.id,...s.data({serverTimestamps:"estimate"})};
 }
+
+// ---------- Project Overview milestones (Phase 1 — configurable, Client-safe schema) ----------
+export const MILESTONE_STATUSES=["not_started","in_progress","completed","on_hold"];
+const milestonesOf=pid=>collection(db,"projects",pid,"milestones");
+const cleanDateStr=v=>{const s=String(v||"").trim().slice(0,20);return /^\d{4}-\d{2}-\d{2}$/.test(s)?s:""};
+export function watchProjectMilestones(pid,cb,onError){
+  return onSnapshot(milestonesOf(pid),snap=>{
+    const rows=snap.docs.map(d=>{const x=d.data({serverTimestamps:"estimate"});return {id:d.id,...x,
+      displayOrder:Number.isInteger(x.displayOrder)?x.displayOrder:0,
+      status:MILESTONE_STATUSES.includes(x.status)?x.status:"not_started",
+      isPublished:x.isPublished===true,
+      createdMs:x.createdAt?.toMillis?x.createdAt.toMillis():0,
+      updatedMs:x.updatedAt?.toMillis?x.updatedAt.toMillis():0};})
+      .sort((a,b)=>(a.displayOrder-b.displayOrder)||(a.createdMs-b.createdMs));
+    cb(rows);
+  },onError);
+}
+export async function createProjectMilestone(pid,u,m={}){
+  const title=String(m.title||"").trim().slice(0,140);
+  if(!title)throw new Error("Enter a milestone title.");
+  const status=MILESTONE_STATUSES.includes(m.status)?m.status:"not_started";
+  const isPublished=m.isPublished===true;
+  const rec={
+    title,displayOrder:Math.max(0,Math.min(1000,Math.floor(Number(m.displayOrder)||0))),status,
+    plannedDate:cleanDateStr(m.plannedDate),completedAt:status==="completed"?cleanDateStr(m.completedAt):"",
+    summary:String(m.summary||"").trim().slice(0,500),isPublished,
+    createdBy:u.uid,createdAt:serverTimestamp(),updatedBy:u.uid,updatedAt:serverTimestamp()
+  };
+  if(isPublished){rec.publishedBy=u.uid;rec.publishedAt=serverTimestamp();}
+  const ref=await addDoc(milestonesOf(pid),rec);
+  return {id:ref.id,...rec};
+}
+export async function updateProjectMilestone(pid,u,id,m={},prev={}){
+  const title=String(m.title??prev.title??"").trim().slice(0,140);
+  if(!title)throw new Error("Enter a milestone title.");
+  const status=MILESTONE_STATUSES.includes(m.status)?m.status:(MILESTONE_STATUSES.includes(prev.status)?prev.status:"not_started");
+  const isPublished=typeof m.isPublished==="boolean"?m.isPublished:(prev.isPublished===true);
+  const patch={
+    title,
+    displayOrder:Math.max(0,Math.min(1000,Math.floor(Number(m.displayOrder??prev.displayOrder)||0))),
+    status,
+    plannedDate:cleanDateStr(m.plannedDate??prev.plannedDate),
+    completedAt:status==="completed"?cleanDateStr(m.completedAt??prev.completedAt):"",
+    summary:String(m.summary??prev.summary??"").trim().slice(0,500),
+    isPublished,updatedBy:u.uid,updatedAt:serverTimestamp()
+  };
+  if(isPublished&&prev.isPublished!==true){patch.publishedBy=u.uid;patch.publishedAt=serverTimestamp();}
+  else if(!isPublished&&prev.isPublished===true){patch.publishedBy=deleteField();patch.publishedAt=deleteField();}
+  await updateDoc(doc(milestonesOf(pid),id),patch);
+}
+export async function reorderProjectMilestones(pid,u,orderedIds){
+  const list=(Array.isArray(orderedIds)?orderedIds:[]).filter(Boolean);
+  if(!list.length)return;
+  const b=writeBatch(db);
+  list.forEach((id,idx)=>b.update(doc(milestonesOf(pid),id),{displayOrder:idx,updatedBy:u.uid,updatedAt:serverTimestamp()}));
+  await b.commit();
+}
+export const deleteProjectMilestone=(pid,id)=>deleteDoc(doc(milestonesOf(pid),id));
 export function watchCustomChannels(pid,cb,onError,opts={}){
   return onSnapshot(collection(db,"projects",pid,"channels"),s=>{
     const all=s.docs.map(d=>({id:d.id,...d.data()}));

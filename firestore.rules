@@ -329,6 +329,32 @@ service cloud.firestore {
           && request.resource.data.createdAt == request.time);
         allow update, delete: if false;
       }
+      // ---------- Project Overview configurable milestones (Client-safe schema; zero internal task fields) ----------
+      match /milestones/{milestoneId} {
+        function mRole() { return roleOf(projectData(pid), me()); }
+        function validMilestone(d) {
+          return d.keys().hasOnly(['title','displayOrder','status','plannedDate','completedAt','summary','isPublished','publishedBy','publishedAt','createdBy','createdAt','updatedBy','updatedAt'])
+            && d.title is string && d.title.size() >= 1 && d.title.size() <= 140
+            && d.displayOrder is int && d.displayOrder >= 0 && d.displayOrder <= 1000
+            && d.status in ['not_started','in_progress','completed','on_hold']
+            && d.get('plannedDate', '') is string && d.get('plannedDate', '').size() <= 20
+            && d.get('completedAt', '') is string && d.get('completedAt', '').size() <= 20
+            && d.get('summary', '') is string && d.get('summary', '').size() <= 500
+            && d.isPublished is bool
+            && d.updatedBy == me() && d.updatedAt == request.time
+            && (!('publishedBy' in d) || (d.publishedBy is string && d.publishedBy.size() <= 128))
+            && (!('publishedAt' in d) || d.publishedAt == request.time || (request.method == 'update' && d.publishedAt == resource.data.get('publishedAt', null)));
+        }
+        allow read: if serviceOpen() && (signedIn() && mRole() != '');
+        allow create: if serviceOpen() && (signedIn() && validMilestone(request.resource.data)
+          && request.resource.data.createdBy == me() && request.resource.data.createdAt == request.time
+          && (mRole() == 'owner' || (mRole() == 'admin' && request.resource.data.isPublished == false)));
+        allow update: if serviceOpen() && (signedIn() && validMilestone(request.resource.data)
+          && request.resource.data.createdBy == resource.data.createdBy
+          && request.resource.data.createdAt == resource.data.createdAt
+          && (mRole() == 'owner' || (mRole() == 'admin' && resource.data.isPublished == false && request.resource.data.isPublished == false)));
+        allow delete: if serviceOpen() && (signedIn() && (mRole() == 'owner' || (mRole() == 'admin' && resource.data.isPublished == false)));
+      }
       match /channels/{channelId} {
         function channelManager() { return roleOf(projectData(pid), me()) in ['owner','admin']; }
         allow read: if serviceOpen() && (signedIn() && roleOf(projectData(pid), me()) != '');

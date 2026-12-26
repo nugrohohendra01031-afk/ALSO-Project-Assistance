@@ -2,6 +2,25 @@
   "note": "App-wide notices shown in every account's bell (software updates, terms and policy changes). Newest first. The newest \"update\" entry is also shown once to each account as a What's new card the first time the app opens after it is deployed. Every pull request with a change users will notice adds its entry here (id unique, never reused; items and items_id are the short lines of the card, technical terms in English in both languages).",
   "items": [
     {
+      "id": "2026-12-27-project-overview-phase-1",
+      "type": "update",
+      "date": "2026-12-27T05:30:00+07:00",
+      "title": "What's new: Live Project Overview & Configurable Milestones (Phase 1)",
+      "title_id": "Yang baru: Ikhtisar Proyek Langsung & Milestone Fleksibel (Tahap 1)",
+      "body": "Project Overview now runs on live project data instead of sample placeholders — featuring configurable project milestones with Owner Client-visibility controls, a live Document Register stage summary, editable Project Profile details, and recent reports and document updates.",
+      "body_id": "Ikhtisar Proyek kini menampilkan data proyek nyata — dilengkapi milestone proyek yang dapat disesuaikan dengan kontrol visibilitas Klien khusus Owner, ringkasan tahap Register Dokumen langsung, profil proyek yang dapat diedit, serta laporan dan pembaruan dokumen terbaru.",
+      "items": [
+        "Configurable Project Milestones: add, reorder, edit, and track project-specific stages (Not Started, In Progress, Completed, On Hold) with optional planned/completion dates, summaries, and one-click AEC starter stages.",
+        "Client-Ready Visibility Controls: Owners can mark milestones as Internal Draft or Client-visible (preparing for the upcoming Phase 2 Client Portal).",
+        "Live Document Register & Project Profile: clickable ISO 19650-informed stage counts jump straight to filtered Documents, alongside live team count, Contract Period, Client/Sponsor, Google Drive CDE link, and recent reports."
+      ],
+      "items_id": [
+        "Milestone Proyek Fleksibel: tambah, urutkan, ubah, dan pantau tahapan khusus proyek (Belum Dimulai, Sedang Berjalan, Selesai, Ditunda) lengkap dengan tanggal rencana/selesai, ringkasan, dan templat tahapan standar.",
+        "Kontrol Visibilitas Klien: Owner dapat menandai milestone sebagai Draf Internal atau Tampil ke Klien (siap untuk Portal Klien Tahap 2).",
+        "Ringkasan Register Dokumen & Profil Proyek Langsung: jumlah dokumen per tahap (terinspirasi ISO 19650) dapat diklik untuk langsung memfilter Register Dokumen, dilengkapi jumlah tim nyata, Periode Kontrak, Klien/Pemberi Tugas, tautan Drive CDE, dan laporan terbaru."
+      ]
+    },
+    {
       "id": "2026-12-27-user-profile-settings",
       "type": "update",
       "date": "2026-12-27T03:38:00+07:00",
