@@ -20,6 +20,7 @@ const pages = {
   "/contact": "Let's understand your project.",
   "/project-assistant": "A clearer workspace for project teams.",
   "/privacy": "Privacy Policy",
+  "/terms": "Terms of Service",
 };
 
 const internal = new Set();

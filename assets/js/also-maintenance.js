@@ -7,7 +7,7 @@
 //
 // To reopen, set on:false here AND maintenanceOn() to false in firestore.rules, then publish.
 // tests/maintenance-switch.test.mjs fails if the two disagree. Steps: docs/MAINTENANCE.md.
-export const MAINTENANCE = { on: true };
+export const MAINTENANCE = { on: false };
 
 const PROJECT = "also-project-assistance";
 const CACHE_KEY = "also.maintenance.team";

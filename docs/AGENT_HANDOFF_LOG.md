@@ -16,7 +16,7 @@ Shared record for every contributor (Claude, ChatGPT/Codex, people). **Read this
 
 ## Current state (keep this section up to date)
 
-- **App (ALSO Project Assistant):** paused for the soft launch since 2026-12-22 21:47. Only team accounts get in; data kept. Switch: `assets/js/also-maintenance.js` and `firestore.rules` (see `docs/MAINTENANCE.md`). Reopen only when the owner says so.
+- **App (ALSO Project Assistant):** LIVE in Early Access Soft Launch at https://also-project-assistance.web.app (maintenance switch `false` in `assets/js/also-maintenance.js` and `firestore.rules`). Google OAuth consent screen is `In production` with zero sensitive/restricted scope verification required.
 - **Website:** live at https://alsoengineers.com (Firebase Hosting site `alsoengineers`, source `website/`, workflow `website-hosting.yml`).
 - **Standards wording control:** public references to ISO 19650 must use the owner-approved qualified wording (“informed by the principles and guidance”); never claim or imply certification, accreditation, endorsement or formal conformity assessment. No “ISO compliant” claim. English and Indonesian wording must remain equivalent. Owner review is required before any standards-related claim is merged or published.
 - **Colour standard:** `docs/BRAND_IDENTITY_AND_UI_DESIGN_STANDARD.md`: 80% neutral, 15% ALSO blue `#176B9A`, up to 5% champagne gold `#C6A76A`. New colours go into the standard first.
@@ -41,6 +41,17 @@ Shared record for every contributor (Claude, ChatGPT/Codex, people). **Read this
 ---
 
 ## Log
+
+### 2026-12-26 23:05 — Antigravity — `app/soft-launch-reopen`
+- Changed (app / rules / website / docs):
+  - **Reopen Maintenance Switch:** set `MAINTENANCE = { on: false }` in `assets/js/also-maintenance.js` and `function maintenanceOn() { return false; }` in `firestore.rules` (kept equal by `tests/maintenance-switch.test.mjs`).
+  - **Bilingual Terms of Service (`https://alsoengineers.com/terms`):** added `website/public/terms.html` matching `privacy.html` in structure, light/dark themes, and English/Bahasa Indonesia (`website/public/site-i18n.js`), linked `/terms` in the footer of all public pages, and added `/terms` route/link checks in `tests/website-routes.test.mjs`.
+  - **Reopened `/project-assistant` Landing Page:** restored live `Launch web application` (`/login`) CTA, refreshed gallery Slide 3 (`03 — DOCUMENT CONTROL & REVIEW` → `AVAILABLE NOW`), and replaced the maintenance block with an Early Access launch summary + `Sign in / Register`, `Privacy Policy`, and `Terms of Service` links (preserving owner-approved qualified ISO 19650 wording in both EN and ID).
+  - **Drag-to-Rectangle for Area & Polyline & Ctrl+Shift+Drag Copy-Move (`project-workspace-prototype.html`):** pressing and dragging diagonally (`dx ≥ 8px && dy ≥ 8px`) with either the Area (Region) or Polyline tool now previews a live rectangle (with live `m²` / perimeter `m` readout and Vector OSNAP corner snapping) and immediately commits a 4-corner Area or closed 4-sided Polyline rectangle on release (preserving click-click polygons and 1D drags); holding `Ctrl+Shift+Left Mouse Drag` on any markup (or multi-selection/group) duplicates it in place and moves the copy freely with 1-step Undo and Right-click/Escape cancel.
+  - **Announcements & Docs:** added Soft Launch Early Access entry to `announcements.json` and updated `docs/SOFT_LAUNCH_CHECKLIST.md`.
+- Live: deployed on merge to `main` (reopening `https://also-project-assistance.web.app`, Firestore rules, and `https://alsoengineers.com` + `/terms`).
+- Decided: owner 2026-12-26 22:55–23:04 — published Google OAuth consent screen (`In production`, Data access verification not required), selected **Option A (Free Early Access)** for Day-1 Soft Launch, requested matching bilingual Terms of Service (`/terms`), requested drag-to-rectangle for Area & Polyline, and approved merging everything to `main` once fixed and verified.
+- Open: owner approves merge → verify live reopen on `also-project-assistance.web.app` and `alsoengineers.com` → optional `https://alsoengineers.com/terms` link can also be pasted into Google Auth Platform Branding, and optional Brand verification / Push Notifications (`docs/PUSH_NOTIFICATIONS_SETUP.md`) can follow post-launch.
 
 ### 2026-12-26 22:30 — Antigravity — `website/privacy-policy-soft-launch`
 - Changed (website / docs): added bilingual (`EN`/`ID`) Privacy Policy page `website/public/privacy.html` (served at `https://alsoengineers.com/privacy`, required by `ADR-0002 §9 Phase P & §11` before publishing the Google OAuth consent screen), linked `/privacy` in the footer of all public pages, added full Indonesian translations in `website/public/site-i18n.js`, added `/privacy` route checks to `tests/website-routes.test.mjs`, and created `docs/SOFT_LAUNCH_CHECKLIST.md` consolidating Claude's soft-launch handover steps.
