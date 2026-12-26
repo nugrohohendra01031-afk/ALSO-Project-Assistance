@@ -2,6 +2,27 @@
   "note": "App-wide notices shown in every account's bell (software updates, terms and policy changes). Newest first. The newest \"update\" entry is also shown once to each account as a What's new card the first time the app opens after it is deployed. Every pull request with a change users will notice adds its entry here (id unique, never reused; items and items_id are the short lines of the card, technical terms in English in both languages).",
   "items": [
     {
+      "id": "2026-12-27-arrow-style-size",
+      "type": "update",
+      "date": "2026-12-27T00:05:00+07:00",
+      "title": "What's new: Customizable CAD Arrow Styles/Sizes & Match Properties (Ctrl+Alt+C)",
+      "title_id": "Yang baru: Gaya/Ukuran Panah CAD & Samakan Properti (Ctrl+Alt+C)",
+      "body": "Customize arrow style & size on Arrows, Length Measurements, Cloud Leaders, and Polylines, and use Match Properties (Ctrl+Alt+C or the Paintbrush icon) to paint graphic style and QTO family properties onto other markups in one click or box selection.",
+      "body_id": "Atur gaya & ukuran ujung panah pada Panah, Pengukuran Panjang, Leader Awan, dan Polyline, serta gunakan Samakan Properti (Ctrl+Alt+C atau ikon Kuas) untuk menyalin gaya grafis dan properti famili QTO ke markup lain dengan satu klik atau seleksi kotak.",
+      "items": [
+        "6 CAD & architectural arrow styles: Open (>), Closed Filled (▶), Architectural Slash (/), Perpendicular Tick (|), Dot (●), and None.",
+        "Adjustable Arrow Size (40%–300%) & Both Ends toggle (↔) across Arrows, Length Measurement dimension caps, Cloud callout leaders, and Polylines — saved automatically in Set as Default and My Toolbox.",
+        "Match Properties (Ctrl+Alt+C): activates a Paintbrush cursor from your selected markup (or pick a source first), then click or drag an AutoCAD box across target markups to copy both Graphic Style and QTO Category/Spec/Depth — Right-click or Esc exits, with 1-step Undo.",
+        "Refined Vector Snap (OSNAP) icon: clearly swaps between an active locked snap reticle when ON and a slashed snap icon when OFF."
+      ],
+      "items_id": [
+        "6 gaya ujung panah CAD & arsitektur: Terbuka (>), Penuh (▶), Miring (/), Tegak (|), Titik (●), dan Tanpa panah.",
+        "Ukuran Panah dapat diatur (40%–300%) & opsi Kedua Ujung (↔) pada Panah, dimensi Pengukuran Panjang, leader Awan, dan Polyline — tersimpan di Jadikan Bawaan dan My Toolbox.",
+        "Samakan Properti (Ctrl+Alt+C): menampilkan kursor Kuas dari markup terpilih (atau pilih sumber dulu), lalu klik atau seret kotak ala AutoCAD pada markup target untuk menyalin Gaya Grafis & data QTO — Klik kanan atau Esc untuk selesai, lengkap dengan 1 langkah Undo.",
+        "Ikon Snap Vektor (OSNAP) diperjelas: ikon berbeda antara status AKTIF (retikel snap terkunci) dan MATI (ikon snap dicoret)."
+      ]
+    },
+    {
       "id": "2026-12-26-snapshot-image-attachment",
       "type": "update",
       "date": "2026-12-26T23:40:00+07:00",

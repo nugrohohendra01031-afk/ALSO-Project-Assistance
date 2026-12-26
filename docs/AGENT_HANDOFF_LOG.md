@@ -42,6 +42,16 @@ Shared record for every contributor (Claude, ChatGPT/Codex, people). **Read this
 
 ## Log
 
+### 2026-12-27 00:05 — Antigravity — `feat/arrow-style-size`
+- Changed (app / tests / announcements):
+  - **Customizable CAD Arrow Styles & Sizes (`project-workspace-prototype.html`):** added `reviewArrowCapNodes` supporting 6 arrowhead/end-cap styles (`open`, `closed` filled polygon, `tick` 45° architectural slash, `perp` 90° tick, `dot`, `none`), scalable `arrowSize` (`40%–300%`), and `arrowBoth` (double-ended toggle for Arrow & Polyline), wired across **Arrow**, **Length Measurement**, **Cloud Leader**, and **Polyline** (rendering consistently on screen, Print, and PDF overlay export, and persisted in **Set as Default** & **My Toolbox**).
+  - **Properties Inspector (`#reviewStylePop`):** added bilingual **Arrow / Dimension End Style & Size** controls under Appearance (`data-st-arrow`, `#reviewStArrSz`, `data-st-arrboth`).
+  - **Match Properties Tool (`Ctrl+Alt+C` + Paintbrush cursor):** added `match` tool in the Toolbox, Floating Favourite Bar (`REVIEW_FAV_ALL`), and floating markup popup (`data-pop-act="match"`). Pressing `Ctrl+Alt+C` (or clicking Paintbrush) captures the selected markup (or lets you pick a source first), switches the canvas cursor to an inline SVG paintbrush, and applies both Appearance (line/fill/text/arrow/count icon) and QTO metadata (`cat`, `subLabel`, `spec`, `zone`, `depth`, `disp`) to single-clicked or AutoCAD box-selected target markups in 1 Undo step; Right-click or `Esc` exits back to Select.
+  - **Distinct Vector Snap ON/OFF Icons (`snap` / `snapOff`):** refined `#reviewSnapBtn` and the More menu so Snap ON shows an active filled lock reticle with center dot and Snap OFF shows a dashed crosshair with a bold diagonal slash.
+- Live: pending owner approval to merge `feat/arrow-style-size` into `main`.
+- Decided: owner 2026-12-27 00:00–00:09 — requested adjustable arrow style/size across measurement & arrow markups, Match Properties triggered by `Ctrl+Alt+C` with a paintbrush cursor, and distinct ON vs OFF icons for Vector Snap.
+- Open: merge to `main` on owner's explicit yes.
+
 ### 2026-12-26 23:40 — Antigravity — `feat/snapshot-image-attachment`
 - Changed (app / rules / tests / announcements):
   - **Snapshot / Image Attachment Markup (`kind: 'image'` in `project-workspace-prototype.html` & `firestore.rules`):**
