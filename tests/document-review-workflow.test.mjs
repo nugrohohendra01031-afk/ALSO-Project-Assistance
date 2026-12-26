@@ -382,7 +382,7 @@ t('no page script errors after reload', errors.length === 0, errors.slice(0, 3).
   drag(w, [0.1, 0.5], [0.6, 0.5]);
   const sc = w.eval('reviewEditor.scales["0"]');
   t('Calibrate: a line over a known length sets the page scale', sc && sc.length === 6 && sc.unit === 'm' && /Scale: 6 m/.test(w.document.getElementById('reviewScaleInfo').textContent));
-  t('the scale line is drawn on the page', !!svg.querySelector('[data-scale-page="0"] .review-scale-line'));
+  t('the scale block is drawn on the page (replacing dashed calibration line)', !!svg.querySelector('[data-scale-page="0"].review-scale-block .review-scale-bar-fill') && !svg.querySelector('[data-scale-page="0"] .review-scale-line'));
   t('after calibrating, the Length tool is ready', w.eval('reviewEditor.tool') === 'measure');
   drag(w, [0.1, 0.7], [0.35, 0.7]);
   const len = markups(w).at(-1);
@@ -1087,6 +1087,90 @@ t('Remove deletes the document and its review notes', !(await dbGet('documents',
   w.reviewTogglePin('tools'); w.reviewTogglePin('pages');
   t('Pages and Toolbox can each be pinned/unpinned independently and floating dock height is adjustable',
     splitFloatToolsOk && floatBothOk && floatHSet && shDock.classList.contains('dock-both') && !shDock.classList.contains('float-left'));
+
+  // Post-placement Area & Polyline vertex editing: drag any junction, add (+) point on midpoint/edge, remove (−) point via Shift or +/- toggle
+  const areaToEdit = markups(w).find(m => m.kind === 'area');
+  w.reviewSetTool('select');
+  w.reviewSelectMarkup(areaToEdit.id, 'pop');
+  const sV = overlay(w), rV = sV.getBoundingClientRect();
+  const ptsBefore = areaToEdit.geometry.points.length;
+  // 1) Drag vertex 1 to a new position
+  const v1Handle = sV.querySelector('[data-handle="v:1"]');
+  const oldV1 = { ...areaToEdit.geometry.points[1] };
+  sV.onpointerdown({ type: 'pointerdown', currentTarget: sV, target: v1Handle, clientX: rV.left + oldV1.x * rV.width, clientY: rV.top + oldV1.y * rV.height, button: 0, pointerId: 21, pointerType: 'mouse' });
+  sV.onpointermove({ type: 'pointermove', currentTarget: sV, target: sV, clientX: rV.left + (oldV1.x + 0.08) * rV.width, clientY: rV.top + (oldV1.y + 0.05) * rV.height, button: 0, pointerId: 21, pointerType: 'mouse' });
+  sV.onpointerup({ type: 'pointerup', currentTarget: sV, target: sV, clientX: rV.left + (oldV1.x + 0.08) * rV.width, clientY: rV.top + (oldV1.y + 0.05) * rV.height, button: 0, pointerId: 21, pointerType: 'mouse' });
+  t('Dragging a vertex handle on a deployed Area moves that junction cleanly',
+    Math.abs(areaToEdit.geometry.points[1].x - (oldV1.x + 0.08)) < 1e-4 && Math.abs(areaToEdit.geometry.points[1].y - (oldV1.y + 0.05)) < 1e-4);
+
+  // 2) Holding Shift highlights + add and − remove badges on the selected Area
+  w.document.dispatchEvent(new w.KeyboardEvent('keydown', { key: 'Shift', shiftKey: true, bubbles: true }));
+  const hasPlusAndMinus = !!sV.querySelector('.review-handle-add.active') && !!sV.querySelector('.review-handle-del');
+  // 3) Clicking midpoint (+) handle adds a new junction vertex (and supports immediate drag)
+  const add0 = sV.querySelector('[data-handle="add:0"]');
+  const midX = (areaToEdit.geometry.points[0].x + areaToEdit.geometry.points[1].x) / 2;
+  const midY = (areaToEdit.geometry.points[0].y + areaToEdit.geometry.points[1].y) / 2;
+  sV.onpointerdown({ type: 'pointerdown', currentTarget: sV, target: add0, clientX: rV.left + midX * rV.width, clientY: rV.top + midY * rV.height, button: 0, pointerId: 22, pointerType: 'mouse', shiftKey: true });
+  sV.onpointerup({ type: 'pointerup', currentTarget: sV, target: sV, clientX: rV.left + midX * rV.width, clientY: rV.top + midY * rV.height, button: 0, pointerId: 22, pointerType: 'mouse', shiftKey: true });
+  const afterAddCount = areaToEdit.geometry.points.length;
+  // 4) Shift-clicking a vertex (−) removes that junction
+  const del1 = sV.querySelector('[data-handle="v:1"]');
+  sV.onpointerdown({ type: 'pointerdown', currentTarget: sV, target: del1, clientX: rV.left + midX * rV.width, clientY: rV.top + midY * rV.height, button: 0, pointerId: 23, pointerType: 'mouse', shiftKey: true });
+  w.document.dispatchEvent(new w.KeyboardEvent('keyup', { key: 'Shift', shiftKey: false, bubbles: true }));
+  t('Holding Shift shows + / − point badges; clicking + inserts a vertex and Shift-clicking a vertex removes it',
+    hasPlusAndMinus && afterAddCount === ptsBefore + 1 && areaToEdit.geometry.points.length === ptsBefore);
+
+  // Polyline-style precision Calibrate & Length Measurement + Draggable Scale Block (Block / Ratio style via Right-Click)
+  w.reviewGoPage(2); await until(() => w.document.getElementById('reviewPageInput').value === '2' && ready(w));
+  const sSc = overlay(w), rSc = sSc.getBoundingClientRect();
+  w.reviewSetTool('calibrate');
+  w.prompt = () => '10 m';
+  // 1) Tap Point 1 for Calibrate: locks point 1, shows #reviewPolyBar with 1/2 points, does NOT finish yet
+  sSc.onpointerdown({ type: 'pointerdown', currentTarget: sSc, target: sSc, clientX: rSc.left + 0.2 * rSc.width, clientY: rSc.top + 0.5 * rSc.height, button: 0, pointerId: 30, pointerType: 'mouse' });
+  sSc.onpointerup({ type: 'pointerup', currentTarget: sSc, target: sSc, clientX: rSc.left + 0.2 * rSc.width, clientY: rSc.top + 0.5 * rSc.height, button: 0, pointerId: 30, pointerType: 'mouse' });
+  const calPt1Waiting = w.eval('reviewEditor.poly && reviewEditor.poly.length === 1 && reviewEditor.polyKind === "calibrate"') && !w.document.getElementById('reviewPolyBar').hidden && w.document.getElementById('reviewPolyDone').hidden;
+  // Move cursor to preview crosshair + calibration line, then tap Point 2 to finish calibration
+  sSc.onpointermove({ type: 'pointermove', currentTarget: sSc, target: sSc, clientX: rSc.left + 0.7 * rSc.width, clientY: rSc.top + 0.5 * rSc.height, button: 0, buttons: 0, pointerId: 30, pointerType: 'mouse' });
+  sSc.onpointerdown({ type: 'pointerdown', currentTarget: sSc, target: sSc, clientX: rSc.left + 0.7 * rSc.width, clientY: rSc.top + 0.5 * rSc.height, button: 0, pointerId: 31, pointerType: 'mouse' });
+  sSc.onpointerup({ type: 'pointerup', currentTarget: sSc, target: sSc, clientX: rSc.left + 0.7 * rSc.width, clientY: rSc.top + 0.5 * rSc.height, button: 0, pointerId: 31, pointerType: 'mouse' });
+  const sc2 = w.eval('reviewEditor.scales["1"]');
+  const scaleBlockEl = sSc.querySelector('[data-scale-page="1"].review-scale-block');
+  t('Calibrate uses polyline-style 2-point precision and generates a Scale Block (default block style with scale bar)',
+    calPt1Waiting && sc2 && sc2.length === 10 && sc2.style === 'block' && !!scaleBlockEl && !!scaleBlockEl.querySelector('.review-scale-bar-fill') && !scaleBlockEl.querySelector('.review-scale-line'));
+
+  // 2) Polyline-style 2-point precision for Length Measurement (auto-selected after calibration)
+  sSc.onpointerdown({ type: 'pointerdown', currentTarget: sSc, target: sSc, clientX: rSc.left + 0.2 * rSc.width, clientY: rSc.top + 0.65 * rSc.height, button: 0, pointerId: 32, pointerType: 'mouse' });
+  sSc.onpointerup({ type: 'pointerup', currentTarget: sSc, target: sSc, clientX: rSc.left + 0.2 * rSc.width, clientY: rSc.top + 0.65 * rSc.height, button: 0, pointerId: 32, pointerType: 'mouse' });
+  const measPt1Waiting = w.eval('reviewEditor.poly && reviewEditor.poly.length === 1 && reviewEditor.polyKind === "measure"') && !w.document.getElementById('reviewPolyBar').hidden;
+  sSc.onpointerdown({ type: 'pointerdown', currentTarget: sSc, target: sSc, clientX: rSc.left + 0.45 * rSc.width, clientY: rSc.top + 0.65 * rSc.height, button: 0, pointerId: 33, pointerType: 'mouse' });
+  sSc.onpointerup({ type: 'pointerup', currentTarget: sSc, target: sSc, clientX: rSc.left + 0.45 * rSc.width, clientY: rSc.top + 0.65 * rSc.height, button: 0, pointerId: 33, pointerType: 'mouse' });
+  const p2Len = markups(w).at(-1);
+  t('Length measurement also uses polyline-style 2-point precision and computes exact scaled length (5 m)',
+    measPt1Waiting && p2Len && p2Len.kind === 'measure' && w.reviewMeasureText(p2Len) === '5 m');
+
+  // 3) Right-clicking the Scale Block opens Style Customization with Block Style / Ratio Style & Set as Default
+  const sc2El = sSc.querySelector('[data-scale-page="1"]');
+  const factorBeforeDrag = w.reviewFactor(1).f;
+  sc2El.dispatchEvent(new w.MouseEvent('pointerdown', { bubbles: true, cancelable: true, button: 2, clientX: rSc.left + 120, clientY: rSc.top + 200 }));
+  // jsdom MouseEvent doesn't carry pointerType='mouse', so test via contextmenu as well
+  w.eval('reviewEditor._rightCancelAt = 0');
+  sc2El.dispatchEvent(new w.MouseEvent('contextmenu', { bubbles: true, cancelable: true, button: 2, clientX: rSc.left + 120, clientY: rSc.top + 200 }));
+  const scalePop = w.document.getElementById('reviewStylePop');
+  const scalePopOpen = scalePop && !scalePop.hidden && scalePop.getAttribute('data-for') === 'scale:1' && !!scalePop.querySelector('[data-scale-style-opt="block"]') && !!scalePop.querySelector('[data-scale-style-opt="ratio"]');
+  // Switch to Ratio Style live
+  scalePop.querySelector('[data-scale-style-opt="ratio"]').click();
+  const ratioRendered = w.eval('reviewEditor.scales["1"].style') === 'ratio' && !!sSc.querySelector('[data-scale-page="1"][data-scale-style="ratio"] .review-scale-ratio') && /1\s*:\s*\d+/.test(sSc.querySelector('[data-scale-page="1"] .review-scale-ratio').textContent);
+  // Save as Default & verify Scale Block dragging preserves calibrated factor
+  scalePop.querySelector('[data-style-default]').click();
+  w.reviewCloseStylePop();
+  const oldBx = w.eval('reviewEditor.scales["1"].bx');
+  const sc2DragEl = sSc.querySelector('[data-scale-page="1"]');
+  sSc.onpointerdown({ type: 'pointerdown', currentTarget: sSc, target: sc2DragEl, clientX: rSc.left + 0.2 * rSc.width, clientY: rSc.top + 0.5 * rSc.height, button: 0, pointerId: 34, pointerType: 'mouse' });
+  sSc.onpointermove({ type: 'pointermove', currentTarget: sSc, target: sSc, clientX: rSc.left + 0.35 * rSc.width, clientY: rSc.top + 0.6 * rSc.height, button: 0, pointerId: 34, pointerType: 'mouse' });
+  sSc.onpointerup({ type: 'pointerup', currentTarget: sSc, target: sSc, clientX: rSc.left + 0.35 * rSc.width, clientY: rSc.top + 0.6 * rSc.height, button: 0, pointerId: 34, pointerType: 'mouse' });
+  const movedScaleCleanly = Math.abs(w.eval('reviewEditor.scales["1"].bx') - oldBx) > 0.05 && Math.abs(w.reviewFactor(1).f - factorBeforeDrag) < 1e-9;
+  t('Right-clicking the Scale Block switches live between Block Style and Ratio Style, saves default, and dragging moves the block without changing calibration',
+    scalePopOpen && ratioRendered && w.reviewLoadToolDefaults().scale?.scaleStyle === 'ratio' && movedScaleCleanly);
 
   w.eval('reviewEditor.isNew=false'); w.eval('closeModal()');
   t('no page script errors in the PDF hyperlinks session', errors.length === 0, errors.slice(0, 3).join(' | '));

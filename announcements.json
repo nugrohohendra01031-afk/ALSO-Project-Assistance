@@ -5,18 +5,24 @@
       "id": "2026-12-26-resizable-vertical-left-panel",
       "type": "update",
       "date": "2026-12-26T20:10:00+07:00",
-      "title": "What's new: Resizable Vertical Left Dock (Pages + Toolbox) & Auto-Reflowing Icons",
-      "title_id": "Yang baru: Panel Kiri Vertikal Bisa Diperlebar (Halaman + Kotak Alat) & Ikon Otomatis Rapi",
-      "body": "Pages and Toolbox now stack cleanly vertically in one resizable left dock—drag its edge to widen or shrink, and tool icons automatically rearrange to fit.",
-      "body_id": "Halaman dan Kotak Alat kini tersusun vertikal dalam satu panel kiri yang dapat diperlebar atau dipersempit—ikon alat otomatis menata ulang mengikuti lebar panel.",
+      "title": "What's new: Resizable Vertical Left Dock, Vertex Editing & CAD Scale Block",
+      "title_id": "Yang baru: Panel Kiri Vertikal, Edit Titik & Blok Skala CAD",
+      "body": "Pages and Toolbox now stack vertically in an extendable left dock with independent Pin/Unpin, Area & Polyline vertices can be reshaped/added/removed after placement, and Scale Calibration now generates a customizable CAD Scale Block (Block or Ratio style) using polyline-style precision.",
+      "body_id": "Halaman dan Kotak Alat kini tersusun vertikal dalam panel kiri yang dapat diubah ukurannya, titik Area & Polyline bisa diubah/ditambah/dihapus kapan saja, dan Kalibrasi Skala kini menghasilkan Blok Skala CAD (gaya Blok atau Rasio) dengan ketepatan ala polyline.",
       "items": [
-        "Unified vertical left dock: Pages sits on top and Toolbox sits below with a draggable horizontal divider so you save horizontal space for the drawing.",
-        "Extendable left panel width: drag the right edge of the left dock (up to 460 px) to widen or shrink it; tool icons and My Toolbox items auto-arrange into rows as you resize (double-click the divider to reset).",
+        "Unified vertical left dock: Pages sits on top and Toolbox sits below with a draggable horizontal divider; every panel can still be independently pinned or unpinned with adjustable width and height.",
+        "Extendable left panel width: drag the right edge of the left dock (up to 460 px) to widen or shrink it; tool icons, My Toolbox items, and thumbnails auto-arrange cleanly.",
+        "Area & Polyline vertex editing: drag any placed junction point live (with real-time m² / m recalculation and Shift Ortho), and hold Shift (or tap ± on tablets) to add (+) or remove (−) points.",
+        "Customizable CAD Scale Block: calibrating scale now generates a clean draggable Scale Block instead of leaving a dashed line across the drawing; right-click the Scale Block to switch live between Block Style (true-to-scale graphical bar) and Ratio Style (1 : N), adjust colors/size, or Set as Default.",
+        "Polyline-style precision for Calibrate & Length Measurement: pick Point 1 and Point 2 cleanly (click-click or press-drag-lift) with precision crosshairs, Shift Ortho, live distance readout, and Undo/Cancel between points—plus you can zoom or pan between Point 1 and Point 2.",
         "Removed redundant Cloud Outline / Cloud Filled buttons from the toolbox (now handled directly in Right-Click Customize and My Toolbox)."
       ],
       "items_id": [
-        "Panel kiri vertikal terpadu: Halaman berada di atas dan Kotak Alat di bawah dengan pembatas yang bisa digeser sehingga ruang gambar lebih luas.",
-        "Lebar panel kiri dapat diperpanjang: seret tepi kanan panel kiri (hingga 460 px) untuk memperlebar atau mempersempit; ikon alat dan My Toolbox otomatis menata baris sesuai lebar (klik ganda pembatas untuk reset).",
+        "Panel kiri vertikal terpadu: Halaman di atas dan Kotak Alat di bawah dengan pembatas yang bisa digeser; setiap panel tetap dapat disematkan atau dilepas secara independen dengan lebar dan tinggi yang dapat diatur.",
+        "Lebar panel kiri dapat diperpanjang: seret tepi kanan panel kiri (hingga 460 px); ikon alat, My Toolbox, dan pratinjau halaman otomatis menata baris dengan rapi.",
+        "Edit titik sudut Area & Polyline: geser titik sudut mana saja secara langsung (m² / m otomatis diperbarui, mendukung Shift Ortho), lalu tahan Shift (atau ketuk ± di tablet) untuk menambah (+) atau menghapus (−) titik.",
+        "Blok Skala CAD yang dapat dikustomisasi: kalibrasi skala kini menghasilkan Blok Skala yang rapi dan dapat digeser (bukan garis putus-putus di atas gambar); klik kanan Blok Skala untuk ganti langsung antara Gaya Blok (bar skala grafis presisi) dan Gaya Rasio (1 : N), atur warna/ukuran, atau Jadikan Bawaan.",
+        "Ketepatan ala polyline untuk Kalibrasi & Pengukuran Panjang: tentukan Titik 1 dan Titik 2 secara presisi (klik-klik atau tekan-geser-lepas) lengkap dengan garis bidik, Shift Ortho, pembacaan panjang langsung, serta zoom/geser gambar di antara kedua titik.",
         "Tombol Cloud Outline / Cloud Filled yang sudah tidak diperlukan dihapus dari kotak alat (kini diatur langsung melalui Kustomisasi Klik Kanan dan My Toolbox)."
       ]
     },
