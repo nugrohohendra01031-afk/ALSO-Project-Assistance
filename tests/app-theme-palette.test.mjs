@@ -16,6 +16,9 @@ assert.match(css, /:root\[data-also-theme="light"\]/, "light theme selectors exi
 assert.match(css, /:root\[data-also-theme="dark"\]/, "dark theme selectors exist");
 assert.match(css, /:root\[data-also-theme="light"\] #login \.social\{[^}]*background:#FFFFFF/, "light theme maps login social buttons to crisp light surface");
 assert.match(css, /:root\[data-also-theme="dark"\] #login \.social\{/, "dark theme maps login social buttons to dark surface");
+assert.match(css, /:root\[data-also-theme="light"\] \.notice\{[^}]*background:#EAF1F5/, "light theme maps .notice preview/callout boxes to readable light surface");
+assert.match(css, /:root\[data-also-theme="light"\] \.notice\.warn\{[^}]*background:#FDF6EA/, "light theme maps .notice.warn boxes to readable warm light surface");
+assert.match(css, /:root\[data-also-theme="light"\] \.pick-list\{[^}]*background:#F7F9FA/, "light theme maps .pick-list to light surface");
 assert.match(css, /--also-gold:#C6A76A/, "champagne gold is available as a restrained accent token");
 assert.equal((css.match(/{/g) || []).length, (css.match(/}/g) || []).length, "theme CSS braces balance");
 

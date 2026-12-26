@@ -319,3 +319,50 @@
   border-color:#176B9A!important;
   color:#172B3A!important;
 }
+/* Notices, warning callouts, member pick-lists, invite cards & danger buttons in light theme */
+:root[data-also-theme="light"] .notice{
+  background:#EAF1F5!important;
+  border-color:#C8D9E2!important;
+  color:#172B3A!important;
+}
+:root[data-also-theme="light"] .notice.warn{
+  background:#FDF6EA!important;
+  border-color:#E6CFA3!important;
+  color:#6E4912!important;
+}
+:root[data-also-theme="light"] .notice code{
+  background:#FFFFFF!important;
+  border:1px solid #C8D9E2;
+  color:#0C496F!important;
+}
+:root[data-also-theme="light"] .pick-list{
+  background:#F7F9FA!important;
+  border-color:var(--line)!important;
+  color:var(--t)!important;
+}
+:root[data-also-theme="light"] .person{
+  border-color:#E5EBEE!important;
+}
+:root[data-also-theme="light"] .invite-card{
+  background:#F7F9FA!important;
+  border-color:#C8D9E2!important;
+  color:var(--t)!important;
+}
+:root[data-also-theme="light"] .modalbox .chip{
+  background:#EAF1F5!important;
+  border-color:#C8D9E2!important;
+  color:#0C496F!important;
+}
+:root[data-also-theme="light"] .modalbox .chip button{
+  background:#D4E4ED!important;
+  color:#0C496F!important;
+}
+:root[data-also-theme="light"] .btn.danger{
+  background:#FDF2F2!important;
+  border-color:#E6B8BA!important;
+  color:#A6343A!important;
+}
+:root[data-also-theme="light"] .btn.danger:hover{
+  background:#FCE8E8!important;
+  border-color:#B94B50!important;
+}
