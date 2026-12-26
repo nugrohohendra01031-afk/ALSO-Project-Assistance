@@ -232,6 +232,59 @@ await t('owner unpublishes and deletes milestone cleanly', ok(Promise.all([
   updateDoc(doc(A,'projects/'+PM+'/milestones/m1'),{isPublished:false,publishedBy:deleteField(),publishedAt:deleteField(),updatedBy:'alice',updatedAt:serverTimestamp()}),
 ]).then(()=>deleteDoc(doc(A,'projects/'+PM+'/milestones/m1')))));
 await ok(deleteDoc(doc(A,'projects/'+PM)));
+
+// ---- Project Overview Phase 2: External Client Role & Strict Server-Side Isolation ----
+const PC = 'proj_client_portal_test';
+const E_CLIENT = env.authenticatedContext('erin', tok('erin@x.com')).firestore();
+await setDoc(doc(A,'projects/'+PC),{
+  name:'Hospital Tower',code:'PRJ-881122',description:'Structural supervision',location:'Jambi',template:'Structural Design',
+  ownerUid:'alice',createdBy:'alice',roles:{alice:'owner'},memberUids:['alice'],memberInfo:{alice:{name:'Alice Owner',email:'alice@x.com'}}
+});
+await updateDoc(doc(A,'projects/'+PC),{'roles.bob':'admin',memberUids:arrayUnion('bob'),lastAddedUid:'bob','memberInfo.bob':{name:'Bob Admin',email:'bob@x.com'}});
+await setDoc(doc(A,'projects/'+PC+'/milestones/pub1'), msRec('alice',{title:'Foundation Complete',status:'completed',isPublished:true,publishedBy:'alice',publishedAt:serverTimestamp()}));
+await setDoc(doc(A,'projects/'+PC+'/milestones/draft1'), msRec('alice',{title:'Internal Rebar Check',status:'in_progress',isPublished:false}));
+await setDoc(doc(A,'projects/'+PC+'/channels/general/messages/m1'),{text:'Internal team message',uid:'alice',name:'Alice',createdAt:serverTimestamp()});
+await setDoc(doc(A,'projects/'+PC+'/reports/r1'),{type:'Daily',title:'Internal report',reportDate:'2026-12-27',periodFrom:'',periodTo:'',participants:'',resources:'',activities:'Site work',progress:'',issues:'',authorUid:'alice',authorName:'Alice',createdAt:serverTimestamp()});
+
+await t('owner cannot assign an internal member (bob) as external Client', no(setDoc(doc(A,'projects/'+PC+'/clientPortal/access'),{
+  clientUid:'bob',clientEmail:'bob@x.com',clientName:'Bob Admin',status:'active',assignedBy:'alice',assignedAt:serverTimestamp(),updatedAt:serverTimestamp()
+})));
+await t('admin (bob) cannot assign a Client or write clientPortal/summary', no(setDoc(doc(B,'projects/'+PC+'/clientPortal/access'),{
+  clientUid:'dave',clientEmail:'dave@x.com',clientName:'Dave Client',status:'active',assignedBy:'bob',assignedAt:serverTimestamp(),updatedAt:serverTimestamp()
+})));
+{
+  const b = writeBatch(A);
+  b.set(doc(A,'projects/'+PC+'/clientPortal/access'),{clientUid:'dave',clientEmail:'dave@x.com',clientName:'Dave Client',status:'active',assignedBy:'alice',assignedAt:serverTimestamp(),updatedAt:serverTimestamp()});
+  b.set(doc(A,'projects/'+PC+'/clientPortal/summary'),{projectId:PC,projectName:'Hospital Tower',code:'PRJ-881122',description:'Structural supervision',location:'Jambi',template:'Structural Design',contractPeriod:'2026',clientName:'Health Dept',status:'In Progress',ownerUid:'alice',ownerName:'Alice Owner',ownerPhoto:'',updatedAt:serverTimestamp()});
+  b.set(doc(A,'users/dave/clientProjects/'+PC),{projectId:PC,projectName:'Hospital Tower',code:'PRJ-881122',description:'Structural supervision',location:'Jambi',template:'Structural Design',contractPeriod:'2026',status:'In Progress',ownerUid:'alice',ownerName:'Alice Owner',accessStatus:'active',assignedAt:serverTimestamp(),updatedAt:serverTimestamp()});
+  await t('owner assigns external Client (dave) atomically', ok(b.commit()));
+}
+await t('assigned Client (dave) reads own clientProjects portfolio index', ok(getDocs(collection(D,'users/dave/clientProjects'))));
+await t('assigned Client (dave) reads sanitized clientPortal/summary', ok(getDoc(doc(D,'projects/'+PC+'/clientPortal/summary'))));
+await t('assigned Client (dave) reads published milestones (where isPublished == true)', ok(getDocs(query(collection(D,'projects/'+PC+'/milestones'), where('isPublished','==',true)))));
+// Strict Isolation Guarantees (Client MUST BE DENIED on all internal data!)
+await t('CLIENT ISOLATION: dave CANNOT read root projects/{pid} doc', no(getDoc(doc(D,'projects/'+PC))));
+await t('CLIENT ISOLATION: dave CANNOT read internal #general chat', no(getDocs(collection(D,'projects/'+PC+'/channels/general/messages'))));
+await t('CLIENT ISOLATION: dave CANNOT read internal documents register', no(getDocs(collection(D,'projects/'+PC+'/documents'))));
+await t('CLIENT ISOLATION: dave CANNOT read internal reports', no(getDocs(collection(D,'projects/'+PC+'/reports'))));
+await t('CLIENT ISOLATION: dave CANNOT read internal Drive config', no(getDoc(doc(D,'projects/'+PC+'/drive/config'))));
+await t('CLIENT ISOLATION: dave CANNOT read internal invites', no(getDocs(collection(D,'projects/'+PC+'/invites'))));
+await t('CLIENT ISOLATION: dave CANNOT read unpublished draft milestone', no(getDoc(doc(D,'projects/'+PC+'/milestones/draft1'))));
+await t('CLIENT ISOLATION: dave CANNOT query milestones without isPublished == true filter', no(getDocs(collection(D,'projects/'+PC+'/milestones'))));
+await t('CLIENT ISOLATION: dave CANNOT modify clientPortal/summary or milestones', no(updateDoc(doc(D,'projects/'+PC+'/clientPortal/summary'),{projectName:'Tampered',updatedAt:serverTimestamp()})));
+await t('OUTSIDER ISOLATION: unassigned erin CANNOT read clientPortal/summary', no(getDoc(doc(E_CLIENT,'projects/'+PC+'/clientPortal/summary'))));
+await t('OUTSIDER ISOLATION: unassigned erin CANNOT read published milestones', no(getDocs(query(collection(E_CLIENT,'projects/'+PC+'/milestones'), where('isPublished','==',true)))));
+await t('OUTSIDER ISOLATION: unassigned erin CANNOT read dave\'s clientProjects', no(getDocs(collection(E_CLIENT,'users/dave/clientProjects'))));
+// Revocation immediately cuts off Client access server-side
+{
+  const b = writeBatch(A);
+  b.set(doc(A,'projects/'+PC+'/clientPortal/access'),{clientUid:'dave',clientEmail:'dave@x.com',clientName:'Dave Client',status:'revoked',assignedBy:'alice',assignedAt:serverTimestamp(),revokedAt:serverTimestamp(),updatedAt:serverTimestamp()});
+  b.delete(doc(A,'users/dave/clientProjects/'+PC));
+  await t('owner revokes Client (dave) access atomically', ok(b.commit()));
+}
+await t('revoked Client (dave) immediately loses read access to clientPortal/summary', no(getDoc(doc(D,'projects/'+PC+'/clientPortal/summary'))));
+await t('revoked Client (dave) immediately loses read access to published milestones', no(getDocs(query(collection(D,'projects/'+PC+'/milestones'), where('isPublished','==',true)))));
+await ok(deleteDoc(doc(A,'projects/'+PC)));
 // Contact invitation for someone who signs up later (appInvites)
 const E = env.authenticatedContext('erin', tok('erin@x.com')).firestore();
 const erinReq={users:['alice','erin'],requestedBy:'alice',requestedTo:'erin',status:'pending',info:{}};

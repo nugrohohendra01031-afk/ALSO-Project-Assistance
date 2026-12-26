@@ -117,6 +117,13 @@ export function installOverviewStyles() {
 .ov-activity-item:first-of-type{border-top:0;padding-top:2px}
 .ov-activity-item strong{display:block;font-size:12.5px;color:var(--t);overflow-wrap:anywhere}
 .ov-activity-item small{display:block;font-size:11px;color:var(--m);margin-top:3px}
+.ov-preview-bar{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;padding:11px 14px;border-radius:10px;border:1px solid #1d4a63;background:#0c2232;color:#d8ecf8;margin-bottom:14px;font-size:12.5px}
+.ov-client-hero{background:var(--s);border:1px solid var(--line);border-radius:12px;padding:18px 20px;margin-bottom:14px}
+.ov-client-hero h2{font-size:20px;margin:8px 0 6px}
+.ov-client-hero p{margin:0;color:var(--m);font-size:13px;line-height:1.6}
+.ov-client-meta{display:flex;flex-wrap:wrap;gap:14px;margin-top:14px;padding-top:12px;border-top:1px solid var(--line);font-size:12px;color:var(--m)}
+.ov-client-meta b{color:var(--t);font-weight:650}
+.ov-client-box{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;padding:11px 12px;border:1px solid var(--line);border-radius:9px;background:var(--s2)}
 .badge.neutral{background:#1b2630;color:#a9b7c2}
 :root[data-also-theme="light"] .ov-kpi{background:#FFFFFF;border-color:#DCE3E7}
 :root[data-also-theme="light"] .ov-kpi.clickable:hover{border-color:#176B9A;background:#FAFCFD}
@@ -125,12 +132,106 @@ export function installOverviewStyles() {
 :root[data-also-theme="light"] .ov-pub-pill.draft{background:#EFF3F6;color:#5A6C7A;border-color:#D5DFE5}
 :root[data-also-theme="light"] .ov-stage-row{background:#F7F9FA;border-color:#DCE3E7;color:#172B3A}
 :root[data-also-theme="light"] .ov-stage-row:hover{background:#EAF1F5;border-color:#176B9A}
+:root[data-also-theme="light"] .ov-preview-bar{background:#EAF1F5;border-color:#176B9A;color:#0C496F}
+:root[data-also-theme="light"] .ov-client-hero{background:#FFFFFF;border-color:#DCE3E7}
+:root[data-also-theme="light"] .ov-client-meta{border-color:#E5EBEE}
+:root[data-also-theme="light"] .ov-client-box{background:#F7F9FA;border-color:#DCE3E7}
 :root[data-also-theme="light"] .badge.neutral{background:#EFF3F6;color:#5A6C7A}
 :root[data-also-theme="light"] .ov-profile-row,:root[data-also-theme="light"] .ov-activity-item{border-color:#E5EBEE}
 @media(max-width:980px){.ov-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}.ov-grid{grid-template-columns:1fr}}
 @media(max-width:560px){.ov-kpis{grid-template-columns:1fr 1fr;gap:10px}.ov-kpi{padding:12px}.ov-kpi-num{font-size:20px}}
 `;
   document.head.appendChild(st);
+}
+
+// Sanitized Client-Facing Project Overview (used for real Client accounts AND Owner's "Preview as Client").
+// NEVER renders internal members, emails, Drive folder links, internal drafts, or internal reports.
+export function renderClientOverviewHTML({
+  summary = {},
+  milestones = [],
+  milestonesLoaded = false,
+  lang = "en",
+  avatarSpanHTML = null,
+  isPreview = false
+} = {}) {
+  const published = (Array.isArray(milestones) ? milestones : []).filter(m => m && m.isPublished === true);
+  const ms = summarizeMilestones(published);
+  const ownerInfo = { name: summary.ownerName || T(lang, "Project Owner", "Owner Proyek"), photo: summary.ownerPhoto || "" };
+  const ownerAvatar = typeof avatarSpanHTML === "function"
+    ? avatarSpanHTML(ownerInfo)
+    : `<span class="avatar">${esc(String(ownerInfo.name || "O").slice(0, 2).toUpperCase())}</span>`;
+
+  const previewBar = isPreview
+    ? `<div class="ov-preview-bar" data-client-preview-banner>
+        <div><b>${T(lang, "Client View Preview", "Pratinjau Tampilan Klien")}</b> · ${T(lang, "This is exactly what your assigned Client sees. Internal team, unpublished drafts, chat, and Drive folders are completely hidden.", "Ini adalah tampilan persis yang dilihat Klien Anda. Tim internal, draf internal, obrolan, dan folder Drive tersembunyi sepenuhnya.")}</div>
+        <button type="button" class="btn primary small" data-ov-exit-preview onclick="alsoOverview.toggleClientPreview(false)">${T(lang, "Exit preview", "Keluar pratinjau")}</button>
+      </div>`
+    : "";
+
+  const hero = `<section class="ov-client-hero" data-client-portal-hero>
+    <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap">
+      <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+        ${badgeHTML(T(lang, "CLIENT PORTAL", "PORTAL KLIEN"), "blue")}
+        ${summary.status ? badgeHTML(summary.status, "") : ""}
+      </div>
+      ${summary.code ? `<span class="tiny muted">${esc(summary.code)}</span>` : ""}
+    </div>
+    <h2>${esc(summary.projectName || T(lang, "Project Overview", "Ikhtisar Proyek"))}</h2>
+    ${summary.description ? `<p>${esc(summary.description)}</p>` : ""}
+    <div class="ov-client-meta">
+      <div>${T(lang, "Project Owner", "Owner Proyek")}: <span class="ov-owner-chip" style="vertical-align:middle;margin-left:4px">${ownerAvatar}<b>${esc(ownerInfo.name)}</b></span></div>
+      ${summary.location ? `<div>${T(lang, "Location", "Lokasi")}: <b>${esc(summary.location)}</b></div>` : ""}
+      ${summary.contractPeriod ? `<div>${T(lang, "Period", "Periode")}: <b>${esc(summary.contractPeriod)}</b></div>` : ""}
+      ${summary.template ? `<div>${T(lang, "Type", "Jenis")}: <b>${esc(summary.template)}</b></div>` : ""}
+    </div>
+  </section>`;
+
+  const milestoneRows = published.map(m => {
+    const meta = MILESTONE_META[m.status] || MILESTONE_META.not_started;
+    const dates = [
+      m.plannedDate ? `${T(lang, "Planned", "Rencana")}: ${esc(fmtDate(m.plannedDate, lang))}` : "",
+      m.status === "completed" && m.completedAt ? `${T(lang, "Completed", "Selesai")}: ${esc(fmtDate(m.completedAt, lang))}` : ""
+    ].filter(Boolean);
+    return `<div class="ov-ms-item" data-client-milestone-id="${esc(m.id)}">
+      <span class="ov-ms-dot ${esc(m.status)}" aria-hidden="true"></span>
+      <div class="ov-ms-body">
+        <div class="ov-ms-head">
+          <span class="ov-ms-title">${esc(m.title)}</span>
+          ${badgeHTML(T(lang, meta.en, meta.id), meta.cls)}
+        </div>
+        ${m.summary ? `<p class="ov-ms-summary">${esc(m.summary)}</p>` : ""}
+        ${dates.length ? `<div class="ov-ms-meta">${dates.map(x => `<span>${x}</span>`).join("<span>·</span>")}</div>` : ""}
+      </div>
+    </div>`;
+  }).join("");
+
+  const milestonesCard = `<section class="card" id="ovClientMilestonesCard">
+    <div class="sectiontop">
+      <div>
+        <h2>${T(lang, "Project milestones", "Milestone proyek")}</h2>
+        <span class="tiny muted">${milestonesLoaded ? `${ms.completed} / ${ms.total} ${T(lang, "completed", "selesai")}` : T(lang, "Loading…", "Memuat…")}</span>
+      </div>
+    </div>
+    ${!milestonesLoaded
+      ? `<p class="muted tiny">${T(lang, "Loading published milestones…", "Memuat milestone yang dipublikasikan…")}</p>`
+      : published.length
+        ? `<div class="ov-ms-list">${milestoneRows}</div>`
+        : `<div class="ov-empty"><p style="margin:0">${T(lang, "No project milestones have been published by the Project Owner yet.", "Belum ada milestone proyek yang dipublikasikan oleh Owner proyek.")}</p></div>`}
+  </section>`;
+
+  const deliverablesCard = `<section class="card" id="ovClientDeliverablesCard">
+    <div class="sectiontop">
+      <div>
+        <h2>${T(lang, "Released deliverables", "Dokumen yang dirilis")}</h2>
+        <span class="tiny muted">${T(lang, "Formal documents released by the Project Owner", "Dokumen resmi yang dirilis oleh Owner proyek")}</span>
+      </div>
+    </div>
+    <div class="ov-empty">
+      <p style="margin:0">${T(lang, "No deliverables have been formally released to the Client yet. Approved revisions released by the Project Owner will appear here for review.", "Belum ada dokumen resmi yang dirilis untuk Klien. Revisi yang disetujui dan dirilis oleh Owner proyek akan tampil di sini untuk ditinjau.")}</p>
+    </div>
+  </section>`;
+
+  return previewBar + hero + `<div class="ov-grid"><div class="ov-col">${milestonesCard}</div><div class="ov-col">${deliverablesCard}</div></div>`;
 }
 
 export function renderOverviewHTML({
@@ -144,10 +245,33 @@ export function renderOverviewHTML({
   reportsLoaded = false,
   driveConnected = false,
   driveFolderLink = "",
+  clientAccess = null,
+  clientPreview = false,
   lang = "en",
   avatarSpanHTML = null
 } = {}) {
   const isOwner = role === "owner";
+  if (isOwner && clientPreview) {
+    const ownerInfo = (project.memberInfo && project.memberInfo[project.ownerUid]) || {};
+    return renderClientOverviewHTML({
+      summary: {
+        projectName: project.name || "",
+        code: project.code || "",
+        description: project.description || "",
+        location: project.location || "",
+        template: project.template || "",
+        contractPeriod: project.contractPeriod || "",
+        status: project.status || "",
+        ownerName: ownerInfo.name || T(lang, "Project Owner", "Owner Proyek"),
+        ownerPhoto: ownerInfo.photo || ""
+      },
+      milestones,
+      milestonesLoaded,
+      lang,
+      avatarSpanHTML,
+      isPreview: true
+    });
+  }
   const canManage = role === "owner" || role === "admin";
   const ms = summarizeMilestones(milestones);
   const ds = summarizeDocs(docs);
@@ -374,7 +498,34 @@ export function renderOverviewHTML({
     ${recentReportsHTML}
   </section>`;
 
-  return kpis + `<div class="ov-grid"><div class="ov-col">${milestonesCard}${docSummaryCard}</div><div class="ov-col">${profileCard}${activityCard}</div></div>`;
+  // Owner-only Client Portal Management Card (1 external Client account per project)
+  const activeClient = clientAccess && clientAccess.status === "active" && clientAccess.clientUid ? clientAccess : null;
+  const clientPortalCard = isOwner ? `<section class="card" id="ovClientPortalCard">
+    <div class="sectiontop">
+      <div>
+        <h2>${T(lang, "Client Portal", "Portal Klien")}</h2>
+        <span class="tiny muted">${T(lang, "Isolated external view · limit 1 Client account per project", "Tampilan eksternal terisolasi · maksimal 1 akun Klien per proyek")}</span>
+      </div>
+      <button type="button" class="btn small" data-ov-preview-client onclick="alsoOverview.toggleClientPreview(true)">${T(lang, "Preview as Client", "Pratinjau Klien")}</button>
+    </div>
+    ${activeClient
+      ? `<div class="ov-client-box">
+          <div style="min-width:0;flex:1">
+            <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+              <b>${esc(activeClient.clientName || activeClient.clientEmail)}</b>
+              ${badgeHTML(T(lang, "Active Client", "Klien Aktif"), "")}
+            </div>
+            <small class="muted" style="display:block;margin-top:3px">${esc(activeClient.clientEmail || "")}</small>
+          </div>
+          <button type="button" class="btn small danger" data-ov-revoke-client onclick="alsoOverview.revokeClient()">${T(lang, "Revoke access", "Cabut akses")}</button>
+        </div>`
+      : `<div class="ov-empty" style="padding:14px">
+          <p style="margin:0 0 10px;font-size:12.5px">${T(lang, "No external Client assigned yet. Your Client will only see sanitized project details and milestones you explicitly publish.", "Belum ada Klien eksternal yang ditetapkan. Klien Anda hanya melihat info proyek tersaring dan milestone yang Anda publikasikan.")}</p>
+          <button type="button" class="btn primary small" data-ov-assign-client onclick="alsoOverview.openAssignClientModal()">＋ ${T(lang, "Assign Client", "Tetapkan Klien")}</button>
+        </div>`}
+  </section>` : "";
+
+  return kpis + `<div class="ov-grid"><div class="ov-col">${milestonesCard}${docSummaryCard}</div><div class="ov-col">${clientPortalCard}${profileCard}${activityCard}</div></div>`;
 }
 
 export function createProjectOverview({
@@ -389,6 +540,7 @@ export function createProjectOverview({
   getReports,
   isReportsLoaded,
   watchReports,
+  getContacts,
   getDriveFolderLink,
   avatarSpanHTML,
   openModal,
@@ -398,7 +550,7 @@ export function createProjectOverview({
   onOpenStage
 }) {
   installOverviewStyles();
-  const S = { milestones: [], loaded: false, unwatch: null, started: false };
+  const S = { milestones: [], loaded: false, unwatch: null, clientAccess: null, unwatchClient: null, clientPreview: false, started: false };
   const lang = () => (typeof getLang === "function" && getLang() === "id" ? "id" : "en");
   const t = (en, id) => T(lang(), en, id);
 
@@ -416,12 +568,20 @@ export function createProjectOverview({
             e => { console.error("ALSO milestones:", e); S.loaded = true; if (typeof onChange === "function") onChange(); }
           );
         }
+        if (getRole() === "owner" && data && typeof data.watchClientPortalAccess === "function") {
+          S.unwatchClient = data.watchClientPortalAccess(
+            p.id,
+            acc => { S.clientAccess = acc; if (typeof onChange === "function") onChange(); },
+            e => console.warn("ALSO clientPortal access:", e && e.code || e)
+          );
+        }
         if (typeof loadDocs === "function") loadDocs();
         if (typeof watchReports === "function") watchReports();
       }
     },
     stop() {
       if (S.unwatch) { try { S.unwatch(); } catch (e) {} S.unwatch = null; }
+      if (S.unwatchClient) { try { S.unwatchClient(); } catch (e) {} S.unwatchClient = null; }
       S.started = false;
     },
     render() {
@@ -438,9 +598,85 @@ export function createProjectOverview({
         reportsLoaded: typeof isReportsLoaded === "function" ? isReportsLoaded() : false,
         driveConnected: !!link,
         driveFolderLink: link,
+        clientAccess: S.clientAccess,
+        clientPreview: S.clientPreview,
         lang: lang(),
         avatarSpanHTML
       });
+    },
+    toggleClientPreview(on) {
+      if (getRole() !== "owner") return;
+      S.clientPreview = typeof on === "boolean" ? on : !S.clientPreview;
+      if (typeof onChange === "function") onChange();
+    },
+    async syncClientSummary() {
+      const p = getProject(), u = getUser();
+      if (!p || !u || getRole() !== "owner" || !data || typeof data.syncClientPortalSummary !== "function") return;
+      try { await data.syncClientPortalSummary(p, u, S.clientAccess); } catch (e) { console.warn("ALSO client summary sync:", e && e.code || e); }
+    },
+    openAssignClientModal() {
+      const p = getProject();
+      if (!p || getRole() !== "owner") return;
+      const inProj = new Set(p.memberUids || []);
+      const contacts = (typeof getContacts === "function" ? getContacts() : [])
+        .filter(c => c && c.status === "accepted" && c.other && c.other.uid && !inProj.has(c.other.uid));
+      const pickHTML = contacts.length
+        ? `<div class="field full"><label>${t("OR PICK FROM YOUR CONTACTS", "ATAU PILIH DARI KONTAK ANDA")}</label><div class="pick-list">${contacts.map(c =>
+            `<div class="person">${typeof avatarSpanHTML === "function" ? avatarSpanHTML(c.other) : ""}<div class="who"><b>${esc(c.other.name || c.other.email)}</b><small>${esc(c.other.email || "")}</small></div><button type="button" class="btn small primary" onclick="alsoOverview.assignClientEmail('${esc(c.other.email || "")}')">${t("Assign", "Tetapkan")}</button></div>`
+          ).join("")}</div></div>`
+        : "";
+      openModal(t("Assign External Client", "Tetapkan Klien Eksternal"), `<div class="reportform">
+        <div class="field full"><p class="field-help" style="margin:0">${t("Limit: 1 external Client account per project. The Client can only access this project's isolated Client Portal (sanitized header and published milestones) — never internal chat, internal members, drafts, or Google Drive folders.", "Batas: 1 akun Klien eksternal per proyek. Klien hanya dapat mengakses Portal Klien terisolasi (info tersaring dan milestone yang dipublikasikan) — tidak pernah obrolan internal, anggota internal, draf, atau folder Google Drive.")}</p></div>
+        <div class="field full"><label for="ovClientEmailInput">${t("CLIENT ALSO ACCOUNT EMAIL", "EMAIL AKUN ALSO KLIEN")}</label><div class="inline-form"><input id="ovClientEmailInput" type="email" autocomplete="off" placeholder="client@company.com" onkeydown="if(event.key==='Enter'){event.preventDefault();alsoOverview.assignClientEmail()}"><button type="button" class="btn primary" id="ovClientAssignBtn" onclick="alsoOverview.assignClientEmail()">${t("Assign Client", "Tetapkan Klien")}</button></div></div>
+        <div class="field full" id="ovClientAssignResult"></div>
+        ${pickHTML}
+        <div class="field full" style="display:flex;justify-content:flex-end"><button type="button" class="btn" onclick="closeModal()">${t("Close", "Tutup")}</button></div>
+      </div>`);
+      setTimeout(() => { const el = document.getElementById("ovClientEmailInput"); if (el) el.focus(); }, 20);
+    },
+    async assignClientEmail(presetEmail = "") {
+      const p = getProject(), u = getUser();
+      if (!p || !u || getRole() !== "owner") return;
+      const inp = document.getElementById("ovClientEmailInput");
+      const out = document.getElementById("ovClientAssignResult");
+      const btn = document.getElementById("ovClientAssignBtn");
+      const email = data.normEmail ? data.normEmail(presetEmail || (inp && inp.value)) : String(presetEmail || (inp && inp.value) || "").trim().toLowerCase();
+      if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+        if (out) out.innerHTML = `<div class="notice warn">${t("Enter a valid email address.", "Masukkan alamat email yang valid.")}</div>`;
+        return;
+      }
+      if (btn) btn.disabled = true;
+      if (out) out.innerHTML = `<p class="tiny muted">${t("Looking up ALSO account…", "Mencari akun ALSO…")}</p>`;
+      try {
+        const account = await data.findAccount(email);
+        if (!account || !account.uid) {
+          const link = data.appLink ? data.appLink() : location.origin + "/";
+          const msg = lang() === "id"
+            ? `Halo, silakan daftar akun ALSO Project Assistant menggunakan email ${email} di ${link} dan konfirmasi email Anda agar saya dapat memberikan akses Portal Klien untuk proyek "${p.name || ""}".`
+            : `Hello, please sign up for ALSO Project Assistant using ${email} at ${link} and confirm your email so I can grant you Client Portal access for "${p.name || ""}".`;
+          const wa = "https://wa.me/?text=" + encodeURIComponent(msg);
+          const gm = "https://mail.google.com/mail/?view=cm&fs=1&to=" + encodeURIComponent(email) + "&su=" + encodeURIComponent(t(`Client Portal access for ${p.name || "project"}`, `Akses Portal Klien untuk ${p.name || "proyek"}`)) + "&body=" + encodeURIComponent(msg);
+          if (out) out.innerHTML = `<div class="notice warn">${t(`No verified ALSO account found for ${esc(email)} yet. Ask your Client to sign up and confirm their email first, then assign them here:`, `Belum ada akun ALSO terverifikasi untuk ${esc(email)}. Minta Klien mendaftar dan mengonfirmasi email dulu, lalu tetapkan di sini:`)}<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px"><a class="btn small" href="${esc(wa)}" target="_blank" rel="noopener">WhatsApp</a><a class="btn small" href="${esc(gm)}" target="_blank" rel="noopener">Gmail</a></div></div>`;
+          if (btn) btn.disabled = false;
+          return;
+        }
+        await data.assignProjectClient(p, u, account, S.clientAccess);
+        closeModal();
+        toast(t(`${account.name || email} assigned as Project Client.`, `${account.name || email} ditetapkan sebagai Klien Proyek.`));
+      } catch (e) {
+        if (out) out.innerHTML = `<div class="notice warn">${esc(data.errorText ? data.errorText(e) : String(e.message || e))}</div>`;
+        if (btn) btn.disabled = false;
+      }
+    },
+    async revokeClient() {
+      const p = getProject(), u = getUser();
+      if (!p || !u || getRole() !== "owner" || !S.clientAccess) return;
+      const who = S.clientAccess.clientName || S.clientAccess.clientEmail || t("this Client", "Klien ini");
+      if (typeof confirm === "function" && !confirm(t(`Revoke Client Portal access for ${who}? They will lose access immediately.`, `Cabut akses Portal Klien untuk ${who}? Akses mereka akan langsung berhenti.`))) return;
+      try {
+        await data.revokeProjectClient(p, u, S.clientAccess);
+        toast(t("Client Portal access revoked.", "Akses Portal Klien dicabut."));
+      } catch (e) { toast(data.errorText ? data.errorText(e) : String(e.message || e)); }
     },
     openStage(stage) {
       if (typeof onOpenStage === "function") onOpenStage(stage);

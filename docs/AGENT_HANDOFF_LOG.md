@@ -43,6 +43,15 @@ Shared record for every contributor (Claude, ChatGPT/Codex, people). **Read this
 
 ## Log
 
+### 2026-12-27 06:15 — Antigravity — `feat/project-overview-phase-2`
+- Changed (rules / app / tests / docs / announcements):
+  - **Firestore isolation rules (`firestore.rules`):** added `isActiveClient(pid)` helper, `projects/{pid}/clientPortal/{access|summary}` (strict 1-Client-per-project doc, Owner-only writes, prevents assigning internal members as Client, sanitized Client-safe summary), `users/{clientUid}/clientProjects/{pid}` portfolio index, and updated `milestones` read rule so active Clients read ONLY `isPublished == true` milestones while remaining server-side DENIED on `projects/{pid}`, `channels/*`, `documents/*`, `reports/*`, `drive/*`, `invites/*`, and unpublished milestones.
+  - **Client Portal data helpers (`assets/js/also-data.js`):** added `assignProjectClient`, `revokeProjectClient`, `syncClientPortalSummary`, `watchClientPortalAccess`, `watchClientPortalSummary`, `watchClientPublishedMilestones`, `watchMyClientProjects`, and automatic Client revocation during `archiveProject()` / `deleteArchivedProject()`.
+  - **Client Portal UI & Preview (`assets/js/also-overview.js`, `project-workspace-prototype.html`, `project-management.html`):** added Owner-only **Client Portal** card (Assign / Revoke 1 Client) + **Preview as Client** toggle; added sanitized `renderClientOverviewHTML`; added strictly isolated Client Portal Mode in `project-workspace-prototype.html` (`?portal=client` + auto-detect fallback) that never subscribes to internal collections; added **Client Portal projects** section in `project-management.html`.
+  - **Tests & docs:** added 16 Firestore emulator Client isolation assertions (`tests/firestore-rules.test.mjs`), expanded `tests/project-overview.test.mjs`, updated `announcements.json` and `docs/PROJECT_OVERVIEW_CLIENT_PORTAL_PLAN.md`.
+- Decided (owner, 2026-12-27): limit external Client access to **1 Client account per project**; keep `viewer` internal and strictly isolate the external `client` portal.
+- Live: pending owner approval to merge `feat/project-overview-phase-2` into `main`.
+
 ### 2026-12-27 05:30 — Antigravity — `feat/project-overview-phase-1`
 - Changed (rules / app / tests / docs / announcements):
   - **Firestore rules (`firestore.rules`):** added `projects/{pid}/milestones/{milestoneId}` with Client-safe schema (zero internal task fields); Owner has full CRUD + exclusive `isPublished` publish/unpublish control; Admin may CRUD unpublished drafts only; all project members read; outsiders denied.

@@ -2,6 +2,25 @@
   "note": "App-wide notices shown in every account's bell (software updates, terms and policy changes). Newest first. The newest \"update\" entry is also shown once to each account as a What's new card the first time the app opens after it is deployed. Every pull request with a change users will notice adds its entry here (id unique, never reused; items and items_id are the short lines of the card, technical terms in English in both languages).",
   "items": [
     {
+      "id": "2026-12-27-project-overview-phase-2",
+      "type": "update",
+      "date": "2026-12-27T06:15:00+07:00",
+      "title": "What's new: External Client Portal & Strict Isolation (Phase 2)",
+      "title_id": "Yang baru: Portal Klien Eksternal & Isolasi Ketat (Tahap 2)",
+      "body": "Project Owners can now assign 1 external Client account per project and preview the exact Client view. External Clients get a dedicated, database-isolated Client Portal showing only sanitized project details and published milestones — with zero access to internal team chat, drafts, members, or Google Drive folders.",
+      "body_id": "Owner proyek kini dapat menetapkan 1 akun Klien eksternal per proyek dan melihat pratinjau tampilan Klien secara langsung. Klien eksternal mendapatkan Portal Klien khusus yang terisolasi di tingkat database — hanya menampilkan info proyek tersaring dan milestone yang dipublikasikan, tanpa akses ke obrolan tim internal, draf, anggota, atau folder Google Drive.",
+      "items": [
+        "Owner Client Portal Management: assign 1 external Client account per project by email or contact, revoke access immediately anytime, and click Preview as Client to inspect the exact Client view.",
+        "Dedicated Client Portal Projects: assigned Clients see their projects under Client Portal projects in All Projects and open an isolated Overview-only workspace.",
+        "Database-Enforced Isolation: Firestore rules block external Clients from reading internal project records, internal chat, internal documents/markups, reports, Drive folders, or unpublished draft milestones."
+      ],
+      "items_id": [
+        "Manajemen Portal Klien oleh Owner: tetapkan 1 akun Klien eksternal per proyek lewat email atau kontak, cabut akses kapan saja secara instan, dan klik Pratinjau Klien untuk melihat tampilan persis milik Klien.",
+        "Daftar Proyek Portal Klien: Klien melihat proyek mereka pada bagian Proyek Portal Klien di Semua Proyek dan membuka ruang kerja khusus Ikhtisar yang terisolasi.",
+        "Isolasi Ketat di Tingkat Database: aturan Firestore memblokir Klien eksternal membaca data proyek internal, obrolan internal, dokumen/markup internal, laporan, folder Drive, maupun draf milestone."
+      ]
+    },
+    {
       "id": "2026-12-27-project-overview-phase-1",
       "type": "update",
       "date": "2026-12-27T05:30:00+07:00",

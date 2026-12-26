@@ -1,6 +1,6 @@
 # Project Overview & Client Portal — Multi-Phase Implementation Plan
 
-**Status:** Phase 1 IMPLEMENTED (`feat/project-overview-phase-1`) · Phases 2–4 PLANNED  
+**Status:** Phases 1–2 IMPLEMENTED (`feat/project-overview-phase-2`) · Phases 3–4 PLANNED  
 **Prepared:** 2026-12-27 (Jakarta, UTC+7)  
 **Source:** Synthesised from the owner-reviewed Client Communication upgrade proposal (`ALSO_Client_Communication_MD_Files.zip`, prepared by OpenAI) and adapted to ALSO Project Assistant's actual live **Firebase Spark + Google Drive CDE** architecture.  
 **Audience:** Every contributor and AI agent (Claude, Antigravity, Codex/OpenAI, and human developers) so work across phases stays aligned to one shared target.
@@ -149,8 +149,8 @@ The next agent picking up Phase 1 can start immediately on the **Internal Live O
 
 | # | Decision Item | Proposed Default | Status |
 |---|---|---|---|
-| 1 | **Client accounts per project:** 1 Client account or multiple authorised Client representatives? | Support multiple (`clientAccess/{uid}` subcollection supports 1 or many cleanly) | OPEN |
-| 2 | **Client role vs existing `viewer` role:** Keep `viewer` internal and add external `client`? | Yes — distinct `client` assignment isolated from internal `projects/{pid}` | OPEN |
+| 1 | **Client accounts per project:** 1 Client account or multiple authorised Client representatives? | **1 Client account per project** (`projects/{pid}/clientPortal/access` single doc) | DECIDED (2026-12-27) |
+| 2 | **Client role vs existing `viewer` role:** Keep `viewer` internal and add external `client`? | **Yes** — distinct `client` assignment isolated from internal `projects/{pid}` | DECIDED (2026-12-27) |
 | 3 | **Deliverable release eligibility:** Only `A1 Published` documents, or also `B1` / any verified file? | Default to `A1 Published`, with optional Owner override if needed | OPEN |
 | 4 | **Client decision labels:** `Accepted`, `Revision Required` (comment mandatory), `Comment Only` — also include `Rejected`? | `Accepted` + `Revision Required` (mandatory reason) + `Comment Only` | OPEN |
 | 5 | **Temporary specialist max expiry & extension:** Default duration cap (e.g., 24h / 7d / 30d) and Owner extend button? | Presets `24h / 3d / 7d / 14d` + custom date (max 30d) with Owner extend | OPEN |

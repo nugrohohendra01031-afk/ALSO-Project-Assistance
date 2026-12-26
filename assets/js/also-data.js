@@ -308,6 +308,8 @@ export async function archiveProject(project,u,{reason="completed",note="",messa
   }
   // 2. Cancel any pending email invitations so nobody can join an archived project via a stale invite
   await cancelAllProjectInvites(project.id);
+  // 2b. Revoke any assigned External Client so the archived project vanishes from their Client Portal too
+  await revokeClientOnArchiveOrDelete(project.id,u);
   // 3. Snapshot removed members & kick all non-owner members out of the project
   const snapRoles={},snapInfo={};
   others.forEach(uid=>{
@@ -347,6 +349,7 @@ export async function deleteArchivedProject(project,u){
   if(!project||!project.id||!u||!u.uid)throw new Error("Project details are missing.");
   if(project.ownerUid!==u.uid)throw new Error("Only the Project Owner can remove this project.");
   await cancelAllProjectInvites(project.id);
+  await revokeClientOnArchiveOrDelete(project.id,u);
   return deleteDoc(doc(db,"projects",project.id));
 }
 
@@ -641,6 +644,132 @@ export async function reorderProjectMilestones(pid,u,orderedIds){
   await b.commit();
 }
 export const deleteProjectMilestone=(pid,id)=>deleteDoc(doc(milestonesOf(pid),id));
+
+// ---------- External Client Portal (Phase 2 — 1 Client per project, strictly isolated) ----------
+const clientPortalDoc=(pid,docId)=>doc(db,"projects",pid,"clientPortal",docId);
+const clientIndexDoc=(uid,pid)=>doc(db,"users",uid,"clientProjects",pid);
+
+function buildSanitizedClientSummary(project,u){
+  const ownerUid=project.ownerUid||(u&&u.uid)||"";
+  const ownerInfo=(project.memberInfo&&project.memberInfo[ownerUid])||{};
+  const ownerName=String(ownerInfo.name||(u?displayName(u):"")||"Project Owner").slice(0,120);
+  const ownerPhoto=cleanProfilePhoto(ownerInfo.photo||(u&&u.photoURL)||"");
+  return {
+    projectId:project.id,
+    projectName:String(project.name||"Project").trim().slice(0,140),
+    code:String(project.code||"").slice(0,40),
+    description:String(project.description||"").slice(0,500),
+    location:String(project.location||"").slice(0,140),
+    template:String(project.template||"Custom Project").slice(0,100),
+    contractPeriod:String(project.contractPeriod||"").slice(0,100),
+    clientName:String(project.clientName||"").slice(0,140),
+    status:String(project.status||"In Progress").slice(0,40),
+    ownerUid,ownerName,ownerPhoto,updatedAt:serverTimestamp()
+  };
+}
+function buildClientIndexEntry(project,u,accessStatus="active",assignedAt=null){
+  const s=buildSanitizedClientSummary(project,u);
+  return {
+    projectId:s.projectId,projectName:s.projectName,code:s.code,description:s.description,
+    location:s.location,template:s.template,contractPeriod:s.contractPeriod,status:s.status,
+    ownerUid:s.ownerUid,ownerName:s.ownerName,accessStatus,
+    assignedAt:assignedAt||serverTimestamp(),updatedAt:serverTimestamp()
+  };
+}
+
+export async function getClientPortalAccess(pid){
+  const s=await getDoc(clientPortalDoc(pid,"access"));
+  return s.exists()?{id:s.id,...s.data()}:null;
+}
+export function watchClientPortalAccess(pid,cb,onError){
+  return onSnapshot(clientPortalDoc(pid,"access"),s=>cb(s.exists()?{id:s.id,...s.data()}:null),onError);
+}
+export function watchClientPortalSummary(pid,cb,onError){
+  return onSnapshot(clientPortalDoc(pid,"summary"),s=>cb(s.exists()?{id:s.id,...s.data()}:null),onError);
+}
+export function watchClientPublishedMilestones(pid,cb,onError){
+  const q=query(milestonesOf(pid),where("isPublished","==",true));
+  return onSnapshot(q,snap=>{
+    const rows=snap.docs.map(d=>{const x=d.data({serverTimestamps:"estimate"});return {id:d.id,...x,
+      displayOrder:Number.isInteger(x.displayOrder)?x.displayOrder:0,
+      status:MILESTONE_STATUSES.includes(x.status)?x.status:"not_started",
+      isPublished:true,
+      createdMs:x.createdAt?.toMillis?x.createdAt.toMillis():0,
+      updatedMs:x.updatedAt?.toMillis?x.updatedAt.toMillis():0};})
+      .sort((a,b)=>(a.displayOrder-b.displayOrder)||(a.createdMs-b.createdMs));
+    cb(rows);
+  },onError);
+}
+export function watchMyClientProjects(u,cb,onError){
+  if(!u?.uid){cb([]);return ()=>{};}
+  return onSnapshot(collection(db,"users",u.uid,"clientProjects"),snap=>{
+    const rows=snap.docs.map(d=>({id:d.id,...d.data()}))
+      .filter(x=>x.accessStatus==="active")
+      .sort((a,b)=>(b.updatedAt?.seconds||0)-(a.updatedAt?.seconds||0));
+    cb(rows);
+  },onError);
+}
+export async function syncClientPortalSummary(project,u,currentAccess=null){
+  if(!project||!project.id||!u||project.ownerUid!==u.uid)return false;
+  const acc=currentAccess!==undefined&&currentAccess!==null?currentAccess:(await getClientPortalAccess(project.id).catch(()=>null));
+  const b=writeBatch(db);
+  b.set(clientPortalDoc(project.id,"summary"),buildSanitizedClientSummary(project,u));
+  if(acc&&acc.status==="active"&&acc.clientUid){
+    b.set(clientIndexDoc(acc.clientUid,project.id),buildClientIndexEntry(project,u,"active",acc.assignedAt||null));
+  }
+  await b.commit();
+  return true;
+}
+export async function assignProjectClient(project,u,clientAccount,existingAccess=null){
+  if(!project||!project.id||!u||project.ownerUid!==u.uid)throw new Error("Only the Project Owner can assign the project Client.");
+  const cid=String(clientAccount?.uid||"").trim();
+  const cemail=normEmail(clientAccount?.email);
+  const cname=String(clientAccount?.name||cemail||"Client").trim().slice(0,120);
+  if(!cid||!cemail)throw new Error("Select a valid registered ALSO account for the Client.");
+  if(cid===u.uid)throw new Error("You cannot assign yourself as the external Client.");
+  if((project.memberUids||[]).includes(cid))throw new Error("This person is already an internal project member. Remove them from internal Members first to keep Client access isolated.");
+  const prev=existingAccess||(await getClientPortalAccess(project.id).catch(()=>null));
+  if(prev&&prev.status==="active"&&prev.clientUid&&prev.clientUid!==cid){
+    throw new Error("This project already has an active Client account (limit: 1 Client per project). Revoke the current Client first.");
+  }
+  const b=writeBatch(db);
+  b.set(clientPortalDoc(project.id,"access"),{
+    clientUid:cid,clientEmail:cemail,clientName:cname,status:"active",
+    assignedBy:u.uid,assignedAt:serverTimestamp(),updatedAt:serverTimestamp()
+  });
+  b.set(clientPortalDoc(project.id,"summary"),buildSanitizedClientSummary(project,u));
+  b.set(clientIndexDoc(cid,project.id),buildClientIndexEntry(project,u,"active"));
+  await b.commit();
+  return {clientUid:cid,clientEmail:cemail,clientName:cname,status:"active"};
+}
+export async function revokeProjectClient(project,u,existingAccess=null){
+  if(!project||!project.id||!u||project.ownerUid!==u.uid)throw new Error("Only the Project Owner can revoke Client access.");
+  const prev=existingAccess||(await getClientPortalAccess(project.id).catch(()=>null));
+  if(!prev||!prev.clientUid)return {revoked:false};
+  const b=writeBatch(db);
+  b.set(clientPortalDoc(project.id,"access"),{
+    clientUid:prev.clientUid,clientEmail:prev.clientEmail||"",clientName:prev.clientName||"",
+    status:"revoked",assignedBy:u.uid,assignedAt:prev.assignedAt||serverTimestamp(),
+    revokedAt:serverTimestamp(),updatedAt:serverTimestamp()
+  });
+  b.delete(clientIndexDoc(prev.clientUid,project.id));
+  await b.commit();
+  return {revoked:true,clientUid:prev.clientUid};
+}
+async function revokeClientOnArchiveOrDelete(pid,u){
+  try{
+    const prev=await getClientPortalAccess(pid);
+    if(!prev||!prev.clientUid)return;
+    const b=writeBatch(db);
+    b.set(clientPortalDoc(pid,"access"),{
+      clientUid:prev.clientUid,clientEmail:prev.clientEmail||"",clientName:prev.clientName||"",
+      status:"revoked",assignedBy:u.uid,assignedAt:prev.assignedAt||serverTimestamp(),
+      revokedAt:serverTimestamp(),updatedAt:serverTimestamp()
+    });
+    b.delete(clientIndexDoc(prev.clientUid,pid));
+    await b.commit();
+  }catch(e){console.warn("ALSO client portal archive cleanup:",e?.code||e)}
+}
 export function watchCustomChannels(pid,cb,onError,opts={}){
   return onSnapshot(collection(db,"projects",pid,"channels"),s=>{
     const all=s.docs.map(d=>({id:d.id,...d.data()}));

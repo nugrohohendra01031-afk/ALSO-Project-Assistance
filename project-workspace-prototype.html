@@ -1337,6 +1337,7 @@ function saveProjectDescription(){
  var patch={name:name,description:description,location:locationName,template:template||'Custom Project',contractPeriod:contractPeriod,status:status||'In Progress',clientName:clientName};
  window.alsoMembers.saveFields(patch).then(function(){
   Object.assign(activeProject,patch);
+  if(window.alsoOverview&&typeof window.alsoOverview.syncClientSummary==='function')window.alsoOverview.syncClientSummary();
   closeModal();render();toast(window.workspaceLanguage==='id'?'Profil proyek diperbarui.':'Project profile updated.');
  }).catch(function(e){toast(window.alsoMembers.errorText(e))});
 }
@@ -1429,12 +1430,62 @@ if(user){
   try{await D.ensureProfile(user)}catch(e){console.error("ALSO: account profile synchronisation failed",e);}
 
   const projectId=new URLSearchParams(location.search).get("project")||"";
+  const wantClientPortal=new URLSearchParams(location.search).get("portal")==="client";
+  const backToProjects=msg=>{if(msg)try{sessionStorage.setItem("also.flash",msg)}catch(e){};location.replace("project-management.html"+(lang?"?lang=id":""))};
+
+  // ---------- Strictly Isolated External Client Portal Mode (Phase 2) ----------
+  // Never subscribes to internal projects/{pid}, chat channels, documents, reports, members, or Google Drive folders.
+  async function startClientPortalMode(){
+    if(!projectId){backToProjects();return}
+    OV.installOverviewStyles();
+    const cLang=lang?"id":"en";
+    if(typeof setWorkspaceLanguage==="function")setWorkspaceLanguage(cLang);
+    if(userProfileMenu&&typeof userProfileMenu.setRoleLabel==="function")userProfileMenu.setRoleLabel(cLang==="id"?"Klien":"Client");
+    const navLbl=$(".side .navlabel");if(navLbl){navLbl.style.display="block";navLbl.textContent=cLang==="id"?"PORTAL KLIEN":"CLIENT PORTAL";}
+    const nav=$("#projectWorkspaceNav");
+    if(nav){
+      nav.style.display="block";
+      nav.innerHTML=`<button type="button" class="active" aria-current="page"><span class="ico">⌂</span><span>${cLang==="id"?"Ikhtisar Proyek":"Project Overview"}</span></button>`+
+        `<button type="button" onclick="returnToProjects()"><span class="ico">←</span><span>${cLang==="id"?"Semua Proyek":"All Projects"}</span></button>`;
+    }
+    const tabs=$("#tabs");if(tabs)tabs.style.display="none";
+    const head=$("#workspaceHead");if(head)head.style.display="flex";
+    const prim=$("#primaryAction");if(prim)prim.style.display="none";
+    const chAct=$("#chatHeaderActions");if(chAct)chAct.hidden=true;
+    const notifWrap=document.querySelector(".topright .notif-wrap");if(notifWrap)notifWrap.hidden=true;
+    const bellBtn=$("#notificationBell");if(bellBtn)bellBtn.hidden=true;
+    const cp=$("#crumbProject");if(cp)cp.style.display="inline-flex";
+    const pt=$("#pageTitle");if(pt)pt.textContent=cLang==="id"?"Ikhtisar Proyek":"Project Overview";
+    const ps=$("#pageSub");if(ps)ps.textContent=cLang==="id"?"Portal Klien eksternal — milestone resmi dan dokumen yang dirilis oleh Owner proyek.":"External Client Portal — official published milestones and deliverables released by the Project Owner.";
+    const st={summary:null,milestones:[],milestonesLoaded:false,unsubs:[]};
+    const stopAll=()=>{st.unsubs.forEach(u=>{try{u()}catch(e){}});st.unsubs=[]};
+    const paint=()=>{
+      const sum=st.summary||{projectName:cLang==="id"?"Memuat proyek…":"Loading project…"};
+      window.activeProject={id:projectId,name:sum.projectName||""};
+      const cn=$("#crumbProject .project-context-name");if(cn)cn.textContent=sum.projectName||"";
+      const v=$("#view");
+      if(v)v.innerHTML=OV.renderClientOverviewHTML({summary:sum,milestones:st.milestones,milestonesLoaded:st.milestonesLoaded,lang:cLang,avatarSpanHTML:UP.avatarSpanHTML,isPreview:false});
+    };
+    paint();
+    st.unsubs.push(D.watchClientPortalAccess(projectId,acc=>{
+      if(!acc||acc.status!=="active"||acc.clientUid!==user.uid){
+        stopAll();
+        backToProjects(cLang==="id"?"Akses Portal Klien Anda ke proyek ini sudah tidak aktif.":"Your Client Portal access to this project is no longer active.");
+      }
+    },()=>{
+      stopAll();
+      backToProjects(cLang==="id"?"Anda tidak memiliki akses Portal Klien ke proyek ini.":"You do not have Client Portal access to this project.");
+    }));
+    st.unsubs.push(D.watchClientPortalSummary(projectId,sum=>{st.summary=sum;paint()},e=>console.warn("ALSO client summary:",e?.code||e)));
+    st.unsubs.push(D.watchClientPublishedMilestones(projectId,rows=>{st.milestones=rows;st.milestonesLoaded=true;paint()},e=>{console.warn("ALSO client milestones:",e?.code||e);st.milestonesLoaded=true;paint()}));
+  }
+  if(wantClientPortal){await startClientPortalMode();}else{
+
   let project=null,invites=[],contacts=[],exitRequests=[],started=false,watchingExitRequests=null;
   const myRole=()=>D.projectRole(project,user.uid);
   const rerender=()=>{if(typeof current!=="undefined"&&current==="members")render()};
   const members=()=>Object.entries(project?.roles||{}).map(([uid,role])=>({uid,role,...(project.memberInfo?.[uid]||{})}))
     .sort((a,b)=>D.ROLES.indexOf(a.role)-D.ROLES.indexOf(b.role)||String(a.name||"").localeCompare(String(b.name||"")));
-  const backToProjects=msg=>{if(msg)try{sessionStorage.setItem("also.flash",msg)}catch(e){};location.replace("project-management.html"+(lang?"?lang=id":""))};
 
   window.alsoMembers={
     canManage:()=>D.canManage(myRole()),
@@ -1881,7 +1932,16 @@ if(user){
     else{applyMembersToChat();window.updateWorkspaceProject({...p});}
     if(D.canManage(myRole())&&!watchingInvites)watchingInvites=D.watchProjectInvites(projectId,l=>{invites=l;rerender()},()=>{});
     if(!D.canManage(myRole())&&watchingInvites){watchingInvites();watchingInvites=null;invites=[]}
-  },e=>{console.error("ALSO project:",e);backToProjects(e?.code==="permission-denied"?t("You are not a member of that project.","Anda bukan anggota proyek itu."):D.errorText(e))});
+  },async e=>{
+    if(e?.code==="permission-denied"&&!started&&typeof D.getClientPortalAccess==="function"){
+      try{
+        const acc=await D.getClientPortalAccess(projectId);
+        if(acc&&acc.status==="active"&&acc.clientUid===user.uid){await startClientPortalMode();return}
+      }catch(_){}
+    }
+    console.error("ALSO project:",e);
+    backToProjects(e?.code==="permission-denied"?t("You are not a member of that project.","Anda bukan anggota proyek itu."):D.errorText(e));
+  });
   window.alsoReports={save:async data=>{const result=await D.saveProjectReport(projectId,user,myName(),data);notify("updates",(result.type||"Project")+" report submitted: "+(result.title||""));toast('Report saved and published in #updates.');return result;},open:async id=>{try{const r=await D.getProjectReport(projectId,id);const html='<div class="reportform"><div class="field"><label>REPORT TYPE</label><p>'+esc(r.type)+'</p></div><div class="field"><label>REPORT DATE</label><p>'+esc(r.reportDate||'—')+'</p></div><div class="field full"><label>PARTICIPANTS</label><p>'+esc(r.participants||'—')+'</p></div><div class="field full"><label>RESOURCES</label><p>'+esc(r.resources||'—')+'</p></div><div class="field full"><label>ACTIVITIES COMPLETED</label><p>'+esc(r.activities||'—')+'</p></div><div class="field full"><label>PROGRESS / OBSERVATIONS</label><p>'+esc(r.progress||'—')+'</p></div><div class="field full"><label>ISSUES / FOLLOW-UP</label><p>'+esc(r.issues||'—')+'</p></div><div class="field full tiny muted">Submitted by '+esc(r.authorName||'')+'</div></div>';openModal(r.title||'Project report',html)}catch(e){toast(D.errorText(e))}}};
   // Free-plan friendly: the report list is read only once the Reports tab is opened.
   let watchingReports=null;
@@ -1894,6 +1954,7 @@ if(user){
     getReports:()=>typeof projectReportPosts!=="undefined"?projectReportPosts:[],
     isReportsLoaded:()=>!!window.alsoReportsLoaded,
     watchReports:()=>{if(window.alsoReports&&window.alsoReports.watch)window.alsoReports.watch()},
+    getContacts:()=>contacts,
     getDriveFolderLink:()=>(window.alsoDrive&&window.alsoDrive.folder&&window.alsoDrive.folder()&&window.alsoDrive.folder().folderLink)||(project&&project.folderLink)||"",
     avatarSpanHTML:UP.avatarSpanHTML,openModal,closeModal,toast,
     onChange:()=>{if(typeof current!=="undefined"&&current==="overview"&&!document.querySelector("#modal.show"))render()},
@@ -1901,6 +1962,7 @@ if(user){
   });
   D.watchCustomChannels(projectId,list=>{const before=allChannels(),act=list.filter(x=>x.archived!==true),arc=list.filter(x=>x.archived===true);customChannels.splice(0,customChannels.length,...act);archivedChannels.splice(0,archivedChannels.length,...arc);act.forEach(x=>{if(readAt[x.id]==null)readAt[x.id]=Date.now()});const after=allChannels();before.filter(c=>!after.includes(c)).forEach(c=>{if(chat.unsub[c]){chat.unsub[c]();delete chat.unsub[c]}delete chat.msgs[c]});if(!after.includes(chat.active)){chat.active="general";activeChatChannel="general"}syncWatches();if(onChat())render();if($("#alsoChannelMgrBody"))window.alsoChat._paintChannelMgr();},e=>console.error("ALSO channels:",e),{includeArchived:true});
   D.watchContacts(user,l=>{contacts=l;if(typeof current!=="undefined"&&current==="members")render();else paintOnline()},e=>console.error("ALSO contacts:",e));
+  }
 }
 </script>
 <script type="module">

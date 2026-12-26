@@ -2,7 +2,7 @@
 // bilingual EN/ID output, and zero hardcoded prototype placeholders.
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { summarizeDocs, summarizeMilestones, renderOverviewHTML } from "../assets/js/also-overview.js";
+import { summarizeDocs, summarizeMilestones, renderOverviewHTML, renderClientOverviewHTML } from "../assets/js/also-overview.js";
 
 const docs = [
   { id: "d1", title: "Foundation Plan", revCode: "P01", status: "shared", ownerName: "Citra", updatedAt: "2026-12-26T08:00:00Z" },
@@ -69,4 +69,28 @@ const wsHtml = readFileSync("project-workspace-prototype.html", "utf8");
 const ovFnLine = wsHtml.split("\n").find(l => l.startsWith("function overview()")) || "";
 assert.ok(ovFnLine.includes("window.alsoOverview") && !ovFnLine.includes("42%"), "function overview() uses live alsoOverview instead of hardcoded 42% dummy markup");
 
-console.log("Project Overview Phase 1 unit tests: ALL PASS");
+// Phase 2: Client Portal sanitized view, Owner Preview toggle, and Owner-only Client Portal card
+assert.ok(ownerHtml.includes("ovClientPortalCard") && ownerHtml.includes("data-ov-assign-client") && ownerHtml.includes("data-ov-preview-client"), "Owner sees Client Portal card, Assign Client, and Preview as Client");
+assert.ok(!adminHtml.includes("ovClientPortalCard") && !viewerHtml.includes("ovClientPortalCard"), "Admin and Viewer do NOT see Owner-only Client Portal management card");
+
+const ownerWithClientHtml = renderOverviewHTML({
+  project, role: "owner", milestones, milestonesLoaded: true, docs, docsLoaded: true, reports, reportsLoaded: true,
+  clientAccess: { clientUid: "uClient", clientName: "Bpk. Direktur", clientEmail: "client@pupr.go.id", status: "active" }, lang: "en"
+});
+assert.ok(ownerWithClientHtml.includes("Bpk. Direktur") && ownerWithClientHtml.includes("data-ov-revoke-client") && !ownerWithClientHtml.includes("data-ov-assign-client"), "When 1 active Client is assigned, Owner sees Active Client and Revoke (enforcing 1-Client limit)");
+
+const previewHtml = renderOverviewHTML({
+  project, role: "owner", milestones, milestonesLoaded: true, docs, docsLoaded: true, reports, reportsLoaded: true,
+  clientPreview: true, lang: "en"
+});
+assert.ok(previewHtml.includes("data-client-preview-banner") && previewHtml.includes("data-ov-exit-preview"), "Owner Preview as Client renders preview banner and Exit preview button");
+assert.ok(previewHtml.includes("Preliminary Design") && !previewHtml.includes("Detailed Engineering Design"), "Client view shows ONLY published milestones and hides Internal Drafts");
+assert.ok(!previewHtml.includes("hendra@also.test") && !previewHtml.includes("Soil boring log check") && !previewHtml.includes("drive.google.com"), "Client view leaks ZERO internal emails, reports, or Google Drive folder links");
+
+const clientOnlyHtml = renderClientOverviewHTML({
+  summary: { projectName: "SR Merangin", code: "PRJ-289885", status: "In Progress", ownerName: "Hendra Nugroho" },
+  milestones, milestonesLoaded: true, lang: "id", isPreview: false
+});
+assert.ok(clientOnlyHtml.includes("PORTAL KLIEN") && !clientOnlyHtml.includes("data-client-preview-banner") && clientOnlyHtml.includes("Preliminary Design") && !clientOnlyHtml.includes("Detailed Engineering Design"), "Real Client Portal view (ID) renders sanitized Client Portal cleanly without preview banner or draft milestones");
+
+console.log("Project Overview Phases 1 & 2 unit tests: ALL PASS");

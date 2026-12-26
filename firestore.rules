@@ -63,6 +63,14 @@ service cloud.firestore {
     function roleOf(data, uid) { return data.roles.get(uid, ''); }
     function projectData(pid) { return get(/databases/$(database)/documents/projects/$(pid)).data; }
     function isManager(pid) { return roleOf(projectData(pid), me()) in ['owner', 'admin']; }
+    function isActiveClient(pid) {
+      let projPath = /databases/$(database)/documents/projects/$(pid);
+      let accessPath = /databases/$(database)/documents/projects/$(pid)/clientPortal/access;
+      return exists(projPath) && exists(accessPath)
+        && get(projPath).data.get('archived', false) != true
+        && get(accessPath).data.status == 'active'
+        && get(accessPath).data.clientUid == me();
+    }
     function inviteRole(r) { return r in ['admin', 'contributor', 'member', 'viewer']; }
     function validPhoto(p) {
       return p is string && p.size() <= 65000
@@ -345,7 +353,7 @@ service cloud.firestore {
             && (!('publishedBy' in d) || (d.publishedBy is string && d.publishedBy.size() <= 128))
             && (!('publishedAt' in d) || d.publishedAt == request.time || (request.method == 'update' && d.publishedAt == resource.data.get('publishedAt', null)));
         }
-        allow read: if serviceOpen() && (signedIn() && mRole() != '');
+        allow read: if serviceOpen() && (signedIn() && (mRole() != '' || (isActiveClient(pid) && resource.data.isPublished == true)));
         allow create: if serviceOpen() && (signedIn() && validMilestone(request.resource.data)
           && request.resource.data.createdBy == me() && request.resource.data.createdAt == request.time
           && (mRole() == 'owner' || (mRole() == 'admin' && request.resource.data.isPublished == false)));
@@ -354,6 +362,47 @@ service cloud.firestore {
           && request.resource.data.createdAt == resource.data.createdAt
           && (mRole() == 'owner' || (mRole() == 'admin' && resource.data.isPublished == false && request.resource.data.isPublished == false)));
         allow delete: if serviceOpen() && (signedIn() && (mRole() == 'owner' || (mRole() == 'admin' && resource.data.isPublished == false)));
+      }
+      // ---------- External Client Portal (Phase 2 — 1 Client account per project, strictly isolated from internal project data) ----------
+      match /clientPortal/{portalDocId} {
+        function pOwner() { return roleOf(projectData(pid), me()) == 'owner'; }
+        function validAccess(d) {
+          return d.keys().hasOnly(['clientUid','clientEmail','clientName','status','assignedBy','assignedAt','revokedAt','updatedAt'])
+            && d.clientUid is string && d.clientUid.size() >= 1 && d.clientUid.size() <= 128
+            && d.clientUid != me()
+            && (d.status == 'revoked' || !(d.clientUid in projectData(pid).memberUids))
+            && d.clientEmail is string && d.clientEmail.size() <= 200
+            && d.clientName is string && d.clientName.size() <= 120
+            && d.status in ['active','revoked']
+            && d.assignedBy == me()
+            && d.updatedAt == request.time;
+        }
+        function validSummary(d) {
+          return d.keys().hasOnly(['projectId','projectName','code','description','location','template','contractPeriod','clientName','status','ownerUid','ownerName','ownerPhoto','updatedAt'])
+            && d.projectId == pid
+            && d.projectName is string && d.projectName.size() >= 1 && d.projectName.size() <= 140
+            && d.get('code', '') is string && d.get('code', '').size() <= 40
+            && d.get('description', '') is string && d.get('description', '').size() <= 500
+            && d.get('location', '') is string && d.get('location', '').size() <= 140
+            && d.get('template', '') is string && d.get('template', '').size() <= 100
+            && d.get('contractPeriod', '') is string && d.get('contractPeriod', '').size() <= 100
+            && d.get('clientName', '') is string && d.get('clientName', '').size() <= 140
+            && d.get('status', '') is string && d.get('status', '').size() <= 40
+            && d.ownerUid == projectData(pid).ownerUid
+            && d.get('ownerName', '') is string && d.get('ownerName', '').size() <= 120
+            && validPhoto(d.get('ownerPhoto', ''))
+            && d.updatedAt == request.time;
+        }
+        allow get: if serviceOpen() && signedIn() && (
+          (portalDocId == 'access' && (pOwner() || (resource != null && resource.data.clientUid == me())))
+          || (portalDocId == 'summary' && (roleOf(projectData(pid), me()) != '' || isActiveClient(pid)))
+        );
+        allow list: if false;
+        allow create, update: if serviceOpen() && signedIn() && pOwner() && (
+          (portalDocId == 'access' && validAccess(request.resource.data))
+          || (portalDocId == 'summary' && validSummary(request.resource.data))
+        );
+        allow delete: if serviceOpen() && signedIn() && pOwner();
       }
       match /channels/{channelId} {
         function channelManager() { return roleOf(projectData(pid), me()) in ['owner','admin']; }
@@ -780,6 +829,31 @@ service cloud.firestore {
         && request.resource.data.lang in ['en', 'id']
         && request.resource.data.platform in ['android', 'windows', 'ios', 'mac', 'linux', 'other']
         && request.resource.data.updatedAt == request.time);
+    }
+
+    // ---------- External Client portfolio index (lists only active Client assignments without reading projects/{pid}) ----------
+    match /users/{clientUid}/clientProjects/{pid} {
+      function isProjectOwner() {
+        return exists(/databases/$(database)/documents/projects/$(pid)) && roleOf(projectData(pid), me()) == 'owner';
+      }
+      function validClientIndex(d) {
+        return d.keys().hasOnly(['projectId','projectName','code','description','location','template','contractPeriod','status','ownerUid','ownerName','accessStatus','assignedAt','updatedAt'])
+          && d.projectId == pid
+          && d.projectName is string && d.projectName.size() >= 1 && d.projectName.size() <= 140
+          && d.get('code', '') is string && d.get('code', '').size() <= 40
+          && d.get('description', '') is string && d.get('description', '').size() <= 500
+          && d.get('location', '') is string && d.get('location', '').size() <= 140
+          && d.get('template', '') is string && d.get('template', '').size() <= 100
+          && d.get('contractPeriod', '') is string && d.get('contractPeriod', '').size() <= 100
+          && d.get('status', '') is string && d.get('status', '').size() <= 40
+          && d.ownerUid == me()
+          && d.get('ownerName', '') is string && d.get('ownerName', '').size() <= 120
+          && d.accessStatus in ['active','revoked']
+          && d.updatedAt == request.time;
+      }
+      allow read: if serviceOpen() && signedIn() && (me() == clientUid || isProjectOwner());
+      allow create, update: if serviceOpen() && signedIn() && isProjectOwner() && clientUid != me() && validClientIndex(request.resource.data);
+      allow delete: if serviceOpen() && signedIn() && (isProjectOwner() || (me() == clientUid && resource.data.accessStatus == 'revoked'));
     }
 
     // Your own invitations across all projects (collection-group query by email).
