@@ -42,14 +42,16 @@ Shared record for every contributor (Claude, ChatGPT/Codex, people). **Read this
 
 ## Log
 
-### 2026-12-26 18:30 — Antigravity — `feat/pdf-hyperlinks`
+### 2026-12-26 18:40 — Antigravity — `feat/pdf-hyperlinks`
 - Changed (Document Review / Markup workspace in `project-workspace-prototype.html`):
-  - Added embedded **PDF Hyperlink Layer** (`#reviewLinkLayer` + `reviewRenderLinks()` using PDF.js `page.getAnnotations({ intent: 'display' })` and `viewport.convertToViewportRectangle()`, cached per source page) so internal PDF page links (`dest` array or named string destination), named PDF actions (`NextPage`, `PrevPage`, `FirstPage`, `LastPage`), and safe `http(s)://` URLs are clickable in Select mode (working on upright and rotated CAD sheets, in both Single Full Page and Scroll Pages modes).
+  - Added embedded **PDF Hyperlink Layer** (`#reviewLinkLayer` + `reviewRenderLinks()` using PDF.js `page.getAnnotations({ intent: 'display' })` and `reviewPdfRectToViewport()` affine transform, cached per source page) so internal PDF page links (`dest` array or named string destination), named PDF actions (`NextPage`, `PrevPage`, `FirstPage`, `LastPage`), and safe `http(s)://` URLs are clickable in Select mode (working on upright and rotated CAD sheets, in both Single Full Page and Scroll Pages modes).
   - Added a one-tap floating **`← Back to page X`** button (`#reviewLinkBack` / `reviewLinkGoBack()`) whenever a user jumps via an internal hyperlink, and automatically disabled link pointer events whenever any drawing/markup tool or stamp placement is active.
   - Added CAD-style **Middle Mouse Button Pan** (`button === 1` capture listener on `#reviewPageScroll` suppressing browser auto-scroll and dragging scrollLeft/scrollTop cleanly regardless of active markup tool).
-- Changed (tests/announcements): added real embedded PDF link annotation + middle-mouse pan tests in `tests/document-review-workflow.test.mjs` and a bilingual What's New entry in `announcements.json`.
+  - Added CAD-style **Ortho (`Shift` key)** (`reviewSnapOrtho`, `reviewRefreshOrthoLive`, `#reviewOrthoBadge`): holding `Shift` snaps `area`, `polyline`, `measure`, `calibrate`, `arrow`, `pen` (straight 2-point orthogonal line), and `select` drag/endpoint edits (`move`, `label`, `p1`, `p2`) strictly to 0° horizontal or 90° vertical using real pixel aspect ratio (`ed.pageWidth × ed.pageHeight`) with live preview updates on `Shift` keydown/keyup.
+  - Added CAD-style **Right-Click Cancel → Select** (`reviewCancelToSelect()` + capture `pointerdown` `button===2` and `contextmenu` handlers on `#reviewPageScroll`): cancels any in-progress operation (unfinished Area/Polyline, active stroke, stamp placement, move/resize edit, inline text edit, or open menu/pop) without triggering the browser context menu and automatically activates the `select` tool (or deselects when already in `select`).
+- Changed (tests/announcements): added embedded PDF link annotation, middle-mouse pan, Shift Ortho, and right-click cancel tests in `tests/document-review-workflow.test.mjs` and a bilingual What's New entry in `announcements.json`.
 - Live: pending owner approval to merge to `main`.
-- Decided: owner 2026-12-26 18:25–18:27 — make embedded PDF hyperlinks (e.g. title block GO TO / prev-next sheet links) clickable to jump directly to their target page, and make the middle mouse button act as a pan tool.
+- Decided: owner 2026-12-26 18:25–18:36 — make embedded PDF hyperlinks clickable to jump directly to their target page, make the middle mouse button act as a pan tool, add CAD Ortho mode when holding `Shift`, and make right-click cancel the active operation and switch to Select.
 
 ### 2026-12-26 06:16 — Antigravity — `fix/trash-modal-and-list-row-layout`
 - Fixed (All Projects in `project-management.html`):

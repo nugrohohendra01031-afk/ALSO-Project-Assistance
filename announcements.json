@@ -4,22 +4,26 @@
     {
       "id": "2026-12-26-pdf-hyperlinks",
       "type": "update",
-      "date": "2026-12-26T18:30:00+07:00",
-      "title": "What's new: Clickable PDF hyperlinks and Middle-Mouse Pan in drawings",
-      "title_id": "Yang baru: Hyperlink PDF dapat diklik dan Geser dengan Tombol Tengah Mouse",
-      "body": "Internal PDF hyperlinks (such as title-block GO TO links, sheet index tables, and prev/next sheet arrows) are now clickable inside the markup viewer with a one-tap Back button, and holding the middle mouse button now pans the drawing from any tool.",
-      "body_id": "Hyperlink PDF internal (seperti tautan GO TO di kop gambar, tabel indeks lembar, dan panah lembar sebelumnya/berikutnya) kini dapat diklik langsung di penampil markup dengan tombol Kembali sekali ketuk, dan menahan tombol tengah mouse kini menggeser gambar dari alat apa saja.",
+      "date": "2026-12-26T18:40:00+07:00",
+      "title": "What's new: Clickable PDF hyperlinks and CAD controls (Middle-Mouse Pan, Shift Ortho, Right-Click Cancel)",
+      "title_id": "Yang baru: Hyperlink PDF & Kontrol ala CAD (Geser Tombol Tengah, Ortho Shift, Batal Klik Kanan)",
+      "body": "Internal PDF hyperlinks are now clickable inside the markup viewer with a one-tap Back button, along with CAD-style mouse and keyboard controls: middle-mouse pan, Shift Ortho (0°/90° lock), and right-click cancel to Select.",
+      "body_id": "Hyperlink PDF internal kini dapat diklik langsung di penampil markup dengan tombol Kembali sekali ketuk, dilengkapi kontrol mouse dan keyboard ala CAD: geser tombol tengah mouse, Ortho (Shift 0°/90°), dan klik kanan untuk membatalkan ke alat Pilih.",
       "items": [
         "Click or tap any internal PDF hyperlink in Select mode (e.g. GO TO: S-000 INDEX, S-001 KEY PLAN, < S-104, S-106 >) to jump straight to its target sheet—works in both Single Full Page and Scroll Pages modes.",
         "One-tap ← Back to page pill appears after jumping so you can return to your previous sheet immediately.",
         "Links deactivate automatically whenever a drawing or markup tool is selected so markups never trigger accidental page jumps.",
-        "CAD-style Middle-Mouse Pan: hold the middle mouse button (scroll wheel click) and drag to pan the drawing anytime without switching tools."
+        "CAD-style Middle-Mouse Pan: hold the middle mouse button (scroll wheel click) and drag to pan the drawing anytime without switching tools.",
+        "CAD-style Ortho (hold Shift): locks Area, Polyline, Length, Calibrate, Arrow, Pen, and markup drags cleanly to 0° horizontal or 90° vertical straight lines with an ORTHO indicator.",
+        "CAD-style Right-Click Cancel: right-clicking on the drawing cancels any in-progress operation (Area, Polyline, active stroke, stamp placement, or move/resize) and automatically activates the Select tool."
       ],
       "items_id": [
         "Klik atau ketuk hyperlink PDF internal pada mode Pilih (misalnya GO TO: S-000 INDEX, S-001 KEY PLAN, < S-104, S-106 >) untuk langsung melompat ke lembar tujuan—berfungsi di mode Satu Halaman Penuh maupun Gulir Halaman.",
         "Tombol ← Kembali ke halaman muncul otomatis setelah berpindah agar Anda dapat langsung kembali ke lembar sebelumnya.",
         "Tautan otomatis nonaktif saat alat gambar/markup dipilih sehingga coretan tidak pernah memicu perpindahan halaman secara tidak sengaja.",
-        "Geser ala CAD dengan Tombol Tengah Mouse: tahan tombol tengah mouse (klik roda gulir) lalu seret untuk menggeser gambar kapan saja tanpa perlu mengganti alat."
+        "Geser ala CAD dengan Tombol Tengah Mouse: tahan tombol tengah mouse (klik roda gulir) lalu seret untuk menggeser gambar kapan saja tanpa perlu mengganti alat.",
+        "Ortho ala CAD (tahan Shift): mengunci Area, Polyline, Panjang, Kalibrasi, Panah, Pena, dan pergeseran markup agar tetap lurus sempurna 0° mendatar atau 90° tegak disertai indikator ORTHO.",
+        "Batal ala CAD dengan Klik Kanan: klik kanan pada gambar membatalkan operasi yang sedang berjalan (Area, Polyline, tarikan garis, penempatan stempel, atau geser/ubah ukuran) dan otomatis mengaktifkan alat Pilih."
       ]
     },
     {
