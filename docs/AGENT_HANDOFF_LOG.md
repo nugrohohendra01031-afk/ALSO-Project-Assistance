@@ -43,6 +43,15 @@ Shared record for every contributor (Claude, ChatGPT/Codex, people). **Read this
 
 ## Log
 
+### 2026-12-28 — OpenAI — `feat/resizable-pdf-scale-block`
+- Changed (app / tests / announcements):
+  - Added a direct lower-right resize grip to the selected PDF Scale Block. Dragging it uniformly enlarges or reduces the label; the block's placement, calibration points, reference length and computed drawing ratio are preserved.
+  - Kept the existing right-click Scale Style controls and size slider. The new grip appears only while the scale block is selected and is excluded from print/export output.
+  - Added regression coverage for direct resizing, calibration/position preservation and print/export exclusion.
+- Decided (owner, 2026-12-28): the Scale Block must be adjustable on the sheet so it does not obstruct the drawing.
+- Verification: pull-request regression checks pending.
+- Live: nothing deployed; awaiting owner review and approval to merge.
+
 ### 2026-12-28 — OpenAI — `feat/document-register-edit-show-folder`
 - Changed (app / data / rules / tests):
   - Added Edit registry to the Document Hub ellipsis menu. The submitter, Owner or Admin can correct the register title; the Drive filename, file bytes, revision sequence, folder binding and lifecycle history are unchanged.

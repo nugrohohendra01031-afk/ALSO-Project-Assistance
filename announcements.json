@@ -2,6 +2,23 @@
   "note": "App-wide notices shown in every account's bell (software updates, terms and policy changes). Newest first. The newest \"update\" entry is also shown once to each account as a What's new card the first time the app opens after it is deployed. Every pull request with a change users will notice adds its entry here (id unique, never reused; items and items_id are the short lines of the card, technical terms in English in both languages).",
   "items": [
     {
+      "id": "2026-12-28-resizable-pdf-scale-block",
+      "type": "update",
+      "date": "2026-12-28T00:00:00+07:00",
+      "title": "What's new: Directly Resizable PDF Scale Blocks",
+      "title_id": "Yang baru: Blok Skala PDF Dapat Diubah Ukurannya Langsung",
+      "body": "Select a PDF Scale Block and drag its lower-right handle to make the label smaller or larger directly on the sheet. The calibration measurement and computed scale ratio stay unchanged, and the resize handle does not appear in print or export.",
+      "body_id": "Pilih Blok Skala PDF lalu seret pegangan kanan bawah untuk memperkecil atau memperbesar label langsung pada lembar gambar. Pengukuran kalibrasi dan rasio skala yang dihitung tetap sama, dan pegangan pengubah ukuran tidak muncul saat dicetak atau diekspor.",
+      "items": [
+        "Direct On-Sheet Resizing: select a Scale Block and drag its lower-right handle to enlarge or reduce the label without changing its calibrated measurement or computed ratio.",
+        "Keep the Drawing Clear: reduce an oversized scale label and move it to an open area of the sheet. The resize handle is excluded from print and export."
+      ],
+      "items_id": [
+        "Pengubahan Ukuran Langsung pada Lembar: pilih Blok Skala lalu seret pegangan kanan bawah untuk memperbesar atau memperkecil label tanpa mengubah pengukuran kalibrasi atau rasio yang dihitung.",
+        "Jaga Gambar Tetap Terlihat: perkecil label skala yang terlalu besar dan pindahkan ke area kosong pada lembar. Pegangan pengubah ukuran tidak disertakan dalam hasil cetak atau ekspor."
+      ]
+    },
+    {
       "id": "2026-12-27-doc-status-priority-notifications",
       "type": "update",
       "date": "2026-12-27T09:50:00+07:00",

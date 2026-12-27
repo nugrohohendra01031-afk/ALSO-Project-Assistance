@@ -329,6 +329,9 @@ btn.onclick=function(){var u=new URL(location.href);u.searchParams.set("v",nb);l
 .review-measure{fill:none;stroke:#176B9A;stroke-width:2.5;stroke-linecap:round;stroke-linejoin:round}
 .review-scale-line{fill:none;stroke:#176B9A;stroke-width:2;stroke-dasharray:6 4}
 .review-scale-block{cursor:move}
+.review-scale-resize-handle{cursor:nwse-resize;touch-action:none;pointer-events:all}
+.review-scale-resize-bg{fill:#fff;fill-opacity:.98;stroke:#176B9A;stroke-width:1.4;vector-effect:non-scaling-stroke}
+.review-scale-resize-grip{fill:none;stroke:#176B9A;stroke-width:1.5;stroke-linecap:round;vector-effect:non-scaling-stroke}
 .review-scale-bg{fill:#fff;fill-opacity:.94;stroke:#176B9A;stroke-width:1.5}
 .review-scale-bar-fill{fill:#176B9A;stroke:#176B9A;stroke-width:1}
 .review-scale-bar-hollow{fill:#fff;stroke:#176B9A;stroke-width:1}
@@ -3593,16 +3596,21 @@ function reviewClosestSegment(pts,closed,pt,w,h){
  }
  return best;
 }
-function reviewSelectDown(e){var ed=reviewEditor,tg=e.target&&e.target.closest?e.target:null,hd=tg&&tg.closest('[data-handle]'),mg=tg&&tg.closest('[data-markup-id]'),sg=tg&&tg.closest('[data-scale-page]'),m=reviewCurrentMarkup();
+function reviewSelectDown(e){var ed=reviewEditor,tg=e.target&&e.target.closest?e.target:null,hd=tg&&tg.closest('[data-handle]'),mg=tg&&tg.closest('[data-markup-id]'),sg=tg&&tg.closest('[data-scale-page]'),srh=tg&&tg.closest('[data-scale-resize]'),m=reviewCurrentMarkup();
  reviewCloseSelMenu();
- /* Clicking or dragging the Scale Block selects and moves it cleanly without changing the calibrated scale factor. */
+ /* Select and drag the Scale Block, or drag its lower-right grip to resize it.
+    Resizing changes only visual typography; calibration points and computed ratio remain untouched. */
  if(sg&&!hd&&!mg){
   var spi=Number(sg.getAttribute('data-scale-page')),scObj=ed.scales[String(spi)];
   if(scObj){
    var wasSel=ed.selectedScalePage===spi;
    reviewEndTextEdit(true);reviewClosePop();ed.selectedMarkupId=null;ed.selectedIds=[];ed.selectedScalePage=spi;reviewRenderSelBar();
-   var s0=document.getElementById('reviewOverlay'),r0=s0.getBoundingClientRect(),lay=reviewScaleBlockLayout(scObj,spi,ed.pageWidth||r0.width||1,ed.pageHeight||r0.height||1);
-   ed.edit={id:e.pointerId,scalePage:spi,mode:'scale-move',x:e.clientX,y:e.clientY,rw:r0.width||1,rh:r0.height||1,orig:{bx:lay?lay.x/(ed.pageWidth||1):(scObj.bx!=null?scObj.bx:.05),by:lay?lay.y/(ed.pageHeight||1):(scObj.by!=null?scObj.by:.82)},moved:false,wasSel:wasSel,touch:e.pointerType==='touch'};
+   var s0=document.getElementById('reviewOverlay'),r0=s0.getBoundingClientRect(),pageW=ed.pageWidth||r0.width||1,pageH=ed.pageHeight||r0.height||1;
+   var lay=reviewScaleBlockLayout(scObj,spi,pageW,pageH);
+   var bx=lay?lay.x/pageW:(scObj.bx!=null?scObj.bx:.05),by=lay?lay.y/pageH:(scObj.by!=null?scObj.by:.82);
+   var anchorX=r0.left+bx*r0.width,anchorY=r0.top+by*r0.height;
+   var fontSize=Number(reviewBaseStyleFor('scale',scObj).fontSize)||1;
+   ed.edit={id:e.pointerId,scalePage:spi,mode:srh?'scale-resize':'scale-move',x:e.clientX,y:e.clientY,rw:r0.width||1,rh:r0.height||1,orig:{bx:bx,by:by,fontSize:fontSize},anchorX:anchorX,anchorY:anchorY,origDiag:Math.max(1,Math.hypot(e.clientX-anchorX,e.clientY-anchorY)),moved:false,wasSel:wasSel,touch:e.pointerType==='touch'};
    reviewDrawMarkups();reviewUpdateTools();
    try{(e.currentTarget||s0).setPointerCapture(e.pointerId)}catch(_){}if(e.preventDefault)e.preventDefault();return;
   }
@@ -3740,6 +3748,15 @@ function reviewCancelToSelect(){
  if(cancelled){reviewDrawMarkups();reviewUpdateTools()}
 }
 function reviewEditMove(e){var ed=reviewEditor,E=ed.edit;if(!E)return;var px=e.clientX-E.x,py=e.clientY-E.y,ortho=!!(e.shiftKey||ed.shiftDown);
+ if(E.mode==='scale-resize'){
+  var sc=ed.scales[String(E.scalePage)];if(!sc){ed.edit=null;return}
+  if(!E.moved){if(Math.abs(px)+Math.abs(py)<(E.touch?9:4))return;E.moved=true;reviewRecord()}
+  var currentDiag=Math.max(1,Math.hypot(e.clientX-E.anchorX,e.clientY-E.anchorY));
+  var nextSize=Math.max(.6,Math.min(2.2,(Number(E.orig.fontSize)||1)*(currentDiag/(E.origDiag||1))));
+  var resizeStyle=reviewBaseStyleFor('scale',sc);resizeStyle.fontSize=Number(nextSize.toFixed(3));sc.st=resizeStyle;
+  if(!ed.editRaf){ed.editRaf=(window.requestAnimationFrame||setTimeout)(function(){ed.editRaf=null;reviewDrawMarkups()})}
+  return;
+ }
  if(E.mode==='scale-move'){
   var sc=ed.scales[String(E.scalePage)];if(!sc){ed.edit=null;return}
   if(!E.moved){if(Math.abs(px)+Math.abs(py)<(E.touch?9:4))return;E.moved=true;reviewRecord()}
@@ -3815,6 +3832,10 @@ function reviewEditUp(e){var ed=reviewEditor,E=ed.edit;ed.edit=null;if(ed.vsnap)
  if(E.mode==='scale-move'){
   if(E.moved){ed.editedAt=Date.now();reviewLog('scale',null,reviewT('Moved scale block on page ','Memindahkan blok skala di halaman ')+(Number(E.scalePage)+1));reviewAfterChange();return}
   if(e.type!=='pointercancel'&&E.touch&&E.wasSel){ed.editedAt=Date.now();reviewOpenScaleStylePop(E.scalePage,e.clientX,e.clientY)}
+  return;
+ }
+ if(E.mode==='scale-resize'){
+  if(E.moved){ed.editedAt=Date.now();reviewLog('scale',null,reviewT('Resized scale block on page ','Mengubah ukuran blok skala di halaman ')+(Number(E.scalePage)+1));reviewAfterChange()}
   return;
  }
  if(E.mode==='copy-move'){
@@ -4641,6 +4662,16 @@ function reviewScaleBlockNodes(sc,pi,w,h){
    var tl=reviewSvg('text',{x:txp.toFixed(1),y:(by0+L.barH+L.fs*1.12).toFixed(1),class:'review-scale-sub','font-size':(L.fs*.78).toFixed(1),'text-anchor':anc});
    tl.textContent=labStr;styleTxt(tl,st.textColor||'#0D1B26',st.fontWeight||'700');out.push(tl);
   }
+ }
+ // Direct on-sheet resize grip: visible only while selected and never included in print/export.
+ if(!reviewEditor.printSvg&&reviewEditor.selectedScalePage===pi){
+  var hu=Math.max(.35,reviewEditor.svgU||1),grip=18*hu,gx=L.x+L.w-grip*.72,gy=L.y+L.h-grip*.72;
+  var rg=reviewSvg('g',{'data-scale-resize':'se','class':'review-scale-resize-handle','aria-hidden':'true'});
+  var rr=reviewSvg('rect',{x:gx.toFixed(2),y:gy.toFixed(2),width:grip.toFixed(2),height:grip.toFixed(2),rx:(2*hu).toFixed(2),class:'review-scale-resize-bg'});
+  rr.style.fill='#FFFFFF';rr.style.stroke=st.color||'#176B9A';
+  var rp=reviewSvg('path',{d:'M'+(gx+grip*.37).toFixed(2)+' '+(gy+grip*.73).toFixed(2)+' L'+(gx+grip*.73).toFixed(2)+' '+(gy+grip*.37).toFixed(2)+' M'+(gx+grip*.55).toFixed(2)+' '+(gy+grip*.83).toFixed(2)+' L'+(gx+grip*.83).toFixed(2)+' '+(gy+grip*.55).toFixed(2),class:'review-scale-resize-grip'});
+  rp.style.stroke=st.color||'#176B9A';
+  rg.appendChild(rr);rg.appendChild(rp);out.push(rg);
  }
  return out;
 }
