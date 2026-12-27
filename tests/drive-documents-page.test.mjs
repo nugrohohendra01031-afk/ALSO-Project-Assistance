@@ -735,9 +735,11 @@ w.close();
   $(w, `[data-doc-more="${roofDoc.id}"]`).click();
   await until(() => !!$(w, '#modal.show [data-da-show-folder]'));
   $(w, '#modal.show [data-da-show-folder]').click();
-  const showFolderState = await until(() => w.eval('current') === 'folders' && /02\. Gambar DED\/Arsitektur/.test(text(w, '.ocda-cde-crumbs')));
+  const showFolderState = await until(() => w.eval('current') === 'folders' &&
+    /02\. Gambar DED\/Arsitektur/.test(text(w, '.ocda-cde-crumbs')) &&
+    /Showing folder:/.test(text(w, '#toast')));
   t('Show in folder opens the document\'s current CDE working folder',
-    showFolderState && /Showing folder:/.test(text(w, '#toast')) && /Roof truss/.test(text(w, '.ocda-cde-pane')),
+    showFolderState && /Roof truss/.test(text(w, '.ocda-cde-pane')),
     JSON.stringify({current:w.eval('current'),crumbs:text(w,'.ocda-cde-crumbs'),toast:text(w,'#toast'),pane:text(w,'.ocda-cde-pane').slice(0,500),errors:P.errors.slice(-3)}));
   t('no page errors (Documents redesign)', P.errors.length === 0, P.errors.join(' | ').slice(0, 300));
   w.close();
