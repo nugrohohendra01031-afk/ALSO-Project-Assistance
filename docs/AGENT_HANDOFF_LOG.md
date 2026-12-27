@@ -43,6 +43,13 @@ Shared record for every contributor (Claude, ChatGPT/Codex, people). **Read this
 
 ## Log
 
+### 2026-12-28 — OpenAI — `feat/document-register-edit-show-folder`
+- Changed (app / data / rules / tests):
+  - Added Edit registry to the Document Hub ellipsis menu. The submitter, Owner or Admin can correct the register title; the Drive filename, file bytes, revision sequence, folder binding and lifecycle history are unchanged.
+  - Added Show in folder. It opens the document's assigned CDE working folder, or the Document Archive for archived entries. For Shared / Reviewed / Returned documents, the UI explains that the physical submission remains in the separate Review folder until publication.
+  - Added a validated updateDocumentRegistry data operation, Firestore role enforcement and emulator / page-level regression tests.
+- Verification: pull-request checks pending; do not merge until the rules and UI tests pass.
+
 ### 2026-12-27 09:50 — Antigravity — `feat/doc-status-priority-notifications`
 - Changed (app / rules / tests / announcements):
   - **High-Priority Document Status Notifications & Stamp Alerts (`firestore.rules`, `assets/js/also-data.js`, `assets/js/also-inbox.js`, `assets/js/also-drive-ui.js`, `project-workspace-prototype.html`):**
