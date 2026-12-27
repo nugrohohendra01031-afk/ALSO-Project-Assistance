@@ -14,6 +14,7 @@ const make = ({ popup, redirect = async () => {}, standalone = false }) => {
   const log = [];
   const env = { log, auth: {}, lang: () => 'en', L: (en) => en, notFromFile: () => true,
     matchMedia: q => ({ matches: standalone && /standalone/.test(q) }), navigator: {},
+    clearDriveSession: () => {},
     applyRemember: async () => { log.push('remember') }, showError: e => log.push('error:' + (e && e.code)),
     signInWithPopup: async () => { log.push('popup'); return popup() }, signInWithRedirect: async () => { log.push('redirect'); return redirect() } };
   const social = new Function(...Object.keys(env), body + '\nreturn social;')(...Object.values(env));

@@ -734,6 +734,12 @@ export function registerDocument(pid,u,ownerName,r){
   }
   return setDoc(doc(docsOf(pid),r.id),rec);
 }
+// Registry title only: the Drive filename, file bytes, revision sequence and lifecycle decisions stay immutable.
+export function updateDocumentRegistry(pid,id,{title}={}){
+  const clean=String(title||"").trim();
+  if(!clean||clean.length>200)return Promise.reject(new Error("Enter a document title of 1–200 characters."));
+  return updateDoc(doc(docsOf(pid),id),{title:clean,updatedAt:serverTimestamp()});
+}
 export const updateDocumentSharing=(pid,id,{visibleTo,fileLink})=>updateDoc(doc(docsOf(pid),id),{visibleTo:cleanVisibleTo(visibleTo),fileLink:cleanFileLink(fileLink),updatedAt:serverTimestamp()});
 // Folder health (Owner/Admin): the state of a registered file in Google Drive.
 export const DRIVE_STATUS=["ok","trashed","deleted","moved","unknown"];

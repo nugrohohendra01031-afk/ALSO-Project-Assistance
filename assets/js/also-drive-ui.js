@@ -574,6 +574,74 @@
         .then(function () { rerender(); toast(T('Moved to ', 'Dipindahkan ke ') + wf.path + ' (' + wf.code + ').'); });
     });
   };
+  /* ---------- Registry metadata editing & locate-in-folder navigation ---------- */
+  window.ocdaEditDocumentRegistry = function (id) {
+    var doc = (window.ocdaDocs || []).find(function (x) { return x.id === id; });
+    if (!doc) return;
+    var mine = !!(window.alsoDocs && doc.ownerUid && doc.ownerUid === window.alsoDocs.uid());
+    var allowed = !!doc.localOnly || mine || isMgr();
+    if (!allowed) { toast(T('Only the submitter, Owner or Admin can edit this register entry.', 'Hanya pengunggah, Owner, atau Admin yang dapat mengubah entri register ini.')); return; }
+    openModal(T('Edit document register', 'Edit register dokumen'),
+      '<div class="reportform">' +
+        '<div class="field full"><label for="ocdaRegistryTitle">' + T('DOCUMENT TITLE', 'JUDUL DOKUMEN') + '</label>' +
+          '<input id="ocdaRegistryTitle" type="text" maxlength="200" required value="' + esc(doc.title || '') + '">' +
+          '<p class="tiny muted" style="margin:4px 0 0;line-height:1.5">' +
+            T('This edits the register title only. The Drive filename, file content, revision sequence, folder binding and lifecycle history remain unchanged.', 'Perubahan ini hanya mengubah judul register. Nama file Drive, isi file, urutan revisi, keterikatan folder, dan riwayat siklus dokumen tidak berubah.') +
+          '</p></div>' +
+        '<div class="field full" style="display:flex;justify-content:flex-end;gap:8px;flex-direction:row">' +
+          '<button type="button" class="btn" onclick="closeModal()">' + T('Cancel', 'Batal') + '</button>' +
+          '<button type="button" class="btn primary" data-registry-save onclick="ocdaSaveDocumentRegistry(\'' + esc(id) + '\')">' + T('Save register', 'Simpan register') + '</button>' +
+        '</div></div>');
+  };
+  window.ocdaSaveDocumentRegistry = function (id) {
+    var doc = (window.ocdaDocs || []).find(function (x) { return x.id === id; });
+    var input = document.getElementById('ocdaRegistryTitle');
+    if (!doc || !input) return;
+    var title = String(input.value || '').trim();
+    if (!title || title.length > 200) { toast(T('Enter a document title of 1–200 characters.', 'Masukkan judul dokumen 1–200 karakter.')); input.focus(); return; }
+    return run(T('Updating document register…', 'Memperbarui register dokumen…'), function () {
+      var save = doc.localOnly
+        ? ocdaPutLocal(Object.assign({}, doc, { title: title }))
+        : (window.alsoDocs && window.alsoDocs.updateRegistry
+          ? window.alsoDocs.updateRegistry(id, { title: title })
+          : Promise.reject(new Error(T('Document register editing is unavailable.', 'Fitur edit register dokumen tidak tersedia.'))));
+      return Promise.resolve(save)
+        .then(function () { return ocdaLoad(); })
+        .then(function () {
+          closeModal();
+          rerender();
+          toast(T('Document register updated. The Drive file was not renamed.', 'Register dokumen diperbarui. Nama file di Google Drive tidak diubah.'));
+        });
+    });
+  };
+  window.ocdaDriveShowInFolder = function (id) {
+    var doc = (window.ocdaDocs || []).find(function (x) { return x.id === id; });
+    var d = D(), f = d && d.folder();
+    if (!doc || !d || !d.hasFolder() || !f) { toast(T('The project Shared Folder is not configured.', 'Folder Bersama proyek belum disiapkan.')); return; }
+    var stage = doc.status || 'shared', isArchived = stage === 'archived';
+    var archiveId = f.stages && f.stages.archive;
+    var assignedWf = doc.sourceFolderId && d.workingFolderFor ? d.workingFolderFor(doc.sourceFolderId) : null;
+    var targetId = isArchived && archiveId ? archiveId : (assignedWf ? assignedWf.id : f.folderId);
+    var targetName = isArchived && archiveId ? T('Document Archive', 'Arsip Dokumen')
+      : (assignedWf && assignedWf.path ? assignedWf.path : (f.folderName || folderName()));
+    var missingBinding = !!doc.sourceFolderId && !assignedWf && !isArchived;
+    closeModal();
+    projectBrowser.opened = true;
+    if (typeof go === 'function' && current !== 'folders') go('folders');
+    return run(T('Opening document folder…', 'Membuka folder dokumen…'), function () {
+      return browserLoad(targetId, { force: true, interactive: true });
+    }).then(function () {
+      if (projectBrowser.error) { toast(projectBrowser.error); return; }
+      if (missingBinding) {
+        toast(T('The assigned working folder is no longer registered. Showing the project root instead.', 'Folder kerja tujuan tidak lagi terdaftar. Menampilkan root proyek.'));
+      } else if (['shared', 'reviewed', 'returned'].includes(stage)) {
+        toast(T('Showing ' + targetName + '. This submission remains in the separate Review folder until the Owner publishes it.', 'Menampilkan ' + targetName + '. File pengajuan tetap berada di folder Review terpisah sampai Owner menerbitkannya.'));
+      } else {
+        toast(T('Showing folder: ', 'Menampilkan folder: ') + targetName);
+      }
+    });
+  };
+
   /* ---------- Document Hub (⋯ modal): 2-column Drive Hierarchy Journey carousel + compact Actions ---------- */
   var docJourneyState = { slides: [], index: 0 };
   function docJourneySlides(doc) {
@@ -690,6 +758,12 @@
     var meta = [doc.fileName, doc.revCode || ('Rev. ' + (doc.revision || '00')), doc.sourceFolderPath ? '📁 ' + doc.sourceFolderPath + (doc.folderCode ? ' (' + doc.folderCode + ')' : '') : ''].filter(Boolean).join(' · ');
     var btns = '';
     btns += '<button type="button" class="btn primary" data-da-open onclick="closeModal();' + (doc.blob ? 'openRegisteredDocument(' + q + ')' : 'ocdaDriveCopy(' + q + ',function(x){return openDocumentReview(x,false)})') + '">' + T('Open in ALSO', 'Buka di ALSO') + '</button>';
+    if (D() && D().hasFolder() && !doc.localOnly) {
+      btns += '<button type="button" class="btn" data-da-show-folder onclick="closeModal();ocdaDriveShowInFolder(' + q + ')">' + T('Show in folder', 'Tampilkan di folder') + '</button>';
+    }
+    if (edit) {
+      btns += '<button type="button" class="btn" data-da-edit-registry onclick="closeModal();ocdaEditDocumentRegistry(' + q + ')">' + T('Edit registry', 'Edit register') + '</button>';
+    }
     if (shared && canAdd && !doc.localOnly && !hasNewer && !(doc.driveFileId && (doc.status === 'shared' || doc.status === 'reviewed'))) {
       btns += '<button type="button" class="btn' + (doc.status === 'returned' ? ' primary' : '') + '" data-da-revision onclick="closeModal();ocdaNewRevision(' + q + ')">' + (doc.status === 'returned' ? T('Submit revision', 'Ajukan revisi') : T('New revision', 'Revisi baru')) + '</button>';
     }

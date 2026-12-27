@@ -1851,6 +1851,7 @@ if(user){
     register:r=>D.registerDocument(projectId,user,myName(),r),
     setStatus:(id,st,o)=>D.setDocumentStatus(projectId,user,id,st,o||{}),
     updateFolder:(id,o)=>D.updateDocumentFolder(projectId,id,o),
+    updateRegistry:(id,o)=>D.updateDocumentRegistry(projectId,id,o),
     share:(id,o)=>D.updateDocumentSharing(projectId,id,o),
     remove:id=>D.removeDocument(projectId,id),
     load:id=>D.loadDocumentReview(projectId,id),

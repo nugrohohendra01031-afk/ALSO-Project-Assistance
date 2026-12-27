@@ -57,6 +57,7 @@ function docsDb(me) {
       if (st === 'published') { d.approvedBy = me.uid; d.approvedAt = new Date().toISOString(); d.publishedFileId = o.publishedFileId; d.publishedLink = o.publishedLink; if (o.from === 'shared') d.reviewSkipped = true }
       if (st === 'archived') { d.archivedBy = me.uid; d.archivedAt = new Date().toISOString(); if (o.supersededBy) d.supersededBy = o.supersededBy } },
     updateFolder: async (id, f) => { if (!mgr) throw deny(); const d = register.get(id); if (d) Object.assign(d, { sourceFolderId: f.sourceFolderId || '', sourceFolderPath: f.sourceFolderPath || '', folderCode: f.folderCode || '' }) },
+    updateRegistry: async (id, f) => { const d = register.get(id); if (!(d && (d.ownerUid === me.uid || mgr))) throw deny(); const title = String(f && f.title || '').trim(); if (!title || title.length > 200) throw new Error('Invalid document title.'); d.title = title; },
     share: async () => {}, remove: async id => register.delete(id), load: async id => ({ list: clone(markups.get(id) || []), scales: {}, pageOrder: null, log: [] }),
     saveMarkup: async (id, m) => { const st = m.geometry && m.geometry.type, was = (markups.get(id) || []).find(x => x.id === m.id), geo = g => JSON.stringify(Object.fromEntries(Object.entries(g || {}).filter(([k]) => !['flat', 'flatBy', 'flatAt', 'flatAuto'].includes(k)))), flatOnly = was && geo(was.geometry) === geo(m.geometry);
       // Rules (per-sheet review): a flattened mark keeps its shape; only the lock fields change by the placer or Close review (Owner, Admin).
@@ -707,13 +708,20 @@ w.close();
   const roofDoc = [...register.values()].find(d => d.title === 'Roof truss');
   $(w, `[data-doc-more="${roofDoc.id}"]`).click();
   t('⋯ button opens 2-column Document Hub modal with Drive Hierarchy carousel (auto-focused on Published) + compact action column',
-    await until(() => !!$(w, '#modal.show .ocda-doc-hub') && !!$(w, '#modal.show #ocdaDocJourney') && /Published \(A1 Official\)/.test(text(w, '#ocdaDocJourney')) && /Current stage/.test(text(w, '#ocdaDocJourney')) && /01\. Gambar DED/.test(text(w, '#ocdaDocJourney .ocda-tree')) && !!$(w, '#modal.show [data-da-open]') && !!$(w, '#modal.show [data-da-download]') && !!$(w, '#modal.show [data-da-lifecycle]') && !!$(w, '#modal.show [data-da-move]') && !!$(w, '#modal.show [data-da-sharing]') && !!$(w, '#modal.show [data-da-remove]')));
+    await until(() => !!$(w, '#modal.show .ocda-doc-hub') && !!$(w, '#modal.show #ocdaDocJourney') && /Published \(A1 Official\)/.test(text(w, '#ocdaDocJourney')) && /Current stage/.test(text(w, '#ocdaDocJourney')) && /01\. Gambar DED/.test(text(w, '#ocdaDocJourney .ocda-tree')) && !!$(w, '#modal.show [data-da-open]') && !!$(w, '#modal.show [data-da-show-folder]') && !!$(w, '#modal.show [data-da-edit-registry]') && !!$(w, '#modal.show [data-da-download]') && !!$(w, '#modal.show [data-da-lifecycle]') && !!$(w, '#modal.show [data-da-move]') && !!$(w, '#modal.show [data-da-sharing]') && !!$(w, '#modal.show [data-da-remove]')));
   $(w, '#modal.show [data-journey-prev]').click();
   t('Document Hub ‹ / › arrows navigate through the 4 Google Drive lifecycle stages', /Returned & New revision/.test(text(w, '#ocdaDocJourney')) && /SUPERSEDED/.test(text(w, '#ocdaDocJourney .ocda-tree')));
   $(w, '#modal.show [data-da-lifecycle]').click();
   t('View Lifecycle Record displays the stored audit record inside ALSO', await until(() => /Check weld size/.test(text(w, '#modal.show .ocda-lifecycle-view'))));
   w.closeModal();
   const wfArsId = Object.keys(store.config.workingFolders).find(id => store.config.workingFolders[id].code === 'DED-ARS');
+  $(w, `[data-doc-more="${roofDoc.id}"]`).click();
+  await until(() => $(w, '#modal.show [data-da-edit-registry]'));
+  $(w, '#modal.show [data-da-edit-registry]').click();
+  await until(() => !!$(w, '#ocdaRegistryTitle') && !!$(w, '[data-registry-save]'));
+  $(w, '#ocdaRegistryTitle').value = 'Roof truss — register title corrected';
+  $(w, '[data-registry-save]').click();
+  t('Edit registry changes the shared register title without renaming the Drive file', await until(() => register.get(roofDoc.id).title === 'Roof truss — register title corrected') && world.files.get(roofDoc.publishedFileId).name === 'A1_DED-STR_Roof truss_C01.pdf');
   $(w, `[data-doc-more="${roofDoc.id}"]`).click();
   await until(() => $(w, '#modal.show [data-da-move]'));
   $(w, '#modal.show [data-da-move]').click();
@@ -724,6 +732,15 @@ w.close();
   w.ocdaSetDocFilter('folder', wfArsId); await sleep(20);
   t('Working Folder filter shows only documents bound to DED-ARS', w.document.querySelectorAll('table tbody tr').length === 1 && /Roof truss/.test(text(w, 'table')));
   w.ocdaClearDocFilters();
+  $(w, `[data-doc-more="${roofDoc.id}"]`).click();
+  await until(() => !!$(w, '#modal.show [data-da-show-folder]'));
+  $(w, '#modal.show [data-da-show-folder]').click();
+  const showFolderState = await until(() => w.eval('current') === 'folders' &&
+    /02\. Gambar DED\s*›\s*Arsitektur/.test(text(w, '.ocda-cde-crumbs')) &&
+    /Showing folder:/.test(text(w, '#toast')));
+  t('Show in folder opens the document\'s current CDE working folder',
+    showFolderState && /Roof truss/.test(text(w, '.ocda-cde-pane')),
+    JSON.stringify({current:w.eval('current'),crumbs:text(w,'.ocda-cde-crumbs'),toast:text(w,'#toast'),pane:text(w,'.ocda-cde-pane').slice(0,500),errors:P.errors.slice(-3)}));
   t('no page errors (Documents redesign)', P.errors.length === 0, P.errors.join(' | ').slice(0, 300));
   w.close();
 }

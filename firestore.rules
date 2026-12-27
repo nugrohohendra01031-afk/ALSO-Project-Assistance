@@ -531,7 +531,8 @@ service cloud.firestore {
                       || (from == 'returned' && r in ['owner', 'admin', 'contributor']))));
         }
         function validMetaUpdate(d) {
-          return d.visibleTo is list && d.visibleTo.hasOnly(['member', 'viewer'])
+          return d.title is string && d.title.size() >= 1 && d.title.size() <= 200
+            && d.visibleTo is list && d.visibleTo.hasOnly(['member', 'viewer'])
             && d.fileLink is string && d.fileLink.size() <= 1000 && (d.fileLink == '' || d.fileLink.matches('^https://[^ ]+$'))
             && (!('driveStatus' in d) || d.driveStatus in ['ok', 'trashed', 'deleted', 'moved', 'unknown'])
             && (!('driveCheckedAt' in d) || d.driveCheckedAt is timestamp)
@@ -557,7 +558,7 @@ service cloud.firestore {
           let keys = after.diff(before).affectedKeys();
           return (before.ownerUid == me() || r in ['owner', 'admin'])
             && after.updatedAt == request.time
-            && keys.hasOnly(['visibleTo', 'fileLink', 'updatedAt', 'driveStatus', 'driveCheckedAt', 'driveOwnerEmail', 'sourceFolderId', 'sourceFolderPath', 'folderCode'])
+            && keys.hasOnly(['title', 'visibleTo', 'fileLink', 'updatedAt', 'driveStatus', 'driveCheckedAt', 'driveOwnerEmail', 'sourceFolderId', 'sourceFolderPath', 'folderCode'])
             && (!keys.hasAny(['driveStatus', 'driveCheckedAt', 'driveOwnerEmail', 'sourceFolderId', 'sourceFolderPath', 'folderCode']) || r in ['owner', 'admin'])
             && validMetaUpdate(after);
         }
