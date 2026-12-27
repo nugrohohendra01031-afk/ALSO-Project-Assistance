@@ -728,9 +728,18 @@ service cloud.firestore {
     // (id = projectId_channel, overwritten by the newest message), one per shared document (projectId_doc_docId)
     // or one per @mention.
     match /inbox/{uid}/items/{itemId} {
+      function validUpdateExtras(d) {
+        return (!('docId' in d) || (d.docId is string && d.docId.size() >= 1 && d.docId.size() <= 128))
+          && (!('docStage' in d) || (d.docStage is string && d.docStage in ['submitted', 'under_review', 'reviewed', 'returned', 'partial', 'published', 'removed', 'reopened', 'comment']))
+          && (!('actionRequired' in d) || d.actionRequired is bool)
+          && (!('guidance' in d) || (d.guidance is string && d.guidance.size() <= 300))
+          && (!('priority' in d) || (d.priority is string && d.priority in ['high', 'normal']));
+      }
       function validItem(d) {
-        return d.keys().hasOnly(['kind','projectId','projectName','channel','fromUid','fromName','text','link','read','at'])
-          && d.keys().hasAll(['kind','projectId','projectName','channel','fromUid','fromName','text','link','read','at'])
+        return d.keys().hasAll(['kind','projectId','projectName','channel','fromUid','fromName','text','link','read','at'])
+          && (d.kind == 'update'
+            ? (d.keys().hasOnly(['kind','projectId','projectName','channel','fromUid','fromName','text','link','read','at','docId','docStage','actionRequired','guidance','priority']) && validUpdateExtras(d))
+            : d.keys().hasOnly(['kind','projectId','projectName','channel','fromUid','fromName','text','link','read','at']))
           && d.kind in ['chat', 'mention', 'update', 'request', 'archive', 'leave']
           && d.projectId is string && d.projectId.size() >= 1 && d.projectId.size() <= 128
           && d.projectName is string && d.projectName.size() <= 120

@@ -43,6 +43,21 @@ Shared record for every contributor (Claude, ChatGPT/Codex, people). **Read this
 
 ## Log
 
+### 2026-12-27 09:50 — Antigravity — `feat/doc-status-priority-notifications`
+- Changed (app / rules / tests / announcements):
+  - **High-Priority Document Status Notifications & Stamp Alerts (`firestore.rules`, `assets/js/also-data.js`, `assets/js/also-inbox.js`, `assets/js/also-drive-ui.js`, `project-workspace-prototype.html`):**
+    - Extended `inbox/{uid}/items/{itemId}` Firestore rules (`kind == 'update'`) to allow optional structured status fields `docId`, `docStage` (`submitted`, `under_review`, `reviewed`, `returned`, `partial`, `published`, `removed`, `reopened`, `comment`), `actionRequired` (bool), `guidance` (<= 300 chars), and `priority` (`high` | `normal`).
+    - Upgraded `notifyDocumentUpdate` with `perRecipient(uid, role)` and `toUids`, plus added `deleteInboxItems` and `clearOwnDocInbox` in `assets/js/also-data.js`.
+    - Wired live stamp notifications in `reviewStampMark`, `reviewStampDecision`, `reviewStampRemaining`, and `reviewStampAllSheets` so every stamp immediately notifies the submitter with detailed status and next-step guidance.
+    - Upgraded submission (`submitted`), Admin `S4` close (`reviewed`), return (`returned`), `B1` partial (`partial`), `A1` approval (`published`), and reopen (`reopened`) notifications with bilingual role-tailored status + step-by-step guidance.
+  - **Mandatory Removal Reason (`project-workspace-prototype.html`):** replaced `confirm()` on shared document removal (`ocdaRemove`) with a modal requiring a removal reason note (`#ocdaRemoveReason`), sending a high-priority `docStage: 'removed'` notification with the exact reason and next steps to the submitter and managers.
+  - **Clear Notifications & Auto-Disappearing Active Document Status (`assets/js/also-inbox.js`, `project-workspace-prototype.html`, `project-management.html`):**
+    - Pinned Document Status notifications to a dedicated `HIGH PRIORITY · DOCUMENT STATUS` section at the top of the bell with stage pills and full non-truncated guidance.
+    - Added per-item Clear (`✕`) and `Clear all` controls (plus per-account `dismissNotices` for local ALSO notices). Active `actionRequired: true` document status notifications cannot be cleared manually (marked with `🔒 Auto-clears once passed on`) and automatically disappear immediately upon passing the document to the next stage (`clearDoc`) as well as via live reconciliation against `ocdaDocs` (`reconcileDocs`).
+  - **Stamp-Only Approval in Document Register (`assets/js/also-drive-ui.js`):** replaced the Owner's `"Open to approve"` (`Buka untuk menyetujui`) button label in `ocdaStageActions` with `"Open to review"` (`Buka untuk memeriksa`) so approval happens strictly by stamping inside the review workspace.
+- Decided (owner, 2026-12-27): Every stamp and document removal (with mandatory reason) must notify the submitter with detailed status, what to do, and how; document status notifications are highest priority and cannot be manually cleared while active (auto-disappearing once passed to the next authority); and Document Register must never have an `"Open to approve"` button.
+- Live: pending owner approval to merge `feat/doc-status-priority-notifications` into `main`.
+
 ### 2026-12-27 08:45 — Antigravity — `fix/drive-session-isolation-on-signout`
 - Changed (app / tests / announcements):
   - **Complete Google Drive Detachment on Sign-Out & Sign-In (`assets/js/also-firebase.js`, `index.html`):** added `clearDriveSession()` (best-effort GIS token revoke + wipes `also.drive.token`, `also.drive.returned`, `also.folderSkip.*` from `sessionStorage` and `also.drive.resume`, `also.drive.redirect` from `localStorage`) and `enforceDriveAccountMatch(email)` (immediately purges any Drive token whose `.email` does not match the signed-in ALSO user). Wired `clearDriveSession()` into `signOutToLogin()` and every sign-out/sign-in path on `index.html`, and wired `enforceDriveAccountMatch()` into `requireUser()` and `goToWorkspace()`.

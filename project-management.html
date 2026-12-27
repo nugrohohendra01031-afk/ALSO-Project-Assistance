@@ -330,6 +330,14 @@ window.alsoOpenInboxItem=id=>{const x=inboxAll().find(z=>z.id===id);if(!x)return
   const url=I.inboxTarget(x);renderCounts();if(!url)return;if(x.kind==="notice"){window.open(url,"_blank","noopener");return}
   const u=new URL(url);u.searchParams.set("lang",uiLanguage);location.href=u.toString()};
 window.alsoMarkAllInboxRead=()=>{const ids=inbox.items.filter(x=>x.read===false).map(x=>x.id);I.markNoticesRead(user.uid,inbox.notices.map(n=>n.id));if(ids.length)D.markInboxRead(user,ids).catch(e=>toast(D.errorText(e)));renderCounts()};
+window.alsoClearInboxItem=id=>{const x=inboxAll().find(z=>z.id===id);if(!x)return;
+  if(I.isStickyInboxItem(x)){toast(t("Active document status notifications clear automatically once the document is passed on.","Notifikasi status dokumen aktif hilang otomatis setelah dokumen diteruskan."));return}
+  if(x.kind==="notice"){I.dismissNotices(user.uid,[id]);renderCounts();return}
+  inbox.items=inbox.items.filter(z=>z.id!==id);renderCounts();D.deleteInboxItems(user,[id]).catch(e=>toast(D.errorText(e)))};
+window.alsoClearAllInbox=()=>{const clearable=inbox.items.filter(x=>!I.isStickyInboxItem(x)).map(x=>x.id);
+  I.dismissNotices(user.uid,inbox.notices.map(n=>n.id));
+  if(clearable.length){inbox.items=inbox.items.filter(x=>I.isStickyInboxItem(x));D.deleteInboxItems(user,clearable).catch(e=>toast(D.errorText(e)))}
+  renderCounts()};
 window.alsoFilterInbox=v=>{inbox.filter=v||"";paintTopBell()};
 // Closed-app notifications (also-push.js) when set up; otherwise pop-ups while a tab is open.
 window.alsoAskNotify=async()=>{if(P.pushSupported()){const r=await P.enablePush(user,uiLanguage);if(r==="failed")toast(t("Notifications could not be turned on for this device. Try again later.","Notifikasi belum dapat diaktifkan di perangkat ini. Coba lagi nanti."))}else await I.askNotify();paintTopBell()};

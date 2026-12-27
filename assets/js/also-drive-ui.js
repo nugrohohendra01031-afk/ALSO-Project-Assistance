@@ -1427,13 +1427,20 @@
     var stampable = typeof reviewCanPreview === 'function' && reviewCanPreview(d);
     var mayStamp = (r === 'admin' && d.status === 'shared') || (r === 'owner' && (d.status === 'shared' || d.status === 'reviewed'));
     // Per-sheet review: each sheet is stamped in the review workspace, then Close review there renames and moves the file.
-    if (mayStamp && stampable) return '<button class="btn primary" data-doc-stamp onclick="ocdaOpenToStamp(' + q + ')">' + (r === 'owner' ? T('Open to approve', 'Buka untuk menyetujui') : T('Open to review', 'Buka untuk memeriksa')) + '</button> ';
+    // Approval only happens by placing an approval stamp inside the review editor (never an "Open to approve" register button).
+    if (mayStamp && stampable) return '<button class="btn primary" data-doc-stamp onclick="ocdaOpenToStamp(' + q + ')">' + T('Open to review', 'Buka untuk memeriksa') + '</button> ';
     if (r === 'admin' && d.status === 'shared') html += '<button class="btn primary" data-doc-review onclick="ocdaDriveReview(' + q + ')">' + T('Reviewed: pass to Owner', 'Sudah diperiksa: teruskan ke Owner') + '</button> ';
     if (r === 'owner' && (d.status === 'shared' || d.status === 'reviewed')) html += '<button class="btn primary" data-doc-approve onclick="ocdaDriveApprove(' + q + ')">' + T('Approve', 'Setujui') + '</button> ';
     return html;
   };
   function docLink(d) { return typeof ocdaDocLink === 'function' ? ocdaDocLink(d) : '' }
-  function notify(d, text) { try { if (window.alsoInbox) window.alsoInbox.notifyDocument(d, text, docLink(d)) } catch (e) {} }
+  function notify(d, text, opts) { try { if (window.alsoInbox) window.alsoInbox.notifyDocument(d, text, docLink(d), [], opts) } catch (e) {} }
+  function notifyEvent(d, ev, extra) {
+    try {
+      if (typeof window.ocdaNotifyDocEvent === 'function') { window.ocdaNotifyDocEvent(d, ev, extra); return }
+      notify(d, (extra && extra.fallbackText) || (d.title || 'Document'));
+    } catch (e) {}
+  }
   // Opens the document in the review workspace, where the Reviewed or Approved stamp is put on it. A document whose file
   // is not on this device yet is fetched from Google Drive first.
   window.ocdaOpenToStamp = function (id) {
@@ -1452,7 +1459,7 @@
       return D().review(d, { rev: rev }).then(function (got) {
         if (!got) return;
         return window.alsoDocs.setStatus(id, 'reviewed', { reviewedFileId: got.file.id, reviewedLink: got.file.webViewLink || '', sheets: opts.sheets }).then(function () { return opts.after ? Promise.resolve(opts.after(got)).catch(function (e) { console.error('ALSO stamp:', e); toast(T('Reviewed, but the stamp could not be saved: ', 'Sudah diperiksa, tetapi stempel tidak dapat disimpan: ') + errText(e)) }) : null })
-          .then(function () { notify(d, T('Reviewed and passed to the Owner: ', 'Diperiksa dan diteruskan ke Owner: ') + d.title + ' · ' + (rev || 'Rev. ' + (d.revision || '00'))); return ocdaLoad() })
+          .then(function () { notifyEvent(d, 'reviewed', { rev: rev || 'Rev. ' + (d.revision || '00') }); return ocdaLoad() })
           .then(function () { if (typeof render === 'function') render(); toast(T('Passed to the Owner for approval. The file is in 02 REVIEWED as ', 'Diteruskan ke Owner untuk disetujui. File ada di 02 REVIEWED sebagai ') + (got.file.name || '')) });
       });
     });
@@ -1490,7 +1497,11 @@
           return olds.reduce(function (p, old) {
             return p.then(function () { return D().archiveCopy(old, { stamp: stamp }).catch(function (e) { console.warn('ALSO archive copy:', e && e.code || e) }).then(function () { return window.alsoDocs.setStatus(old.id, 'archived') }).catch(function (e) { console.warn('ALSO archive:', e && e.code || e) }) });
           }, Promise.resolve());
-        }).then(function () { notify(d, (prefix === 'B1' ? T('Partly approved (B1): ', 'Disetujui sebagian (B1): ') : T('Approved and published: ', 'Disetujui dan diterbitkan: ')) + d.title + ' · ' + (rev || 'Rev. ' + (d.revision || '00'))); return ocdaLoad() })
+        }).then(function () {
+          var destLabelForNote = (got.toHomeFolder && d.sourceFolderPath) ? d.sourceFolderPath : T('the project folder', 'folder proyek');
+          notifyEvent(d, prefix === 'B1' ? 'partial' : 'published', { rev: rev || 'Rev. ' + (d.revision || '00'), destLabel: destLabelForNote });
+          return ocdaLoad();
+        })
           .then(function () {
             if (opts.after) opts.after(got);
             if (typeof render === 'function') render();
@@ -1513,7 +1524,7 @@
     return run(T('Returning the document to the Contributor…', 'Mengembalikan dokumen ke Contributor…'), function () {
       return window.alsoDocs.setStatus(id, 'returned', { sheets: opts.sheets }).then(function () { return opts.after ? Promise.resolve(opts.after()).catch(function (e) { console.error('ALSO flatten:', e) }) : null }).then(function () {
         var S = window.alsoSheets, n = S && opts.sheets ? S.sheetSummary({ sheets: opts.sheets }).returned : 0;
-        notify(d, T('Returned for changes: ', 'Dikembalikan untuk diperbaiki: ') + d.title + ' · ' + ((S && S.revOf(d).revCode) || 'Rev. ' + (d.revision || '00')) + (n ? ' · ' + n + T(' sheet(s) to change', ' lembar perlu diperbaiki') : ''));
+        notifyEvent(d, 'returned', { rev: (S && S.revOf(d).revCode) || 'Rev. ' + (d.revision || '00'), returnedCount: n });
         return ocdaLoad();
       }).then(function () { if (typeof render === 'function') render(); toast(T('Returned to the Contributor. They submit a new revision with the sheets to change.', 'Dikembalikan ke Contributor. Mereka mengajukan revisi baru dengan lembar yang perlu diperbaiki.')) });
     });
@@ -1526,7 +1537,7 @@
     return run(T('Reopening the review…', 'Membuka lagi review…'), function () {
       return Promise.resolve(d.status === 'reviewed' ? D().reopen(d) : true).then(function () { return window.alsoDocs.setStatus(id, 'shared') })
         .then(function () { return opts.after ? Promise.resolve(opts.after()).catch(function (e) { console.error('ALSO unlock:', e) }) : null })
-        .then(function () { return ocdaLoad() })
+        .then(function () { var S = window.alsoSheets; notifyEvent(d, 'reopened', { rev: (S && S.revOf(d).revCode) || 'Rev. ' + (d.revision || '00') }); return ocdaLoad() })
         .then(function () { if (typeof render === 'function') render(); toast(T('The review is open again. The file is back in 01 UNREVIEWED as ', 'Review terbuka lagi. File kembali di 01 UNREVIEWED sebagai ') + (d.fileName || '')) });
     });
   };

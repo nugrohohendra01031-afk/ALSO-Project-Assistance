@@ -2,6 +2,27 @@
   "note": "App-wide notices shown in every account's bell (software updates, terms and policy changes). Newest first. The newest \"update\" entry is also shown once to each account as a What's new card the first time the app opens after it is deployed. Every pull request with a change users will notice adds its entry here (id unique, never reused; items and items_id are the short lines of the card, technical terms in English in both languages).",
   "items": [
     {
+      "id": "2026-12-27-doc-status-priority-notifications",
+      "type": "update",
+      "date": "2026-12-27T09:50:00+07:00",
+      "title": "What's new: High-Priority Document Status Notifications, Stamp Alerts, Clear Bell & Stamp-Only Approval",
+      "title_id": "Yang baru: Notifikasi Status Dokumen Prioritas Tinggi, Peringatan Stempel, Bersihkan Lonceng & Persetujuan Khusus Stempel",
+      "body": "Every stamp, review transition, and document removal now sends a high-priority status notification with exact next steps, ordinary notifications can be cleared anytime while active document status alerts auto-clear once passed on, and approval in the Document Register now happens strictly by stamping inside the review editor.",
+      "body_id": "Setiap stempel, perubahan tahap review, dan penghapusan dokumen kini mengirim notifikasi status prioritas tinggi beserta langkah selanjutnya, notifikasi biasa dapat dibersihkan kapan saja sementara notifikasi status dokumen aktif hilang otomatis saat diteruskan, dan persetujuan di Register Dokumen kini hanya dilakukan dengan memberi stempel di editor review.",
+      "items": [
+        "Instant Stamp & Lifecycle Alerts: every stamp placed (UNDER REVIEW, REVIEWED, APPROVED, REVISE AND RESUBMIT, REJECTED) and every review transition immediately notifies the submitter and next authority with full status and step-by-step guidance on what to do next.",
+        "Mandatory Removal Reason: removing a shared document now requires writing a removal reason note, which is sent straight to the submitter as a high-priority notification.",
+        "High-Priority Bell & Clear Controls: document status alerts are pinned at the top of the notification bell. Clear any ordinary notification individually (✕) or with Clear all — active action-required document status alerts stay locked until automatically cleared once the document passes to the next authority.",
+        "Stamp-Only Approval in Document Register: removed the 'Open to approve' button so opening a document always enters review mode and official approval is granted exclusively by placing an approval stamp."
+      ],
+      "items_id": [
+        "Notifikasi Stempel & Siklus Dokumen Instan: setiap stempel yang ditempatkan (UNDER REVIEW, REVIEWED, APPROVED, REVISE AND RESUBMIT, REJECTED) serta setiap perubahan tahap review langsung memberi tahu pengaju dan pihak berikutnya lengkap dengan status dan panduan langkah berikutnya.",
+        "Alasan Penghapusan Wajib: menghapus dokumen bersama kini mewajibkan catatan alasan penghapusan yang langsung dikirim ke pengaju sebagai notifikasi prioritas tinggi.",
+        "Lonceng Prioritas Tinggi & Tombol Bersihkan: notifikasi status dokumen disematkan paling atas di lonceng. Bersihkan notifikasi biasa satu per satu (✕) atau lewat Bersihkan semua — notifikasi status dokumen yang butuh tindakan tetap terkunci hingga hilang otomatis saat dokumen diteruskan ke tahap berikutnya.",
+        "Persetujuan Khusus Stempel di Register Dokumen: tombol 'Buka untuk menyetujui' dihapus sehingga membuka dokumen selalu masuk ke mode pemeriksaan dan persetujuan resmi hanya dilakukan melalui stempel persetujuan."
+      ]
+    },
+    {
       "id": "2026-12-27-drive-session-isolation-on-signout",
       "type": "update",
       "date": "2026-12-27T08:45:00+07:00",

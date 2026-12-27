@@ -903,18 +903,46 @@ export function markInboxRead(u,ids){
   ids=[...new Set(ids||[])].filter(Boolean);if(!ids.length)return Promise.resolve();
   const b=writeBatch(db);ids.slice(0,400).forEach(id=>b.update(doc(inboxOf(u.uid),id),{read:true}));return b.commit();
 }
-// A document change (newly shared document, a markup comment) for the members whose role can see it:
-// one item per document, overwritten by the newest change.
-export async function notifyDocumentUpdate(project,u,name,{docId,visibleTo=[],ownerUid="",text,link="",except=[]}){
+export function deleteInboxItems(u,ids){
+  ids=[...new Set(ids||[])].filter(Boolean);if(!ids.length)return Promise.resolve();
+  const b=writeBatch(db);ids.slice(0,400).forEach(id=>b.delete(doc(inboxOf(u.uid),id)));return b.commit();
+}
+export function clearOwnDocInbox(u,projectId,docId){
+  if(!u||!u.uid||!projectId||!docId)return Promise.resolve();
+  return deleteInboxItems(u,[(projectId+"_doc_"+docId).slice(0,200)]).catch(()=>{});
+}
+// A document status change (submission, live stamp, review close, approval, return, removal, or markup comment):
+// one item per document, overwritten by the newest status. Supports role-specific payloads via perRecipient(uid, role).
+const DOC_STAGES=["submitted","under_review","reviewed","returned","partial","published","removed","reopened","comment"];
+export async function notifyDocumentUpdate(project,u,name,{docId,visibleTo=[],ownerUid="",text="",link="",except=[],toUids=null,docStage="",actionRequired,guidance="",priority="",perRecipient=null}){
   const pid=project?.id,roles=project?.roles||{};
   if(!pid||!docId)return {sent:0};
-  const to=(project?.memberUids||[]).filter(uid=>uid&&uid!==u.uid&&!except.includes(uid)&&(canManage(roles[uid])||(Array.isArray(visibleTo)&&visibleTo.includes(roles[uid]))||uid===ownerUid));
-  if(!to.length)return {sent:0};
-  const item={kind:"update",projectId:pid,projectName:String(project.name||"").slice(0,120),channel:"documents",fromUid:u.uid,fromName:String(name||"").slice(0,120),
-    text:String(text||"").replace(/\s+/g," ").trim().slice(0,240),link:cleanFileLink(link),read:false,at:serverTimestamp()};
-  const id=(pid+"_doc_"+docId).slice(0,200),b=writeBatch(db);
-  to.slice(0,400).forEach(uid=>b.set(doc(inboxOf(uid),id),item));
-  await b.commit();afterInboxWrite(u,to.slice(0,400).map(uid=>({uid,itemId:id})));return {sent:to.length};
+  const members=project?.memberUids||[];
+  const pool=Array.isArray(toUids)
+    ? [...new Set(toUids)].filter(uid=>uid&&uid!==u.uid&&!except.includes(uid)&&members.includes(uid))
+    : members.filter(uid=>uid&&uid!==u.uid&&!except.includes(uid)&&(canManage(roles[uid])||(Array.isArray(visibleTo)&&visibleTo.includes(roles[uid]))||uid===ownerUid));
+  if(!pool.length)return {sent:0};
+  const id=(pid+"_doc_"+docId).slice(0,200),cleanId=String(docId).slice(0,128);
+  const cleanText=s=>String(s||"").replace(/\s+/g," ").trim().slice(0,295);
+  const b=writeBatch(db),refs=[];
+  pool.slice(0,400).forEach(uid=>{
+    const over=typeof perRecipient==="function"?perRecipient(uid,roles[uid]||""):null;
+    if(typeof perRecipient==="function"&&!over)return;
+    const o=over||{};
+    const st=DOC_STAGES.includes(o.docStage||docStage)?(o.docStage||docStage):"";
+    const act=typeof o.actionRequired==="boolean"?o.actionRequired:(typeof actionRequired==="boolean"?actionRequired:undefined);
+    const gui=cleanText(o.guidance!==undefined?o.guidance:guidance);
+    const prio=["high","normal"].includes(o.priority||priority)?(o.priority||priority):(st&&st!=="comment"?"high":"");
+    const item={kind:"update",projectId:pid,projectName:String(project.name||"").slice(0,120),channel:"documents",fromUid:u.uid,fromName:String(name||"").slice(0,120),
+      text:cleanText(o.text!==undefined?o.text:text),link:cleanFileLink(o.link!==undefined?o.link:link),read:false,at:serverTimestamp(),docId:cleanId};
+    if(st)item.docStage=st;
+    if(typeof act==="boolean")item.actionRequired=act;
+    if(gui)item.guidance=gui;
+    if(prio)item.priority=prio;
+    b.set(doc(inboxOf(uid),id),item);refs.push({uid,itemId:id});
+  });
+  if(!refs.length)return {sent:0};
+  await b.commit();afterInboxWrite(u,refs);return {sent:refs.length};
 }
 
 // ---------- the project folder in the owner's Google Drive (ADR-0002) ----------

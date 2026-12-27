@@ -825,7 +825,7 @@ function ocdaLoad(){
  var held={};ocdaLocalDocs.concat(ocdaDocs).forEach(function(d){if(d&&d.blob&&!held[d.id])held[d.id]=d.blob}); // keep files already open in memory
  return Promise.all([ocdaStore('documents','readonly',function(st){return st.getAll()}),ocdaStore('requests','readonly',function(st){return st.getAll()})]).then(function(a){ocdaLocalDocs=(a[0]||[]).map(function(d){if(held[d.id])d.blob=held[d.id];return d});ocdaRequests=a[1]||[]}).catch(function(e){toast('Local document storage unavailable: '+e.message)})
  .then(function(){if(!window.alsoDocs)return null;return window.alsoDocs.list().then(function(list){ocdaShared={loaded:true,error:''};return list}).catch(function(e){console.error('ALSO register:',e);ocdaShared={loaded:true,error:(e&&e.message)||String(e)};return null})})
- .then(function(shared){ocdaDocs=ocdaMerge(ocdaLocalDocs,shared);return shared?ocdaAutoShare():null});
+ .then(function(shared){ocdaDocs=ocdaMerge(ocdaLocalDocs,shared);if(shared&&window.alsoInbox&&window.alsoInbox.reconcileDocs)window.alsoInbox.reconcileDocs(ocdaDocs);return shared?ocdaAutoShare():null});
 }
 /* Every permitted member must see the same register. Documents registered on this device before sharing existed, or while
    sharing failed, are added to the shared register (visible to Owner, Admin and Members) the next time the register loads.
@@ -1021,7 +1021,114 @@ function ocdaSharing(id){
   job.then(function(){closeModal();return ocdaLoad()}).then(function(){render();toast(reviewT('Sharing saved.','Pengaturan berbagi disimpan.'))}).catch(function(e){console.error('ALSO sharing:',e);toast(reviewT('Could not save sharing: ','Gagal menyimpan pengaturan berbagi: ')+(e&&e.message||e))})});
 }
 function ocdaDocLink(rec){var u=new URL(location.origin+location.pathname);u.searchParams.set('project',(window.alsoCurrentProject&&window.alsoCurrentProject.id)||rec.projectId||'');u.searchParams.set('review',rec.id);return u.toString()}
-function ocdaNotifyRegistered(rec){if(window.alsoInbox)window.alsoInbox.notifyDocument(rec,reviewT('Registered ','Mendaftarkan ')+rec.title+' · Rev. '+(rec.revision||'00'),ocdaDocLink(rec))}
+function ocdaDocsPageLink(rec){var u=new URL(location.origin+location.pathname);u.searchParams.set('project',(window.alsoCurrentProject&&window.alsoCurrentProject.id)||(rec&&rec.projectId)||'');u.hash='documents';return u.toString()}
+window.ocdaNotifyDocEvent=function(d,ev,extra){
+ extra=extra||{};if(!d||!window.alsoInbox||!window.alsoInbox.notifyDocument)return;
+ var T=reviewT,S=window.alsoSheets,title=d.title||d.fileName||'Document';
+ var rev=extra.rev||(S?S.revOf(d).revCode:'')||('Rev. '+(d.revision||'00'));
+ var code=d.folderCode?' ['+d.folderCode+']':'';
+ var actor=(window.alsoDocs&&window.alsoDocs.name&&window.alsoDocs.name())||(window.alsoCurrentUser&&window.alsoCurrentUser.name)||T('A reviewer','Pemeriksa');
+ var ownerUid=d.ownerUid||'',members=window.alsoProjectMembers||[];
+ var submitter=d.ownerName||((members.find(function(m){return m.uid===ownerUid})||{}).name)||T('the submitter','pengaju');
+ var link=ocdaDocLink(d),docsLink=ocdaDocsPageLink(d);
+ var clearMine=function(id){try{if(id&&window.alsoInbox&&window.alsoInbox.clearDoc)window.alsoInbox.clearDoc(id)}catch(_){}};
+ if(ev==='submitted'){
+  if(d.supersedes)clearMine(d.supersedes);
+  var fbSub=T('Submitted for review: "'+title+'"'+code+' ('+rev+') by '+actor+'.','Diajukan untuk diperiksa: "'+title+'"'+code+' ('+rev+') oleh '+actor+'.');
+  window.alsoInbox.notifyDocument(d,fbSub,link,[],{
+   docStage:'submitted',priority:'high',
+   perRecipient:function(uid,r){
+    if(r==='admin')return {docStage:'submitted',actionRequired:true,priority:'high',text:T('Submitted for Admin review: "'+title+'"'+code+' ('+rev+') by '+actor+'.','Diajukan untuk pemeriksaan Admin: "'+title+'"'+code+' ('+rev+') oleh '+actor+'.'),guidance:T('What to do: Open Documents → click "Open to review" → stamp each sheet (REVIEWED or REVISE AND RESUBMIT) → click Close review.','Langkah: Buka Dokumen → klik "Buka untuk memeriksa" → stempel tiap lembar (REVIEWED atau REVISE AND RESUBMIT) → klik Tutup review.')};
+    if(r==='owner')return {docStage:'submitted',actionRequired:false,priority:'high',text:T('New submission: "'+title+'"'+code+' ('+rev+') by '+actor+'. Waiting for Admin review.','Pengajuan baru: "'+title+'"'+code+' ('+rev+') oleh '+actor+'. Menunggu pemeriksaan Admin.'),guidance:T('No action needed yet — you will be notified once an Admin passes it (S4), or open Documents to review early.','Belum perlu tindakan — Anda akan diberi tahu setelah Admin meneruskannya (S4), atau buka Dokumen untuk memeriksa lebih awal.')};
+    return null;
+   }
+  });
+  return;
+ }
+ if(ev==='stamped'){
+  if(!ownerUid)return;
+  var stType=extra.stampType||'',stLabel=extra.stampLabel||'STAMP',shDesc=extra.sheetDesc||T('the document','dokumen');
+  var stText=T('Status: Under review — '+actor+' stamped '+stLabel+' on '+shDesc+' of "'+title+'"'+code+' ('+rev+').','Status: Sedang diperiksa — '+actor+' memberi stempel '+stLabel+' pada '+shDesc+' "'+title+'"'+code+' ('+rev+').');
+  var stGuide=(stType==='approved'||stType==='approved_as_noted')
+   ?T('Approval in progress. Wait for the Owner to click Close review to publish the official A1/B1 copy — no action needed yet.','Persetujuan sedang berlangsung. Tunggu Owner menekan Tutup review untuk menerbitkan salinan resmi A1/B1 — belum perlu tindakan.')
+   :(stType==='revise_resubmit'||stType==='rejected')
+    ?T('Review is still open. Open the document to preview markups, and wait for Close review before submitting the next revision.','Pemeriksaan masih berjalan. Buka dokumen untuk melihat markup, lalu tunggu Tutup review sebelum mengajukan revisi baru.')
+    :T('Your document is actively being reviewed. Wait for the reviewer to close the review — you will be notified with next steps.','Dokumen Anda sedang diperiksa. Tunggu pemeriksa menutup review — Anda akan diberi tahu langkah berikutnya.');
+  window.alsoInbox.notifyDocument(d,stText,link,[],{toUids:[ownerUid],docStage:'under_review',actionRequired:false,priority:'high',guidance:stGuide});
+  return;
+ }
+ if(ev==='reviewed'){
+  clearMine(d.id);
+  var fbRev=T('Reviewed (S4) and passed to Owner: "'+title+'"'+code+' ('+rev+').','Diperiksa (S4) dan diteruskan ke Owner: "'+title+'"'+code+' ('+rev+').');
+  window.alsoInbox.notifyDocument(d,fbRev,link,[],{
+   docStage:'reviewed',priority:'high',
+   perRecipient:function(uid,r){
+    if(r==='owner')return {docStage:'reviewed',actionRequired:true,priority:'high',text:T('Reviewed (S4) — awaiting your approval: "'+title+'"'+code+' ('+rev+') passed Admin review by '+actor+'.','Diperiksa (S4) — menunggu persetujuan Anda: "'+title+'"'+code+' ('+rev+') lolos pemeriksaan Admin oleh '+actor+'.'),guidance:T('What to do: Open Documents → click "Open to review" → stamp APPROVED / APPROVED AS NOTED (or REVISE) on each sheet → click Close review.','Langkah: Buka Dokumen → klik "Buka untuk memeriksa" → stempel APPROVED / APPROVED AS NOTED (atau REVISE) tiap lembar → klik Tutup review.')};
+    if(uid===ownerUid)return {docStage:'reviewed',actionRequired:false,priority:'high',text:T('Status: Reviewed (S4) — "'+title+'"'+code+' ('+rev+') passed Admin review and is now waiting for Owner approval.','Status: Diperiksa (S4) — "'+title+'"'+code+' ('+rev+') lolos pemeriksaan Admin dan kini menunggu persetujuan Owner.'),guidance:T('No action needed from you right now. Wait for the Owner\'s approval stamp (A1/B1) or feedback.','Belum perlu tindakan dari Anda saat ini. Tunggu stempel persetujuan Owner (A1/B1) atau masukan.')};
+    if(r==='admin')return {docStage:'reviewed',actionRequired:false,priority:'normal',text:T('"'+title+'" ('+rev+') was reviewed by '+actor+' and passed to the Owner (S4).','"'+title+'" ('+rev+') diperiksa oleh '+actor+' dan diteruskan ke Owner (S4).'),guidance:T('No further Admin action needed unless reopened before the Owner stamps.','Tidak perlu tindakan Admin lagi kecuali dibuka ulang sebelum Owner memberi stempel.')};
+    return null;
+   }
+  });
+  return;
+ }
+ if(ev==='returned'){
+  clearMine(d.id);
+  var n=Number(extra.returnedCount)||0,nTxt=n?' ('+n+T(' sheet(s) to fix',' lembar perlu diperbaiki')+')':'';
+  var fbRet=T('Returned for revision: "'+title+'"'+code+' ('+rev+')'+nTxt+'.','Dikembalikan untuk revisi: "'+title+'"'+code+' ('+rev+')'+nTxt+'.');
+  window.alsoInbox.notifyDocument(d,fbRet,link,[],{
+   docStage:'returned',priority:'high',
+   perRecipient:function(uid,r){
+    if(uid===ownerUid)return {docStage:'returned',actionRequired:true,priority:'high',text:T('Returned for revision: "'+title+'"'+code+' ('+rev+')'+nTxt+' — returned by '+actor+'.','Dikembalikan untuk revisi: "'+title+'"'+code+' ('+rev+')'+nTxt+' — dikembalikan oleh '+actor+'.'),guidance:T('What to do: Open this document to inspect the markups and stamped sheets, revise your file, then click "New revision" in Documents to submit the next P revision.','Langkah: Buka dokumen ini untuk memeriksa markup dan lembar bertanda, perbaiki file Anda, lalu klik "Revisi baru" di Dokumen untuk mengajukan revisi P berikutnya.')};
+    if(r==='owner'||r==='admin')return {docStage:'returned',actionRequired:false,priority:'high',text:T('"'+title+'" ('+rev+') was returned to '+submitter+' by '+actor+nTxt+'.','"'+title+'" ('+rev+') dikembalikan ke '+submitter+' oleh '+actor+nTxt+'.'),guidance:T('Waiting for the submitter to upload a revised submission.','Menunggu pengaju mengunggah revisi baru.')};
+    return null;
+   }
+  });
+  return;
+ }
+ if(ev==='published'||ev==='partial'){
+  clearMine(d.id);
+  var isB1=ev==='partial',dest=extra.destLabel||d.sourceFolderPath||T('the project folder','folder proyek');
+  var fbPub=isB1?T('Partly approved (B1): "'+title+'"'+code+' ('+rev+').','Disetujui sebagian (B1): "'+title+'"'+code+' ('+rev+').'):T('Approved & published (A1): "'+title+'"'+code+' ('+rev+').','Disetujui & diterbitkan (A1): "'+title+'"'+code+' ('+rev+').');
+  window.alsoInbox.notifyDocument(d,fbPub,link,[],{
+   docStage:isB1?'partial':'published',priority:'high',
+   perRecipient:function(uid){
+    if(isB1){
+     if(uid===ownerUid)return {docStage:'partial',actionRequired:true,priority:'high',text:T('Partly Approved (B1): "'+title+'"'+code+' ('+rev+') — some sheets approved, remaining sheet(s) marked NOT APPROVED.','Disetujui Sebagian (B1): "'+title+'"'+code+' ('+rev+') — sebagian lembar disetujui, lembar lainnya bertanda NOT APPROVED.'),guidance:T('What to do: Open the B1 copy to check markups on the NOT APPROVED sheets, revise only those sheets, then click "New revision" in Documents to resubmit.','Langkah: Buka salinan B1 untuk melihat markup pada lembar NOT APPROVED, perbaiki lembar tersebut, lalu klik "Revisi baru" di Dokumen untuk mengajukan ulang.')};
+     return {docStage:'partial',actionRequired:false,priority:'high',text:T('Partly Approved (B1): "'+title+'"'+code+' ('+rev+') approved in part by '+actor+'.','Disetujui Sebagian (B1): "'+title+'"'+code+' ('+rev+') disetujui sebagian oleh '+actor+'.'),guidance:T('Only approved sheets may be used; sheets marked NOT APPROVED await a new revision from the submitter.','Hanya lembar yang disetujui yang boleh dipakai; lembar NOT APPROVED menunggu revisi baru dari pengaju.')};
+    }
+    if(uid===ownerUid)return {docStage:'published',actionRequired:false,priority:'high',text:T('Approved & Published (A1): "'+title+'"'+code+' ('+rev+') approved by '+actor+'.','Disetujui & Diterbitkan (A1): "'+title+'"'+code+' ('+rev+') disetujui oleh '+actor+'.'),guidance:T('Complete! Your official clean A1 copy is published in '+dest+' and the Lifecycle Record is archived. No further action needed.','Selesai! Salinan resmi A1 bersih telah terbit di '+dest+' dan Lifecycle Record disimpan di arsip. Tidak perlu tindakan lanjutan.')};
+    return {docStage:'published',actionRequired:false,priority:'high',text:T('Approved & Published (A1): "'+title+'"'+code+' ('+rev+') approved by '+actor+'.','Disetujui & Diterbitkan (A1): "'+title+'"'+code+' ('+rev+') disetujui oleh '+actor+'.'),guidance:T('Open Documents to view or download the official approved A1 copy from '+dest+'.','Buka Dokumen untuk melihat atau mengunduh salinan resmi A1 dari '+dest+'.')};
+   }
+  });
+  return;
+ }
+ if(ev==='reopened'){
+  var fbReo=T('Review reopened: "'+title+'"'+code+' ('+rev+') by '+actor+'.','Review dibuka ulang: "'+title+'"'+code+' ('+rev+') oleh '+actor+'.');
+  window.alsoInbox.notifyDocument(d,fbReo,link,[],{
+   docStage:'reopened',priority:'high',
+   perRecipient:function(uid,r){
+    if(uid===ownerUid)return {docStage:'reopened',actionRequired:false,priority:'high',text:T('Review reopened: "'+title+'"'+code+' ('+rev+') was reopened by '+actor+' and is back under Admin review.','Review dibuka ulang: "'+title+'"'+code+' ('+rev+') dibuka lagi oleh '+actor+' dan kembali dalam pemeriksaan Admin.'),guidance:T('No action needed yet — wait for the updated Admin review decision.','Belum perlu tindakan — tunggu keputusan pemeriksaan Admin yang diperbarui.')};
+    if(r==='owner')return {docStage:'reopened',actionRequired:false,priority:'high',text:T('Review reopened: "'+title+'"'+code+' ('+rev+') was pulled back to 01 UNREVIEWED by '+actor+'.','Review dibuka ulang: "'+title+'"'+code+' ('+rev+') ditarik kembali ke 01 UNREVIEWED oleh '+actor+'.'),guidance:T('The Admin is updating their review. You will be notified again once it returns to S4.','Admin sedang memperbarui pemeriksaannya. Anda akan diberi tahu lagi setelah kembali ke S4.')};
+    return null;
+   }
+  });
+  return;
+ }
+ if(ev==='removed'){
+  clearMine(d.id);
+  var reason=String(extra.reason||'').trim();
+  var remText=T('Document removed: "'+title+'"'+code+' ('+rev+') removed by '+actor+'. Reason: '+reason,'Dokumen dihapus: "'+title+'"'+code+' ('+rev+') dihapus oleh '+actor+'. Alasan: '+reason);
+  var remGuide=T('If this document is still required, review the removal reason above, fix the file, and register a new copy in Folders.','Jika dokumen ini masih diperlukan, tinjau alasan penghapusan di atas, perbaiki file, lalu daftarkan salinan baru di Folder.');
+  window.alsoInbox.notifyDocument(d,remText,docsLink,[],{
+   docStage:'removed',actionRequired:false,priority:'high',guidance:remGuide,
+   perRecipient:function(uid,r){
+    if(uid===ownerUid||r==='owner'||r==='admin')return {docStage:'removed',actionRequired:false,priority:'high',link:docsLink,text:remText,guidance:remGuide};
+    return null;
+   }
+  });
+ }
+};
+function ocdaNotifyRegistered(rec){if(typeof window.ocdaNotifyDocEvent==='function')window.ocdaNotifyDocEvent(rec,'submitted',{rev:rec.revCode||('Rev. '+(rec.revision||'00'))})}
 function ocdaShareLocal(d,vis,link){
  var A=window.alsoDocs,local=ocdaLocalDocs.find(function(x){return x.id===d.id})||d,members=reviewMembers().map(function(m){return m.uid});
  if(!local.blob)return Promise.reject(new Error(reviewT('The file is not on this device.','File tidak ada di perangkat ini.')));
@@ -1051,8 +1158,31 @@ function ocdaDownload(id){
 function ocdaRemove(id){
  var d=ocdaDocs.find(function(x){return x.id===id});if(!d)return;var dropPics=function(){if(typeof reviewCacheDrop==='function')reviewCacheDrop(d)};
  if(!d.localOnly&&window.alsoDocs){if(!(ocdaMine(d)||ocdaIsManager())){toast(reviewT('Only the person who registered it, or an Owner or Admin, can remove it.','Hanya pendaftar, Owner atau Admin yang dapat menghapusnya.'));return}
-  if(!confirm(reviewT('Remove this document and its markups from the project register for everyone? Files on members\' devices are not touched.','Hapus dokumen ini beserta markupnya dari register proyek untuk semua orang? File di perangkat anggota tidak disentuh.')))return;
-  window.alsoDocs.remove(id).then(function(){return Promise.all([ocdaStore('documents','readwrite',function(st){return st.delete(id)}),ocdaStore('reviews','readwrite',function(st){return st.delete(id)})])}).then(function(){dropPics();return ocdaLoad()}).then(function(){render();toast(reviewT('Removed from the project register.','Dihapus dari register proyek.'))}).catch(function(e){toast(reviewT('Could not remove: ','Gagal menghapus: ')+(e&&e.message||e))});return}
+  var S=window.alsoSheets,rev=(S?S.revOf(d).revCode:'')||('Rev. '+(d.revision||'00'));
+  openModal(reviewT('Remove document from register','Hapus dokumen dari register'),
+   '<div class="reportform ocda-remove-modal">'+
+   '<div class="field full"><b>'+ocdaEsc(d.title||d.fileName||'Document')+'</b> <span class="tiny muted">'+ocdaEsc(rev)+'</span></div>'+
+   '<div class="field full"><p class="tiny muted" style="margin:0;line-height:1.5">'+reviewT('This removes the document and its markups from the project register for everyone. Files on Google Drive and members\' devices are not deleted. The submitter will receive a high-priority notification with your reason.','Ini menghapus dokumen beserta markupnya dari register proyek untuk semua orang. File di Google Drive dan perangkat anggota tidak dihapus. Pengaju akan menerima notifikasi prioritas tinggi beserta alasan Anda.')+'</p></div>'+
+   '<div class="field full"><label for="ocdaRemoveReason">'+reviewT('REMOVAL REASON (REQUIRED)','ALASAN PENGHAPUSAN (WAJIB)')+'</label><textarea id="ocdaRemoveReason" rows="3" maxlength="240" required placeholder="'+ocdaEsc(reviewT('Explain why this document is removed and what the submitter should do next…','Jelaskan mengapa dokumen ini dihapus dan apa yang harus dilakukan pengaju selanjutnya…'))+'"></textarea><div id="ocdaRemoveErr" class="tiny" style="color:var(--red);margin-top:4px"></div></div>'+
+   '<div class="field full" style="display:flex;gap:8px;justify-content:flex-end;flex-direction:row;flex-wrap:wrap"><button type="button" class="btn" onclick="closeModal()">'+reviewT('Cancel','Batal')+'</button><button type="button" class="btn primary" id="ocdaRemoveConfirm" data-remove-confirm style="background:var(--red,#c93b40);border-color:var(--red,#c93b40)">'+reviewT('Remove & notify','Hapus & beri tahu')+'</button></div>'+
+   '</div>');
+  var reasonEl=document.getElementById('ocdaRemoveReason');if(reasonEl)try{reasonEl.focus()}catch(_){}
+  document.getElementById('ocdaRemoveConfirm').addEventListener('click',function(){
+   var reason=((document.getElementById('ocdaRemoveReason')||{}).value||'').trim();
+   var errEl=document.getElementById('ocdaRemoveErr');
+   if(!reason){if(errEl)errEl.textContent=reviewT('Please write a removal reason before removing this document.','Mohon tulis alasan penghapusan sebelum menghapus dokumen ini.');if(reasonEl)reasonEl.focus();return}
+   if(errEl)errEl.textContent='';
+   var btn=document.getElementById('ocdaRemoveConfirm');if(btn)btn.disabled=true;
+   window.alsoDocs.remove(id).then(function(){
+    if(typeof window.ocdaNotifyDocEvent==='function')window.ocdaNotifyDocEvent(d,'removed',{rev:rev,reason:reason});
+    return Promise.all([ocdaStore('documents','readwrite',function(st){return st.delete(id)}),ocdaStore('reviews','readwrite',function(st){return st.delete(id)})]).catch(function(){});
+   }).then(function(){
+    dropPics();
+    closeModal();
+    return ocdaLoad();
+   }).then(function(){render();toast(reviewT('Removed from the project register and submitter notified.','Dihapus dari register proyek dan pengaju telah diberi tahu.'))}).catch(function(e){if(btn)btn.disabled=false;toast(reviewT('Could not remove: ','Gagal menghapus: ')+(e&&e.message||e))});
+  });
+  return}
  if(!confirm('Remove this document and its local original from this browser?'))return;dropPics();
  Promise.all([ocdaStore('documents','readwrite',function(st){return st.delete(id)}),ocdaStore('reviews','readwrite',function(st){return st.delete(id)}),ocdaStore('requests','readwrite',function(st){ocdaRequests.filter(function(x){return x.documentId===id}).forEach(function(x){st.delete(x.id)})})]).then(function(){ocdaDocs=ocdaDocs.filter(function(x){return x.id!==id});ocdaLocalDocs=ocdaLocalDocs.filter(function(x){return x.id!==id});ocdaRequests=ocdaRequests.filter(function(x){return x.documentId!==id});render();toast('Local document removed.')});
 }
@@ -1673,30 +1803,45 @@ if(user){
   const inbox={items:[],notices:[],filter:""};
   const inboxAll=()=>inbox.items.concat(I.noticeItems(inbox.notices,user.uid,isID()?"id":"en"));
   const openTarget=x=>{if(x.kind==="notice"&&!x.link){const n=inbox.notices.find(z=>"notice:"+z.id===x.id);if(n)I.showWhatsNew(n,{lang:isID()?"id":"en"});return}const url=I.inboxTarget(x);if(!url)return;const u=new URL(url);
+    if(x.kind==="update"&&x.projectId===projectId&&u.hash==="#documents"&&!u.searchParams.get("review")){showNotificationPanel(false);go("documents");return}
     if(x.kind!=="notice"&&!x.link&&x.projectId===projectId){showNotificationPanel(false);setChatChannel(x.channel);go("connect");return}
     if(x.kind==="notice"){window.open(url,"_blank","noopener");return}location.href=url};
   const popups=I.inboxPopups({lang:()=>isID()?"id":"en",onClick:x=>{window.alsoInbox.open(x.id)},quiet:()=>P.pushOnHere(user)});
   P.refreshPush(user,isID()?"id":"en");
   I.installInboxStyles();
   const repaintBell=()=>{paintCounts();const n=window.alsoInbox.unread(),bb=$("#notificationBellCount");if(bb){bb.textContent=n>99?"99+":String(n);bb.style.display=n>0?"inline-flex":"none"}if(typeof refreshNotificationPanel==="function")refreshNotificationPanel();B.syncAppBadge(inboxAll(),{uid:user.uid,loaded:!!inbox.loaded})};
+  const isDocActionStillMine=(d,item,docs)=>{
+    if(!d||d.status==="archived"||d.status==="published")return false;
+    const r=myRole(),uid=user.uid;
+    if(r==="admin")return d.status==="shared";
+    if(r==="owner")return d.status==="reviewed"||(d.status==="shared"&&item.docStage==="submitted");
+    if(d.ownerUid===uid)return (d.status==="returned"||d.status==="partial")&&!(docs||[]).some(z=>z&&!z.localOnly&&z.supersedes===d.id);
+    return false;
+  };
   window.alsoInbox={
     unread:()=>I.inboxUnread(inboxAll()),
     panelHTML:()=>`<div class="card"><div class="sectiontop"><div><h2>${t("Notifications","Notifikasi")}</h2><p class="muted tiny">${t("Everything from all your projects, plus ALSO notices.","Semua dari seluruh proyek Anda, serta pemberitahuan ALSO.")}</p></div></div>${I.notifyPromptHTML(isID()?"id":"en",{push:P.pushPanelState(user)})}${I.inboxRowsHTML(inboxAll(),{lang:isID()?"id":"en",filter:inbox.filter})}</div>`,
     open(id){const x=inboxAll().find(z=>z.id===id);if(!x)return;if(x.kind==="notice")I.markNoticesRead(user.uid,[id]);else if(x.read===false)D.markInboxRead(user,[id]).catch(()=>{});repaintBell();openTarget(x)},
     markAll(){const ids=inbox.items.filter(x=>x.read===false).map(x=>x.id);I.markNoticesRead(user.uid,inbox.notices.map(n=>n.id));if(ids.length)D.markInboxRead(user,ids).catch(e=>toast(D.errorText(e)));repaintBell()},
+    clearOne(id){const x=inboxAll().find(z=>z.id===id);if(!x)return;if(I.isStickyInboxItem(x)){toast(t("Active document status notifications clear automatically once the document is passed on.","Notifikasi status dokumen aktif hilang otomatis setelah dokumen diteruskan."));return}if(x.kind==="notice"){I.dismissNotices(user.uid,[id]);repaintBell();return}inbox.items=inbox.items.filter(z=>z.id!==id);repaintBell();D.deleteInboxItems(user,[id]).catch(e=>toast(D.errorText(e)))},
+    clearAll(){const clearable=inbox.items.filter(x=>!I.isStickyInboxItem(x)).map(x=>x.id);I.dismissNotices(user.uid,inbox.notices.map(n=>n.id));if(clearable.length){inbox.items=inbox.items.filter(x=>I.isStickyInboxItem(x));D.deleteInboxItems(user,clearable).catch(e=>toast(D.errorText(e)))}repaintBell()},
+    clearDoc(docId){if(!projectId||!docId)return;const id=(projectId+"_doc_"+docId).slice(0,200);const had=inbox.items.some(x=>x.id===id);if(had){inbox.items=inbox.items.filter(x=>x.id!==id);repaintBell()}D.clearOwnDocInbox(user,projectId,docId)},
+    reconcileDocs(docs){if(!projectId||!Array.isArray(docs))return;const pref=projectId+"_doc_";const stale=[];inbox.items.forEach(x=>{if(!x||x.projectId!==projectId||!I.isStickyInboxItem(x))return;const docId=x.docId||(String(x.id||"").startsWith(pref)?String(x.id).slice(pref.length):"");if(!docId)return;const d=docs.find(z=>z&&!z.localOnly&&z.id===docId);if(!isDocActionStillMine(d,x,docs))stale.push(x.id)});if(!stale.length)return;const sSet=new Set(stale);inbox.items=inbox.items.filter(x=>!sSet.has(x.id));repaintBell();D.deleteInboxItems(user,stale).catch(()=>{})},
     markChannel(pid,ch){const ids=inbox.items.filter(x=>x.read===false&&x.projectId===pid&&x.channel===ch&&!x.link).map(x=>x.id);if(ids.length)D.markInboxRead(user,ids).catch(()=>{})},
     markLink(docId){const ids=inbox.items.filter(x=>x.read===false&&x.link&&x.link.includes("review="+docId)).map(x=>x.id);if(ids.length)D.markInboxRead(user,ids).catch(()=>{})},
-    notifyDocument:(rec,text,link,except=[])=>{if(project)D.notifyDocumentUpdate(project,user,myName(),{docId:rec.id,visibleTo:rec.visibleTo||[],ownerUid:rec.ownerUid||"",text,link,except}).catch(e=>console.warn("ALSO notify:",e?.code||e))}
+    notifyDocument:(rec,text,link,except=[],opts={})=>{if(project)D.notifyDocumentUpdate(project,user,myName(),{docId:rec.id,visibleTo:rec.visibleTo||[],ownerUid:rec.ownerUid||"",text,link,except,...(opts||{})}).catch(e=>console.warn("ALSO notify:",e?.code||e))}
   };
   window.alsoOpenInboxItem=id=>window.alsoInbox.open(id);
   window.alsoMarkAllInboxRead=()=>window.alsoInbox.markAll();
+  window.alsoClearInboxItem=id=>window.alsoInbox.clearOne(id);
+  window.alsoClearAllInbox=()=>window.alsoInbox.clearAll();
   window.alsoFilterInbox=v=>{inbox.filter=v||"";repaintBell()};
   // Closed-app notifications (also-push.js) when set up; otherwise pop-ups while a tab is open.
   window.alsoAskNotify=async()=>{if(P.pushSupported()){const r=await P.enablePush(user,isID()?"id":"en");if(r==="failed")toast(t("Notifications could not be turned on for this device. Try again later.","Notifikasi belum dapat diaktifkan di perangkat ini. Coba lagi nanti."))}else await I.askNotify();repaintBell()};
   window.alsoPushTest=async()=>{toast(P.testResultText(await P.testPush(user,isID()?"id":"en"),isID()?"id":"en"))};
   window.alsoPushOff=async()=>{await P.disablePush(user);repaintBell()};
   window.alsoNotifyNotNow=()=>{I.notifyNotNow();repaintBell()};
-  D.watchInbox(user,items=>{inbox.items=items;inbox.loaded=true;popups(items);repaintBell()},e=>console.warn("ALSO inbox:",e?.code||e));
+  D.watchInbox(user,items=>{inbox.items=items;inbox.loaded=true;if(typeof ocdaShared==="object"&&ocdaShared&&ocdaShared.loaded&&typeof ocdaDocs!=="undefined")window.alsoInbox.reconcileDocs(ocdaDocs);popups(inbox.items);repaintBell()},e=>console.warn("ALSO inbox:",e?.code||e));
   I.loadNotices().then(n=>{inbox.notices=n;repaintBell();const wn=I.whatsNewPending(n,user.uid);if(wn){I.markWhatsNewShown(user.uid,wn.id);I.showWhatsNew(wn,{lang:isID()?"id":"en",onClose:()=>{I.markNoticesRead(user.uid,[wn.id]);repaintBell()}})}});
 
   // Shared document register (see ocdaLoad in the page script). Metadata and markups only; files stay on devices.
@@ -5039,7 +5184,7 @@ function reviewAddDocComment(e,text,mentions){var ed=reviewEditor,r=ed.record,p=
  var c={id:'DC-'+Date.now().toString(36)+'-'+Math.random().toString(36).slice(2,6),text:text.slice(0,4000),authorUid:p.uid,authorName:p.name||'',role:role||'',markupId:'',pageIndex:ed.page-1,revision:String(r.revision||''),mentions:mentions,createdAt:new Date().toISOString(),synced:false},rr=reviewReplyRef();if(rr)c.replyTo=rr;ed.replyTo=null;
  reviewDiscussion().push(c);reviewLog('discussed',null,text.length>200?text.slice(0,199)+'…':text);if(mentions.length)reviewLog('mentioned',null,mentions.map(function(uid){var x=reviewMembers().find(function(z){return z.uid===uid});return x?'@'+x.name:''}).filter(Boolean).join(', '));
  e.value='';ed.mentionTokens=[];var box=document.getElementById('reviewMentionSuggestions');if(box)box.classList.remove('show');reviewRenderThread();reviewRenderHistory();reviewQueueSave();reviewPostDocComment(ed,c);
- if(reviewIsShared(r)&&window.alsoInbox)window.alsoInbox.notifyDocument(r,(p.name||'')+' · '+r.title+': '+text,reviewDocLink(ed),mentions);
+ if(reviewIsShared(r)&&window.alsoInbox){var cmTxt=(p.name||'')+' · '+r.title+': '+text;window.alsoInbox.notifyDocument(r,cmTxt,reviewDocLink(ed),mentions,{docStage:'comment',priority:'normal',perRecipient:function(uid,rl){var keepAct=(rl==='admin'&&r.status==='shared')||(rl==='owner'&&r.status==='reviewed')||(uid===r.ownerUid&&(r.status==='returned'||r.status==='partial'));return keepAct?{docStage:r.status==='shared'?'submitted':r.status,actionRequired:true,priority:'high',text:cmTxt}:{docStage:'comment',actionRequired:false,priority:'normal',text:cmTxt}}})}
  if(mentions.length){reviewWarnHiddenMentions(r,mentions);var chat=window.alsoChat;if(chat&&typeof chat.postReviewMention==='function')chat.postReviewMention(reviewDocMentionMessage(ed,c)).then(function(){c.chatPosted=true;if(reviewEditor===ed)reviewRenderThread();reviewQueueSaveFor(ed)}).catch(function(err){toast(reviewT('Comment saved, but posting to chat failed: ','Komentar tersimpan, tetapi gagal dikirim ke obrolan: ')+(err&&err.message||err))})}}
 function reviewDocLink(ed){var pid=(window.alsoCurrentProject&&window.alsoCurrentProject.id)||ed.record.projectId||new URLSearchParams(location.search).get('project')||'',u=new URL(location.origin+location.pathname);u.searchParams.set('project',pid);u.searchParams.set('review',ed.record.id);return u.toString()}
 function reviewDocMentionMessage(ed,c){var r=ed.record,names=(c.mentions||[]).map(function(uid){var x=reviewMembers().find(function(z){return z.uid===uid});return x?'@'+x.name:''}).filter(Boolean).join(' ');return names+' '+(c.authorName||'')+reviewT(' commented on ',' berkomentar di ')+'"'+(r.title||r.fileName)+'" Rev. '+(r.revision||'00')+':\n'+c.text+'\n'+reviewDocLink(ed)}
@@ -5466,7 +5611,9 @@ function reviewStampMark(type,place){var ed=reviewEditor,r=ed.record,T=reviewT;i
  if(reviewStampsFor(r).indexOf(type)<0){toast(T('This stamp is not available to you on this document.','Stempel ini tidak tersedia untuk Anda pada dokumen ini.'));return}
  var n=reviewStampDef(type)[1],title=reviewDocTitle(r);
  if(!confirm(T('Put your '+n+' stamp on "'+title+'"?\n\nThe stamp is drawn where you placed it. The file keeps its name and stays where it is. Undo, the Eraser or the Lasso can take it off again until it is flattened.','Beri stempel '+n+' pada "'+title+'"?\n\nStempel digambar di tempat yang Anda pilih. Nama dan letak file tidak berubah. Batalkan, Penghapus atau Laso dapat melepasnya lagi sampai diratakan.')))return;
- return reviewMakeStamp(ed,type,place).then(function(m){return reviewAddStamp(ed,m)}).then(function(){toast(T(n+' stamp placed on the document.','Stempel '+n+' ditaruh pada dokumen.'))})}
+ return reviewMakeStamp(ed,type,place).then(function(m){return reviewAddStamp(ed,m)}).then(function(){
+  if(reviewIsShared(r)&&typeof window.ocdaNotifyDocEvent==='function'){var pNum=(place&&typeof place.pageIndex==='number'?place.pageIndex:0)+1;window.ocdaNotifyDocEvent(r,'stamped',{stampType:type,stampLabel:n,sheetDesc:T('sheet ','lembar ')+pNum})}
+  toast(T(n+' stamp placed on the document.','Stempel '+n+' ditaruh pada dokumen.'))})}
 
 async function reviewStampPageSize(ed,pi){if(ed.pdf){var p=await ed.pdf.getPage(reviewSrcIndex(pi,ed)+1),v=p.getViewport({scale:1});return {w:v.width,h:v.height}}var img=document.getElementById('reviewImage');return {w:((img&&img.naturalWidth)||794)*.75,h:((img&&img.naturalHeight)||1123)*.75}}
 // The stamp's box is set in points (220 x 76 pt), so its text is never under 9 pt; it goes where the person placed it.
@@ -5560,6 +5707,7 @@ function reviewStampDecision(type,place){var ed=reviewEditor,r=ed.record,T=revie
  if(mine.some(reviewIsFlat)){toast(T('Your decision on sheet '+(pi+1)+' is flattened, so it stays.','Keputusan Anda pada lembar '+(pi+1)+' sudah diratakan, jadi tetap.'));return}
  reviewRecord();mine.forEach(function(m){ed.markups.splice(ed.markups.indexOf(m),1);reviewLog('withdrawn',m,reviewDecisionWord(m.geometry.type))});
  return reviewMakeStamp(ed,type,place,{stage:stage}).then(function(m){ed.markups.push(m);reviewLog('stamped',m,reviewDecisionWord(type)+' · '+reviewT('sheet ','lembar ')+(pi+1)+' · '+m.geometry.name);if(reviewEditor===ed){reviewAfterChange();reviewRefreshStampBar()}
+  if(reviewIsShared(r)&&typeof window.ocdaNotifyDocEvent==='function')window.ocdaNotifyDocEvent(r,'stamped',{stampType:type,stampLabel:reviewDecisionWord(type),sheetDesc:T('sheet ','lembar ')+(pi+1)});
   toast(reviewDecisionWord(type)+T(' on sheet ',' pada lembar ')+(pi+1)+'. '+T('Nothing is renamed until you close the review.','Tidak ada yang diganti nama sampai Anda menutup review.'));return reviewPersist(false,ed)})}
 /* "Stamp remaining sheets": one decision on every sheet still open for this reviewer, so a 40-sheet set approved in full
    still takes one action. Each stamp goes top right of its sheet; one Undo takes them all back. */
@@ -5568,6 +5716,7 @@ async function reviewStampRemaining(type){var ed=reviewEditor,S=window.alsoSheet
  if(!confirm(T('Put '+n+' on the '+rows.length+' open sheet'+(rows.length===1?'':'s')+'?\n\nEach sheet gets its own stamp at the top right. Undo takes them all back; nothing is renamed until you close the review.','Beri '+n+' pada '+rows.length+' lembar terbuka?\n\nSetiap lembar mendapat stempelnya sendiri di kanan atas. Batalkan mengembalikan semuanya; tidak ada yang diganti nama sampai Anda menutup review.')))return;
  var made=[];for(var i=0;i<rows.length;i++)made.push(await reviewMakeStamp(ed,type,null,{stage:stage,pageIndex:rows[i].p}));if(reviewEditor!==ed)return;
  reviewRecord();made.forEach(function(m){ed.markups.push(m);reviewLog('stamped',m,n+' · '+T('sheet ','lembar ')+(m.pageIndex+1)+' · '+m.geometry.name)});reviewAfterChange();reviewRefreshStampBar();
+ if(ed.record&&reviewIsShared(ed.record)&&typeof window.ocdaNotifyDocEvent==='function')window.ocdaNotifyDocEvent(ed.record,'stamped',{stampType:type,stampLabel:n,sheetDesc:made.length+' '+T(made.length===1?'sheet':'sheets','lembar')});
  toast(n+T(' on ',' pada ')+made.length+T(' sheets.',' lembar.')+' '+T('Undo takes them back.','Batalkan mengembalikannya.'));return reviewPersist(false,ed)}
 /* Owner-only whole-document approval stamp: places one stamp on every sheet at the same relative position (linked via
    docGroup). Flattening any mirrored stamp flattens all of them together and publishes clean A1. publishNow=true does
@@ -5599,6 +5748,7 @@ async function reviewStampAllSheets(type,place,opts){opts=opts||{};var ed=review
    return reviewCloseReview({autoConfirm:true});
   }
  }
+ if(reviewIsShared(r)&&typeof window.ocdaNotifyDocEvent==='function')window.ocdaNotifyDocEvent(r,'stamped',{stampType:type,stampLabel:label,sheetDesc:T('all '+made.length+' sheets','seluruh '+made.length+' lembar')});
  toast(label+T(' mirrored to all '+made.length+' sheet'+(made.length===1?'':'s')+'. Flatten any stamp to lock all & publish clean A1.',' diterapkan ke seluruh '+made.length+' lembar. Flatten stempel mana saja untuk mengunci semua & menerbitkan A1 bersih.'));
 }
 /* Flatten (owner, 2026-12-25: "we press this cloud, there's kind of option to delete or to flatten it"): only the person
@@ -5736,7 +5886,7 @@ function reviewInsertMention(uid,src){var pop=src==='reviewPopInput',m=reviewMem
 function reviewCommentKey(e){if(e.key==='Escape')document.getElementById('reviewMentionSuggestions').classList.remove('show')}
 
 /* src 'reviewPopInput': the comment box on the drawing (always for its markup, never a quoted reply); otherwise the panel's text box. */
-function reviewAddComment(src){var pop=src==='reviewPopInput',ed0=reviewEditor,m=pop?ed0.markups.find(function(x){return x.id===ed0.popId}):reviewComposeTarget(),e=document.getElementById(pop?'reviewPopInput':'reviewCommentInput');if(!e||!reviewEditor.record||(pop&&!m))return;var text=e.value.trim();if(!text){toast(reviewT('Write a comment first.','Tulis komentar terlebih dahulu.'));return}if(!m){reviewAddDocComment(e,text,reviewEditor.mentionTokens.filter(function(x){return text.includes(x.token)}).map(function(x){return x.uid}).filter(function(u,i,a){return a.indexOf(u)===i}));return}var p=reviewPerson(),mentions=reviewEditor.mentionTokens.filter(x=>text.includes(x.token)).map(x=>x.uid).filter((u,i,a)=>a.indexOf(u)===i),c={id:'CM-'+Date.now().toString(36)+'-'+Math.random().toString(36).slice(2,6),text:text,authorUid:p.uid,authorName:p.name,createdAt:new Date().toISOString(),mentions:mentions},rr=pop?null:reviewReplyRef();if(rr)c.replyTo=rr;if(!pop)reviewEditor.replyTo=null;reviewRecord();m.comments.push(c);reviewLog('replied',m,text.length>200?text.slice(0,199)+'…':text);if(mentions.length)reviewLog('mentioned',m,mentions.map(function(uid){var x=reviewMembers().find(z=>z.uid===uid);return x?'@'+x.name:''}).filter(Boolean).join(', '));e.value='';reviewAutoGrow(e);reviewEditor.mentionTokens=[];document.getElementById(pop?'reviewPopMentions':'reviewMentionSuggestions').classList.remove('show');reviewRenderThread();reviewRenderMarkupList();reviewRenderHistory();reviewDrawMarkups();reviewUpdateTools();reviewQueueSave();var ed=reviewEditor,rr=ed.record;(mentions.length?reviewOfferShareForMention(ed,mentions):Promise.resolve(false)).then(function(){if(reviewIsShared(rr)&&window.alsoInbox)window.alsoInbox.notifyDocument(rr,(p.name||'')+' · '+rr.title+', '+reviewT('page ','halaman ')+(m.pageIndex+1)+': '+text,reviewMarkupLink(ed,m),mentions);if(mentions.length){reviewWarnHiddenMentions(rr,mentions);reviewPostMentionToChat(ed,m,c)}})}
+function reviewAddComment(src){var pop=src==='reviewPopInput',ed0=reviewEditor,m=pop?ed0.markups.find(function(x){return x.id===ed0.popId}):reviewComposeTarget(),e=document.getElementById(pop?'reviewPopInput':'reviewCommentInput');if(!e||!reviewEditor.record||(pop&&!m))return;var text=e.value.trim();if(!text){toast(reviewT('Write a comment first.','Tulis komentar terlebih dahulu.'));return}if(!m){reviewAddDocComment(e,text,reviewEditor.mentionTokens.filter(function(x){return text.includes(x.token)}).map(function(x){return x.uid}).filter(function(u,i,a){return a.indexOf(u)===i}));return}var p=reviewPerson(),mentions=reviewEditor.mentionTokens.filter(x=>text.includes(x.token)).map(x=>x.uid).filter((u,i,a)=>a.indexOf(u)===i),c={id:'CM-'+Date.now().toString(36)+'-'+Math.random().toString(36).slice(2,6),text:text,authorUid:p.uid,authorName:p.name,createdAt:new Date().toISOString(),mentions:mentions},rr=pop?null:reviewReplyRef();if(rr)c.replyTo=rr;if(!pop)reviewEditor.replyTo=null;reviewRecord();m.comments.push(c);reviewLog('replied',m,text.length>200?text.slice(0,199)+'…':text);if(mentions.length)reviewLog('mentioned',m,mentions.map(function(uid){var x=reviewMembers().find(z=>z.uid===uid);return x?'@'+x.name:''}).filter(Boolean).join(', '));e.value='';reviewAutoGrow(e);reviewEditor.mentionTokens=[];document.getElementById(pop?'reviewPopMentions':'reviewMentionSuggestions').classList.remove('show');reviewRenderThread();reviewRenderMarkupList();reviewRenderHistory();reviewDrawMarkups();reviewUpdateTools();reviewQueueSave();var ed=reviewEditor,rr=ed.record;(mentions.length?reviewOfferShareForMention(ed,mentions):Promise.resolve(false)).then(function(){if(reviewIsShared(rr)&&window.alsoInbox){var cmTxt2=(p.name||'')+' · '+rr.title+', '+reviewT('page ','halaman ')+(m.pageIndex+1)+': '+text;window.alsoInbox.notifyDocument(rr,cmTxt2,reviewMarkupLink(ed,m),mentions,{docStage:'comment',priority:'normal',perRecipient:function(uid,rl){var keepAct=(rl==='admin'&&rr.status==='shared')||(rl==='owner'&&rr.status==='reviewed')||(uid===rr.ownerUid&&(rr.status==='returned'||rr.status==='partial'));return keepAct?{docStage:rr.status==='shared'?'submitted':rr.status,actionRequired:true,priority:'high',text:cmTxt2}:{docStage:'comment',actionRequired:false,priority:'normal',text:cmTxt2}}})}if(mentions.length){reviewWarnHiddenMentions(rr,mentions);reviewPostMentionToChat(ed,m,c)}})}
 /* A mention on a document that is still only on this device would send people a link they can't open. Offer to share
    it first (register entry and markups only; the file stays here). Declining still posts the mention, saying why it won't open. */
 function reviewOfferShareForMention(ed,uids){

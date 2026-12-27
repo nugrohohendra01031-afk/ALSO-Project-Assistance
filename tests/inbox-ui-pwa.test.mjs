@@ -28,9 +28,9 @@ t('unread count covers project items and notices', I.inboxUnread(all) === 3);
 const out = w.document.getElementById('out');
 out.innerHTML = I.inboxRowsHTML(all, { lang: 'en' });
 const rows = [...out.querySelectorAll('.inbox-row')];
-t('newest first, notices included', rows.length === 4 && rows[0].dataset.inboxId === 'notice:n1' && rows[1].dataset.inboxId === 'm1');
+t('high-priority document status pins above other notifications (notices, mentions, chat newest first)', rows.length === 4 && rows[0].dataset.inboxId === 'P2_doc_D-9' && rows[1].dataset.inboxId === 'notice:n1' && rows[2].dataset.inboxId === 'm1');
 t('message text is shown as text, never as page code', !out.querySelector('.inbox-text b b') && /Rapat <b>jam 9<\/b>/.test(out.textContent));
-t('a mention says who mentioned you and in which project', /Hendra mentioned you in Project Beta/.test(rows[1].textContent));
+t('a mention says who mentioned you and in which project', /Hendra mentioned you in Project Beta/.test(rows[2].textContent));
 t('the filter lists every project and ALSO notices', [...out.querySelectorAll('.inbox-filter option')].map(o => o.textContent).join('|') === 'Everything|ALSO notices|Project Beta|Gedung Server' || [...out.querySelectorAll('.inbox-filter option')].map(o => o.value).join('|') === '|P1|P2|notices', [...out.querySelectorAll('.inbox-filter option')].map(o => o.value).join('|'));
 out.innerHTML = I.inboxRowsHTML(all, { lang: 'en', filter: 'P2' });
 t('filtering by project shows only that project', [...out.querySelectorAll('.inbox-row')].map(r => r.dataset.inboxId).join() === 'P2_doc_D-9');
@@ -40,6 +40,21 @@ out.innerHTML = I.inboxRowsHTML(I.noticeItems(notices, 'uE', 'id'), { lang: 'id'
 t('Indonesian notice title', /Ketentuan diperbarui/.test(out.textContent));
 I.markNoticesRead('uE', ['notice:n1']);
 t('a read notice stays read for that account on this device', I.noticeItems(notices, 'uE').every(x => x.read) && I.noticeItems(notices, 'other').every(x => !x.read));
+// ---- high-priority document status, sticky non-clearable items, and Clear / Clear all ----
+{
+  const stickyDoc = { id: 'P1_doc_D-1', kind: 'update', docId: 'D-1', docStage: 'returned', actionRequired: true, priority: 'high', projectId: 'P1', projectName: 'Project Beta', channel: 'documents', fromName: 'Ari', text: 'Returned for revision: Plan A (P01).', guidance: 'What to do: Open markups and submit P02.', link: ORIGIN + '/project-workspace-prototype.html?project=P1&review=D-1', read: false, at: now - 120000 };
+  const stampDoc = { id: 'P1_doc_D-2', kind: 'update', docId: 'D-2', docStage: 'under_review', actionRequired: false, priority: 'high', projectId: 'P1', projectName: 'Project Beta', channel: 'documents', fromName: 'Ari', text: 'Status: Under review — Ari stamped REVIEWED on sheet 1.', guidance: 'Wait for Close review — no action needed yet.', link: ORIGIN + '/project-workspace-prototype.html?project=P1&review=D-2', read: false, at: now - 5000 };
+  out.innerHTML = I.inboxRowsHTML([items[0], stampDoc, stickyDoc], { lang: 'en' });
+  const r2 = [...out.querySelectorAll('.inbox-row')];
+  t('action-required document status pins above informational doc status and chat', r2[0].dataset.inboxId === 'P1_doc_D-1' && r2[1].dataset.inboxId === 'P1_doc_D-2' && r2[2].dataset.inboxId === 'P1_general');
+  t('high-priority section header and guidance text render cleanly', /HIGH PRIORITY · DOCUMENT STATUS/.test(out.textContent) && /What to do: Open markups and submit P02\./.test(out.textContent) && /ACTION REQUIRED · REVISE/.test(out.textContent));
+  t('sticky action-required doc item has lock icon and NO Clear button', I.isStickyInboxItem(stickyDoc) && !out.querySelector('[data-inbox-clear="P1_doc_D-1"]') && !!out.querySelector('[data-inbox-lock="P1_doc_D-1"]'));
+  t('ordinary chat and informational doc items have Clear buttons, and Clear all appears', !I.isStickyInboxItem(items[0]) && !I.isStickyInboxItem(stampDoc) && !!out.querySelector('[data-inbox-clear="P1_general"]') && !!out.querySelector('[data-inbox-clear="P1_doc_D-2"]') && !!out.querySelector('[data-inbox-clear-all]'));
+  out.innerHTML = I.inboxRowsHTML([stickyDoc], { lang: 'en' });
+  t('when ONLY sticky doc status items exist, Clear all button is hidden', !out.querySelector('[data-inbox-clear-all]'));
+  I.dismissNotices('uE', ['notice:n1']);
+  t('dismissNotices clears a notice for that account only', I.noticeItems(notices, 'uE').length === 0 && I.noticeItems(notices, 'other').length === 1);
+}
 out.innerHTML = I.inboxRowsHTML([], { lang: 'en' });
 t('empty bell explains what will show there', /Messages, @mentions and document updates from all your projects/.test(out.textContent));
 
