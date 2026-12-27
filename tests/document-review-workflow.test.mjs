@@ -1199,8 +1199,8 @@ t('Remove deletes the document and its review notes', !(await dbGet('documents',
   const resizePageW = w.eval('reviewEditor.pageWidth');
   const resizePageH = w.eval('reviewEditor.pageHeight');
   const resizeHu = w.eval('reviewEditor.svgU || 1');
-  const gripX = rSc.left + (resizeLayout.x + resizeLayout.w - 4 * resizeHu) / resizePageW * rSc.width;
-  const gripY = rSc.top + (resizeLayout.y + resizeLayout.h - 4 * resizeHu) / resizePageH * rSc.height;
+  const gripX = rSc.left + (resizeLayout.x + resizeLayout.w - 9 * resizeHu) / resizePageW * rSc.width;
+  const gripY = rSc.top + (resizeLayout.y + resizeLayout.h - 9 * resizeHu) / resizePageH * rSc.height;
   const gripOmittedFromPrint = w.eval('reviewEditor.printSvg=true; var scalePrintNodes=reviewScaleBlockNodes(reviewEditor.scales["1"],1,reviewEditor.pageWidth,reviewEditor.pageHeight); var noResizeGrip=!scalePrintNodes.some(function(n){return n.getAttribute && n.getAttribute("data-scale-resize")!==null}); reviewEditor.printSvg=false; noResizeGrip');
   const resizeDelta = fontBeforeResize >= 2.1 ? -24 : 24;
   if (scaleResizeGrip) {

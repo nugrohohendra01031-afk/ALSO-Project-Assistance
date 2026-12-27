@@ -4665,7 +4665,7 @@ function reviewScaleBlockNodes(sc,pi,w,h){
  }
  // Direct on-sheet resize grip: visible only while selected and never included in print/export.
  if(!reviewEditor.printSvg&&reviewEditor.selectedScalePage===pi){
-  var hu=Math.max(.35,reviewEditor.svgU||1),grip=18*hu,gx=L.x+L.w-grip*.72,gy=L.y+L.h-grip*.72;
+  var hu=Math.max(.35,reviewEditor.svgU||1),grip=18*hu,gx=L.x+L.w-grip,gy=L.y+L.h-grip;
   var rg=reviewSvg('g',{'data-scale-resize':'se','class':'review-scale-resize-handle','aria-hidden':'true'});
   var rr=reviewSvg('rect',{x:gx.toFixed(2),y:gy.toFixed(2),width:grip.toFixed(2),height:grip.toFixed(2),rx:(2*hu).toFixed(2),class:'review-scale-resize-bg'});
   rr.style.fill='#FFFFFF';rr.style.stroke=st.color||'#176B9A';
