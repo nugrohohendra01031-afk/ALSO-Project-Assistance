@@ -736,7 +736,7 @@ w.close();
   await until(() => !!$(w, '#modal.show [data-da-show-folder]'));
   $(w, '#modal.show [data-da-show-folder]').click();
   const showFolderState = await until(() => w.eval('current') === 'folders' &&
-    /02\. Gambar DED\/Arsitektur/.test(text(w, '.ocda-cde-crumbs')) &&
+    /02\. Gambar DED\s*›\s*Arsitektur/.test(text(w, '.ocda-cde-crumbs')) &&
     /Showing folder:/.test(text(w, '#toast')));
   t('Show in folder opens the document\'s current CDE working folder',
     showFolderState && /Roof truss/.test(text(w, '.ocda-cde-pane')),
