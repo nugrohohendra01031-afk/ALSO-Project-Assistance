@@ -2,6 +2,23 @@
   "note": "App-wide notices shown in every account's bell (software updates, terms and policy changes). Newest first. The newest \"update\" entry is also shown once to each account as a What's new card the first time the app opens after it is deployed. Every pull request with a change users will notice adds its entry here (id unique, never reused; items and items_id are the short lines of the card, technical terms in English in both languages).",
   "items": [
     {
+      "id": "2026-12-27-cde-multiuser-folders-and-direct-register",
+      "type": "update",
+      "date": "2026-12-27T08:05:00+07:00",
+      "title": "What's new: All Shared Folders Visible for Every Role & Direct In-Folder Registration",
+      "title_id": "Yang baru: Semua Folder Bersama Tampil untuk Setiap Peran & Daftar Dokumen Langsung di Folder",
+      "body": "Admins, Contributors, Members, and Viewers now immediately see all shared project folders and registered documents inside Shared Folder — even on mobile or before connecting Google Drive — and anyone with submit authority can register documents directly inside the folder they open.",
+      "body_id": "Admin, Contributor, Member, dan Viewer kini langsung melihat semua folder proyek bersama dan dokumen terdaftar di Folder Bersama — termasuk di ponsel atau sebelum menghubungkan Google Drive — serta anggota yang berwenang dapat langsung mendaftarkan dokumen di dalam folder yang sedang dibuka.",
+      "items": [
+        "Instant Multi-User Folder & Document Visibility: Shared Folder merges live Google Drive items with the project's shared CDE folder structure and Document Register, so teammates never see an empty folder screen.",
+        "Direct In-Folder Document Registration: open any CDE folder and click + Register document (or right-click a folder → Register document here…) to upload from your device or pick from My Google Drive — no more hunting through a long target-folder dropdown."
+      ],
+      "items_id": [
+        "Visibilitas Folder & Dokumen Instan untuk Semua Peran: Folder Bersama menggabungkan item Google Drive langsung dengan struktur folder CDE dan Register Dokumen proyek, sehingga rekan tim tidak lagi melihat layar folder kosong.",
+        "Pendaftaran Dokumen Langsung di Folder Terbuka: buka folder CDE mana pun lalu klik + Daftarkan dokumen (atau klik kanan folder → Daftarkan dokumen di sini…) untuk mengunggah dari perangkat atau memilih dari Google Drive Saya — tanpa perlu mencari folder di menu dropdown."
+      ]
+    },
+    {
       "id": "2026-12-27-cde-clean-explorer-and-busy-overlay",
       "type": "update",
       "date": "2026-12-27T07:40:00+07:00",

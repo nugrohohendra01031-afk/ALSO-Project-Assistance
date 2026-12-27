@@ -206,17 +206,168 @@
     });
   };
 
-  /* ---------- lightweight project folder manager (stable height + instant cache + frosted loading overlay) ---------- */
+  /* ---------- lightweight project folder manager (Firestore-merged multi-user CDE + live Drive enrichment) ---------- */
   var projectBrowser = { opened: false, stack: [], items: [], loading: false, error: '', pendingId: '', loadSeq: 0, cache: {} };
   function browserCurrent() { return projectBrowser.stack.length ? projectBrowser.stack[projectBrowser.stack.length - 1] : null; }
   function browserClearCache(folderId) {
     if (folderId) delete projectBrowser.cache[folderId];
     else projectBrowser.cache = {};
   }
+  function cdeIsVirtualId(id) { return typeof id === 'string' && id.indexOf('__vpath:') === 0; }
+  function cdeDocMime(doc) {
+    var name = String((doc && (doc.fileName || doc.title)) || '').toLowerCase();
+    if (/\.pdf$/.test(name) || String(doc && doc.type || '').toUpperCase() === 'PDF') return 'application/pdf';
+    if (/\.xlsx?$/.test(name)) return 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
+    if (/\.pptx?$/.test(name)) return 'application/vnd.openxmlformats-officedocument.presentationml.presentation';
+    if (/\.docx?$/.test(name)) return 'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
+    return 'application/octet-stream';
+  }
+  function cdeDocAsItem(doc) {
+    var fid = doc.publishedFileId || doc.reviewedFileId || doc.driveFileId || ('doc:' + doc.id);
+    return {
+      id: fid,
+      name: doc.fileName || doc.title || T('Untitled', 'Tanpa judul'),
+      mimeType: cdeDocMime(doc),
+      size: doc.size || 0,
+      modifiedTime: doc.approvedAt || doc.reviewedAt || doc.archivedAt || doc.createdAt || '',
+      webViewLink: doc.publishedLink || doc.reviewedLink || doc.fileLink || '',
+      __docId: doc.id,
+      __fromFirestore: true
+    };
+  }
+  function cdeBuildFirestoreItems(d, targetId) {
+    if (!d || !d.hasFolder()) return [];
+    var f = d.folder(), rootId = f.folderId, st = f.stages || {};
+    var docs = (window.ocdaDocs || []).filter(function (x) { return x && !x.localOnly; });
+    if (st.archive && targetId === st.archive) {
+      return docs.filter(function (x) { return x.status === 'archived'; })
+        .map(cdeDocAsItem)
+        .sort(function (a, b) { return String(a.name || '').localeCompare(String(b.name || '')); });
+    }
+    if (st.published && targetId === st.published) {
+      return [];
+    }
+    var wfList = allWorkingFolders();
+    var curWf = d.workingFolderFor && d.workingFolderFor(targetId);
+    var isRoot = !targetId || targetId === rootId;
+    var isVirtual = cdeIsVirtualId(targetId);
+    var curPath = isRoot ? '' : (curWf ? String(curWf.path || '') : (isVirtual ? targetId.slice(8) : ''));
+    if (!isRoot && !curWf && !isVirtual) return [];
+    var curSegs = curPath ? curPath.split('/').filter(Boolean) : [];
+    var curDepth = curSegs.length;
+    var curPrefixLower = curSegs.map(function (s) { return s.toLowerCase(); }).join('/');
+    // Immediate child folders from Firestore workingFolders (deduplicated case-insensitively)
+    var childFoldersMap = {};
+    wfList.forEach(function (wf) {
+      var segs = String(wf.path || '').split('/').filter(Boolean);
+      if (segs.length <= curDepth) return;
+      if (curDepth > 0) {
+        var headLower = segs.slice(0, curDepth).map(function (s) { return s.toLowerCase(); }).join('/');
+        if (headLower !== curPrefixLower) return;
+      }
+      var nextSeg = segs[curDepth];
+      var key = nextSeg.toLowerCase();
+      var isDirect = segs.length === curDepth + 1;
+      var existing = childFoldersMap[key];
+      if (isDirect) {
+        childFoldersMap[key] = {
+          id: wf.id,
+          name: nextSeg,
+          mimeType: 'application/vnd.google-apps.folder',
+          __fromFirestore: true
+        };
+      } else if (!existing) {
+        var fullVirt = segs.slice(0, curDepth + 1).join('/');
+        childFoldersMap[key] = {
+          id: '__vpath:' + fullVirt,
+          name: nextSeg,
+          mimeType: 'application/vnd.google-apps.folder',
+          __virtual: true,
+          __path: fullVirt,
+          __fromFirestore: true
+        };
+      }
+    });
+    var folders = Object.values(childFoldersMap).sort(function (a, b) { return String(a.name || '').localeCompare(String(b.name || '')); });
+    // Registered documents belonging to this folder (excluding archived/superseded)
+    var activeDocs = docs.filter(function (x) {
+      if (x.status === 'archived') return false;
+      if (isRoot) return !x.sourceFolderId;
+      if (curWf) return x.sourceFolderId === targetId || (!x.sourceFolderId && x.sourceFolderPath && String(x.sourceFolderPath).toLowerCase() === curPrefixLower);
+      return false;
+    }).map(cdeDocAsItem).sort(function (a, b) { return String(a.name || '').localeCompare(String(b.name || '')); });
+    return folders.concat(activeDocs);
+  }
+  function cdeFindDocForFile(fileId, item) {
+    var list = window.ocdaDocs || [];
+    if (item && item.__docId) {
+      var byId = list.find(function (x) { return x.id === item.__docId; });
+      if (byId) return byId;
+    }
+    if (typeof fileId === 'string' && fileId.indexOf('doc:') === 0) {
+      var rawId = fileId.slice(4);
+      var hit = list.find(function (x) { return x.id === rawId; });
+      if (hit) return hit;
+    }
+    return list.find(function (x) { return x.driveFileId === fileId || x.publishedFileId === fileId || x.reviewedFileId === fileId; }) || null;
+  }
+  function mergeCdeItems(driveItems, fsItems) {
+    var out = [], seenFolderIds = {}, seenFolderNames = {}, seenFileIds = {}, seenDocIds = {};
+    (driveItems || []).forEach(function (it) {
+      if (!it || !it.id) return;
+      var isF = it.mimeType === 'application/vnd.google-apps.folder';
+      if (isF) {
+        seenFolderIds[it.id] = true;
+        if (it.name) seenFolderNames[String(it.name).trim().toLowerCase()] = true;
+      } else {
+        seenFileIds[it.id] = true;
+        var dHit = cdeFindDocForFile(it.id, it);
+        if (dHit) seenDocIds[dHit.id] = true;
+      }
+      out.push(it);
+    });
+    (fsItems || []).forEach(function (it) {
+      if (!it || !it.id) return;
+      var isF = it.mimeType === 'application/vnd.google-apps.folder';
+      if (isF) {
+        if (seenFolderIds[it.id]) return;
+        if (it.name && seenFolderNames[String(it.name).trim().toLowerCase()]) return;
+        seenFolderIds[it.id] = true;
+        if (it.name) seenFolderNames[String(it.name).trim().toLowerCase()] = true;
+        out.push(it);
+      } else {
+        if (seenFileIds[it.id]) return;
+        if (it.__docId && seenDocIds[it.__docId]) return;
+        seenFileIds[it.id] = true;
+        if (it.__docId) seenDocIds[it.__docId] = true;
+        out.push(it);
+      }
+    });
+    return out.sort(function (a, b) {
+      var af = a.mimeType === 'application/vnd.google-apps.folder' ? 0 : 1;
+      var bf = b.mimeType === 'application/vnd.google-apps.folder' ? 0 : 1;
+      return af - bf || String(a.name || '').localeCompare(String(b.name || ''));
+    });
+  }
+  function browserVisibleItems(d, curId) {
+    var fsItems = cdeBuildFirestoreItems(d, curId);
+    return mergeCdeItems(projectBrowser.items || [], fsItems);
+  }
   function browserBuildStack(d, targetId, folderNameNow, rootId) {
     var f = d.folder(), rid = rootId || (f && f.folderId) || '';
     var rootNode = { id: rid, name: (f && f.folderName) || folderName(), rootId: rid };
     if (!targetId || targetId === rid) return [rootNode];
+    if (cdeIsVirtualId(targetId)) {
+      var vSegs = targetId.slice(8).split('/').filter(Boolean);
+      var vAll = allWorkingFolders();
+      var vStack = [rootNode];
+      vSegs.forEach(function (seg, idx) {
+        var prefix = vSegs.slice(0, idx + 1).join('/');
+        var hit = vAll.find(function (x) { return String(x.path || '').toLowerCase() === prefix.toLowerCase(); });
+        vStack.push({ id: hit ? hit.id : ('__vpath:' + prefix), name: seg, rootId: rid });
+      });
+      return vStack;
+    }
     var wf = d.workingFolderFor && d.workingFolderFor(targetId);
     if (wf && wf.path) {
       var segs = String(wf.path).split('/').filter(Boolean);
@@ -224,10 +375,10 @@
       var stack = [rootNode];
       segs.forEach(function (seg, idx) {
         var prefix = segs.slice(0, idx + 1).join('/');
-        var hit = all.find(function (x) { return x.path === prefix; });
-        if (hit) stack.push({ id: hit.id, name: seg, rootId: rid });
+        var hit = all.find(function (x) { return String(x.path || '').toLowerCase() === prefix.toLowerCase(); });
+        stack.push({ id: hit ? hit.id : ('__vpath:' + prefix), name: seg, rootId: rid });
       });
-      if (stack[stack.length - 1].id !== targetId) stack.push({ id: targetId, name: folderNameNow || segs[segs.length - 1] || T('Folder', 'Folder'), rootId: rid });
+      if (stack[stack.length - 1].id !== targetId) stack[stack.length - 1] = { id: targetId, name: folderNameNow || segs[segs.length - 1] || T('Folder', 'Folder'), rootId: rid };
       return stack;
     }
     var st = (f && f.stages) || {};
@@ -245,9 +396,29 @@
     var f = d.folder(), targetId = folderId || f.folderId;
     var seq = ++projectBrowser.loadSeq;
     var cached = !opts.force ? projectBrowser.cache[targetId] : null;
+    var fsItems = cdeBuildFirestoreItems(d, targetId);
+    var knownInFirestore = targetId === f.folderId || !!(d.workingFolderFor && d.workingFolderFor(targetId)) || (f.stages && targetId === f.stages.archive) || cdeIsVirtualId(targetId);
     projectBrowser.error = '';
     projectBrowser.pendingId = targetId;
     if (d.workingFolderFor && d.workingFolderFor(targetId)) selectedWfId = targetId;
+    // Virtual intermediate folder (only exists as a parent segment in workingFolders paths): instant Firestore view
+    if (cdeIsVirtualId(targetId)) {
+      projectBrowser.stack = browserBuildStack(d, targetId, '', f.folderId);
+      projectBrowser.items = [];
+      projectBrowser.loading = false;
+      projectBrowser.pendingId = '';
+      rerender();
+      return Promise.resolve();
+    }
+    // If Google Drive is not connected yet and this is a passive open (not an explicit interactive refresh), show Firestore folders & documents immediately with no Google popup
+    if (!d.connected() && !opts.interactive && knownInFirestore) {
+      projectBrowser.stack = browserBuildStack(d, targetId, '', f.folderId);
+      projectBrowser.items = [];
+      projectBrowser.loading = false;
+      projectBrowser.pendingId = '';
+      rerender();
+      return Promise.resolve();
+    }
     if (cached) {
       projectBrowser.stack = browserBuildStack(d, cached.folder.id, cached.folder.name, cached.rootId);
       projectBrowser.items = cached.items || [];
@@ -255,6 +426,7 @@
       rerender();
     } else {
       projectBrowser.stack = browserBuildStack(d, targetId, '', f.folderId);
+      projectBrowser.items = [];
       projectBrowser.loading = true;
       rerender();
     }
@@ -267,6 +439,13 @@
       projectBrowser.error = '';
     }).catch(function (e) {
       if (seq !== projectBrowser.loadSeq) return;
+      // Under drive.file, a second user (Admin/Contributor/Member) may not have per-file Drive visibility to folders created by the Owner.
+      // When this folder is a known Firestore CDE folder, fall back silently to Firestore folders & registered documents instead of showing an error.
+      if (knownInFirestore && (fsItems.length || (e && (e.code === 'not-found' || e.code === 'no-access' || e.code === 'outside-folder' || e.code === 'auth')))) {
+        projectBrowser.items = [];
+        projectBrowser.error = '';
+        return;
+      }
       if (!cached) {
         projectBrowser.error = e && e.code === 'outside-folder'
           ? T('This folder is outside the active project folder.', 'Folder ini berada di luar folder proyek aktif.')
@@ -281,25 +460,27 @@
     });
   }
   window.ocdaDriveBrowserEnsureOpen = function () {
-    if (projectBrowser.opened || !D() || !D().connected()) return;
+    if (projectBrowser.opened || !D() || !D().hasFolder()) return;
     projectBrowser.opened = true;
     browserLoad(browserCurrent() && browserCurrent().id);
   };
   window.ocdaDriveBrowserOpen = function () {
     projectBrowser.opened = true;
     return run('', function () {
-      return browserLoad(browserCurrent() && browserCurrent().id);
+      return browserLoad(browserCurrent() && browserCurrent().id, { interactive: true });
     });
   };
   window.ocdaDriveBrowserClose = function () { projectBrowser.opened = false; projectBrowser.stack = []; projectBrowser.items = []; projectBrowser.loading = false; projectBrowser.pendingId = ''; rerender(); };
   window.ocdaDriveBrowserFileMenu = function (fileId) {
-    var item = projectBrowser.items.find(function (x) { return x.id === fileId; });
+    var d = D(), f = d && d.folder(), cur = browserCurrent(), curId = (cur && cur.id) || (f && f.folderId) || '';
+    var item = browserVisibleItems(d, curId).find(function (x) { return x.id === fileId; });
+    var doc = cdeFindDocForFile(fileId, item);
+    if (!item && doc) item = cdeDocAsItem(doc);
     if (!item) return;
-    var doc = (window.ocdaDocs || []).find(function (d) { return d.driveFileId === fileId || d.publishedFileId === fileId || d.reviewedFileId === fileId; });
     var sizeTxt = item.size ? (Number(item.size) / 1048576 < 1 ? Math.max(1, Math.round(Number(item.size) / 1024)) + ' KB' : (Number(item.size) / 1048576).toFixed(1) + ' MB') : '';
     var typeTxt = (item.mimeType || 'File').replace('application/', '').replace('vnd.openxmlformats-officedocument.', '').toUpperCase();
     var meta = [typeTxt, sizeTxt, item.modifiedTime ? when(item.modifiedTime) : '', doc ? T('Registered', 'Terdaftar') + (doc.revCode || doc.revision ? ' · ' + (doc.revCode || doc.revision) : '') : T('Unregistered (added outside ALSO)', 'Belum terdaftar (ditambahkan di luar ALSO)')].filter(Boolean).join(' · ');
-    var link = (doc && (doc.publishedLink || doc.fileLink)) || item.webViewLink || ('https://drive.google.com/open?id=' + encodeURIComponent(item.id));
+    var link = (doc && (doc.publishedLink || doc.reviewedLink || doc.fileLink)) || item.webViewLink || (item.id && item.id.indexOf('doc:') !== 0 ? ('https://drive.google.com/open?id=' + encodeURIComponent(item.id)) : '');
     var q = '\'' + esc(item.id) + '\'';
     var btns = '';
     if (doc) {
@@ -320,8 +501,8 @@
     openModal(item.name || T('File options', 'Opsi file'), '<div class="ocda-file-actions" style="display:flex;flex-direction:column;gap:8px"><div class="tiny muted" style="margin-bottom:4px">' + esc(meta) + '</div>' + btns + '</div>');
   };
   window.ocdaDriveBrowserDownload = function (fileId) {
-    var doc = (window.ocdaDocs || []).find(function (d) { return d.driveFileId === fileId; });
-    if (doc && doc.blob && typeof ocdaDownload === 'function') { ocdaDownload(doc.id); return; }
+    var doc = cdeFindDocForFile(fileId);
+    if (doc) return window.ocdaDocDownload(doc.id);
     var d = D(); if (!d) return;
     return run(T('Downloading file…', 'Mengunduh file…'), function () {
       return d.downloadProjectFile(fileId).then(function (got) {
@@ -537,7 +718,7 @@
     renderDocJourneySlide();
   };
   window.ocdaDriveBrowserOpenFile = function (fileId) {
-    var doc = (window.ocdaDocs || []).find(function (d) { return d.driveFileId === fileId || d.publishedFileId === fileId || d.reviewedFileId === fileId; });
+    var doc = cdeFindDocForFile(fileId);
     if (!doc) { toast(T('Register this file before opening it in ALSO.', 'Daftarkan file ini sebelum membukanya di ALSO.')); return; }
     if (doc.blob) return openDocumentReview(doc, false);
     return window.ocdaDriveCopy(doc.id, function (copy) { return openDocumentReview(copy, false); });
@@ -590,7 +771,54 @@
   window.ocdaCdeRefresh = function () {
     var cur = browserCurrent();
     browserClearCache(cur && cur.id);
-    return run('', function () { return browserLoad(cur && cur.id, { force: true }); });
+    return run('', function () { return browserLoad(cur && cur.id, { force: true, interactive: true }); });
+  };
+
+  /* ---------- Direct In-Folder Document Registration Modal (replaces bottom dropdown & stacked cards) ---------- */
+  window.ocdaCdeRegisterModal = function (explicitFolderId) {
+    var d = D(); if (!d || !d.hasFolder() || !ocdaCanAdd()) return;
+    if ((!d.hasWorkingFolders || !d.hasWorkingFolders()) && role() === 'contributor') {
+      toast(T('Waiting for the Project Owner or Admin to prepare working folders before documents can be registered.', 'Menunggu Owner atau Admin menyiapkan folder kerja sebelum dokumen dapat didaftarkan.'));
+      return;
+    }
+    var cur = browserCurrent();
+    var targetId = explicitFolderId || (cur && cur.id) || '';
+    var lockedWf = targetId && d.workingFolderFor ? d.workingFolderFor(targetId) : null;
+    if (lockedWf) selectedWfId = lockedWf.id;
+    var wfList = allWorkingFolders();
+    var activeWf = lockedWf || activeWorkingFolder();
+    var folderBox = '';
+    if (lockedWf) {
+      folderBox = '<div class="field full"><div class="ocda-target-wf" style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:9px 11px;border:1px solid var(--line);border-radius:8px;background:var(--s2)">' +
+        '<span class="tiny muted">' + T('TARGET WORKING FOLDER', 'FOLDER KERJA TUJUAN') + '</span>' +
+        '<b class="tiny" style="flex:1 1 160px;min-width:0;overflow-wrap:anywhere">📁 ' + esc(lockedWf.path) + '</b>' +
+        badge(lockedWf.code, 'blue') +
+      '</div></div>';
+    } else if (wfList.length) {
+      if (activeWf) selectedWfId = activeWf.id;
+      folderBox = '<div class="field full"><label>' + T('TARGET WORKING FOLDER', 'FOLDER KERJA TUJUAN') + '</label>' +
+        '<div style="display:flex;gap:8px;align-items:center">' +
+          '<select id="ocdaTargetFolder" aria-label="' + T('Target working folder', 'Folder kerja tujuan') + '" onchange="ocdaSelectWorkingFolder(this.value)" style="flex:1 1 auto;min-width:0;height:36px">' +
+            wfList.map(function (wf) { return '<option value="' + esc(wf.id) + '"' + (activeWf && wf.id === activeWf.id ? ' selected' : '') + '>' + esc(wf.path) + ' (' + esc(wf.code) + ')</option>'; }).join('') +
+          '</select>' +
+        '</div>' +
+        '<span class="tiny muted">' + T('Tip: open a folder first to register documents straight into it without selecting here.', 'Tips: buka folder terlebih dahulu untuk langsung mendaftarkan dokumen ke dalamnya tanpa memilih di sini.') + '</span>' +
+      '</div>';
+    }
+    var destNote = d.reviewReady && d.reviewReady()
+      ? T('Submitted files go to the Owner\'s Google Drive (' + esc(folderName()) + ' - REVIEW › 01 UNREVIEWED) with automatic folder signature, revision code (P01), and role-based access.', 'File yang diajukan masuk ke Google Drive Owner (' + esc(folderName()) + ' - REVIEW › 01 UNREVIEWED) dengan kode folder, kode revisi (P01), dan akses sesuai peran secara otomatis.')
+      : T('Submitted files go to your Google Drive (' + esc(folderName()) + ' - SUBMISSIONS › 02 SHARED) with automatic revision codes and role-based access.', 'File yang diajukan masuk ke Google Drive Anda (' + esc(folderName()) + ' - SUBMISSIONS › 02 SHARED) dengan kode revisi dan akses sesuai peran secara otomatis.');
+    openModal(T('Register document', 'Daftarkan dokumen'),
+      '<div class="reportform ocda-reg-modal ocda-drive-form">' +
+        folderBox +
+        '<div class="field full" style="display:flex;flex-direction:column;gap:8px">' +
+          '<label class="btn primary" style="cursor:pointer;width:100%;text-align:center;box-sizing:border-box">📤 ' + T('Upload from this device (single or batch)', 'Unggah dari perangkat ini (tunggal atau massal)') + '<input id="ocdaDriveFile" type="file" multiple accept=".pdf,image/*,.dwg,.dxf,.xlsx,.xls,.docx,.doc" style="display:none" onchange="ocdaDriveRegister(\'upload\')"></label>' +
+          '<button type="button" class="btn primary" data-drive-personal style="width:100%" onclick="ocdaDriveRegister(\'personal\')">☁ ' + T('Select from My Google Drive (single or batch)', 'Pilih dari Google Drive Saya (tunggal atau massal)') + '</button>' +
+          '<button type="button" class="btn" data-drive-pick style="width:100%" onclick="ocdaDriveFiles(false)">🕘 ' + T('Previously submitted', 'Pernah diajukan') + '</button>' +
+        '</div>' +
+        '<div class="field full"><div id="ocdaFileList" class="ocda-file-list">' + listHtml + '</div></div>' +
+        '<div class="field full"><p class="tiny muted" style="margin:0;line-height:1.5">' + destNote + '</p></div>' +
+      '</div>');
   };
 
   window.ocdaCdeImportDriveFolders = function (parentId) {
@@ -772,7 +1000,10 @@
     if (folderId) {
       items.push({ id: 'open', icon: '📂', label: T('Open folder', 'Buka folder'), run: function () { ocdaDriveBrowserEnter(folderId); } });
     }
-    if (isMgr() && !isSys && folderId) {
+    if (wf && typeof ocdaCanAdd === 'function' && ocdaCanAdd() && !isSys && !cdeIsVirtualId(folderId)) {
+      items.push({ id: 'register-here', icon: '📄', label: T('Register document here…', 'Daftarkan dokumen di sini…'), run: function () { ocdaCdeRegisterModal(folderId); } });
+    }
+    if (isMgr() && !isSys && folderId && !cdeIsVirtualId(folderId)) {
       items.push({ sep: true });
       items.push({ id: 'new-sub', icon: '＋', label: T('New subfolder here', 'Tambah subfolder di sini'), run: function () { ocdaCdeNewFolderModal(folderId); } });
       if (d.importDriveFolders) {
@@ -805,10 +1036,12 @@
   window.ocdaCdeFileContext = function (ev, fileId) {
     if (ev && ev.preventDefault) ev.preventDefault();
     if (ev && ev.stopPropagation) ev.stopPropagation();
-    var item = projectBrowser.items.find(function (x) { return x.id === fileId; });
+    var d = D(), f = d && d.folder(), cur = browserCurrent(), curId = (cur && cur.id) || (f && f.folderId) || '';
+    var item = browserVisibleItems(d, curId).find(function (x) { return x.id === fileId; });
+    var doc = cdeFindDocForFile(fileId, item);
+    if (!item && doc) item = cdeDocAsItem(doc);
     if (!item) return;
-    var doc = (window.ocdaDocs || []).find(function (d) { return d.driveFileId === fileId || d.publishedFileId === fileId || d.reviewedFileId === fileId; });
-    var link = (doc && (doc.publishedLink || doc.fileLink)) || item.webViewLink || ('https://drive.google.com/open?id=' + encodeURIComponent(item.id));
+    var link = (doc && (doc.publishedLink || doc.reviewedLink || doc.fileLink)) || item.webViewLink || (item.id && item.id.indexOf('doc:') !== 0 ? ('https://drive.google.com/open?id=' + encodeURIComponent(item.id)) : '');
     var items = [];
     if (doc) {
       items.push({ id: 'open-also', icon: '📄', label: T('Open in ALSO (markup & review)', 'Buka di ALSO (markup & review)'), run: function () { ocdaDriveBrowserOpenFile(fileId); } });
@@ -993,7 +1226,8 @@
     var q = '\'' + esc(folderId) + '\'', qn = '\'' + esc(name) + '\'';
     var btns = '';
     if (wf) {
-      btns += '<button type="button" class="btn primary" data-fm-sub style="width:100%" onclick="closeModal();ocdaCdeNewFolderModal(' + q + ')">＋ ' + T('Add subfolder here', 'Tambah subfolder di sini') + '</button>';
+      if (typeof ocdaCanAdd === 'function' && ocdaCanAdd()) btns += '<button type="button" class="btn primary" data-fm-register style="width:100%" onclick="closeModal();ocdaCdeRegisterModal(' + q + ')">📄 ' + T('Register document here', 'Daftarkan dokumen di sini') + '</button>';
+      btns += '<button type="button" class="btn" data-fm-sub style="width:100%" onclick="closeModal();ocdaCdeNewFolderModal(' + q + ')">＋ ' + T('Add subfolder here', 'Tambah subfolder di sini') + '</button>';
       if (d.importDriveFolders) btns += '<button type="button" class="btn" data-fm-import style="width:100%" onclick="closeModal();ocdaCdeImportDriveFolders(' + q + ')">⬇ ' + T('Import Drive folders here', 'Impor folder Drive di sini') + '</button>';
       if (d.copyWorkingFolderStructure) btns += '<button type="button" class="btn" data-fm-copy-struct style="width:100%" onclick="closeModal();ocdaCdeCopyStructureModal(' + q + ')">⧉ ' + T('Copy subfolder structure to…', 'Salin struktur subfolder ke…') + '</button>';
       btns += '<button type="button" class="btn" data-fm-rename style="width:100%" onclick="closeModal();ocdaCdeRenameModal(' + q + ')">✎ ' + T('Rename / Edit code', 'Ubah nama / kode') + '</button>';
@@ -1066,16 +1300,20 @@
     var f = d.folder(), st = f.stages || {}, cur = browserCurrent(), curId = projectBrowser.pendingId || (cur && cur.id) || f.folderId;
     var curWf = d.workingFolderFor && d.workingFolderFor(curId);
     var curIsSysChild = !!(d.isSystemFolder && curId !== f.folderId && d.isSystemFolder(curId));
+    var curIsVirtual = cdeIsVirtualId(curId);
     var canSeeArchive = isMgr() || role() === 'contributor';
+    var canRegHere = typeof ocdaCanAdd === 'function' && ocdaCanAdd() && !curIsSysChild && (role() !== 'contributor' || (d.hasWorkingFolders && d.hasWorkingFolders()));
+    var visibleItems = browserVisibleItems(d, curId);
     var html = '<section class="ocda-project-browser" style="border:1px solid var(--line);border-radius:10px;padding:13px;margin:0 0 14px">';
-    html += '<div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap"><div><b>' + T('Shared Folder', 'Folder Bersama') + '</b><div class="tiny muted" style="margin-top:3px">' + T('Browse and manage the active project CDE folder hierarchy. Right-click any folder or file for quick actions.', 'Jelajahi dan kelola folder CDE proyek aktif. Klik kanan folder atau file untuk menu cepat.') + '</div></div>';
+    html += '<div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap"><div><b>' + T('Shared Folder', 'Folder Bersama') + '</b><div class="tiny muted" style="margin-top:3px">' + T('Browse project folders and registered documents. Open any folder to register documents directly into it.', 'Jelajahi folder proyek dan dokumen terdaftar. Buka folder mana pun untuk langsung mendaftarkan dokumen ke dalamnya.') + '</div></div>';
     if (!projectBrowser.opened) {
       html += '<button class="btn" onclick="ocdaDriveBrowserOpen()">' + T('Browse folders', 'Jelajahi folder') + '</button></div></section>';
       return html;
     }
     html += '<div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap">' +
-      (isMgr() && !curIsSysChild ? '<button type="button" class="btn primary" data-cde-new-folder onclick="ocdaCdeNewFolderModal()">＋ ' + T('New folder', 'Folder baru') + '</button>' : '') +
-      (isMgr() && !curIsSysChild && d.importDriveFolders ? '<button type="button" class="btn" data-cde-import-folders title="' + T('Select folders created or copied in Google Drive to make them visible and register them in CDE', 'Pilih folder yang dibuat atau disalin di Google Drive agar terlihat dan terdaftar di CDE') + '" onclick="ocdaCdeImportDriveFolders()">⬇ ' + T('Import from Drive', 'Impor dari Drive') + '</button>' : '') +
+      (canRegHere ? '<button type="button" class="btn primary" data-cde-register-here onclick="ocdaCdeRegisterModal()">＋ ' + T('Register document', 'Daftarkan dokumen') + '</button>' : '') +
+      (isMgr() && !curIsSysChild && !curIsVirtual ? '<button type="button" class="btn" data-cde-new-folder onclick="ocdaCdeNewFolderModal()">＋ ' + T('New folder', 'Folder baru') + '</button>' : '') +
+      (isMgr() && !curIsSysChild && !curIsVirtual && d.importDriveFolders ? '<button type="button" class="btn" data-cde-import-folders title="' + T('Select folders created or copied in Google Drive to make them visible and register them in CDE', 'Pilih folder yang dibuat atau disalin di Google Drive agar terlihat dan terdaftar di CDE') + '" onclick="ocdaCdeImportDriveFolders()">⬇ ' + T('Import from Drive', 'Impor dari Drive') + '</button>' : '') +
       '<button type="button" class="btn" data-cde-refresh title="' + T('Refresh', 'Muat ulang') + '" onclick="ocdaCdeRefresh()">↻</button>' +
       '<button type="button" class="btn" onclick="ocdaDriveBrowserClose()">' + T('Close', 'Tutup') + '</button></div></div>';
     {
@@ -1096,28 +1334,34 @@
       html += '<div class="ocda-cde-pane' + (projectBrowser.loading ? ' is-loading' : '') + '">';
       if (projectBrowser.error) {
         html += '<div class="tiny" style="color:var(--amber);padding:24px 10px;text-align:center">' + esc(projectBrowser.error) + '</div>';
-      } else if (!projectBrowser.items.length && !projectBrowser.loading) {
-        html += '<div class="tiny muted" style="padding:28px 10px;text-align:center">' + T('This folder is empty, or folders added outside ALSO have not been imported yet.', 'Folder ini kosong, atau folder yang ditambahkan di luar ALSO belum diimpor.') +
-          (isMgr() && !curIsSysChild ? '<div style="margin-top:10px;display:flex;gap:8px;justify-content:center;flex-wrap:wrap"><button type="button" class="btn" onclick="ocdaCdeNewFolderModal()">＋ ' + T('Add subfolder here', 'Tambah subfolder di sini') + '</button>' + (d.importDriveFolders ? '<button type="button" class="btn primary" onclick="ocdaCdeImportDriveFolders()">⬇ ' + T('Import Drive folders', 'Impor folder Drive') + '</button>' : '') + '</div>' : '') + '</div>';
+      } else if (!visibleItems.length && !projectBrowser.loading) {
+        html += '<div class="tiny muted" style="padding:28px 10px;text-align:center">' + T('No documents or subfolders in this folder yet.', 'Belum ada dokumen atau subfolder di folder ini.') +
+          '<div style="margin-top:10px;display:flex;gap:8px;justify-content:center;flex-wrap:wrap">' +
+            (canRegHere ? '<button type="button" class="btn primary" onclick="ocdaCdeRegisterModal()">＋ ' + T('Register document here', 'Daftarkan dokumen di sini') + '</button>' : '') +
+            (isMgr() && !curIsSysChild && !curIsVirtual ? '<button type="button" class="btn" onclick="ocdaCdeNewFolderModal()">＋ ' + T('Add subfolder here', 'Tambah subfolder di sini') + '</button>' : '') +
+            (isMgr() && !curIsSysChild && !curIsVirtual && d.importDriveFolders ? '<button type="button" class="btn" onclick="ocdaCdeImportDriveFolders()">⬇ ' + T('Import Drive folders', 'Impor folder Drive') + '</button>' : '') +
+          '</div></div>';
       } else {
-        projectBrowser.items.forEach(function (item) {
+        visibleItems.forEach(function (item) {
           var folder = item.mimeType === 'application/vnd.google-apps.folder';
           var sysFolder = folder && d.isSystemFolder && d.isSystemFolder(item.id);
+          var isVirt = folder && !!item.__virtual;
           var icon = folder ? (item.id === st.archive ? '🗄️' : item.id === st.published ? '📦' : '📁') : item.mimeType === 'application/pdf' ? '📕' : item.mimeType && item.mimeType.indexOf('spreadsheet') >= 0 ? '📊' : item.mimeType && item.mimeType.indexOf('presentation') >= 0 ? '📽️' : '📄';
-          var regDoc = !folder ? (window.ocdaDocs || []).find(function (x) { return x.driveFileId === item.id || x.publishedFileId === item.id || x.reviewedFileId === item.id; }) : null;
-          var wfHit = folder && d.workingFolderFor ? d.workingFolderFor(item.id) : null;
+          var regDoc = !folder ? cdeFindDocForFile(item.id, item) : null;
+          var wfHit = folder && !isVirt && d.workingFolderFor ? d.workingFolderFor(item.id) : null;
+          var regStage = regDoc && STAGE[regDoc.status] ? STAGE[regDoc.status] : null;
           var chip = regDoc
-            ? '<span class="badge blue" style="flex:none">' + T('Registered', 'Terdaftar') + (regDoc.revCode || regDoc.revision ? ' · ' + esc(regDoc.revCode || regDoc.revision) : '') + '</span>'
+            ? '<span class="badge ' + (regStage ? regStage[2] : 'blue') + '" style="flex:none">' + (regStage ? T(regStage[0], regStage[1]) : T('Registered', 'Terdaftar')) + (regDoc.revCode || regDoc.revision ? ' · ' + esc(regDoc.revCode || regDoc.revision) : '') + '</span>'
             : (!folder ? '<span class="badge amber" style="flex:none">' + T('Unregistered', 'Belum terdaftar') + '</span>'
               : (wfHit && wfHit.code ? '<span class="badge blue" style="flex:none">' + esc(wfHit.code) + '</span>'
-                : (!sysFolder ? '<span class="badge amber" style="flex:none">' + T('Untracked', 'Belum di CDE') + '</span>' : '')));
+                : (!sysFolder && !isVirt ? '<span class="badge amber" style="flex:none">' + T('Untracked', 'Belum di CDE') + '</span>' : '')));
           var subLabel = folder
-            ? (sysFolder ? (item.id === st.archive ? T('Separate document archive', 'Arsip dokumen terpisah') : T('Legacy published folder', 'Folder published lama')) : (wfHit ? T('CDE working folder', 'Folder kerja CDE') : T('Google Drive folder (untracked)', 'Folder Google Drive (belum di CDE)')))
+            ? (sysFolder ? (item.id === st.archive ? T('Separate document archive', 'Arsip dokumen terpisah') : T('Legacy published folder', 'Folder published lama')) : (wfHit || isVirt ? T('CDE working folder', 'Folder kerja CDE') : T('Google Drive folder (untracked)', 'Folder Google Drive (belum di CDE)')))
             : esc((item.mimeType || 'File').replace('application/', '').replace('vnd.openxmlformats-officedocument.', '').toUpperCase()) + (item.size ? ' · ' + (Number(item.size) / 1048576 < 1 ? Math.max(1, Math.round(Number(item.size) / 1024)) + ' KB' : (Number(item.size) / 1048576).toFixed(1) + ' MB') : '') + (item.modifiedTime ? ' · ' + esc(when(item.modifiedTime)) : '');
           if (folder) {
             html += '<div class="ocda-cde-row" oncontextmenu="ocdaCdeFolderContext(event,\'' + esc(item.id) + '\')">' +
               '<button type="button" class="ocda-browser-row ocda-cde-row-main" data-browser-folder="' + esc(item.id) + '" onclick="ocdaDriveBrowserEnter(\'' + esc(item.id) + '\')"><span aria-hidden="true" style="font-size:18px;flex:none">' + icon + '</span><span style="min-width:0;flex:1"><span style="display:block;font-size:13px;font-weight:600;overflow-wrap:anywhere">' + esc(item.name || T('Untitled', 'Tanpa judul')) + '</span><span class="tiny muted" style="display:block">' + subLabel + '</span></span>' + chip + '</button>' +
-              (isMgr() && !sysFolder ? '<button type="button" class="btn ocda-cde-row-more" data-cde-folder-menu="' + esc(item.id) + '" aria-label="' + T('Folder actions', 'Aksi folder') + '" onclick="ocdaCdeFolderMenu(\'' + esc(item.id) + '\')">⋯</button>' : '<span class="tiny muted" aria-hidden="true" style="padding:0 8px;font-size:15px">›</span>') +
+              (isMgr() && !sysFolder && !isVirt ? '<button type="button" class="btn ocda-cde-row-more" data-cde-folder-menu="' + esc(item.id) + '" aria-label="' + T('Folder actions', 'Aksi folder') + '" onclick="ocdaCdeFolderMenu(\'' + esc(item.id) + '\')">⋯</button>' : '<span class="tiny muted" aria-hidden="true" style="padding:0 8px;font-size:15px">›</span>') +
             '</div>';
           } else {
             html += '<div class="ocda-cde-row" oncontextmenu="ocdaCdeFileContext(event,\'' + esc(item.id) + '\')">' +
@@ -1287,41 +1531,19 @@
     });
   };
 
-  /* ---------- folder source panels (My Google Drive & My Local Files) ---------- */
-  // Zero-form automatic registration: labeling (folder code + file name + P01) and authority/visibility follow the submitter's role automatically.
-  function targetFolderStrip() {
-    var d = D(); if (!d || !d.hasWorkingFolders || !d.hasWorkingFolders()) return '';
-    var list = allWorkingFolders(), active = activeWorkingFolder();
-    if (!active) return '';
-    return '<div class="ocda-target-wf" style="border:1px solid var(--line);border-radius:10px;padding:10px 13px;margin:0 0 14px;display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap">' +
-      '<div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap"><span class="tiny muted">' + T('TARGET WORKING FOLDER', 'FOLDER KERJA TUJUAN') + '</span>' + badge(active.code, 'blue') + '</div>' +
-      '<select id="ocdaTargetFolder" aria-label="' + T('Target working folder', 'Folder kerja tujuan') + '" onchange="ocdaSelectWorkingFolder(this.value)" style="flex:1 1 200px;min-width:0;max-width:100%;height:34px;padding:5px 10px;font-size:var(--fs-read,13px)">' +
-      list.map(function (wf) { return '<option value="' + esc(wf.id) + '"' + (wf.id === active.id ? ' selected' : '') + '>' + esc(wf.path) + ' (' + esc(wf.code) + ')</option>'; }).join('') +
-      '</select></div>';
-  }
+  /* ---------- working-folder preparation notice/gate (document registration now happens directly inside Shared Folder via "+ Register document") ---------- */
   window.ocdaDrivePersonalPanel = function () {
     var d = D(); if (!d || !d.hasFolder() || !ocdaCanAdd()) return '';
     if (!d.hasWorkingFolders || !d.hasWorkingFolders()) {
       if (role() === 'contributor') {
         return '<div class="ocda-wf-gate" role="status" style="border:1px solid var(--amber);border-radius:10px;padding:13px;margin:0 0 14px"><b>' + T('Working folders not prepared yet', 'Folder kerja belum disiapkan') + '</b><div class="tiny muted" style="margin-top:4px">' + T('Waiting for the Project Owner or Admin to prepare the project working folders before documents can be registered.', 'Menunggu Owner atau Admin proyek menyiapkan folder kerja proyek sebelum dokumen dapat didaftarkan.') + '</div></div>';
       }
-      return '<div class="ocda-wf-notice" style="border:1px solid var(--line);border-radius:10px;padding:11px 13px;margin:0 0 14px;display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap"><span class="tiny muted">' + T('Prepare working folders so every registered document carries a folder code and stays linked to its folder.', 'Siapkan folder kerja agar setiap dokumen terdaftar membawa kode folder dan tetap terikat ke foldernya.') + '</span><button type="button" class="btn primary" onclick="ocdaDrivePrepareFolders()">' + T('Prepare working folders', 'Siapkan folder kerja') + '</button></div>' +
-        '<section class="ocda-personal-drive-panel" style="border:1px solid var(--line);border-radius:10px;padding:13px;margin:0 0 14px;display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap"><div style="min-width:200px;flex:1"><b>' + T('My Google Drive', 'Google Drive Saya') + '</b><div class="tiny muted" style="margin-top:3px">' + T('Select a file from your Google Drive to register it directly to this project. Labeling and access are assigned automatically; your original stays private.', 'Pilih file dari Google Drive Anda untuk langsung didaftarkan ke proyek ini. Label dan akses ditetapkan otomatis; file asli Anda tetap privat.') + '</div></div><button type="button" class="btn primary" data-drive-personal onclick="ocdaDriveRegister(\'personal\')">' + T('Select from My Google Drive', 'Pilih dari Google Drive Saya') + '</button></section>';
+      return '<div class="ocda-wf-notice" style="border:1px solid var(--line);border-radius:10px;padding:11px 13px;margin:0 0 14px;display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap"><span class="tiny muted">' + T('Prepare working folders so every registered document carries a folder code and stays linked to its folder.', 'Siapkan folder kerja agar setiap dokumen terdaftar membawa kode folder dan tetap terikat ke foldernya.') + '</span><button type="button" class="btn primary" onclick="ocdaDrivePrepareFolders()">' + T('Prepare working folders', 'Siapkan folder kerja') + '</button></div>';
     }
-    return targetFolderStrip() + '<section class="ocda-personal-drive-panel" style="border:1px solid var(--line);border-radius:10px;padding:13px;margin:0 0 14px;display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap"><div style="min-width:200px;flex:1"><b>' + T('My Google Drive', 'Google Drive Saya') + '</b><div class="tiny muted" style="margin-top:3px">' + T('Select one or multiple files from your Google Drive for single or batch registration. Labeling and access are assigned automatically; your originals stay private.', 'Pilih satu atau beberapa file dari Google Drive Anda untuk pendaftaran tunggal atau massal (batch). Label dan akses ditetapkan otomatis; file asli Anda tetap privat.') + '</div></div><button type="button" class="btn primary" data-drive-personal onclick="ocdaDriveRegister(\'personal\')">' + T('Select from My Google Drive', 'Pilih dari Google Drive Saya') + '</button></section>';
+    return '';
   };
 
-  window.ocdaDriveLocalPanel = function (headingEn, headingId) {
-    var d = D(); if (!d || !d.hasFolder() || !ocdaCanAdd()) return '';
-    if ((!d.hasWorkingFolders || !d.hasWorkingFolders()) && role() === 'contributor') return '';
-    var titleText = T(headingEn || 'My Local Files', headingId || 'File Lokal Saya');
-    return '<section class="ocda-device-panel ocda-drive-form" style="border:1px solid var(--line);border-radius:10px;padding:13px;margin:0 0 14px"><div style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap"><div style="min-width:200px;flex:1"><b>' + titleText + '</b><div class="tiny muted" style="margin-top:3px">' + T('Select one or multiple files from this device for single or batch registration. Labeling and access are assigned automatically.', 'Pilih satu atau beberapa file dari perangkat ini untuk pendaftaran tunggal atau massal (batch). Label dan akses ditetapkan otomatis.') + '</div></div><div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">' +
-      '<label class="btn primary" style="cursor:pointer">' + T('Select from this device', 'Pilih dari perangkat ini') + '<input id="ocdaDriveFile" type="file" multiple accept=".pdf,image/*,.dwg,.dxf,.xlsx,.xls,.docx,.doc" style="display:none" onchange="ocdaDriveRegister(\'upload\')"></label>' +
-      '<button type="button" class="btn" data-drive-pick onclick="ocdaDriveFiles(false)">' + T('Previously submitted', 'Pernah diajukan') + '</button>' +
-      '</div></div>' +
-      '<div id="ocdaFileList" class="ocda-file-list">' + listHtml + '</div>' +
-      '<p class="tiny muted" style="margin:8px 0 0;line-height:1.5">' + (d.reviewReady && d.reviewReady() ? T('Submitted files go to the Owner\'s Google Drive (' + esc(folderName()) + ' - REVIEW › 01 UNREVIEWED) with automatic revision codes and role-based access.', 'File yang diajukan masuk ke Google Drive Owner (' + esc(folderName()) + ' - REVIEW › 01 UNREVIEWED) dengan kode revisi dan akses sesuai peran secara otomatis.') : T('Submitted files go to your Google Drive (' + esc(folderName()) + ' - SUBMISSIONS › 02 SHARED) with automatic revision codes and role-based access.', 'File yang diajukan masuk ke Google Drive Anda (' + esc(folderName()) + ' - SUBMISSIONS › 02 SHARED) dengan kode revisi dan akses sesuai peran secara otomatis.')) + '</p></section>';
-  };
+  window.ocdaDriveLocalPanel = function () { return ''; };
 
   /* ---------- register note on Documents (file sources live in Folders) ---------- */
   window.ocdaDriveForm = function () {
@@ -1551,7 +1773,7 @@
                 .then(function () { return window.alsoDocs.setStatus(prev.id, 'archived', { supersededBy: rec.id }).catch(function (e) { console.warn('ALSO archive rejected:', e && e.code || e) }) });
             })
             .then(function () { listHtml = ''; rec.shared = true; rec.localOnly = false; if (typeof ocdaNotifyRegistered === 'function') ocdaNotifyRegistered(rec); return ocdaPutLocal(rec) })
-            .then(function () { if (over) closeModal(); return ocdaLoad() })
+            .then(function () { if (over || document.querySelector('.ocda-reg-modal')) closeModal(); return ocdaLoad() })
             .then(function () {
               var r = ocdaDocs.find(function (x) { return x.id === rec.id }) || rec; r.blob = blob; r.localCopy = true;
               if (typeof render === 'function') render();
@@ -1635,7 +1857,7 @@
       var what = takeResume();
       if (back !== 'ok' || !d.connected()) { toast(back === 'not-granted' ? T('ALSO needs permission to use its own files in your Google Drive. Try again and tick the Drive box before you press Continue.', 'ALSO memerlukan izin untuk file miliknya di Google Drive Anda. Coba lagi dan centang kotak Drive sebelum menekan Lanjutkan.') : T('Google Drive didn\'t connect. Tap the button again.', 'Google Drive tidak terhubung. Tekan tombolnya sekali lagi.')); rerender(); return }
       if (what === 'setup' && isOwner() && !d.hasFolder()) { ocdaDriveSetup(); return }
-      if (what === 'files') { if (typeof go === 'function') go('folders'); else rerender(); setTimeout(function () { ocdaDriveFiles(false) }, 0); return }
+      if (what === 'files') { if (typeof go === 'function') go('folders'); else rerender(); setTimeout(function () { if (typeof ocdaCdeRegisterModal === 'function') ocdaCdeRegisterModal(); ocdaDriveFiles(false) }, 0); return }
       if (what === 'health' && isMgr()) { rerender(); setTimeout(ocdaDriveHealth, 0); return }
       toast(T('Google Drive is connected. Tap the button again to continue.', 'Google Drive terhubung. Tekan tombolnya sekali lagi untuk melanjutkan.'));
     }
