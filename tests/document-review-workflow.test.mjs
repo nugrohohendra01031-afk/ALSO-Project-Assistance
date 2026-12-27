@@ -1189,6 +1189,36 @@ t('Remove deletes the document and its review notes', !(await dbGet('documents',
   t('Right-clicking the Scale Block switches live between Block Style and Ratio Style, saves default, and dragging moves the block without changing calibration',
     scalePopOpen && ratioRendered && w.reviewLoadToolDefaults().scale?.scaleStyle === 'ratio' && movedScaleCleanly);
 
+  // Direct lower-right resize grip: keep the block anchored and preserve the calibrated measurement/ratio.
+  const scaleResizeGrip = sSc.querySelector('[data-scale-resize="se"]');
+  const fontBeforeResize = w.eval('reviewBaseStyleFor("scale", reviewEditor.scales["1"]).fontSize');
+  const bxBeforeResize = w.eval('reviewEditor.scales["1"].bx');
+  const byBeforeResize = w.eval('reviewEditor.scales["1"].by');
+  const factorBeforeResize = w.reviewFactor(1).f;
+  const resizeLayout = w.eval('reviewScaleBlockLayout(reviewEditor.scales["1"], 1, reviewEditor.pageWidth, reviewEditor.pageHeight)');
+  const resizePageW = w.eval('reviewEditor.pageWidth');
+  const resizePageH = w.eval('reviewEditor.pageHeight');
+  const resizeHu = w.eval('reviewEditor.svgU || 1');
+  const gripX = rSc.left + (resizeLayout.x + resizeLayout.w - 9 * resizeHu) / resizePageW * rSc.width;
+  const gripY = rSc.top + (resizeLayout.y + resizeLayout.h - 9 * resizeHu) / resizePageH * rSc.height;
+  const gripOmittedFromPrint = w.eval('reviewEditor.printSvg=true; var scalePrintNodes=reviewScaleBlockNodes(reviewEditor.scales["1"],1,reviewEditor.pageWidth,reviewEditor.pageHeight); var noResizeGrip=!scalePrintNodes.some(function(n){return n.getAttribute && n.getAttribute("data-scale-resize")!==null}); reviewEditor.printSvg=false; noResizeGrip');
+  const resizeDelta = fontBeforeResize >= 2.1 ? -24 : 24;
+  if (scaleResizeGrip) {
+    sSc.onpointerdown({ type: 'pointerdown', currentTarget: sSc, target: scaleResizeGrip, clientX: gripX, clientY: gripY, button: 0, pointerId: 35, pointerType: 'mouse' });
+    sSc.onpointermove({ type: 'pointermove', currentTarget: sSc, target: scaleResizeGrip, clientX: gripX + resizeDelta, clientY: gripY + resizeDelta, button: 0, pointerId: 35, pointerType: 'mouse' });
+    sSc.onpointerup({ type: 'pointerup', currentTarget: sSc, target: scaleResizeGrip, clientX: gripX + resizeDelta, clientY: gripY + resizeDelta, button: 0, pointerId: 35, pointerType: 'mouse' });
+  }
+  const fontAfterResize = w.eval('reviewBaseStyleFor("scale", reviewEditor.scales["1"]).fontSize');
+  const bxAfterResize = w.eval('reviewEditor.scales["1"].bx');
+  const byAfterResize = w.eval('reviewEditor.scales["1"].by');
+  const factorAfterResize = w.reviewFactor(1).f;
+  const directResizeOk = !!scaleResizeGrip && Math.abs(fontAfterResize - fontBeforeResize) > 0.05 &&
+    fontAfterResize >= 0.6 && fontAfterResize <= 2.2 &&
+    bxAfterResize === bxBeforeResize && byAfterResize === byBeforeResize &&
+    Math.abs(factorAfterResize - factorBeforeResize) < 1e-9;
+  t('Selected Scale Block exposes a direct resize grip; resizing preserves its position and calibrated scale', directResizeOk);
+  t('Direct resize grip is excluded from printed/exported SVG', gripOmittedFromPrint);
+
   // ---- Vector PDF Object Snap (OSNAP: Endpoint, Intersection, Midpoint) across ALL linework tools ----
   // Build a real CAD-style vector PDF (600 x 400 pt) with exact structural grid lines:
   // Horizontal grid lines at y=100 (top=0.75) and y=300 (top=0.25), x from 100..500 (0.1667..0.8333)
