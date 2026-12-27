@@ -24,20 +24,63 @@ import { revName, recordFileName } from "./also-sheet-status.js";
 import { cleanBlueprint, makeFolderCode, normalizeFolderCode, applyFolderSignature } from "./also-folder-templates.js";
 
 export const FOLDER_PREFIX = "ALSO - ";
-// Owner's decision (2026-12-24): nothing loose in My Drive. Every ALSO folder lives in one "ALSO" folder with one child
-// folder that holds the project folders: My Drive / ALSO / ALSO PROJECT ASSISTANT / "ALSO - <project>" (and each person's
-// "ALSO - <project> - SUBMISSIONS"). ALSO finds its own two folders again by a hidden tag, never by name.
+// Owner's decision (2026-12-24 & 2026-12-27): nothing loose in My Drive, and every project folder starts with a
+// chronological YYMMDD prefix so users can sort projects oldest-to-newest in Google Drive / Windows Explorer.
+// Inside My Drive / ALSO / ALSO PROJECT ASSISTANT /:
+//   - "YYMMDD ALSO - <project>"           pure deliverable working folders (latest approved A1/B1 files only)
+//   - "YYMMDD ALSO - <project> - REVIEW"  in-progress submissions (01 UNREVIEWED, 02 REVIEWED)
+//   - "YYMMDD ALSO - <project> - ARCHIVE" ONE central archive for superseded revisions & Lifecycle Records
 export const HOME_FOLDER = ["ALSO", "home"];
 export const PROJECTS_FOLDER = ["ALSO PROJECT ASSISTANT", "project-assistant"];
-// ISO 19650 common data environment. WIP and SHARED live in each submitter's own Drive; PUBLISHED (approved by the
-// Owner) and ARCHIVE (superseded) live in the Owner's project folder.
-export const STAGE_FOLDERS = [["published", "03 PUBLISHED"], ["archive", "04 ARCHIVE"]];
+// No numbered system folders (03 PUBLISHED / 04 ARCHIVE) are created inside the deliverable project folder anymore.
+export const STAGE_FOLDERS = [];
 export const SUBMIT_FOLDERS = [["wip", "01 WIP"], ["shared", "02 SHARED"]];
 // The Owner's review folder, next to the project folder: 01 UNREVIEWED (submissions) and 02 REVIEWED (Admin-stamped).
 export const REVIEW_FOLDERS = [["unreviewed", "01 UNREVIEWED"], ["reviewed", "02 REVIEWED"]];
-export const reviewFolderNameFor = project => (FOLDER_PREFIX + (String(project || "").trim() || "Project") + " - REVIEW").slice(0, 200);
-export const submitFolderNameFor = (project, person) => (FOLDER_PREFIX + (String(project || "").trim() || "Project") + " - SUBMISSIONS" + (person ? " (" + String(person).slice(0, 60) + ")" : "")).slice(0, 200);
-export const folderNameFor = name => (FOLDER_PREFIX + (String(name || "").trim() || "Project")).slice(0, 200);
+export function dateStampYYMMDD(src = null) {
+  let d = null;
+  if (src instanceof Date) d = src;
+  else if (src && typeof src.toDate === "function") d = src.toDate();
+  else if (src && typeof src.seconds === "number") d = new Date(src.seconds * 1000);
+  else if (typeof src === "number" || (typeof src === "string" && src.trim())) {
+    const parsed = new Date(src);
+    if (!Number.isNaN(parsed.getTime())) d = parsed;
+  }
+  if (!d || Number.isNaN(d.getTime())) d = new Date();
+  const yy = String(d.getFullYear()).slice(-2);
+  const mm = String(d.getMonth() + 1).padStart(2, "0");
+  const dd = String(d.getDate()).padStart(2, "0");
+  return yy + mm + dd;
+}
+function projectBaseParts(name, date = null) {
+  let raw = String(name || "").trim();
+  let stamp = "";
+  const m = raw.match(/^(\d{6})\s+(.*)$/);
+  if (m) {
+    stamp = m[1];
+    raw = m[2].trim();
+  }
+  if (raw.toUpperCase().startsWith(FOLDER_PREFIX)) {
+    raw = raw.slice(FOLDER_PREFIX.length).trim();
+  }
+  return { stamp: stamp || dateStampYYMMDD(date), clean: raw || "Project" };
+}
+export const folderNameFor = (name, date = null) => {
+  const { stamp, clean } = projectBaseParts(name, date);
+  return (stamp + " " + FOLDER_PREFIX + clean).slice(0, 200);
+};
+export const reviewFolderNameFor = (project, date = null) => {
+  const { stamp, clean } = projectBaseParts(project, date);
+  return (stamp + " " + FOLDER_PREFIX + clean + " - REVIEW").slice(0, 200);
+};
+export const archiveFolderNameFor = (project, date = null) => {
+  const { stamp, clean } = projectBaseParts(project, date);
+  return (stamp + " " + FOLDER_PREFIX + clean + " - ARCHIVE").slice(0, 200);
+};
+export const submitFolderNameFor = (project, person, date = null) => {
+  const { stamp, clean } = projectBaseParts(project, date);
+  return (stamp + " " + FOLDER_PREFIX + clean + " - SUBMISSIONS" + (person ? " (" + String(person).slice(0, 60) + ")" : "")).slice(0, 200);
+};
 export const normEmail = e => String(e || "").trim().toLowerCase();
 // ISO 19650 status codes in the file name (owner's decision, 2026-12-24; codes from the UK National Annex to ISO 19650-2).
 // A submission keeps the name it was submitted with until it is stamped (owner's decision, 22:06 Jakarta):
@@ -70,10 +113,12 @@ export function wantedDriveRole(role, override = "") {
   return "";
 }
 
-// The review folder ("ALSO - <project> - REVIEW"): Admins edit it (their Reviewed stamp moves files to 02 REVIEWED);
+// The review folder ("YYMMDD ALSO - <project> - REVIEW"): Admins edit it (their Reviewed stamp moves files to 02 REVIEWED);
 // Contributors view it, and add files to 01 UNREVIEWED (wantedUploadRole). Members and Viewers have no access.
 export function wantedReviewRole(role) { return role === "admin" ? "writer" : role === "contributor" ? "reader" : "" }
 export function wantedUploadRole(role) { return role === "contributor" ? "writer" : "" }
+// The sibling archive folder ("YYMMDD ALSO - <project> - ARCHIVE"): Admins and Contributors move superseded/rejected files there; Members & Viewers have no access.
+export function wantedArchiveRole(role) { return role === "admin" || role === "contributor" ? "writer" : "" }
 
 // The waiting sharing changes: what the project's roles want, minus what the access record says Drive has.
 export function pendingChanges(project, access, want = wantedDriveRole) {
@@ -124,14 +169,15 @@ const TEXT = {
 export function projectDriveErrorText(e, lang = "en") { return e && TEXT[e.code] ? TEXT[e.code][lang === "id" ? 1 : 0] : "" }
 
 export function createProjectDrive({ drive, data, getProject, getUser, getRole, lang = () => "en" }) {
-  const S = { config: null, access: null, reviewAccess: null, uploadAccess: null, requests: [], myRequest: null, mySubmit: null, loaded: false, granted: new Set() };
+  const S = { config: null, access: null, reviewAccess: null, uploadAccess: null, archiveAccess: null, requests: [], myRequest: null, mySubmit: null, loaded: false, granted: new Set() };
   const project = () => getProject() || {};
   const user = () => getUser() || {};
   const role = () => getRole() || "";
   const isOwner = () => role() === "owner";
   const isManager = () => role() === "owner" || role() === "admin";
   const canRegister = () => isManager() || role() === "contributor";
-  const ownerFolders = () => S.config ? [S.config.folderId, ...Object.keys(S.config.subfolders || {}), ...Object.keys(S.config.workingFolders || {})] : [];
+  const archiveFolderId = () => (S.config && S.config.stages && S.config.stages.archive) || "";
+  const ownerFolders = () => S.config ? [S.config.folderId, archiveFolderId(), ...Object.keys(S.config.subfolders || {}), ...Object.keys(S.config.workingFolders || {})].filter(Boolean) : [];
   const review = () => (S.config && S.config.review && S.config.review.unreviewedId && S.config.review.reviewedId) ? S.config.review : null;
   const reviewFolders = () => { const r = review(); return r ? [r.folderId, r.unreviewedId, r.reviewedId].filter(Boolean) : [] };
   // Submissions go to the Owner's 01 UNREVIEWED once Google has given this person access to it (the Owner's or an Admin's
@@ -142,10 +188,11 @@ export function createProjectDrive({ drive, data, getProject, getUser, getRole, 
     const rec = role() === "contributor" ? S.uploadAccess : role() === "admin" ? S.reviewAccess : null, p = rec && rec.people && rec.people[user().uid];
     return !!(p && p.state === "shared");
   };
-  // The folders whose sharing ALSO keeps up to date: the project folder, and the review folder with its 01 UNREVIEWED.
+  // The folders whose sharing ALSO keeps up to date: the project folder, the review folder + 01 UNREVIEWED, and the sibling Archive folder.
   const targets = () => {
-    const t = [{ key: "access", folderId: S.config.folderId, want: wantedDriveRole }], r = review();
+    const t = [{ key: "access", folderId: S.config.folderId, want: wantedDriveRole }], r = review(), ar = archiveFolderId();
     if (r) { t.push({ key: "reviewAccess", folderId: r.folderId, want: wantedReviewRole }); t.push({ key: "uploadAccess", folderId: r.unreviewedId, want: wantedUploadRole }) }
+    if (ar && (!S.config.subfolders || !S.config.subfolders[ar])) t.push({ key: "archiveAccess", folderId: ar, want: wantedArchiveRole });
     return t;
   };
   const myFolders = () => S.mySubmit ? [S.mySubmit.folderId, S.mySubmit.sharedId, S.mySubmit.wipId].filter(Boolean) : [];
@@ -163,10 +210,10 @@ export function createProjectDrive({ drive, data, getProject, getUser, getRole, 
   // Files are shared with the email of each person's ALSO account, so Drive has to be connected with that same Google
   // account: with any other account the shared files can't be seen (Google's window then shows "No documents").
   const accountMismatch = () => { const c = normEmail(drive.connectedEmail()), u = normEmail(user().email); return !!(c && u && c !== u) };
-  const makeStages = async parentId => {
-    const stages = {}, subfolders = {};
-    for (const [key, label] of STAGE_FOLDERS) { const sub = await drive.createFolder(label, parentId); stages[key] = sub.id; subfolders[sub.id] = label }
-    return { stages, subfolders };
+  // Creates the ONE sibling Archive folder outside the deliverable project folder (My Drive / ALSO / ALSO PROJECT ASSISTANT / "YYMMDD ALSO - <project> - ARCHIVE").
+  const makeStages = async (_parentId, p = project()) => {
+    const ar = await drive.createFolder(archiveFolderNameFor(p.name, p.createdAt), await projectsFolder());
+    return { stages: { archive: ar.id }, subfolders: {} };
   };
   // My Drive / ALSO / ALSO PROJECT ASSISTANT, made once per Google account and found again by its tag.
   let projectsMemo = null, tidied = false;
@@ -191,7 +238,8 @@ export function createProjectDrive({ drive, data, getProject, getUser, getRole, 
   let reviewMemo = null;
   const makeReview = () => reviewMemo || (reviewMemo = (async () => {
     if (review()) return review();
-    const root = await drive.createFolder(reviewFolderNameFor(project().name), await projectsFolder());
+    const p = project();
+    const root = await drive.createFolder(reviewFolderNameFor(p.name, p.createdAt), await projectsFolder());
     const r = { folderId: root.id, folderLink: root.webViewLink || ("https://drive.google.com/drive/folders/" + root.id) };
     for (const [key, label] of REVIEW_FOLDERS) { const sub = await drive.createFolder(label, root.id); r[key + "Id"] = sub.id }
     S.config = { ...S.config, review: r };
@@ -275,30 +323,33 @@ export function createProjectDrive({ drive, data, getProject, getUser, getRole, 
     connectedEmail: () => drive.connectedEmail(),
     folder: () => S.config,
     hasFolder: () => !!(S.config && S.config.folderId),
-    // Browse only the active project's shared root. Never reuse allowedParents(): it also includes
-    // the separate review and personal submission folders, which are intentionally outside this browser.
+    // Browse the active project's shared root OR its dedicated sibling Document Archive folder.
+    // Never reuse allowedParents(): it also includes the separate review and personal submission folders.
     async browseProjectFolder(folderId = (S.config && S.config.folderId)) {
       if (!S.config || !S.config.folderId) fail("no-folder");
       if (!folderId) fail("outside-folder");
       await ensureConnected();
       const rootId = S.config.folderId;
+      const arId = archiveFolderId();
+      const targetId = String(folderId);
+      const isSiblingArchive = !!(arId && targetId === arId && (!S.config.subfolders || !S.config.subfolders[arId]));
+      const baseRootId = isSiblingArchive ? arId : rootId;
       let root;
       try {
-        root = await drive.getFile(rootId);
+        root = await drive.getFile(baseRootId);
       } catch (e) {
         // A Drive folder shared directly with this member may not yet be in drive.file's per-file allowlist.
         // Ask the member to confirm this exact project folder in Google Picker; never broaden the OAuth scope.
         if (!e || (e.code !== "no-access" && e.code !== "not-found")) throw e;
-        const confirmed = await api.grantFolder(rootId);
+        const confirmed = await api.grantFolder(baseRootId);
         if (!confirmed) throw e;
-        root = await drive.getFile(rootId);
+        root = await drive.getFile(baseRootId);
       }
       if (root.trashed || root.mimeType !== "application/vnd.google-apps.folder") fail("outside-folder");
-      const targetId = String(folderId), cache = new Map([[rootId, root]]);
-      // Verify a live folder ancestry path to this project's root. A caller-supplied ID is never trusted.
-      // Explore every parent path (with cycle/depth guards) instead of trusting the first parent returned by Drive.
+      const cache = new Map([[baseRootId, root]]);
+      // Verify a live folder ancestry path to this project's root (or sibling Archive). A caller-supplied ID is never trusted.
       async function reachesProjectRoot(id, visiting, depth) {
-        if (id === rootId) return true;
+        if (id === baseRootId) return true;
         if (depth > 40 || visiting.has(id)) return false;
         let node = cache.get(id);
         if (!node) {
@@ -311,7 +362,7 @@ export function createProjectDrive({ drive, data, getProject, getUser, getRole, 
         if (!parents.length) return false;
         const nextVisiting = new Set(visiting); nextVisiting.add(id);
         for (const parentId of parents) {
-          if (parentId === rootId) return true;
+          if (parentId === baseRootId) return true;
           if (await reachesProjectRoot(parentId, nextVisiting, depth + 1)) return true;
         }
         return false;
@@ -319,7 +370,7 @@ export function createProjectDrive({ drive, data, getProject, getUser, getRole, 
       if (!(await reachesProjectRoot(targetId, new Set(), 0))) fail("outside-folder");
       const items = await drive.listFolderContents(targetId);
       return {
-        folder: targetId === rootId ? root : await drive.getFile(targetId),
+        folder: targetId === baseRootId ? root : await drive.getFile(targetId),
         rootId,
         items: (items || []).filter(item =>
           !item.trashed &&
@@ -491,6 +542,137 @@ export function createProjectDrive({ drive, data, getProject, getUser, getRole, 
       return { id: folderId, path: fullPath, code: normCode };
     },
 
+    // Owner or Admin: import & batch-register folders created/copied outside ALSO (e.g. via Windows Explorer or Drive web).
+    // Under Google's privacy-safe drive.file scope, selecting folders once in Google Picker grants ALSO access to them.
+    async importDriveFolders({ parentId = "" } = {}) {
+      if (!isManager()) fail("not-manager");
+      if (!S.config || !S.config.folderId) fail("no-folder");
+      await ensureConnected();
+      const startId = parentId || S.config.folderId;
+      const picked = await drive.pick({
+        folderId: startId, selectFolder: true, multi: true, foldersOnly: true, lang: lang(),
+        title: lang() === "id" ? "Pilih satu atau beberapa folder Drive untuk didaftarkan ke CDE" : "Select one or more Drive folders to register in CDE"
+      });
+      if (!picked || !picked.length) return { imported: [], skippedOutside: [] };
+      const wf = await api._freshWf();
+      const imported = [], skippedOutside = [], visited = new Set();
+      const walkAndRegister = async (fid, depth) => {
+        if (!fid || visited.has(fid) || depth > 6) return;
+        visited.add(fid);
+        if (api.isSystemFolder(fid)) return;
+        let listing;
+        try { listing = await api.browseProjectFolder(fid); }
+        catch (e) {
+          if (e && e.code === "auth") throw e;
+          if (depth === 0) skippedOutside.push(fid);
+          return;
+        }
+        const fullPath = await api._liveFolderPath(fid);
+        if (fullPath) {
+          const code = (wf[fid] && wf[fid].code) || makeFolderCode(fullPath);
+          wf[fid] = { path: fullPath, code };
+          imported.push({ id: fid, path: fullPath, code });
+        }
+        const subFolders = ((listing && listing.items) || []).filter(x => x && !x.trashed && x.mimeType === "application/vnd.google-apps.folder");
+        for (const sub of subFolders) await walkAndRegister(sub.id, depth + 1);
+      };
+      for (const item of picked) {
+        if (!item || !item.id) continue;
+        if (item.mimeType && item.mimeType !== "application/vnd.google-apps.folder") continue;
+        await walkAndRegister(item.id, 0);
+      }
+      if (imported.length) await api._saveWf(wf);
+      return { imported, skippedOutside };
+    },
+
+    // Owner or Admin: clone a folder's entire subfolder tree into another destination folder inside the active project
+    // and automatically register every cloned folder as a CDE working folder with fresh destination-based codes.
+    async copyWorkingFolderStructure(sourceFolderId, destParentId) {
+      if (!isManager()) fail("not-manager");
+      if (!S.config || !S.config.folderId || !sourceFolderId || !destParentId) fail("no-folder");
+      const st = S.config.stages || {};
+      if (destParentId === st.published || destParentId === st.archive) fail("system-folder");
+      if (sourceFolderId === destParentId) fail("bad-folder-move");
+      await ensureConnected();
+      await api.browseProjectFolder(sourceFolderId);
+      await api.browseProjectFolder(destParentId);
+      // Cycle check: destination cannot be inside source
+      let walk = destParentId, depth = 0;
+      const seen = new Set();
+      while (walk && walk !== S.config.folderId && depth < 40 && !seen.has(walk)) {
+        if (walk === sourceFolderId) fail("bad-folder-move");
+        seen.add(walk); depth++;
+        const node = await drive.getFile(walk);
+        walk = (node && node.parents && node.parents[0]) || "";
+      }
+      const wf = await api._freshWf();
+      const relSet = new Set();
+      // 1. Collect subfolders visible in Drive under sourceFolderId
+      const collectDrive = async (fid, prefix, level) => {
+        if (level > 6) return;
+        const list = drive.listFolderContents ? await drive.listFolderContents(fid).catch(() => []) : [];
+        const subs = (list || []).filter(x => x && !x.trashed && x.mimeType === "application/vnd.google-apps.folder" && !api.isSystemFolder(x.id));
+        for (const sub of subs) {
+          const cleanName = String(sub.name || "").trim();
+          if (!cleanName) continue;
+          const rel = prefix ? (prefix + "/" + cleanName) : cleanName;
+          relSet.add(rel);
+          await collectDrive(sub.id, rel, level + 1);
+        }
+      };
+      await collectDrive(sourceFolderId, "", 0);
+      // 2. Also include any registered workingFolder descendants under sourceFolderId's path
+      const srcPath = sourceFolderId === S.config.folderId ? "" : await api._liveFolderPath(sourceFolderId);
+      if (srcPath) {
+        const pre = srcPath + "/";
+        for (const v of Object.values(wf)) {
+          if (v && typeof v.path === "string" && v.path.startsWith(pre)) {
+            const rel = v.path.slice(pre.length);
+            if (rel) relSet.add(rel);
+          }
+        }
+      }
+      const relPaths = Array.from(relSet).sort((a, b) => a.split("/").length - b.split("/").length || a.localeCompare(b));
+      if (!relPaths.length) return { createdCount: 0, reusedCount: 0, total: 0, copiedPaths: [] };
+      const destBasePath = destParentId === S.config.folderId ? "" : await api._liveFolderPath(destParentId);
+      const childCache = new Map();
+      const childrenOf = async pid => {
+        if (!childCache.has(pid)) {
+          const list = drive.listFolderContents ? await drive.listFolderContents(pid).catch(() => []) : [];
+          childCache.set(pid, (list || []).filter(x => x && !x.trashed && x.mimeType === "application/vnd.google-apps.folder"));
+        }
+        return childCache.get(pid);
+      };
+      let createdCount = 0, reusedCount = 0;
+      const copiedPaths = [];
+      for (const rel of relPaths) {
+        const segs = rel.split("/").filter(Boolean);
+        let curId = destParentId;
+        let curPath = destBasePath;
+        for (let i = 0; i < segs.length; i++) {
+          const seg = segs[i];
+          curPath = curPath ? (curPath + "/" + seg) : seg;
+          const list = await childrenOf(curId);
+          const found = list.find(x => String(x.name || "").trim().toLowerCase() === seg.toLowerCase());
+          if (found) {
+            curId = found.id;
+            if (i === segs.length - 1) reusedCount++;
+          } else {
+            const created = await drive.createFolder(seg, curId);
+            list.push({ id: created.id, name: seg, mimeType: "application/vnd.google-apps.folder", parents: [curId] });
+            curId = created.id;
+            if (i === segs.length - 1) createdCount++;
+          }
+          if (!wf[curId]) {
+            wf[curId] = { path: curPath, code: makeFolderCode(curPath) };
+          }
+        }
+        copiedPaths.push(curPath);
+      }
+      await api._saveWf(wf);
+      return { createdCount, reusedCount, total: copiedPaths.length, copiedPaths };
+    },
+
     // Owner or Admin: rename a working folder and/or update its folder signature code (cascades child paths; immutable IDs keep documents bound).
     async renameWorkingFolder(folderId, { name = "", code = "" } = {}) {
       if (!isManager()) fail("not-manager");
@@ -629,6 +811,9 @@ export function createProjectDrive({ drive, data, getProject, getUser, getRole, 
         S.reviewAccess = await data.getAccess(pid, "reviewAccess").catch(() => null);
         S.uploadAccess = await data.getAccess(pid, "uploadAccess").catch(() => null);
       }
+      if (S.config && S.config.stages && S.config.stages.archive && role()) {
+        S.archiveAccess = await data.getAccess(pid, "archiveAccess").catch(() => null);
+      }
       if (role() && data.getSubmitFolder) S.mySubmit = await data.getSubmitFolder(pid, user().uid).catch(() => null);
       if (isManager()) S.requests = await data.listRequests(pid).catch(() => []);
       else if (role()) S.myRequest = await data.getMyRequest(pid, user().uid).catch(() => null);
@@ -636,18 +821,19 @@ export function createProjectDrive({ drive, data, getProject, getUser, getRole, 
       return S;
     },
 
-    // One tap for the owner: connect Drive (Google's Allow screen the first time), create "ALSO - <project>",
-    // keep the link on the project, and share it with everyone already in the project.
+    // One tap for the owner: connect Drive (Google's Allow screen the first time), create "YYMMDD ALSO - <project>" +
+    // sibling "- ARCHIVE" and "- REVIEW" folders, keep the link on the project, and share with everyone in the project.
     async setupFolder() {
       if (!isOwner()) fail("not-owner");
       await ensureConnected();
       if (!S.config) {
-        const p = project(), name = folderNameFor(p.name);
+        const p = project(), name = folderNameFor(p.name, p.createdAt);
         const f = await drive.createFolder(name, await projectsFolder());
         S.config = { folderId: f.id, folderLink: f.webViewLink || ("https://drive.google.com/drive/folders/" + f.id), folderName: name,
-          ownerUid: user().uid, ownerEmail: normEmail(drive.connectedEmail() || user().email), ...(await makeStages(f.id)) };
+          ownerUid: user().uid, ownerEmail: normEmail(drive.connectedEmail() || user().email), ...(await makeStages(f.id, p)) };
         await data.saveConfig(p.id, S.config);
         S.access = { people: {} };
+        S.archiveAccess = { people: {} };
         try { await data.setFolderLink(S.config.folderLink) } catch (e) { /* the old pasted-link field is only for older pages */ }
         // Provision the Owner's defined working folders (from template or Custom Project) automatically.
         if (Array.isArray(p.folderBlueprint) && p.folderBlueprint.length) {
@@ -663,12 +849,13 @@ export function createProjectDrive({ drive, data, getProject, getUser, getRole, 
     async recreateFolder() {
       if (!isOwner()) fail("not-owner");
       await ensureConnected();
-      const p = project(), name = folderNameFor(p.name), f = await drive.createFolder(name, await projectsFolder());
+      const p = project(), name = folderNameFor(p.name, p.createdAt), f = await drive.createFolder(name, await projectsFolder());
       S.config = { ...(S.config || {}), folderId: f.id, folderLink: f.webViewLink || ("https://drive.google.com/drive/folders/" + f.id), folderName: name,
-        ownerUid: user().uid, ownerEmail: normEmail(drive.connectedEmail() || user().email), ...(await makeStages(f.id)) };
+        ownerUid: user().uid, ownerEmail: normEmail(drive.connectedEmail() || user().email), ...(await makeStages(f.id, p)) };
       await data.saveConfig(p.id, S.config);
       const keep = {}; Object.entries((S.access && S.access.people) || {}).forEach(([uid, x]) => { if (x && x.override) keep[uid] = { override: x.override } });
       S.access = { people: keep };
+      S.archiveAccess = { people: {} };
       await data.saveAccess(p.id, keep);
       try { await data.setFolderLink(S.config.folderLink) } catch (e) {}
       return api.applyPending({ interactive: false });
@@ -714,7 +901,7 @@ export function createProjectDrive({ drive, data, getProject, getUser, getRole, 
       let rec = S.mySubmit;
       if (rec && rec.sharedId) { try { const f = await drive.getFile(rec.sharedId); if (f.trashed) rec = null } catch (e) { if (e.code === "auth") throw e; if (e.code === "not-found") rec = null } }
       if (!rec || !rec.sharedId) {
-        const root = await drive.createFolder(submitFolderNameFor(project().name, user().name), await projectsFolder());
+        const root = await drive.createFolder(submitFolderNameFor(project().name, user().name, project().createdAt), await projectsFolder());
         rec = { folderId: root.id, folderLink: root.webViewLink || ("https://drive.google.com/drive/folders/" + root.id), ownerEmail: normEmail(drive.connectedEmail() || user().email), sharedWith: [] };
         for (const [key, label] of SUBMIT_FOLDERS) { const sub = await drive.createFolder(label, root.id); rec[key + "Id"] = sub.id }
       }
@@ -734,26 +921,79 @@ export function createProjectDrive({ drive, data, getProject, getUser, getRole, 
       return added;
     },
 
-    // Folders ALSO made loose in My Drive before the owner's decision move into My Drive / ALSO / ALSO PROJECT ASSISTANT: the Owner's
-    // project folder (Owner only) and this person's own submissions folder. A folder the person moved somewhere else
-    // themselves stays where it is. Runs once after Drive is connected; returns {moved}.
+    // Tidy legacy Drive folders safely when the Owner connects:
+    // 1. Move loose My Drive folders into My Drive / ALSO / ALSO PROJECT ASSISTANT.
+    // 2. Migrate legacy in-project "04 ARCHIVE" out into one clean sibling "YYMMDD ALSO - <project> - ARCHIVE" folder.
+    // 3. Trash empty legacy "03 PUBLISHED" folder (leaving it safely untouched if any legacy file still lives inside).
     async tidyFolders() {
-      if (!drive.connected() || !drive.rootFolderId || !drive.findTaggedFolder) return { moved: 0 };
-      const mine = [];
-      if (isOwner() && S.config && S.config.folderId) mine.push(S.config.folderId);
-      if (S.mySubmit && S.mySubmit.folderId) mine.push(S.mySubmit.folderId);
-      if (!mine.length) return { moved: 0 };
-      const root = await drive.rootFolderId();
-      let moved = 0;
-      for (const id of mine) {
-        try {
-          const f = await drive.getFile(id);
-          if (!root || f.trashed || !(f.parents || []).includes(root)) continue;
-          await drive.moveFile(id, await projectsFolder(), root); moved++;
-        } catch (e) { if (e.code === "auth") throw e }
+      if (!drive.connected()) return { moved: 0, migratedArchive: false, removedEmptyPublished: false };
+      let moved = 0, migratedArchive = false, removedEmptyPublished = false;
+      if (drive.rootFolderId && drive.findTaggedFolder) {
+        const mine = [];
+        if (isOwner() && S.config && S.config.folderId) mine.push(S.config.folderId);
+        if (S.mySubmit && S.mySubmit.folderId) mine.push(S.mySubmit.folderId);
+        if (mine.length) {
+          const root = await drive.rootFolderId();
+          for (const id of mine) {
+            try {
+              const f = await drive.getFile(id);
+              if (!root || f.trashed || !(f.parents || []).includes(root)) continue;
+              await drive.moveFile(id, await projectsFolder(), root); moved++;
+            } catch (e) { if (e.code === "auth") throw e }
+          }
+        }
+      }
+      if (isOwner() && S.config && S.config.folderId && S.config.stages) {
+        let configChanged = false;
+        const nextStages = { ...S.config.stages };
+        const nextSubs = { ...(S.config.subfolders || {}) };
+        // 2. Migrate legacy "04 ARCHIVE" sitting inside the deliverable folder out to a sibling "- ARCHIVE" folder
+        const oldArId = nextStages.archive;
+        if (oldArId && nextSubs[oldArId]) {
+          try {
+            const oldAr = await drive.getFile(oldArId);
+            if (oldAr && !oldAr.trashed && (oldAr.parents || []).includes(S.config.folderId)) {
+              const p = project();
+              const pfId = await projectsFolder();
+              const newAr = await drive.createFolder(archiveFolderNameFor(p.name, p.createdAt), pfId);
+              const children = drive.listFolderContents ? await drive.listFolderContents(oldArId).catch(() => []) : (drive.listFolder ? await drive.listFolder(oldArId).catch(() => []) : []);
+              for (const child of (children || [])) {
+                if (child && !child.trashed) {
+                  await drive.moveFile(child.id, newAr.id, oldArId);
+                }
+              }
+              nextStages.archive = newAr.id;
+              delete nextSubs[oldArId];
+              configChanged = true;
+              migratedArchive = true;
+              if (drive.trashFile) { try { await drive.trashFile(oldArId) } catch (e) { if (e && e.code === "auth") throw e } }
+            }
+          } catch (e) { if (e && e.code === "auth") throw e; console.warn("ALSO archive migrate:", e && e.code || e) }
+        }
+        // 3. Retire empty legacy "03 PUBLISHED" folder inside the deliverable folder (preserve untouched if it still holds files)
+        const oldPubId = nextStages.published;
+        if (oldPubId) {
+          try {
+            const oldPub = await drive.getFile(oldPubId);
+            if (oldPub && !oldPub.trashed && (oldPub.parents || []).includes(S.config.folderId)) {
+              const children = drive.listFolderContents ? await drive.listFolderContents(oldPubId).catch(() => null) : (drive.listFolder ? await drive.listFolder(oldPubId).catch(() => null) : null);
+              if (Array.isArray(children) && children.filter(x => x && !x.trashed).length === 0) {
+                delete nextStages.published;
+                delete nextSubs[oldPubId];
+                configChanged = true;
+                removedEmptyPublished = true;
+                if (drive.trashFile) { try { await drive.trashFile(oldPubId) } catch (e) { if (e && e.code === "auth") throw e } }
+              }
+            }
+          } catch (e) { if (e && e.code === "auth") throw e; console.warn("ALSO published cleanup:", e && e.code || e) }
+        }
+        if (configChanged) {
+          S.config = { ...S.config, stages: nextStages, subfolders: nextSubs };
+          await data.saveConfig(project().id, S.config);
+        }
       }
       S.tidied = moved;
-      return { moved };
+      return { moved, migratedArchive, removedEmptyPublished };
     },
 
     // The files ALSO can show from this person's own submissions folder (01 WIP and 02 SHARED), newest first, each with
@@ -905,12 +1145,12 @@ export function createProjectDrive({ drive, data, getProject, getUser, getRole, 
       if (!entry || !entry.driveFileId) fail("no-folder");
       await ensureConnected();
       const publishedDir = (S.config.stages && S.config.stages.published) || S.config.folderId;
-      const archiveDir = (S.config.stages && S.config.stages.archive) || publishedDir;
+      const archiveDir = (S.config.stages && S.config.stages.archive) || S.config.folderId;
       const pre = prefix === "B1" ? "B1" : "A1";
-      // Finalized A1 documents return to their permanent home working folder (entry.sourceFolderId) when available.
-      // Safe fallback to 03 PUBLISHED if the working folder was deleted/trashed in Drive.
+      // Approved deliverables (A1 and B1) return directly to their permanent home working folder (entry.sourceFolderId)
+      // when available; safe fallback to legacy 03 PUBLISHED or project root if the working folder was trashed/absent.
       let to = publishedDir, toHomeFolder = false;
-      if (pre === "A1" && entry.sourceFolderId) {
+      if (entry.sourceFolderId) {
         try {
           const home = await drive.getFile(entry.sourceFolderId);
           if (home && !home.trashed && home.mimeType === "application/vnd.google-apps.folder") {
@@ -919,8 +1159,8 @@ export function createProjectDrive({ drive, data, getProject, getUser, getRole, 
           }
         } catch (e) { if (e && e.code === "auth") throw e; }
       }
-      // Keep the home working folder clean (only the official A1 PDF); store the Lifecycle Record in 04 ARCHIVE.
-      const recordDir = toHomeFolder ? archiveDir : to;
+      // Keep the home working folder clean (only the official A1/B1 PDF); store the Lifecycle Record in the sibling ARCHIVE folder.
+      const recordDir = archiveDir || to;
       const asBlob = b => typeof Blob !== "undefined" && b instanceof Blob ? b : new Blob([b], { type: "application/pdf" });
       if (pdf) {
         const nm = entry.fileName || entry.title || "Document";
@@ -1250,7 +1490,10 @@ export async function packProjectArchiveInDrive({ drive, config, project = {}, o
   const movedMain = await moveAndMark(config.folderId);
   const revId = config.review && config.review.folderId;
   const movedReview = revId ? await moveAndMark(revId) : false;
-  const targetSummaryDir = (config.stages && config.stages.archive) || config.folderId;
+  const arId = config.stages && config.stages.archive;
+  const siblingArchive = !!(arId && (!config.subfolders || !config.subfolders[arId]));
+  const movedArchive = siblingArchive ? await moveAndMark(arId) : false;
+  const targetSummaryDir = arId || config.folderId;
   let summaryFileId = "";
   try {
     const txt = buildArchiveSummaryText({ project, config, reason, note, docs });
@@ -1259,8 +1502,8 @@ export async function packProjectArchiveInDrive({ drive, config, project = {}, o
     const up = await drive.upload(blob, targetSummaryDir, `Project Archive Summary_${stamp}.txt`);
     summaryFileId = (up && up.id) || "";
   } catch (e) { if (e && e.code === "auth") throw e; }
-  const revokedCount = await revokeNonOwnerDriveAccess(drive, [config.folderId, revId, config.review && config.review.unreviewedId], ownerEmail);
-  return { packed: movedMain, archivedRootId, movedMain, movedReview, revokedCount, summaryFileId };
+  const revokedCount = await revokeNonOwnerDriveAccess(drive, [config.folderId, revId, config.review && config.review.unreviewedId, siblingArchive ? arId : ""], ownerEmail);
+  return { packed: movedMain, archivedRootId, movedMain, movedReview, movedArchive, revokedCount, summaryFileId };
 }
 
 // Unpacks the project's Google Drive folders back into ALSO › ALSO PROJECT ASSISTANT and optionally restores team permissions.
@@ -1282,6 +1525,9 @@ export async function unpackProjectArchiveInDrive({ drive, config, restorePeople
   const movedMain = await restoreOne(config.folderId);
   const revId = config.review && config.review.folderId;
   const movedReview = revId ? await restoreOne(revId) : false;
+  const arId = config.stages && config.stages.archive;
+  const siblingArchive = !!(arId && (!config.subfolders || !config.subfolders[arId]));
+  const movedArchive = siblingArchive ? await restoreOne(arId) : false;
   let restoredCount = 0;
   for (const person of (restorePeople || [])) {
     const email = normEmail(person && person.email);
@@ -1297,19 +1543,27 @@ export async function unpackProjectArchiveInDrive({ drive, config, restorePeople
         const ur = wantedUploadRole(person.role);
         if (ur) await drive.addPermission(config.review.unreviewedId, email, ur, "");
       }
+      if (siblingArchive) {
+        const ar = wantedArchiveRole(person.role);
+        if (ar) await drive.addPermission(arId, email, ar, "");
+      }
       restoredCount++;
     } catch (e) { if (e && e.code === "auth") throw e; }
   }
-  return { unpacked: movedMain, projectsRootId, movedMain, movedReview, restoredCount };
+  return { unpacked: movedMain, projectsRootId, movedMain, movedReview, movedArchive, restoredCount };
 }
 
 // Moves the archived project's Google Drive folders into the Owner's Google Drive Trash (recoverable for 30 days).
 export async function trashProjectInDrive({ drive, config }) {
-  if (!drive || !config || !config.folderId) return { trashedMain: false, trashedReview: false };
-  let trashedMain = false, trashedReview = false;
+  if (!drive || !config || !config.folderId) return { trashedMain: false, trashedReview: false, trashedArchive: false };
+  let trashedMain = false, trashedReview = false, trashedArchive = false;
   try { await drive.trashFile(config.folderId); trashedMain = true; } catch (e) { if (e && e.code === "auth") throw e; }
   if (config.review && config.review.folderId) {
     try { await drive.trashFile(config.review.folderId); trashedReview = true; } catch (e) { if (e && e.code === "auth") throw e; }
   }
-  return { trashedMain, trashedReview };
+  const arId = config.stages && config.stages.archive;
+  if (arId && (!config.subfolders || !config.subfolders[arId])) {
+    try { await drive.trashFile(arId); trashedArchive = true; } catch (e) { if (e && e.code === "auth") throw e; }
+  }
+  return { trashedMain, trashedReview, trashedArchive };
 }

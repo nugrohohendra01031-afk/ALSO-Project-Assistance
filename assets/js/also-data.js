@@ -951,7 +951,7 @@ export function saveDriveConfig(pid,u,c){
 export const saveWorkingFolders=(pid,wf)=>updateDoc(driveDocOf(pid,"config"),{workingFolders:cleanWorkingFoldersMap(wf),updatedAt:serverTimestamp()});
 // Access records, one per folder ALSO shares: the project folder ("access"), the review folder ("reviewAccess") and its
 // 01 UNREVIEWED ("uploadAccess"). Same shape; written by the Owner's or an Admin's app.
-export const DRIVE_ACCESS_DOCS=["access","reviewAccess","uploadAccess"];
+export const DRIVE_ACCESS_DOCS=["access","reviewAccess","uploadAccess","archiveAccess"];
 const accessDoc=k=>DRIVE_ACCESS_DOCS.includes(k)?k:"access";
 export const getDriveAccess=(pid,k="access")=>getDoc(driveDocOf(pid,accessDoc(k))).then(s=>s.exists()?{people:s.data().people||{}}:{people:{}});
 export function saveDriveAccess(pid,people,k="access"){

@@ -2,6 +2,25 @@
   "note": "App-wide notices shown in every account's bell (software updates, terms and policy changes). Newest first. The newest \"update\" entry is also shown once to each account as a What's new card the first time the app opens after it is deployed. Every pull request with a change users will notice adds its entry here (id unique, never reused; items and items_id are the short lines of the card, technical terms in English in both languages).",
   "items": [
     {
+      "id": "2026-12-27-cde-archive-and-folder-ux",
+      "type": "update",
+      "date": "2026-12-27T07:05:00+07:00",
+      "title": "What's new: Cleaner Project Folders, Separate Archive, Drive Import & Right-Click Tree",
+      "title_id": "Yang baru: Folder Proyek Lebih Bersih, Arsip Terpisah, Impor Drive & Menu Klik Kanan",
+      "body": "Project deliverable folders stay completely clean without 03 PUBLISHED or 04 ARCHIVE clutter inside, new projects receive a YYMMDD date prefix for chronological sorting, and CDE folder management now includes Collapse/Expand All, right-click menus, batch Drive folder import, and one-click subfolder cloning.",
+      "body_id": "Folder proyek utama kini bersih tanpa folder 03 PUBLISHED atau 04 ARCHIVE di dalamnya, proyek baru otomatis memakai awalan tanggal YYMMDD agar mudah diurutkan, serta pengelolaan folder CDE kini dilengkapi Tutup/Buka Semua, menu klik kanan, impor folder Drive massal, dan salin struktur subfolder sekali klik.",
+      "items": [
+        "Separate Document Archive & YYMMDD prefix: new projects create YYMMDD ALSO - <Project> alongside a single sibling - ARCHIVE folder (no 03 PUBLISHED or 04 ARCHIVE inside deliverables). Existing projects safely migrate empty legacy folders automatically on Owner connect.",
+        "Flexible Drive Folder Import & Structure Copy: copied folders in Windows Explorer or Google Drive? Click Import from Drive to register them in one batch, or right-click any folder and choose Copy subfolder structure to… to clone nested folders in one click.",
+        "Smarter CDE Folder Tree: Collapse All / Expand All buttons, larger tree chevrons, double-click expand/collapse, clean unnumbered Document Archive at the bottom, and full right-click context menus on folders and files."
+      ],
+      "items_id": [
+        "Arsip Dokumen Terpisah & Awalan YYMMDD: proyek baru membuat YYMMDD ALSO - <Proyek> bersama satu folder - ARCHIVE terpisah di luar folder utama (tanpa 03 PUBLISHED atau 04 ARCHIVE di dalam folder kerja). Proyek lama otomatis dirapikan dengan aman saat Owner terhubung.",
+        "Impor Folder Drive & Salin Struktur Sekali Klik: menyalin banyak folder di Windows Explorer atau Google Drive? Klik Impor dari Drive untuk mendaftarkan semuanya sekaligus, atau klik kanan folder lalu pilih Salin struktur subfolder ke… untuk menduplikasi hierarki folder dalam satu klik.",
+        "Pohon Folder CDE Lebih Nyaman: tombol Tutup Semua / Buka Semua, panah buka-tutup lebih besar, klik ganda untuk buka/tutup, tautan Arsip Dokumen rapi di bagian bawah, dan menu klik kanan lengkap pada folder maupun file."
+      ]
+    },
+    {
       "id": "2026-12-27-project-overview-phase-1",
       "type": "update",
       "date": "2026-12-27T05:30:00+07:00",

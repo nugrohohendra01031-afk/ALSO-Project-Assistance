@@ -52,7 +52,9 @@ t('the owner saves who Drive shares the folder with; a member reads it',acc.peop
 t('a member cannot change the access record',await denied(A.elfaza.D.saveDriveAccess(P,{[uid('elfaza')]:{override:'writer'}})));
 await A.ari.D.saveDriveAccess(P,{...acc.people,[uid('citra')]:{email:'citra@gmail.com',role:'writer',permissionId:'p9',state:'shared'}});
 t('an Admin\'s app records sharing it applied (so changes don\'t wait for the owner)',(await A.vina.D.getDriveAccess(P)).people[uid('citra')]?.role==='writer');
-t('a Contributor cannot change the access record',await denied(A.citra.D.saveDriveAccess(P,{})));
+await A.ari.D.saveDriveAccess(P,{[uid('citra')]:{email:'citra@gmail.com',role:'writer',permissionId:'pA1',state:'shared'}},'archiveAccess');
+t('Owner and Admin can save archiveAccess for the sibling - ARCHIVE folder',(await A.hendra.D.getDriveAccess(P,'archiveAccess')).people[uid('citra')]?.role==='writer');
+t('a Contributor cannot change the access record',await denied(A.citra.D.saveDriveAccess(P,{}))&&await denied(A.citra.D.saveDriveAccess(P,{},'archiveAccess')));
 t('an Admin cannot change the folder record',await denied(A.ari.D.saveDriveConfig(P,A.ari.u,{...cfg,folderName:'x'})));
 
 // Requests for access

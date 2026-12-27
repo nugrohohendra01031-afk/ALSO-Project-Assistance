@@ -255,7 +255,7 @@ const loadPicker = () => pickerReady || (pickerReady = (env.google()?.picker ? P
 // Resolves to [{id,name,mimeType,parentId}], or [] when the person closes the picker.
 // upload: also show Google's Upload tab, saving into folderId (only when uploadTabOn()).
 // selectFolder: let a folder be chosen (to confirm the project folder for ALSO).
-export async function pick({ folderId = "", fileIds = [], multi = false, title = "", lang = "en", upload = false, selectFolder = false, showNav = false } = {}) {
+export async function pick({ folderId = "", fileIds = [], multi = false, title = "", lang = "en", upload = false, selectFolder = false, foldersOnly = false, showNav = false } = {}) {
   if (!pickerConfigured()) throw driveError("picker-not-configured");
   if (!connected()) throw driveError("auth", "Drive is not connected in this tab.");
   await loadPicker();
@@ -264,6 +264,7 @@ export async function pick({ folderId = "", fileIds = [], multi = false, title =
   return new Promise(resolve => {
     const mode = selectFolder ? P.DocsViewMode.LIST : (P.DocsViewMode.GRID || P.DocsViewMode.LIST);
     let view = new P.DocsView(P.ViewId.DOCS).setIncludeFolders(true).setSelectFolderEnabled(!!selectFolder).setMode(mode);
+    if (foldersOnly && typeof view.setMimeTypes === "function") view = view.setMimeTypes(FOLDER_MIME);
     if (fileIds.length) view = view.setFileIds(fileIds.join(",")); else if (folderId) view = view.setParent(folderId);
     if (showNav && !fileIds.length && typeof view.setLabel === "function") view = view.setLabel(lang === "id" ? "Drive Saya" : "My Drive");
     let b = new P.PickerBuilder().addView(view).setOAuthToken(token.value).setDeveloperKey(env.config.pickerKey).setAppId(env.config.appId)

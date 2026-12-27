@@ -113,8 +113,8 @@ t('Documents shows the ISO 19650 life-cycle note', /ISO 19650 DOCUMENT LIFE CYCL
 t('the owner gets the one-tap card (Connect Google Drive), no console steps', /Connect Google Drive/.test(text(w, '#modal.show')) && !/console|API key|Client ID|OAuth/i.test(text(w, '#modal')));
 t('there is no local file input for registering', !$(w, '#ocdaFile') && !$(w, '#ocdaLink'));
 $(w, '#modal.show [data-drive-setup]').click();
-t('one tap: the folder is created in the owner\'s Drive, with 03 PUBLISHED and 04 ARCHIVE inside', await until(() => store.config && /Project folder ready/.test(toast(w))) && world.files.get(store.config.folderId).name === 'ALSO - Rusun Kuala Tungkal' && ['03 PUBLISHED', '04 ARCHIVE'].every(n => [...world.files.values()].some(f => f.name === n && f.parents[0] === store.config.folderId)));
-const folderId = store.config.folderId, publishedId = store.config.stages.published;
+t('one tap: YYMMDD-prefixed folder is created cleanly in the owner\'s Drive, with sibling - ARCHIVE outside (no 03 PUBLISHED / 04 ARCHIVE clutter inside)', await until(() => store.config && /Project folder ready/.test(toast(w))) && /^\d{6} ALSO - Rusun Kuala Tungkal$/.test(world.files.get(store.config.folderId).name) && !store.config.stages.published && /^\d{6} ALSO - Rusun Kuala Tungkal - ARCHIVE$/.test(world.files.get(store.config.stages.archive).name) && world.files.get(store.config.stages.archive).parents[0] === world.files.get(store.config.folderId).parents[0] && ![...world.files.values()].some(f => f.parents[0] === store.config.folderId && /03 PUBLISHED|04 ARCHIVE/.test(f.name || '')));
+const folderId = store.config.folderId;
 const perm = em => (world.perms.get(folderId) || []).find(p => p.emailAddress === em);
 t('the team is shared automatically: Admin edits, Contributor and Member view', perm('ari@gmail.com')?.role === 'writer' && perm('citra@gmail.com')?.role === 'reader' && perm('elfaza@gmail.com')?.role === 'reader');
 w.eval('render()'); await sleep(30);
@@ -473,9 +473,9 @@ w.close();
   t('the B1 copy gets every stamp where it was placed (2 REVIEWED, APPROVED, REVISE AND RESUBMIT)', written && written.length === 4 && written.some(x => x.type === 'reviewed' && x.pageIndex === 1 && Math.abs(x.box.x - 0.08) < 1e-9) && written.some(x => x.type === 'approved' && x.pageIndex === 0 && Math.abs(x.box.x - 0.4) < 1e-9 && x.lines[0] === 'APPROVED  P01'), JSON.stringify(written && written.map(x => [x.type, x.pageIndex, x.lines[0]])));
   t('the sheet that is not approved carries the red NOT APPROVED band', bands && bands.length === 1 && bands[0].pageIndex === 1 && /NOT APPROVED/.test(bands[0].text));
   const b1 = world.files.get(register.get(plan.id).publishedFileId);
-  t('B1_<code_name>_P01.pdf is in the Owner\'s 03 PUBLISHED, owned by the Owner; one PDF with its two sheets', b1 && b1.name === 'B1_DED-STR_Foundation plan_P01.pdf' && b1.parents[0] === store.config.stages.published && b1.owners[0].emailAddress === 'hendra@gmail.com' && (await pdfLib.PDFDocument.load(b1.bytes)).getPageCount() === 2);
+  t('B1_<code_name>_P01.pdf is in its home working folder, owned by the Owner; one PDF with its two sheets', b1 && b1.name === 'B1_DED-STR_Foundation plan_P01.pdf' && b1.parents[0] === wfStrId && b1.owners[0].emailAddress === 'hendra@gmail.com' && (await pdfLib.PDFDocument.load(b1.bytes)).getPageCount() === 2);
   const recFile = [...world.files.values()].find(f => f.name === 'B1_DED-STR_Foundation plan_P01 - Lifecycle Record.pdf');
-  t('the Document Lifecycle Record is its own PDF next to it in 03 PUBLISHED', recFile && recFile.parents[0] === store.config.stages.published && recFile.owners[0].emailAddress === 'hendra@gmail.com');
+  t('the Document Lifecycle Record is its own PDF in the separate sibling - ARCHIVE folder', recFile && recFile.parents[0] === store.config.stages.archive && recFile.owners[0].emailAddress === 'hendra@gmail.com');
   const rec = lifecycle.get(plan.id);
   t('the record keeps the sheet table, every stamp, the markup and its comment', rec && /SHEETS \(2\)/.test(rec.text) && /1 · .* · P01 · Admin: REVIEWED, Ari Admin.* · Owner: APPROVED, Hendra Nugroho/.test(rec.text) && /Owner: REVISE AND RESUBMIT/.test(rec.text) && /Check the pile cap reinforcement at grid B/.test(rec.text) , rec && rec.text.split('\n').slice(0, 8).join(' | '));
   t('the register keeps each sheet\'s decisions (Owner and Admin) and the P code', register.get(plan.id).sheets[0].od === 'approved' && register.get(plan.id).sheets[1].od === 'revise_resubmit' && register.get(plan.id).sheets[0].rv === 'P01' && register.get(plan.id).revCode === 'P01');
@@ -689,10 +689,51 @@ w.close();
     text(w, '.ws-feature[data-page="folders"]').trim() === 'CDE Folders' &&
     text(w, '.ws-feature[data-page="documents"]').trim() === 'Document Register');
   await w.ocdaDriveBrowserOpen();
-  t('Owner sees split-pane CDE File Explorer: Left Folder Tree, + New folder button, and folder ⋯ menu (none on 03 PUBLISHED / 04 ARCHIVE)',
-    await until(() => !!$(w, '.ocda-cde-sidebar') && !!$(w, '[data-cde-new-folder]')) &&
-    !$(w, `[data-cde-folder-menu="${store.config.stages.published}"]`) &&
+  t('Owner sees split-pane CDE File Explorer: Left Folder Tree with Collapse/Expand All, + New folder, Import from Drive, and clean unnumbered Document Archive (no 03 PUBLISHED / 04 ARCHIVE clutter)',
+    await until(() => !!$(w, '.ocda-cde-sidebar') && !!$(w, '[data-cde-new-folder]') && !!$(w, '[data-cde-import-folders]') && !!$(w, '[data-cde-collapse-all]') && !!$(w, '[data-cde-expand-all]') && !!$(w, '[data-cde-archive-link]')) &&
+    !/03 PUBLISHED|04 ARCHIVE|ISO 19650 SYSTEM/.test(text(w, '.ocda-cde-sidebar')) &&
     !$(w, `[data-cde-folder-menu="${store.config.stages.archive}"]`));
+  // Collapse All / Expand All in Left Folder Tree
+  $(w, '[data-cde-collapse-all]').click();
+  t('Collapse All collapses nested working folder branches in the tree', !text(w, '.ocda-cde-sidebar').includes('DED-STR'));
+  $(w, '[data-cde-expand-all]').click();
+  t('Expand All restores nested working folder branches in the tree', text(w, '.ocda-cde-sidebar').includes('DED-STR'));
+  // Right-click context menu on a folder in the tree
+  const strTreeRow = $(w, `[data-cde-tree="${wfStrId}"]`).closest('.ocda-cde-tree-row');
+  strTreeRow.dispatchEvent(new w.MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: 120, clientY: 160 }));
+  t('Right-clicking a folder opens floating context menu with Open, Collapse/Expand all, New subfolder, Import Drive folders, Copy structure, Rename, Move, Copy path & Delete',
+    !!$(w, '#ocdaCdeCtxMenu') &&
+    !!$(w, '#ocdaCdeCtxMenu [data-ctx-action="open"]') &&
+    !!$(w, '#ocdaCdeCtxMenu [data-ctx-action="collapse-all"]') &&
+    !!$(w, '#ocdaCdeCtxMenu [data-ctx-action="new-sub"]') &&
+    !!$(w, '#ocdaCdeCtxMenu [data-ctx-action="import-drive"]') &&
+    !!$(w, '#ocdaCdeCtxMenu [data-ctx-action="copy-structure"]') &&
+    !!$(w, '#ocdaCdeCtxMenu [data-ctx-action="rename"]') &&
+    !!$(w, '#ocdaCdeCtxMenu [data-ctx-action="move"]') &&
+    !!$(w, '#ocdaCdeCtxMenu [data-ctx-action="copy-path"]') &&
+    !!$(w, '#ocdaCdeCtxMenu [data-ctx-action="delete"]'));
+  w.ocdaCdeCloseContext();
+  t('Closing the context menu removes #ocdaCdeCtxMenu cleanly', !$(w, '#ocdaCdeCtxMenu'));
+  // Clicking Document Archive in tree opens the separate sibling - ARCHIVE folder
+  $(w, '[data-cde-archive-link]').click();
+  t('Clicking Document Archive browses the separate sibling - ARCHIVE folder', await until(() => /Document Archive/.test(text(w, '.ocda-cde-crumbs'))));
+  await w.ocdaDriveBrowserEnter(folderId);
+  await until(() => !/Document Archive/.test(text(w, '.ocda-cde-crumbs')));
+  // Import externally copied Drive folders via toolbar button
+  const extCopied = world.addFile({ name: '07. Copied From Explorer', mimeType: 'application/vnd.google-apps.folder', parents: [folderId], ownerEmail: 'hendra@gmail.com', byApp: false });
+  P.drive.next.pick = [extCopied];
+  $(w, '[data-cde-import-folders]').click();
+  t('Import from Drive batch-registers folders copied outside ALSO and shows them in the CDE tree',
+    await until(() => !!store.config.workingFolders[extCopied] && /07\. Copied From Explorer/.test(text(w, '.ocda-cde-sidebar'))));
+  // Copy subfolder structure via modal (copying 01. Gambar DED subfolders into 07. Copied From Explorer)
+  const dedParentId = world.files.get(wfStrId).parents[0];
+  w.ocdaCdeCopyStructureModal(dedParentId);
+  await until(() => $(w, '#ocdaCdeCopyDest'));
+  $(w, '#ocdaCdeCopyDest').value = extCopied;
+  $(w, '#modal.show [data-cde-copy-save]').click();
+  t('Copy subfolder structure clones nested subfolders into destination and registers them in the CDE tree',
+    await until(() => Object.values(store.config.workingFolders).some(x => x.path === '07. Copied From Explorer/Struktur')));
+  await w.ocdaDriveBrowserEnter(folderId);
   // Owner creates a new working folder right from the Explorer toolbar
   $(w, '[data-cde-new-folder]').click();
   await until(() => $(w, '#ocdaCdeNfName'));
@@ -799,7 +840,7 @@ const store2 = {}; Object.keys(store).forEach(k => delete store[k]); register.cl
 project = { ...project, id: 'P1', name: 'Gedung KANIM Kerinci' };
 P = loadPage(people[0], { query: '&setup=folder', connected: true });
 await P.start(); w = P.w;
-t('right after creating the project, its folder is created with no extra step', await until(() => store.config && world.files.get(store.config.folderId)?.name === 'ALSO - Gedung KANIM Kerinci') && !/Connect Google Drive/.test(text(w, '#modal.show')));
+t('right after creating the project, its YYMMDD-prefixed folder is created with no extra step', await until(() => store.config && /^\d{6} ALSO - Gedung KANIM Kerinci$/.test(world.files.get(store.config.folderId)?.name || '')) && !/Connect Google Drive/.test(text(w, '#modal.show')));
 t('the setup marker is removed from the address', !/setup=/.test(w.location.search));
 w.close();
 

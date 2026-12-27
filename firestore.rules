@@ -404,14 +404,14 @@ service cloud.firestore {
         allow read: if serviceOpen() && (signedIn() && roleOf(pd(), me()) != '');
         allow create: if serviceOpen() && (signedIn()
           && ((driveId == 'config' && pd().ownerUid == me() && validConfig(request.resource.data))
-              || (driveId in ['access', 'reviewAccess', 'uploadAccess'] && roleOf(pd(), me()) in ['owner', 'admin'] && validAccess(request.resource.data))));
+              || (driveId in ['access', 'reviewAccess', 'uploadAccess', 'archiveAccess'] && roleOf(pd(), me()) in ['owner', 'admin'] && validAccess(request.resource.data))));
         allow update: if serviceOpen() && (signedIn()
           && ((driveId == 'config' && pd().ownerUid == me() && validConfig(request.resource.data))
               || (driveId == 'config' && roleOf(pd(), me()) in ['owner', 'admin']
                   && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['workingFolders', 'updatedAt'])
                   && request.resource.data.workingFolders is map && request.resource.data.workingFolders.size() <= 100
                   && request.resource.data.updatedAt == request.time)
-              || (driveId in ['access', 'reviewAccess', 'uploadAccess'] && roleOf(pd(), me()) in ['owner', 'admin'] && validAccess(request.resource.data))));
+              || (driveId in ['access', 'reviewAccess', 'uploadAccess', 'archiveAccess'] && roleOf(pd(), me()) in ['owner', 'admin'] && validAccess(request.resource.data))));
         allow delete: if serviceOpen() && (signedIn() && pd().ownerUid == me());
       }
       // A person's submissions folder in their own Google Drive (ADR-0002): 01 WIP and 02 SHARED. Only they write it.

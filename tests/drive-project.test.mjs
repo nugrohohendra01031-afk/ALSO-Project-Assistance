@@ -4,7 +4,7 @@
 // without a Google account, requests for access, picking only from the folder, uploads into the folder,
 // getting a copy, folder health, and what happens without a Drive connection.
 // Run: node tests/drive-project.test.mjs
-import { createProjectDrive, pendingChanges, wantedDriveRole, wantedReviewRole, wantedUploadRole, folderNameFor, reviewFolderNameFor, projectDriveErrorText, SUBMIT_FOLDERS, baseName, initialsOf, codeName, pdfName, recordName, packProjectArchiveInDrive, unpackProjectArchiveInDrive, trashProjectInDrive } from '../assets/js/also-drive-project.js';
+import { createProjectDrive, pendingChanges, wantedDriveRole, wantedReviewRole, wantedUploadRole, wantedArchiveRole, dateStampYYMMDD, folderNameFor, reviewFolderNameFor, archiveFolderNameFor, projectDriveErrorText, SUBMIT_FOLDERS, baseName, initialsOf, codeName, pdfName, recordName, packProjectArchiveInDrive, unpackProjectArchiveInDrive, trashProjectInDrive } from '../assets/js/also-drive-project.js';
 import { createDriveWorld, createDriveData } from './fake-drive.mjs';
 
 let pass = 0, fail = 0;
@@ -28,8 +28,8 @@ const session = (me, opts) => { const drive = world.account(me.email, opts); con
 t('Owner owns, Admin edits, Contributor, Member and Viewer view the Owner\'s folder', wantedDriveRole('owner') === 'owner' && wantedDriveRole('admin') === 'writer' && wantedDriveRole('contributor') === 'reader' && wantedDriveRole('member') === 'reader' && wantedDriveRole('viewer') === 'reader');
 t('an approved edit request lifts a Member to Editor', wantedDriveRole('member', 'writer') === 'writer' && wantedDriveRole('viewer', 'writer') === 'writer');
 t('the review folder: Admins edit, Contributors view and add to 01 UNREVIEWED, Members and Viewers nothing', wantedReviewRole('admin') === 'writer' && wantedReviewRole('contributor') === 'reader' && wantedReviewRole('member') === '' && wantedReviewRole('viewer') === '' && wantedUploadRole('contributor') === 'writer' && wantedUploadRole('admin') === '' && wantedUploadRole('member') === '');
-t('review folder name is "ALSO - <project> - REVIEW"', reviewFolderNameFor('Rusun Kuala Tungkal') === 'ALSO - Rusun Kuala Tungkal - REVIEW');
-t('folder name is "ALSO - <project>"', folderNameFor('Rusun Kuala Tungkal') === 'ALSO - Rusun Kuala Tungkal' && folderNameFor('') === 'ALSO - Project');
+t('the sibling archive folder: Admins and Contributors edit, Members and Viewers nothing', wantedArchiveRole('admin') === 'writer' && wantedArchiveRole('contributor') === 'writer' && wantedArchiveRole('member') === '' && wantedArchiveRole('viewer') === '');
+t('chronological YYMMDD date prefix works for project, review, and archive folders', dateStampYYMMDD('2026-12-27T00:00:00Z') === '261227' && folderNameFor('Rusun Kuala Tungkal', '2026-12-27T00:00:00Z') === '261227 ALSO - Rusun Kuala Tungkal' && folderNameFor('', '2026-12-27T00:00:00Z') === '261227 ALSO - Project' && reviewFolderNameFor('Rusun Kuala Tungkal', '2026-12-27T00:00:00Z') === '261227 ALSO - Rusun Kuala Tungkal - REVIEW' && archiveFolderNameFor('Rusun Kuala Tungkal', '2026-12-27T00:00:00Z') === '261227 ALSO - Rusun Kuala Tungkal - ARCHIVE' && folderNameFor('261227 ALSO - Already Prefixed') === '261227 ALSO - Already Prefixed');
 t('before any sharing every non-owner is a waiting change', pendingChanges(project, null).filter(c => c.type === 'add').map(c => c.uid).sort().join() === 'uA,uE,uV');
 
 // ---- the owner: one tap ----
@@ -37,15 +37,16 @@ const h = session(H);
 await h.pd.load();
 t('no folder before setup', !h.pd.hasFolder());
 const setup = await h.pd.setupFolder();
-const folderId = store.config && store.config.folderId, folder = world.files.get(folderId), publishedId = store.config && store.config.stages && store.config.stages.published;
-t('one tap connects Google Drive (Allow screen) and creates the folder', world.calls.some(c => c[0] === 'connect' && c[1] === H.email) && folder && folder.name === 'ALSO - Rusun Kuala Tungkal');
+const folderId = store.config && store.config.folderId, folder = world.files.get(folderId), archiveId = store.config && store.config.stages && store.config.stages.archive;
+const expectedName = folderNameFor('Rusun Kuala Tungkal', project.createdAt);
+t('one tap connects Google Drive (Allow screen) and creates the YYMMDD-prefixed project folder', world.calls.some(c => c[0] === 'connect' && c[1] === H.email) && folder && folder.name === expectedName && /^\d{6} ALSO - Rusun Kuala Tungkal$/.test(folder.name));
 t('the folder is in the owner\'s own Drive; Editors (Admins) may share it', folder.owners[0].emailAddress === H.email && folder.writersCanShare === true);
-t('the Owner\'s folder holds the approved documents: 03 PUBLISHED and 04 ARCHIVE inside', ['published','archive'].every(k => world.files.get(store.config.stages[k])?.parents[0] === folderId) && world.files.get(publishedId).name === '03 PUBLISHED');
+t('no 03 PUBLISHED or 04 ARCHIVE clutter inside the deliverable folder; one sibling "- ARCHIVE" folder sits beside it', !store.config.stages.published && archiveId && world.files.get(archiveId).name === archiveFolderNameFor('Rusun Kuala Tungkal', project.createdAt) && world.files.get(archiveId).parents[0] === folder.parents[0] && world.files.get(archiveId).parents[0] !== folderId && ![...world.files.values()].some(f => f.parents[0] === folderId && /03 PUBLISHED|04 ARCHIVE/.test(f.name || '')));
 t('the project keeps the folder record (owner, link)', store.config.ownerUid === H.uid && store.config.ownerEmail === H.email && /^https:\/\/drive\.google\.com\/drive\/folders\//.test(store.config.folderLink) && store.folderLink === store.config.folderLink);
 const perm = em => (world.perms.get(folderId) || []).find(p => p.emailAddress === em);
 t('Admin gets Editor, Member and Viewer get Viewer, automatically', perm(A.email)?.role === 'writer' && perm(E.email)?.role === 'reader');
 t('a person without a Google account is recorded, not retried forever', store.access.people.uV.state === 'needs-google-account' && !perm(V.email));
-t('setup reports what was done (the Admin also gets the review folder)', setup.done === 3 && setup.failed === 1, JSON.stringify(setup));
+t('setup reports what was done (the Admin also gets the review and sibling archive folders)', setup.done === 4 && setup.failed === 1, JSON.stringify(setup));
 const RV = store.config.review, rperm = (id, em) => (world.perms.get(id) || []).find(p => p.emailAddress === em);
 const nested = await h.drive.createFolder("01 DESIGN", folderId);
 world.addFile({ name: "Structural.pdf", parents: [nested.id], ownerEmail: H.email, byApp: true });
@@ -59,6 +60,7 @@ t('the browser lists Drive shortcuts as ordinary file entries without following 
 const foreignFolder = await h.drive.createFolder("Personal", "");
 t('a folder outside the project root is rejected', await rejects(h.pd.browseProjectFolder(foreignFolder.id), 'outside-folder'));
 t('the separate review folder is rejected by the project browser', await rejects(h.pd.browseProjectFolder(store.config.review.folderId), 'outside-folder'));
+t('the sibling archive folder IS browsable by the project browser (for Document Archive access)', (await h.pd.browseProjectFolder(archiveId)).folder.id === archiveId);
 const memberBrowse = session(E);
 await memberBrowse.pd.load();
 // Simulate Drive's per-file app allowlist: the folder is shared with this member in Google Drive,
@@ -74,14 +76,14 @@ browse = await memberBrowse.pd.browseProjectFolder();
 t('a Member explicitly confirms the already-shared project folder in Picker when drive.file has not yet authorised it', browse.folder.id === folderId && memberBrowse.drive.calls.some(x => x[0] === 'pick' && x[1].fileIds[0] === folderId));
 t('after folder confirmation, the Member can browse the shared project root as a reader', browse.folder.id === folderId);
 
-t('setup also makes "ALSO - <project> - REVIEW" with 01 UNREVIEWED and 02 REVIEWED in the Owner\'s Drive', RV && world.files.get(RV.folderId)?.name === 'ALSO - Rusun Kuala Tungkal - REVIEW' && world.files.get(RV.unreviewedId)?.name === '01 UNREVIEWED' && world.files.get(RV.reviewedId)?.name === '02 REVIEWED' && world.files.get(RV.unreviewedId).parents[0] === RV.folderId && world.files.get(RV.folderId).owners[0].emailAddress === H.email);
+t('setup also makes "YYMMDD ALSO - <project> - REVIEW" with 01 UNREVIEWED and 02 REVIEWED in the Owner\'s Drive', RV && world.files.get(RV.folderId)?.name === reviewFolderNameFor('Rusun Kuala Tungkal', project.createdAt) && world.files.get(RV.unreviewedId)?.name === '01 UNREVIEWED' && world.files.get(RV.reviewedId)?.name === '02 REVIEWED' && world.files.get(RV.unreviewedId).parents[0] === RV.folderId && world.files.get(RV.folderId).owners[0].emailAddress === H.email);
 t('the review folder is not inside the project folder (Members and Viewers view the project folder)', world.files.get(RV.folderId).parents[0] === folder.parents[0] && world.files.get(RV.folderId).parents[0] !== folderId);
-t('the Admin may edit the review folder; the Member and the Viewer get nothing', rperm(RV.folderId, A.email)?.role === 'writer' && !rperm(RV.folderId, E.email) && !rperm(RV.folderId, V.email) && store.reviewAccess.people.uA.state === 'shared');
+t('the Admin may edit the review and sibling archive folders; the Member and the Viewer get nothing', rperm(RV.folderId, A.email)?.role === 'writer' && !rperm(RV.folderId, E.email) && !rperm(RV.folderId, V.email) && store.reviewAccess.people.uA.state === 'shared' && rperm(archiveId, A.email)?.role === 'writer' && !rperm(archiveId, E.email) && !rperm(archiveId, V.email) && store.archiveAccess.people.uA.state === 'shared');
 t('nothing is waiting after setup', h.pd.pending().length === 0, JSON.stringify(h.pd.pending()));
 const tagged = (tag, em) => [...world.files.values()].filter(f => f.tag === tag && f.owners[0].emailAddress === em);
 const homeH = tagged('home', H.email), projH = tagged('project-assistant', H.email);
 t('nothing loose in My Drive: the project folder sits in My Drive / ALSO / ALSO PROJECT ASSISTANT', homeH.length === 1 && homeH[0].name === 'ALSO' && homeH[0].parents[0] === 'root_' + H.email && projH.length === 1 && projH[0].name === 'ALSO PROJECT ASSISTANT' && projH[0].parents[0] === homeH[0].id && folder.parents[0] === projH[0].id);
-t('a second setup tap does not create a second folder', (await h.pd.setupFolder(), [...world.files.values()].filter(f => f.name === 'ALSO - Rusun Kuala Tungkal').length === 1));
+t('a second setup tap does not create a second folder', (await h.pd.setupFolder(), [...world.files.values()].filter(f => f.name === expectedName).length === 1));
 
 // ---- role changes, joins, removals: waiting changes applied by the owner's app ----
 project = { ...project, roles: { ...project.roles, uE: 'admin', uB: 'member' }, memberInfo: { ...project.memberInfo, uB: { name: B.name, email: B.email } } };
@@ -89,9 +91,9 @@ let pend = h.pd.pending();
 t('promoting a Member to Admin and a new member joining are waiting changes', pend.some(c => c.type === 'role' && c.uid === 'uE' && c.role === 'writer') && pend.some(c => c.type === 'add' && c.uid === 'uB'));
 h.drive.expire();
 let r = await h.pd.applyPending();
-t('without a Drive connection in this tab, changes wait for a tap (no Google window opened by itself)', r.needsTap && r.waiting === 3 && !world.calls.slice(-1)[0][0].startsWith('connect'));
+t('without a Drive connection in this tab, changes wait for a tap (no Google window opened by itself)', r.needsTap && r.waiting === 4 && !world.calls.slice(-1)[0][0].startsWith('connect'));
 r = await h.pd.applyPending({ interactive: true });
-t('one tap applies them: Elfaza now Editor (and Editor of the review folder), Budi Viewer', perm(E.email)?.role === 'writer' && perm(B.email)?.role === 'reader' && rperm(RV.folderId, E.email)?.role === 'writer' && !rperm(RV.folderId, B.email) && r.done === 3);
+t('one tap applies them: Elfaza now Editor (plus Review & Archive), Budi Viewer', perm(E.email)?.role === 'writer' && perm(B.email)?.role === 'reader' && rperm(RV.folderId, E.email)?.role === 'writer' && rperm(archiveId, E.email)?.role === 'writer' && !rperm(RV.folderId, B.email) && r.done === 4);
 const { uB, ...rolesNoB } = project.roles; project = { ...project, roles: rolesNoB };
 r = await h.pd.applyPending({ interactive: true });
 t('removing a person from the project removes their Drive access', !perm(B.email) && !store.access.people.uB);
@@ -100,15 +102,15 @@ const pE = perm(E.email); world.perms.set(folderId, world.perms.get(folderId).fi
 project = { ...project, roles: { ...project.roles, uE: 'member' } };
 r = await h.pd.applyPending({ interactive: true });
 t('a permission removed by hand in Drive is shared again on the next change', perm(E.email)?.role === 'reader');
-t('back to Member: her review folder access is removed', !rperm(RV.folderId, E.email) && !store.reviewAccess.people.uE);
+t('back to Member: her review & archive folder access is removed', !rperm(RV.folderId, E.email) && !store.reviewAccess.people.uE && !rperm(archiveId, E.email) && !store.archiveAccess.people.uE);
 t('a Member cannot apply sharing changes', await rejects(session(E).pd.applyPending({ interactive: true }), 'not-manager'));
 // An Admin's app applies waiting changes too, so they don't wait for a rarely active owner.
 const C = { uid: 'uC', name: 'Citra Drafter', email: 'citra@gmail.com' };
 project = { ...project, roles: { ...project.roles, uC: 'contributor' }, memberInfo: { ...project.memberInfo, uC: { name: C.name, email: C.email } } };
 const aq = session(A); await aq.pd.load();
-t('a new Contributor joining is a waiting change the Admin sees', aq.pd.pending().some(c => c.type === 'add' && c.uid === 'uC' && c.role === 'reader') && aq.pd.pendingAll().filter(c => c.uid === 'uC').length === 3);
+t('a new Contributor joining is a waiting change the Admin sees', aq.pd.pending().some(c => c.type === 'add' && c.uid === 'uC' && c.role === 'reader') && aq.pd.pendingAll().filter(c => c.uid === 'uC').length === 4);
 r = await aq.pd.applyPending({ interactive: true });
-t('the Admin\'s app shares the folders: the Contributor views the project and review folders and may add to 01 UNREVIEWED', perm(C.email)?.role === 'reader' && store.access.people.uC.state === 'shared' && rperm(RV.folderId, C.email)?.role === 'reader' && rperm(RV.unreviewedId, C.email)?.role === 'writer' && store.uploadAccess.people.uC.state === 'shared' && r.done === 3);
+t('the Admin\'s app shares the folders: the Contributor views the project/review folders and may write to 01 UNREVIEWED & Archive', perm(C.email)?.role === 'reader' && store.access.people.uC.state === 'shared' && rperm(RV.folderId, C.email)?.role === 'reader' && rperm(RV.unreviewedId, C.email)?.role === 'writer' && rperm(archiveId, C.email)?.role === 'writer' && store.uploadAccess.people.uC.state === 'shared' && store.archiveAccess.people.uC.state === 'shared' && r.done === 4);
 
 // ---- requests for access ----
 const e = session(E);
@@ -162,7 +164,7 @@ const drawing = { name: 'Column detail.dwg', type: 'application/acad', size: 3, 
 t('without the review folder a Contributor is not "review ready"', !cl.pd.reviewReady());
 const lg = await cl.pd.uploadForRegister({ ...drawing, name: 'Old detail.dwg' });
 const sub = store.submit.uC, subRoot = sub && world.files.get(sub.folderId), lfile = lg && world.files.get(lg.file.id);
-t('older project: the first submission makes "ALSO - <project> - SUBMISSIONS" in her own Drive with 01 WIP and 02 SHARED', subRoot && /^ALSO - Rusun Kuala Tungkal - SUBMISSIONS/.test(subRoot.name) && subRoot.owners[0].emailAddress === C.email && world.files.get(sub.wipId).name === '01 WIP' && world.files.get(sub.sharedId).name === '02 SHARED');
+t('older project: the first submission makes "YYMMDD ALSO - <project> - SUBMISSIONS" in her own Drive with 01 WIP and 02 SHARED', subRoot && /^\d{6} ALSO - Rusun Kuala Tungkal - SUBMISSIONS/.test(subRoot.name) && subRoot.owners[0].emailAddress === C.email && world.files.get(sub.wipId).name === '01 WIP' && world.files.get(sub.sharedId).name === '02 SHARED');
 t('older project: the drawing goes into her 02 SHARED, owned by her, with its own name (no code on submit)', lfile && lfile.parents[0] === sub.sharedId && lfile.owners[0].emailAddress === C.email && lfile.name === 'Old detail.dwg');
 const projC = tagged('project-assistant', C.email);
 t('her submissions folder sits in her own My Drive / ALSO / ALSO PROJECT ASSISTANT', projC.length === 1 && subRoot.parents[0] === projC[0].id && world.files.get(projC[0].parents[0]).name === 'ALSO');
@@ -234,13 +236,13 @@ const rv0 = await a.pd.review(oldEntry);
 t('an older submission (in the submitter\'s own Drive) also goes to the Owner\'s 02 REVIEWED', rv0 && world.files.get(rv0.file.id).parents[0] === RV.reviewedId && world.files.get(rv0.file.id).name === 'S4-AA_Old detail.dwg');
 t('no 02 REVIEWED is made inside the project folder (Members would see it)', ![...world.files.values()].some(f => f.tag === 'reviewed'));
 
-// ---- the Owner's Approved stamp: A1 in the Owner's 03 PUBLISHED ----
+// ---- the Owner's Approved stamp: A1 in the Owner's project folder (or home working folder), Lifecycle Record in sibling - ARCHIVE ----
 const entry = { id: 'D-1', title: 'Column detail', fileName: 'Column detail.dwg', driveFileId: cg.file.id, driveParentId: RV.unreviewedId, ownerUid: C.uid, status: 'reviewed', reviewedFileId: cg.file.id };
 t('an Admin cannot approve', await rejects(a.pd.approve(entry)));
 t('a Contributor cannot approve', await rejects(c.pd.approve(entry)));
 const ap = await h.pd.approve(entry);
 const official = ap && world.files.get(ap.copy.id);
-t('a file without a stamp (e.g. DWG) is copied into 03 PUBLISHED as A1_<name>', official && official.parents[0] === publishedId && official.name === 'A1_Column detail.dwg');
+t('a file without a home working folder is copied into the project root as A1_<name>', official && official.parents[0] === folderId && official.name === 'A1_Column detail.dwg');
 t('the Owner owns the official copy (the Owner\'s storage, not the submitter\'s)', official.owners[0].emailAddress === H.email && world.files.get(cg.file.id).owners[0].emailAddress === C.email);
 t('the copy is the same file, and the approval reports where it came from', official.bytes[0] === 4 && ap.from === 'reviewed');
 const stampedPdf = new Blob([new Uint8Array([37, 80, 68, 70])], { type: 'application/pdf' });
@@ -249,10 +251,10 @@ t('the record file is named after the approved copy', recordName('S4-AA_Site pho
 const photoEntry = { ...entry, id: 'D-5', fileName: 'Site photo.jpg', driveFileId: got.file.id, reviewedFileId: '' };
 const ap2 = await h.pd.approve(photoEntry, { pdf: stampedPdf, recordPdf });
 const official2 = ap2 && world.files.get(ap2.copy.id), rec2 = ap2 && ap2.record && world.files.get(ap2.record.id);
-t('with the Approved stamp the stamped PDF is uploaded as A1_<name>.pdf', official2 && official2.parents[0] === publishedId && official2.name === 'A1_Site photo.pdf' && official2.bytes[0] === 37 && official2.owners[0].emailAddress === H.email);
-t('the Document Lifecycle Record goes next to it as its own file, owned by the Owner', rec2 && rec2.parents[0] === publishedId && rec2.name === 'A1_Site photo - Lifecycle Record.pdf' && rec2.bytes.length === 5 && rec2.owners[0].emailAddress === H.email);
+t('with the Approved stamp the stamped PDF is uploaded as A1_<name>.pdf in the project folder', official2 && official2.parents[0] === folderId && official2.name === 'A1_Site photo.pdf' && official2.bytes[0] === 37 && official2.owners[0].emailAddress === H.email);
+t('the Document Lifecycle Record goes to the sibling - ARCHIVE folder, owned by the Owner', rec2 && rec2.parents[0] === archiveId && rec2.name === 'A1_Site photo - Lifecycle Record.pdf' && rec2.bytes.length === 5 && rec2.owners[0].emailAddress === H.email);
 await h.pd.archiveCopy({ ...photoEntry, publishedFileId: ap2.copy.id });
-t('when the revision is superseded, its record moves to 04 ARCHIVE with it', world.files.get(ap2.copy.id).parents[0] === store.config.stages.archive && world.files.get(ap2.record.id).parents[0] === store.config.stages.archive);
+t('when the revision is superseded, its official copy moves to the sibling - ARCHIVE folder (where its record already lives)', world.files.get(ap2.copy.id).parents[0] === archiveId && world.files.get(ap2.record.id).parents[0] === archiveId);
 const published = { ...entry, status: 'published', publishedFileId: ap.copy.id };
 
 // ---- per-sheet review (owner's plan, 2026-12-25): revision codes in the names, B1, reopen, SUPERSEDED on the archived copy ----
@@ -271,15 +273,15 @@ const published = { ...entry, status: 'published', publishedFileId: ap.copy.id }
   t('a copy ALSO made in place of a move goes to the trash on reopen; the submission stays', world.files.get(r9b.file.id).trashed && !world.files.get(fid).trashed && world.files.get(fid).parents[0] === RV.unreviewedId);
   const pdf = new Blob([new Uint8Array([37, 80, 68, 70, 2])], { type: 'application/pdf' }), rec = new Blob([new Uint8Array([37, 80, 68, 70, 3])], { type: 'application/pdf' });
   const b1 = await h.pd.approve(e2, { pdf, recordPdf: rec, prefix: 'B1', rev: 'P02' });
-  t('partial sign-off: B1_<name>_P02.pdf and its Lifecycle Record in 03 PUBLISHED', world.files.get(b1.copy.id).name === 'B1_Denah Pondasi_P02.pdf' && world.files.get(b1.copy.id).parents[0] === publishedId && world.files.get(b1.record.id).name === 'B1_Denah Pondasi_P02 - Lifecycle Record.pdf');
+  t('partial sign-off: B1_<name>_P02.pdf in project folder and its Lifecycle Record in sibling - ARCHIVE', world.files.get(b1.copy.id).name === 'B1_Denah Pondasi_P02.pdf' && world.files.get(b1.copy.id).parents[0] === folderId && world.files.get(b1.record.id).name === 'B1_Denah Pondasi_P02 - Lifecycle Record.pdf' && world.files.get(b1.record.id).parents[0] === archiveId);
   const a1 = await h.pd.approve({ ...e2, fileName: 'S4-AA_Denah Pondasi_P03.pdf' }, { pdf, recordPdf: rec, prefix: 'A1', rev: 'C01' });
   t('approval: A1_<name>_C01.pdf and A1_<name>_C01 - Lifecycle Record.pdf', world.files.get(a1.copy.id).name === 'A1_Denah Pondasi_C01.pdf' && world.files.get(a1.record.id).name === 'A1_Denah Pondasi_C01 - Lifecycle Record.pdf');
   let seen = null;
   await h.pd.archiveCopy({ ...e2, status: 'partial', publishedFileId: b1.copy.id }, { stamp: async bytes => { seen = new Uint8Array(bytes); return new Uint8Array([37, 80, 68, 70, 9, 9]) } });
-  t('the superseded B1 goes to 04 ARCHIVE with its record', world.files.get(b1.copy.id).parents[0] === store.config.stages.archive && world.files.get(b1.record.id).parents[0] === store.config.stages.archive);
+  t('the superseded B1 goes to sibling - ARCHIVE with its record', world.files.get(b1.copy.id).parents[0] === archiveId && world.files.get(b1.record.id).parents[0] === archiveId);
   t('the archived copy is stamped SUPERSEDED in place (same file, new content)', seen && seen[4] === 2 && world.files.get(b1.copy.id).bytes.length === 6 && world.calls.some(x => x[0] === 'updateContent' && x[1] === b1.copy.id));
   await h.pd.archiveCopy({ ...e2, status: 'published', revCode: 'C01', publishedFileId: a1.copy.id }, { stamp: async () => { throw new Error('broken PDF') } });
-  t('a copy that can\'t be stamped is still archived', world.files.get(a1.copy.id).parents[0] === store.config.stages.archive);
+  t('a copy that can\'t be stamped is still archived', world.files.get(a1.copy.id).parents[0] === archiveId);
 }
 
 // ---- a Member opens documents ----
@@ -289,7 +291,7 @@ const picksBefore = world.calls.filter(x => x[0] === 'pick').length;
 got = await e.pd.getCopy(published);
 t('a published document opens from the Owner\'s folder (Drive connects for her), with no Google picker window', world.calls.some(x => x[0] === 'connect' && x[1] === E.email) && world.calls.filter(x => x[0] === 'pick').length === picksBefore && got && new Uint8Array(got.bytes)[0] === 4);
 // A file ALSO can't see yet (added through Google Drive itself): Google's window comes up for just that file
-const outsideApp = world.addFile({ name: 'Added in Drive.pdf', parents: [publishedId], ownerEmail: H.email, byApp: false });
+const outsideApp = world.addFile({ name: 'Added in Drive.pdf', parents: [folderId], ownerEmail: H.email, byApp: false });
 e.drive.next.pick = [outsideApp];
 got = await e.pd.getCopy({ ...published, publishedFileId: outsideApp });
 const memberPick = world.calls.filter(x => x[0] === 'pick').slice(-1)[0][1];
@@ -297,10 +299,10 @@ t('only a file ALSO cannot see yet asks Google\'s window, for just that file', J
 a.drive.next.pick = [cg.file.id];
 t('an Admin can open the submission to review it', !!(await a.pd.getCopy(entry)));
 
-// ---- a newer revision is approved: the older published copy moves to 04 ARCHIVE ----
+// ---- a newer revision is approved: the older published copy moves to sibling - ARCHIVE ----
 await h.pd.archiveCopy(published);
-t('the superseded published copy moves to 04 ARCHIVE', world.files.get(ap.copy.id).parents[0] === store.config.stages.archive);
-world.files.get(ap.copy.id).parents = [publishedId];
+t('the superseded published copy moves to sibling - ARCHIVE', world.files.get(ap.copy.id).parents[0] === archiveId);
+world.files.get(ap.copy.id).parents = [folderId];
 
 // ---- folder health ----
 const ownerEntry = { id: 'D-1', driveFileId: inFolder, ownerUid: H.uid };
@@ -385,7 +387,7 @@ t('if the owner closes Google\'s window, nothing changes and the change keeps wa
   t('a file added only through Google Drive stays hidden until picked once in Google\'s window', !list.some(f => f.name === 'Added in Drive app.pdf'));
   const used = await p4.useFile(inWip);
   const unrev = st4.config.review && st4.config.review.unreviewedId;
-  t('a project made before this update gets its review folder on the Owner\'s first connect (nothing to set up)', unrev && w4.files.get(st4.config.review.folderId).name === 'ALSO - Project Beta - REVIEW' && w4.files.get(unrev).name === '01 UNREVIEWED');
+  t('a project made before this update gets its review folder on the Owner\'s first connect (nothing to set up)', unrev && /^\d{6} ALSO - Project Beta - REVIEW$/.test(w4.files.get(st4.config.review.folderId).name) && w4.files.get(unrev).name === '01 UNREVIEWED');
   t('submitting a file from the own submissions folder moves it into the Owner\'s 01 UNREVIEWED, name unchanged', unrev && w4.files.get(inWip).parents[0] === unrev && used.file.parents.includes(unrev) && w4.files.get(inWip).name === 'Draft section.pdf' && new Uint8Array(used.bytes).length === 3);
   const used2 = await p4.useFile(inShared);
   t('so does a file from 02 SHARED', w4.files.get(inShared).parents[0] === unrev && used2.file.id === inShared);
@@ -464,12 +466,12 @@ t('if the owner closes Google\'s window, nothing changes and the change keeps wa
     w5.files.get(apHome.record.id).parents[0] === st5.config.stages.archive);
   const healthHome = await o5.pd.checkFiles([{ ...homeEntry5, publishedFileId: apHome.copy.id }]);
   t('Folder health recognizes an A1 file stored in its home working folder as OK (not moved)', healthHome[0]?.status === 'ok');
-  // Safe fallback to 03 PUBLISHED if the home working folder was trashed in Drive
+  // Safe fallback to project root if the home working folder was trashed in Drive (no 03 PUBLISHED created for new projects)
   w5.files.get(arsEntry[0]).trashed = true;
   const apFallback = await o5.pd.approve({ ...homeEntry5, sourceFolderId: arsEntry[0] }, { pdf: a1Pdf5, recordPdf: a1Rec5, prefix: 'A1', rev: 'C01' });
-  t('A1 approval falls back safely to 03 PUBLISHED if the home working folder was trashed',
+  t('A1 approval falls back safely to project root if the home working folder was trashed',
     apFallback && apFallback.toHomeFolder === false &&
-    w5.files.get(apFallback.copy.id).parents[0] === st5.config.stages.published);
+    w5.files.get(apFallback.copy.id).parents[0] === st5.config.folderId);
 
   // ---- Interactive CDE File Explorer operations (Owner & Admin only, system folders protected, safe delete) ----
   const geo = await a5.pd.createWorkingFolder('Geoteknik', { parentId: strEntry[0], code: 'DED-GEO' });
@@ -481,10 +483,10 @@ t('if the owner closes Google\'s window, nothing changes and the change keeps wa
     await rejects(c5.pd.createWorkingFolder('Bad'), 'not-manager') &&
     await rejects(c5.pd.renameWorkingFolder(geo.id, { name: 'X' }), 'not-manager') &&
     await rejects(c5.pd.deleteWorkingFolder(geo.id), 'not-manager'));
-  t('ISO 19650 system folders (03 PUBLISHED, 04 ARCHIVE) cannot be renamed, moved, deleted, or created inside',
-    await rejects(o5.pd.renameWorkingFolder(st5.config.stages.published, { name: 'Hack' }), 'system-folder') &&
+  t('Sibling Document Archive folder cannot be renamed, moved, deleted, or created inside',
+    await rejects(o5.pd.renameWorkingFolder(st5.config.stages.archive, { name: 'Hack' }), 'system-folder') &&
     await rejects(o5.pd.deleteWorkingFolder(st5.config.stages.archive), 'system-folder') &&
-    await rejects(o5.pd.createWorkingFolder('Sub', { parentId: st5.config.stages.published }), 'system-folder'));
+    await rejects(o5.pd.createWorkingFolder('Sub', { parentId: st5.config.stages.archive }), 'system-folder'));
 
   // Rename cascades child paths while keeping immutable folder IDs
   const ren = await o5.pd.renameWorkingFolder(strEntry[0], { name: 'Struktur Utama', code: 'DED-STR2' });
@@ -543,16 +545,49 @@ t('if the owner closes Google\'s window, nothing changes and the change keeps wa
     batchPicked[1].ok === true && batchPicked[1].file.name === 'DED-STR2_Slab Detail_P01.pdf' &&
     batchPicked[2].ok === false && batchPicked[2].code === 'google-native');
 
-  // ---- Owner-only Project Archiving: Drive pack, Summary upload, permission revoke, Unarchive & Trash ----
+  // ---- Batch Import of Externally Copied Drive Folders + One-Click Subfolder Structure Clone ----
+  const lapDir = await o5.pd.createWorkingFolder('03. Laporan', { parentId: st5.config.folderId, code: 'LAP' });
+  const lapA = await o5.pd.createWorkingFolder('A. GEDUNG SD', { parentId: lapDir.id, code: 'LAP-A' });
+  const lapB = await o5.pd.createWorkingFolder('B. ASRAMA', { parentId: lapDir.id, code: 'LAP-B' });
+  const lapASub = await o5.pd.createWorkingFolder('Perhitungan', { parentId: lapA.id, code: 'LAP-A-PER' });
+  const dedRootId = w5.files.get(strEntry[0]).parents[0];
+  // Simulate folders copied via Windows Explorer / Google Drive directly into 04. Gambar DED (byApp: false -> hidden until picked!)
+  const extCopy1 = w5.addFile({ name: 'C. MASJID', mimeType: 'application/vnd.google-apps.folder', parents: [dedRootId], ownerEmail: H.email, byApp: false });
+  const extCopy2 = w5.addFile({ name: 'D. KLINIK', mimeType: 'application/vnd.google-apps.folder', parents: [dedRootId], ownerEmail: H.email, byApp: false });
+  const outsideDir = w5.addFile({ name: 'Personal Tax', mimeType: 'application/vnd.google-apps.folder', parents: ['root_' + H.email], ownerEmail: H.email, byApp: false });
+  o5.drive.next.pick = [extCopy1, extCopy2, outsideDir];
+  const imp = await o5.pd.importDriveFolders({ parentId: dedRootId });
+  t('importDriveFolders batch-registers externally copied Drive folders inside the project and skips folders outside it',
+    imp.imported.length === 2 && imp.skippedOutside.length === 1 &&
+    st5.config.workingFolders[extCopy1]?.path === '04. Gambar DED/C. MASJID' &&
+    st5.config.workingFolders[extCopy2]?.path === '04. Gambar DED/D. KLINIK' &&
+    !st5.config.workingFolders[outsideDir]);
+
+  // One-click subfolder structure copy from 03. Laporan into 04. Gambar DED
+  const cloned = await o5.pd.copyWorkingFolderStructure(lapDir.id, dedRootId);
+  t('copyWorkingFolderStructure clones all nested subfolders into destination and registers every folder in workingFolders',
+    cloned.createdCount === 3 && cloned.reusedCount === 0 &&
+    Object.values(st5.config.workingFolders).some(v => v.path === '04. Gambar DED/A. GEDUNG SD') &&
+    Object.values(st5.config.workingFolders).some(v => v.path === '04. Gambar DED/A. GEDUNG SD/Perhitungan') &&
+    Object.values(st5.config.workingFolders).some(v => v.path === '04. Gambar DED/B. ASRAMA'));
+  const clonedAgain = await o5.pd.copyWorkingFolderStructure(lapDir.id, dedRootId);
+  t('copyWorkingFolderStructure reuses existing subfolders without creating duplicates',
+    clonedAgain.createdCount === 0 && clonedAgain.reusedCount === 3);
+  t('copyWorkingFolderStructure rejects copying a folder into itself or its own descendant',
+    await rejects(o5.pd.copyWorkingFolderStructure(lapDir.id, lapDir.id), 'bad-folder-move') &&
+    await rejects(o5.pd.copyWorkingFolderStructure(lapDir.id, lapASub.id), 'bad-folder-move'));
+
+  // ---- Owner-only Project Archiving: Drive pack, Summary upload, permission revoke, Unarchive & Trash (including sibling - ARCHIVE!) ----
   const packed = await packProjectArchiveInDrive({
     drive: o5.drive, config: st5.config, project: pj5, ownerEmail: H.email,
     reason: 'completed', note: 'Final BA handed over', docs: [{ id: 'D-1', title: 'Pile Cap', status: 'published', folderCode: 'DED-STR2', revCode: 'C01' }]
   });
-  t('packProjectArchiveInDrive moves working & review folders into ARCHIVED PROJECTS, adds [ARCHIVED] prefix, uploads summary in 04 ARCHIVE, and revokes non-owner Drive access',
-    packed.packed === true && packed.movedMain && packed.movedReview && !!packed.summaryFileId &&
+  t('packProjectArchiveInDrive moves working, review & sibling archive folders into ARCHIVED PROJECTS, adds [ARCHIVED] prefix, uploads summary in archive, and revokes non-owner Drive access',
+    packed.packed === true && packed.movedMain && packed.movedReview && packed.movedArchive && !!packed.summaryFileId &&
     w5.files.get(st5.config.folderId).parents[0] === packed.archivedRootId &&
     w5.files.get(st5.config.folderId).name.startsWith('[ARCHIVED] ') &&
     w5.files.get(st5.config.review.folderId).parents[0] === packed.archivedRootId &&
+    w5.files.get(st5.config.stages.archive).parents[0] === packed.archivedRootId &&
     w5.files.get(packed.summaryFileId).parents[0] === st5.config.stages.archive &&
     (w5.perms.get(st5.config.folderId) || []).every(p => p.role === 'owner'));
 
@@ -560,18 +595,57 @@ t('if the owner closes Google\'s window, nothing changes and the change keeps wa
     drive: o5.drive, config: st5.config,
     restorePeople: [{ email: A.email, role: 'admin' }, { email: 'c@gmail.com', role: 'contributor' }]
   });
-  t('unpackProjectArchiveInDrive restores folders back to ALSO PROJECT ASSISTANT, removes [ARCHIVED] prefix, and restores team Drive roles',
-    unpacked.unpacked === true && unpacked.restoredCount === 2 &&
+  t('unpackProjectArchiveInDrive restores working, review & sibling archive folders back to ALSO PROJECT ASSISTANT and restores team Drive roles',
+    unpacked.unpacked === true && unpacked.movedArchive && unpacked.restoredCount === 2 &&
     w5.files.get(st5.config.folderId).parents[0] === unpacked.projectsRootId &&
+    w5.files.get(st5.config.stages.archive).parents[0] === unpacked.projectsRootId &&
     !w5.files.get(st5.config.folderId).name.startsWith('[ARCHIVED]') &&
     (w5.perms.get(st5.config.folderId) || []).some(p => p.emailAddress === A.email && p.role === 'writer') &&
-    (w5.perms.get(st5.config.folderId) || []).some(p => p.emailAddress === 'c@gmail.com' && p.role === 'reader'));
+    (w5.perms.get(st5.config.stages.archive) || []).some(p => p.emailAddress === 'c@gmail.com' && p.role === 'writer'));
 
   const trashed = await trashProjectInDrive({ drive: o5.drive, config: st5.config });
-  t('trashProjectInDrive moves both the project folder and review folder to Google Drive Trash',
-    trashed.trashedMain && trashed.trashedReview &&
+  t('trashProjectInDrive moves working, review & sibling archive folders to Google Drive Trash',
+    trashed.trashedMain && trashed.trashedReview && trashed.trashedArchive &&
     w5.files.get(st5.config.folderId).trashed === true &&
-    w5.files.get(st5.config.review.folderId).trashed === true);
+    w5.files.get(st5.config.review.folderId).trashed === true &&
+    w5.files.get(st5.config.stages.archive).trashed === true);
+}
+
+// ---- Safe Automatic Migration (tidyFolders) for Legacy Projects with in-project 03 PUBLISHED & 04 ARCHIVE ----
+{
+  const w6 = createDriveWorld(), st6 = {};
+  const pj6 = { id: 'P6', name: 'SR MERANGIN', createdAt: '2026-12-26T00:00:00Z', ownerUid: H.uid, roles: { uH: 'owner' }, memberInfo: { uH: { name: H.name, email: H.email } } };
+  const d6 = w6.account(H.email, { connected: true });
+  const home = await d6.createFolder('ALSO', '', 'home');
+  const pa = await d6.createFolder('ALSO PROJECT ASSISTANT', home.id, 'project-assistant');
+  const legacyRoot = await d6.createFolder('ALSO - SR MERANGIN', pa.id);
+  const oldPub = await d6.createFolder('03 PUBLISHED', legacyRoot.id);
+  const oldAr = await d6.createFolder('04 ARCHIVE', legacyRoot.id);
+  const supDoc = w6.addFile({ name: 'Old Superseded.pdf', parents: [oldAr.id], ownerEmail: H.email, byApp: true, bytes: new Uint8Array([1, 2, 3]) });
+  st6.config = { folderId: legacyRoot.id, folderLink: 'https://drive.google.com/drive/folders/' + legacyRoot.id, folderName: 'ALSO - SR MERANGIN', ownerUid: H.uid, ownerEmail: H.email, stages: { published: oldPub.id, archive: oldAr.id }, subfolders: { [oldPub.id]: '03 PUBLISHED', [oldAr.id]: '04 ARCHIVE' } };
+  const p6 = createProjectDrive({ drive: d6, data: createDriveData(st6, H, () => pj6), getProject: () => pj6, getUser: () => H, getRole: () => 'owner' });
+  await p6.load();
+  const mig = await p6.tidyFolders();
+  const newArId = st6.config.stages.archive;
+  t('tidyFolders migrates legacy in-project 04 ARCHIVE out to sibling "- ARCHIVE", moves its files, and trashes empty old 04 ARCHIVE & empty 03 PUBLISHED',
+    mig.migratedArchive === true && mig.removedEmptyPublished === true &&
+    newArId !== oldAr.id && w6.files.get(newArId).name === '261226 ALSO - SR MERANGIN - ARCHIVE' &&
+    w6.files.get(newArId).parents[0] === pa.id &&
+    w6.files.get(supDoc).parents[0] === newArId &&
+    w6.files.get(oldAr.id).trashed === true && w6.files.get(oldPub.id).trashed === true &&
+    !st6.config.stages.published && !st6.config.subfolders[oldAr.id]);
+
+  // Non-empty legacy 03 PUBLISHED must be preserved untouched so no legacy file is ever lost
+  const st7 = {};
+  const legacyRoot2 = await d6.createFolder('ALSO - Legacy Keep', pa.id);
+  const oldPubNonEmpty = await d6.createFolder('03 PUBLISHED', legacyRoot2.id);
+  w6.addFile({ name: 'Legacy A1.pdf', parents: [oldPubNonEmpty.id], ownerEmail: H.email, byApp: true, bytes: new Uint8Array([9, 9]) });
+  st7.config = { folderId: legacyRoot2.id, folderLink: 'https://drive.google.com/drive/folders/' + legacyRoot2.id, folderName: 'ALSO - Legacy Keep', ownerUid: H.uid, ownerEmail: H.email, stages: { published: oldPubNonEmpty.id, archive: newArId }, subfolders: { [oldPubNonEmpty.id]: '03 PUBLISHED' } };
+  const p7 = createProjectDrive({ drive: d6, data: createDriveData(st7, H, () => pj6), getProject: () => pj6, getUser: () => H, getRole: () => 'owner' });
+  await p7.load();
+  const mig2 = await p7.tidyFolders();
+  t('tidyFolders preserves a non-empty legacy 03 PUBLISHED folder untouched so zero files are lost',
+    mig2.removedEmptyPublished === false && !w6.files.get(oldPubNonEmpty.id).trashed && st7.config.stages.published === oldPubNonEmpty.id);
 }
 
 console.log(`${pass} PASS, ${fail} FAIL`);
