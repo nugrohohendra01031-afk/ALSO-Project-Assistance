@@ -10,11 +10,11 @@ const start = html.indexOf('const standaloneApp='), end = html.indexOf('const go
 t('the sign-in page has the pop-up-first sign-in', start > 0 && end > start);
 t('the page imports signInWithPopup from Firebase', /import \{[^}]*signInWithPopup[^}]*\} from "https:\/\/www\.gstatic\.com\/firebasejs\//.test(html));
 const body = html.slice(start, end);
-const make = ({ popup, redirect = async () => {}, standalone = false }) => {
+const make = ({ popup, redirect = async () => {}, standalone = false, session = {} }) => {
   const log = [];
   const env = { log, auth: {}, lang: () => 'en', L: (en) => en, notFromFile: () => true,
     matchMedia: q => ({ matches: standalone && /standalone/.test(q) }), navigator: {},
-    clearDriveSession: () => {},
+    clearDriveSession: () => {}, sessionStorage: { getItem: k => k in session ? session[k] : null },
     applyRemember: async () => { log.push('remember') }, showError: e => log.push('error:' + (e && e.code)),
     signInWithPopup: async () => { log.push('popup'); return popup() }, signInWithRedirect: async () => { log.push('redirect'); return redirect() } };
   const social = new Function(...Object.keys(env), body + '\nreturn social;')(...Object.values(env));
@@ -50,6 +50,10 @@ t('the "missing initial state" error has a plain message', /case "auth\/missing-
 x = make({ popup: async () => ({}), standalone: true });
 await x.social(x.button, {});
 t('in the installed app, sign-in stays in the same window (no pop-up)', x.log.join() === 'remember,redirect');
+
+x = make({ popup: async () => ({}), session: { 'also.androidApp': '1' } });
+await x.social(x.button, {});
+t('in the Android app (android/, marked by also-pwa.js), sign-in stays in the same window too', x.log.join() === 'remember,redirect');
 
 console.log(`${pass} PASS, ${fail} FAIL`);
 process.exit(fail ? 1 : 0);

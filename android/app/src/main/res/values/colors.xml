@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Same as theme_color and background_color in the web app's manifest.webmanifest. -->
+    <color name="status_bar">#0B2346</color>
+    <color name="navigation_bar">#0B2346</color>
+    <color name="splash_background">#FFFFFF</color>
+    <color name="ic_launcher_background">#FFFFFF</color>
+</resources>
