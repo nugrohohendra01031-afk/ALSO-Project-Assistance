@@ -2,6 +2,23 @@
   "note": "App-wide notices shown in every account's bell (software updates, terms and policy changes). Newest first. The newest \"update\" entry is also shown once to each account as a What's new card the first time the app opens after it is deployed. Every pull request with a change users will notice adds its entry here (id unique, never reused; items and items_id are the short lines of the card, technical terms in English in both languages).",
   "items": [
     {
+      "id": "2026-12-27-cde-clean-explorer-and-busy-overlay",
+      "type": "update",
+      "date": "2026-12-27T07:40:00+07:00",
+      "title": "What's new: Cleaner Full-Width Folder Browser & Live Sync Overlay",
+      "title_id": "Yang baru: Browser Folder Layar Penuh Lebih Bersih & Layar Proses Sinkronisasi",
+      "body": "Removed the confusing side folder tree from Shared Folder in favour of a clean full-width folder browser with a Back button, breadcrumbs, and a toolbar Document Archive button — plus a frosted blurry screen with a spinning gear icon whenever Drive folder imports or folder operations are running.",
+      "body_id": "Pohon folder samping yang membingungkan dihapus dari Folder Bersama dan diganti dengan browser folder lebar penuh yang lebih bersih lengkap dengan tombol Kembali, breadcrumb, dan tombol Arsip Dokumen — ditambah efek layar buram dengan ikon roda gigi berputar selama proses impor atau pengelolaan folder di Drive berlangsung.",
+      "items": [
+        "Cleaner Full-Width Shared Folder: navigate smoothly with the Back button, clickable breadcrumbs, right-click menus, and a dedicated Document Archive button in the toolbar — no duplicate folder tree clutter.",
+        "Live Frosted Gear Overlay: importing folders from Google Drive, copying subfolder structures, or creating/moving/deleting folders now blurs the screen with a spinning gear icon and live progress counter until Google Drive finishes syncing."
+      ],
+      "items_id": [
+        "Folder Bersama Lebar Penuh Lebih Rapi: navigasi mudah dengan tombol Kembali, breadcrumb yang dapat diklik, menu klik kanan, dan tombol Arsip Dokumen di bilah atas — tanpa pohon folder samping yang membingungkan.",
+        "Layar Buram & Ikon Roda Gigi Berputar: saat mengimpor folder dari Google Drive, menyalin struktur subfolder, atau membuat/memindahkan/menghapus folder, layar otomatis menjadi buram dengan ikon roda gigi berputar dan progres langsung hingga sinkronisasi Drive selesai."
+      ]
+    },
+    {
       "id": "2026-12-27-cde-archive-and-folder-ux",
       "type": "update",
       "date": "2026-12-27T07:05:00+07:00",

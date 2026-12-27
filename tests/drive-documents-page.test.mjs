@@ -689,58 +689,71 @@ w.close();
     text(w, '.ws-feature[data-page="folders"]').trim() === 'CDE Folders' &&
     text(w, '.ws-feature[data-page="documents"]').trim() === 'Document Register');
   await w.ocdaDriveBrowserOpen();
-  t('Owner sees split-pane CDE File Explorer: Left Folder Tree with Collapse/Expand All, + New folder, Import from Drive, and clean unnumbered Document Archive (no 03 PUBLISHED / 04 ARCHIVE clutter)',
-    await until(() => !!$(w, '.ocda-cde-sidebar') && !!$(w, '[data-cde-new-folder]') && !!$(w, '[data-cde-import-folders]') && !!$(w, '[data-cde-collapse-all]') && !!$(w, '[data-cde-expand-all]') && !!$(w, '[data-cde-archive-link]')) &&
-    !/03 PUBLISHED|04 ARCHIVE|ISO 19650 SYSTEM/.test(text(w, '.ocda-cde-sidebar')) &&
+  t('Owner sees clean full-width CDE File Explorer (no folder tree) with Back button, + New folder, Import from Drive, and Document Archive button in toolbar',
+    await until(() => !!$(w, '.ocda-cde-frame') && !!$(w, '[data-cde-back]') && !!$(w, '[data-cde-new-folder]') && !!$(w, '[data-cde-import-folders]') && !!$(w, '[data-cde-archive-link]')) &&
+    !$(w, '.ocda-cde-sidebar') &&
+    !$(w, '[data-cde-tree-toggle]') &&
     !$(w, `[data-cde-folder-menu="${store.config.stages.archive}"]`));
-  // Collapse All / Expand All in Left Folder Tree
-  $(w, '[data-cde-collapse-all]').click();
-  t('Collapse All collapses nested working folder branches in the tree', !text(w, '.ocda-cde-sidebar').includes('DED-STR'));
-  $(w, '[data-cde-expand-all]').click();
-  t('Expand All restores nested working folder branches in the tree', text(w, '.ocda-cde-sidebar').includes('DED-STR'));
-  // Right-click context menu on a folder in the tree
-  const strTreeRow = $(w, `[data-cde-tree="${wfStrId}"]`).closest('.ocda-cde-tree-row');
-  strTreeRow.dispatchEvent(new w.MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: 120, clientY: 160 }));
-  t('Right-clicking a folder opens floating context menu with Open, Collapse/Expand all, New subfolder, Import Drive folders, Copy structure, Rename, Move, Copy path & Delete',
+  // Right-click context menu on a folder row in the list
+  const dedParentId = world.files.get(wfStrId).parents[0];
+  const dedRow = $(w, `[data-browser-folder="${dedParentId}"]`).closest('.ocda-cde-row');
+  dedRow.dispatchEvent(new w.MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: 120, clientY: 160 }));
+  t('Right-clicking a folder opens floating context menu with Open, New subfolder, Import Drive folders, Copy structure, Adopt/Rename, Move, Copy path & Delete',
     !!$(w, '#ocdaCdeCtxMenu') &&
     !!$(w, '#ocdaCdeCtxMenu [data-ctx-action="open"]') &&
-    !!$(w, '#ocdaCdeCtxMenu [data-ctx-action="collapse-all"]') &&
     !!$(w, '#ocdaCdeCtxMenu [data-ctx-action="new-sub"]') &&
     !!$(w, '#ocdaCdeCtxMenu [data-ctx-action="import-drive"]') &&
     !!$(w, '#ocdaCdeCtxMenu [data-ctx-action="copy-structure"]') &&
-    !!$(w, '#ocdaCdeCtxMenu [data-ctx-action="rename"]') &&
     !!$(w, '#ocdaCdeCtxMenu [data-ctx-action="move"]') &&
     !!$(w, '#ocdaCdeCtxMenu [data-ctx-action="copy-path"]') &&
     !!$(w, '#ocdaCdeCtxMenu [data-ctx-action="delete"]'));
   w.ocdaCdeCloseContext();
   t('Closing the context menu removes #ocdaCdeCtxMenu cleanly', !$(w, '#ocdaCdeCtxMenu'));
-  // Clicking Document Archive in tree opens the separate sibling - ARCHIVE folder
+  // Clicking Document Archive in toolbar opens the separate sibling - ARCHIVE folder, and Back returns to Project Root
   $(w, '[data-cde-archive-link]').click();
   t('Clicking Document Archive browses the separate sibling - ARCHIVE folder', await until(() => /Document Archive/.test(text(w, '.ocda-cde-crumbs'))));
-  await w.ocdaDriveBrowserEnter(folderId);
-  await until(() => !/Document Archive/.test(text(w, '.ocda-cde-crumbs')));
-  // Import externally copied Drive folders via toolbar button
+  $(w, '[data-cde-back]').click();
+  t('Clicking Back navigates up to the parent folder', await until(() => !/Document Archive/.test(text(w, '.ocda-cde-crumbs'))));
+  // Import externally copied Drive folders via toolbar button + verify full-screen frosted gear busy overlay while importing
   const extCopied = world.addFile({ name: '07. Copied From Explorer', mimeType: 'application/vnd.google-apps.folder', parents: [folderId], ownerEmail: 'hendra@gmail.com', byApp: false });
   P.drive.next.pick = [extCopied];
-  $(w, '[data-cde-import-folders]').click();
-  t('Import from Drive batch-registers folders copied outside ALSO and shows them in the CDE tree',
-    await until(() => !!store.config.workingFolders[extCopied] && /07\. Copied From Explorer/.test(text(w, '.ocda-cde-sidebar'))));
+  const origImp = w.alsoDrive.importDriveFolders.bind(w.alsoDrive);
+  let releaseImp, sawBusyDuringImport = false;
+  w.alsoDrive.importDriveFolders = opts => origImp({
+    ...opts,
+    onPicked: count => {
+      if (opts && opts.onPicked) opts.onPicked(count);
+      sawBusyDuringImport = !!$(w, '#ocdaCdeBusyScreen .ocda-cde-gear');
+    },
+    onProgress: (done, total, name) => {
+      if (opts && opts.onProgress) opts.onProgress(done, total, name);
+      if ($(w, '#ocdaCdeBusyScreen .ocda-cde-gear')) sawBusyDuringImport = true;
+    }
+  }).then(res => new Promise(resolve => { releaseImp = () => resolve(res); }));
+  const impProm = w.ocdaCdeImportDriveFolders();
+  await until(() => typeof releaseImp === 'function');
+  const busyVisibleWhileRunning = !!$(w, '#ocdaCdeBusyScreen .ocda-cde-gear');
+  w.alsoDrive.importDriveFolders = origImp;
+  releaseImp();
+  await impProm;
+  t('Import from Drive displays the full-screen frosted blurry gear overlay while running and clears it when finished',
+    sawBusyDuringImport && busyVisibleWhileRunning && !$(w, '#ocdaCdeBusyScreen') &&
+    !!store.config.workingFolders[extCopied] && /07\. Copied From Explorer/.test(text(w, '.ocda-cde-pane')));
   // Copy subfolder structure via modal (copying 01. Gambar DED subfolders into 07. Copied From Explorer)
-  const dedParentId = world.files.get(wfStrId).parents[0];
   w.ocdaCdeCopyStructureModal(dedParentId);
   await until(() => $(w, '#ocdaCdeCopyDest'));
   $(w, '#ocdaCdeCopyDest').value = extCopied;
   $(w, '#modal.show [data-cde-copy-save]').click();
-  t('Copy subfolder structure clones nested subfolders into destination and registers them in the CDE tree',
-    await until(() => Object.values(store.config.workingFolders).some(x => x.path === '07. Copied From Explorer/Struktur')));
+  t('Copy subfolder structure clones nested subfolders into destination and registers them in CDE',
+    await until(() => Object.values(store.config.workingFolders).some(x => x.path === '07. Copied From Explorer/Struktur') && !$(w, '#ocdaCdeBusyScreen')));
   await w.ocdaDriveBrowserEnter(folderId);
   // Owner creates a new working folder right from the Explorer toolbar
   $(w, '[data-cde-new-folder]').click();
   await until(() => $(w, '#ocdaCdeNfName'));
   $(w, '#ocdaCdeNfName').value = '06. Geoteknik'; $(w, '#ocdaCdeNfCode').value = 'GEO';
   $(w, '#modal.show [data-cde-nf-save]').click();
-  t('Explorer + New folder creates the Drive folder, registers it in workingFolders, and shows it in the tree',
-    await until(() => Object.values(store.config.workingFolders).some(x => x.code === 'GEO') && /GEO/.test(text(w, '.ocda-cde-sidebar'))));
+  t('Explorer + New folder creates the Drive folder, registers it in workingFolders, and shows it in the file list',
+    await until(() => Object.values(store.config.workingFolders).some(x => x.code === 'GEO') && /GEO/.test(text(w, '.ocda-cde-pane'))));
   // Accidental untracked folder & unregistered file copied directly in Google Drive
   const extFold = await P.drive.createFolder('Accidental Copy', store.config.folderId);
   const strayDoc = world.addFile({ name: 'Wrong Upload.pdf', parents: [store.config.folderId], ownerEmail: 'hendra@gmail.com', byApp: true, bytes: new Uint8Array([1, 2, 3]) });
@@ -765,11 +778,7 @@ w.close();
   t('Move to Drive Trash removes the accidental unregistered file cleanly',
     await until(() => world.files.get(strayDoc).trashed === true));
 
-  // Hide / Unhide left panels (CDE Folder Tree & main app left navigation sidebar)
-  t('CDE Folder Tree hide/unhide toggle collapses and restores the left folder tree for wider space',
-    !$(w, '.ocda-cde-split').classList.contains('tree-hidden') &&
-    ($(w, '[data-cde-tree-toggle]').click(), $(w, '.ocda-cde-split').classList.contains('tree-hidden')) &&
-    ($(w, '[data-cde-tree-toggle]').click(), !$(w, '.ocda-cde-split').classList.contains('tree-hidden')));
+  // Hide / Unhide main app left navigation sidebar
   t('Main app left sidebar toggle hides and restores the left navigation sidebar',
     !w.document.body.classList.contains('side-collapsed') &&
     ($(w, '[data-side-toggle]').click(), w.document.body.classList.contains('side-collapsed')) &&
@@ -777,14 +786,14 @@ w.close();
 
   // Batch Document Registration from My Local Files (2+ files selected at once)
   const geoWfId = Object.keys(store.config.workingFolders).find(k => store.config.workingFolders[k].code === 'GEO');
-  // Verify stable split-pane explorer + frosted loading gear overlay while Drive responds
+  // Verify stable full-width explorer + frosted loading gear overlay while Drive responds
   const origBrowse = w.alsoDrive.browseProjectFolder.bind(w.alsoDrive);
   let releaseSlow;
   w.alsoDrive.browseProjectFolder = id => new Promise((res, rej) => { releaseSlow = () => origBrowse(id).then(res, rej); });
   const slowNav = w.ocdaDriveBrowserEnter(geoWfId);
   await until(() => typeof releaseSlow === 'function');
-  t('While loading a folder, the Left Folder Tree stays anchored and a frosted blurry gear overlay renders over the file pane',
-    !!$(w, '.ocda-cde-sidebar') && !!$(w, '.ocda-cde-pane.is-loading .ocda-cde-loading-overlay .ocda-cde-gear'));
+  t('While loading a folder, a frosted blurry gear overlay renders over the file pane',
+    !!$(w, '.ocda-cde-pane.is-loading .ocda-cde-loading-overlay .ocda-cde-gear'));
   w.alsoDrive.browseProjectFolder = origBrowse;
   releaseSlow();
   await slowNav;
@@ -820,8 +829,8 @@ w.close();
   P = loadPage(people[2], { connected: true }); await P.start(); w = P.w;
   w.eval("go('folders')"); await sleep(40);
   await w.ocdaDriveBrowserOpen();
-  t('Contributor sees the Left Folder Tree for navigation but NO + New folder button and NO folder ⋯ management menu',
-    await until(() => !!$(w, '.ocda-cde-sidebar')) && !$(w, '[data-cde-new-folder]') && !$(w, '[data-cde-folder-menu]'));
+  t('Contributor sees full-width CDE browser for navigation with NO + New folder, NO Import from Drive, and NO folder ⋯ menu',
+    await until(() => !!$(w, '.ocda-cde-frame')) && !$(w, '.ocda-cde-sidebar') && !$(w, '[data-cde-new-folder]') && !$(w, '[data-cde-import-folders]') && !$(w, '[data-cde-folder-menu]'));
   w.close();
 }
 

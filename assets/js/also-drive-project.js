@@ -544,7 +544,7 @@ export function createProjectDrive({ drive, data, getProject, getUser, getRole, 
 
     // Owner or Admin: import & batch-register folders created/copied outside ALSO (e.g. via Windows Explorer or Drive web).
     // Under Google's privacy-safe drive.file scope, selecting folders once in Google Picker grants ALSO access to them.
-    async importDriveFolders({ parentId = "" } = {}) {
+    async importDriveFolders({ parentId = "", onPicked = null, onProgress = null } = {}) {
       if (!isManager()) fail("not-manager");
       if (!S.config || !S.config.folderId) fail("no-folder");
       await ensureConnected();
@@ -554,6 +554,9 @@ export function createProjectDrive({ drive, data, getProject, getUser, getRole, 
         title: lang() === "id" ? "Pilih satu atau beberapa folder Drive untuk didaftarkan ke CDE" : "Select one or more Drive folders to register in CDE"
       });
       if (!picked || !picked.length) return { imported: [], skippedOutside: [] };
+      const folderPicks = picked.filter(item => item && item.id && (!item.mimeType || item.mimeType === "application/vnd.google-apps.folder"));
+      if (!folderPicks.length) return { imported: [], skippedOutside: [] };
+      if (typeof onPicked === "function") { try { onPicked(folderPicks.length); } catch (_) {} }
       const wf = await api._freshWf();
       const imported = [], skippedOutside = [], visited = new Set();
       const walkAndRegister = async (fid, depth) => {
@@ -576,9 +579,9 @@ export function createProjectDrive({ drive, data, getProject, getUser, getRole, 
         const subFolders = ((listing && listing.items) || []).filter(x => x && !x.trashed && x.mimeType === "application/vnd.google-apps.folder");
         for (const sub of subFolders) await walkAndRegister(sub.id, depth + 1);
       };
-      for (const item of picked) {
-        if (!item || !item.id) continue;
-        if (item.mimeType && item.mimeType !== "application/vnd.google-apps.folder") continue;
+      for (let i = 0; i < folderPicks.length; i++) {
+        const item = folderPicks[i];
+        if (typeof onProgress === "function") { try { onProgress(i + 1, folderPicks.length, item.name || ""); } catch (_) {} }
         await walkAndRegister(item.id, 0);
       }
       if (imported.length) await api._saveWf(wf);
@@ -587,7 +590,7 @@ export function createProjectDrive({ drive, data, getProject, getUser, getRole, 
 
     // Owner or Admin: clone a folder's entire subfolder tree into another destination folder inside the active project
     // and automatically register every cloned folder as a CDE working folder with fresh destination-based codes.
-    async copyWorkingFolderStructure(sourceFolderId, destParentId) {
+    async copyWorkingFolderStructure(sourceFolderId, destParentId, { onProgress = null } = {}) {
       if (!isManager()) fail("not-manager");
       if (!S.config || !S.config.folderId || !sourceFolderId || !destParentId) fail("no-folder");
       const st = S.config.stages || {};
@@ -645,7 +648,9 @@ export function createProjectDrive({ drive, data, getProject, getUser, getRole, 
       };
       let createdCount = 0, reusedCount = 0;
       const copiedPaths = [];
-      for (const rel of relPaths) {
+      for (let rIdx = 0; rIdx < relPaths.length; rIdx++) {
+        const rel = relPaths[rIdx];
+        if (typeof onProgress === "function") { try { onProgress(rIdx + 1, relPaths.length, rel); } catch (_) {} }
         const segs = rel.split("/").filter(Boolean);
         let curId = destParentId;
         let curPath = destBasePath;
