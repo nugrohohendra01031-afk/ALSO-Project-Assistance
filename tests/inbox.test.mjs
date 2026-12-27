@@ -91,6 +91,22 @@ t('the @mention is handed with its own item id',got.some((x,i)=>x.kind==='mentio
 t('an access request is handed to the hook for the owner only',hooked.vina.length===1&&hooked.vina[0].uid===uid('hendra')&&(await itemOf(hooked.vina[0]))?.kind==='request');
 await A.elfaza.D.markInboxRead(A.elfaza.u,live.filter(x=>!x.read).map(x=>x.id));
 t('Mark all as read clears her bell',await until(()=>live.length>0&&live.every(x=>x.read===true)));
+
+// 8. High-priority document status fields (docId, docStage, actionRequired, guidance, priority), Clear & auto-clear
+await A.hendra.D.notifyDocumentUpdate(project,A.hendra.u,'Hendra Nugroho',{
+  docId:'D-2',ownerUid:uid('elfaza'),link:link.replace(/&markup=.*/,''),
+  perRecipient:(toUid,role)=>role==='admin'
+    ?{docStage:'returned',actionRequired:true,priority:'high',text:'Returned for revision: Plan A (P01).',guidance:'Open the document, inspect markups, then click New revision.'}
+    :null
+});
+t('structured high-priority doc status writes docStage, actionRequired, guidance, priority',await until(()=>live.some(x=>x.id===P+'_doc_D-2'&&x.docStage==='returned'&&x.actionRequired===true&&x.priority==='high'&&/New revision/.test(x.guidance||''))));
+t('rules reject invalid docStage on update',await denied(setDoc(doc(f('hendra'),'inbox',uid('elfaza'),'items',P+'_doc_D-bad1'),item({kind:'update',channel:'documents',docStage:'made_up'}))));
+t('rules reject docStage on a chat item',await denied(setDoc(doc(f('hendra'),'inbox',uid('elfaza'),'items',P+'_general'),item({kind:'chat',docStage:'submitted'}))));
+t('rules reject oversized guidance (>300 chars)',await denied(setDoc(doc(f('hendra'),'inbox',uid('elfaza'),'items',P+'_doc_D-bad2'),item({kind:'update',channel:'documents',guidance:'x'.repeat(301)}))));
+await A.elfaza.D.deleteInboxItems(A.elfaza.u,[P+'_general']);
+t('inbox owner can clear (delete) their own ordinary notification',await until(()=>!live.some(x=>x.id===P+'_general')));
+await A.elfaza.D.clearOwnDocInbox(A.elfaza.u,P,'D-2');
+t('clearOwnDocInbox deletes own sticky document item once passed on',await until(()=>!live.some(x=>x.id===P+'_doc_D-2')));
 stop();
 
 console.log(`${pass} PASS, ${fail} FAIL`);

@@ -33,7 +33,7 @@ const people = [
   { uid: 'uE', name: 'Elfaza Athika', email: 'elfaza@gmail.com', role: 'member' }
 ];
 let project = { id: 'P1', name: 'Rusun Kuala Tungkal', ownerUid: 'uH', roles: Object.fromEntries(people.map(p => [p.uid, p.role])), memberInfo: Object.fromEntries(people.map(p => [p.uid, { name: p.name, email: p.email }])) };
-const world = createDriveWorld(), store = {}, register = new Map(), markups = new Map(), lifecycle = new Map(), cleared = [];
+const world = createDriveWorld(), store = {}, register = new Map(), markups = new Map(), lifecycle = new Map(), cleared = [], inboxLog = [], clearedDocInbox = [];
 const deny = () => Object.assign(new Error('Missing or insufficient permissions.'), { code: 'permission-denied' });
 const clone = x => JSON.parse(JSON.stringify(x));
 function docsDb(me) {
@@ -85,6 +85,16 @@ function loadPage(me, { query = '', connected = false, idb = new IDBFactory() } 
   w.alsoCurrentUser = { uid: me.uid, name: me.name, email: me.email };
   w.alsoCurrentProject = { id: 'P1', name: project.name };
   w.alsoChat = { canPost: () => true, syncCounts: () => {}, postReviewMention: async () => {} };
+  w.alsoInbox = {
+    unread: () => 0,
+    panelHTML: () => '',
+    markAll: () => {},
+    markChannel: () => {},
+    notifyDocument: (rec, text, link, except = [], opts = {}) => { inboxLog.push({ by: me.uid, byRole: me.role, docId: rec && rec.id, ownerUid: rec && rec.ownerUid, text, link, except, opts }) },
+    clearDoc: docId => { clearedDocInbox.push({ by: me.uid, docId }) },
+    reconcileDocs: () => {},
+    markLink: () => {}
+  };
   w.alsoDocs = docsDb(me);
   w.alsoDriveInitials = (n, e) => initialsOf(n, e);
   w.alsoLifecyclePdf = LifecyclePdf;
@@ -443,7 +453,7 @@ w.close();
   P = loadPage(people[0], { connected: true }); await P.start(); w = P.w;
   await until(() => w.ocdaDocs.some(d => d.id === plan.id));
   const actsO = w.ocdaStageActions(w.ocdaDocs.find(d => d.id === plan.id));
-  t('for a PDF the Owner gets "Open to approve", not the plain Approve', /Open to approve/.test(actsO) && !/data-doc-approve/.test(actsO), actsO);
+  t('for a PDF the Owner gets "Open to review" (NEVER "Open to approve" or plain Approve)', /Open to review/.test(actsO) && !/Open to approve/.test(actsO) && !/data-doc-approve/.test(actsO), actsO);
   await openStamp(P, plan.id);
   t('the Owner sees the Admin\'s locked stamps on the sheets', await until(() => w.reviewEditor.markups.filter(m => m.kind === 'stamp' && m.geometry.flat).length === 2));
   w.reviewEditor.markups.push({ id: 'MK-1', kind: 'cloud', pageIndex: 0, geometry: { x: .1, y: .1, x2: .3, y2: .3 }, comments: [{ id: 'C1', text: 'Check the pile cap reinforcement at grid B', authorUid: 'uA', authorName: 'Ari Admin', createdAt: '2026-12-24T14:30:00Z' }], events: [], status: 'resolved', authorUid: 'uA', authorName: 'Ari Admin', createdAt: '2026-12-24T14:29:00Z' });
@@ -897,6 +907,40 @@ w.close();
   t('Contributor sees full-width CDE browser with + Register document, and NO + New folder, NO Import from Drive, and NO folder ⋯ menu',
     await until(() => !!$(w, '.ocda-cde-frame') && !!$(w, '[data-cde-register-here]')) && !$(w, '.ocda-cde-sidebar') && !$(w, '[data-cde-new-folder]') && !$(w, '[data-cde-import-folders]') && !$(w, '[data-cde-folder-menu]'));
   w.close();
+
+  // ---- 4e. Document Status Priority Notifications: live stamps, review close auto-clear, and mandatory Removal Reason ----
+  {
+    const stampNotifs = inboxLog.filter(x => x.opts && x.opts.docStage === 'under_review' && Array.isArray(x.opts.toUids) && x.opts.toUids.includes('uC'));
+    t('placing live stamps immediately sends detailed High Priority status + guidance notifications to the submitter',
+      stampNotifs.length >= 2 && stampNotifs.every(x => x.opts.priority === 'high' && /Status: Under review/.test(x.text) && !!(x.opts.guidance && x.opts.guidance.length > 15)),
+      `count=${stampNotifs.length}`);
+    const s4Notif = inboxLog.find(x => x.opts && x.opts.docStage === 'reviewed' && typeof x.opts.perRecipient === 'function');
+    const s4Owner = s4Notif && s4Notif.opts.perRecipient('uH', 'owner');
+    const s4Sub = s4Notif && s4Notif.opts.perRecipient('uC', 'contributor');
+    t('Admin Close review (S4) auto-clears Admin sticky item, sends Owner actionRequired+guidance and Submitter status update',
+      !!s4Notif && clearedDocInbox.some(c => c.by === 'uA') && s4Owner && s4Owner.actionRequired === true && /Open to review/.test(s4Owner.guidance) && s4Sub && s4Sub.actionRequired === false && /waiting for Owner approval/.test(s4Sub.text));
+    const b1Notif = inboxLog.find(x => x.opts && x.opts.docStage === 'partial' && typeof x.opts.perRecipient === 'function');
+    const b1Sub = b1Notif && b1Notif.opts.perRecipient('uC', 'contributor');
+    t('Owner partial approval (B1) auto-clears Owner sticky item and notifies Submitter with actionRequired + resubmit guidance',
+      !!b1Notif && clearedDocInbox.some(c => c.by === 'uH') && b1Sub && b1Sub.actionRequired === true && /New revision/.test(b1Sub.guidance));
+
+    // Shared document removal requires a mandatory reason note and notifies the submitter with that reason
+    const remTarget = [...register.values()].find(d => d.ownerUid === 'uC' && d.title === 'Grid layout') || [...register.values()][0];
+    P = loadPage(people[0], { connected: true }); await P.start(); w = P.w;
+    await until(() => w.ocdaDocs.some(d => d.id === remTarget.id));
+    w.ocdaRemove(remTarget.id);
+    t('removing a shared document opens the mandatory Removal Reason modal', await until(() => !!$(w, '#ocdaRemoveReason') && !!$(w, '[data-remove-confirm]')));
+    $(w, '[data-remove-confirm]').click();
+    t('empty removal reason is blocked and document stays in register', register.has(remTarget.id) && /write a removal reason/.test(text(w, '#ocdaRemoveErr')));
+    $(w, '#ocdaRemoveReason').value = 'Duplicate upload — wrong discipline folder';
+    $(w, '[data-remove-confirm]').click();
+    t('with a valid removal reason, document is removed and submitter is notified with the exact reason + guidance',
+      await until(() => !register.has(remTarget.id) && /submitter notified/.test(toast(w))) &&
+      inboxLog.some(x => x.docId === remTarget.id && x.opts && x.opts.docStage === 'removed' && /Duplicate upload — wrong discipline folder/.test(x.text) && /register a new copy/.test(x.opts.guidance || '')) &&
+      clearedDocInbox.some(c => c.by === 'uH' && c.docId === remTarget.id));
+    await sleep(30);
+    w.close();
+  }
 }
 
 // ---- 5. Waiting sharing changes: an Admin's app applies them ----
