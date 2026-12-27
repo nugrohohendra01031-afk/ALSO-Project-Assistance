@@ -199,11 +199,16 @@ t('another Contributor opens her submission from the Owner\'s folder, with no Go
 const a0 = session(A, { connected: true }); await a0.pd.load();
 t('the Admin opens it too, though her app is closed (Google gives the Admin the review folder\'s access)', !!(await a0.pd.getCopy(otherEntry)));
 t('Members and Viewers have no access to 01 UNREVIEWED', !rperm(RV.folderId, E.email) && !rperm(RV.unreviewedId, E.email) && !rperm(RV.folderId, V.email));
-// Drive connected with another Google account than the ALSO account: refused with a plain message
+// Drive connected with another Google account than the ALSO account: immediately detached on load and on connect (never reused!)
 const wrong = world.account('somebody.else@gmail.com', { connected: true });
 const pdWrong = createProjectDrive({ drive: wrong, data: createDriveData(store, A, () => project), getProject: () => project, getUser: () => A, getRole: () => 'admin' });
 await pdWrong.load();
-t('Drive connected with another Google account is refused (it would see "No documents")', await rejects(pdWrong.getCopy(otherEntry), 'wrong-google-account') && pdWrong.accountMismatch() && /another Google account/.test(projectDriveErrorText({ code: 'wrong-google-account' })));
+t('load() automatically detaches any stale Drive token belonging to a different account', !wrong.connected() && !pdWrong.accountMismatch());
+// Even if Google returns a different account during a fresh connect, ALSO immediately disconnects it and refuses
+t('connecting with a mismatched Google account immediately disconnects it and refuses with wrong-google-account',
+  await rejects(pdWrong.getCopy(otherEntry), 'wrong-google-account') &&
+  !wrong.connected() &&
+  /signed-in ALSO account/.test(projectDriveErrorText({ code: 'wrong-google-account' })));
 t('it never shares or changes anything with the other account', (await pdWrong.syncSubmissionSharing()) === 0);
 
 // ---- an Admin submits too: into the Owner's 01 UNREVIEWED ----

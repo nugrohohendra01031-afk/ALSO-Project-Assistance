@@ -50,6 +50,14 @@ export async function runDriveReturn(e) {
     if (info && typeof info.scope === "string" && info.scope.split(" ").indexOf(SCOPE) < 0) { try { await e.signOut() } catch (x) {} return done("not-granted") }
     const secs = Number(info && info.expires_in) || Number(result && result._tokenResponse && result._tokenResponse.oauthExpireIn) || 3600;
     const u = (result && result.user) || {};
+    const expected = String((saved && saved.hint) || "").trim().toLowerCase();
+    const gotEmail = String(u.email || "").trim().toLowerCase();
+    // Never keep or attach a Drive token belonging to a different Google account than the signed-in ALSO user.
+    if (expected && gotEmail && gotEmail !== expected) {
+      try { e.session.removeItem(TOKEN) } catch (x) {}
+      try { await e.signOut() } catch (x) {}
+      return done("wrong-account");
+    }
     const t = { value: token, exp: e.now() + Math.max(60, secs) * 1000 - 30000, email: u.email || "", name: u.displayName || "" };
     try { e.session.setItem(TOKEN, JSON.stringify(t)) } catch (x) {}
     try { await e.signOut() } catch (x) {}

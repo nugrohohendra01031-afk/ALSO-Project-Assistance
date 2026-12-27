@@ -401,7 +401,7 @@ import { onAuthStateChanged, signInWithEmailAndPassword, createUserWithEmailAndP
   sendPasswordResetEmail, updateProfile, signInWithPopup, signInWithRedirect, getRedirectResult, GoogleAuthProvider, OAuthProvider, signOut,
   EmailAuthProvider, linkWithCredential
 } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-auth.js";
-import { auth, rememberChoice, setRememberChoice, isAcceptedUser, displayName, useEmulator } from "./assets/js/also-firebase.js";
+import { auth, rememberChoice, setRememberChoice, isAcceptedUser, displayName, useEmulator, clearDriveSession, enforceDriveAccountMatch } from "./assets/js/also-firebase.js";
 import { MAINTENANCE, teamAccess, forgetTeamAccess, showMaintenance } from "./assets/js/also-maintenance.js";
 window.alsoAuth=auth;
 
@@ -482,7 +482,7 @@ function showSetup(u){
     document.querySelector(".login-side .sub").after(box);
     $id("setupSave").addEventListener("click",saveSetup);
     $id("setupPass2").addEventListener("keydown",e=>{if(e.key==="Enter")saveSetup()});
-    $id("setupOther").addEventListener("click",async()=>{setupUser=null;await signOut(auth);location.reload();});
+    $id("setupOther").addEventListener("click",async()=>{setupUser=null;clearDriveSession();await signOut(auth);location.reload();});
   }
   box.style.display="";
   $id("setupEmail").value=u.email;$id("setupName").value=u.displayName||u.email.split("@")[0];
@@ -506,7 +506,7 @@ async function saveSetup(){
     goToWorkspace(auth.currentUser);
   }catch(error){
     if(error.code==="auth/provider-already-linked"){setupUser=null;goToWorkspace(u);return;}
-    if(error.code==="auth/requires-recent-login"){authMessage(L("For safety, sign in with Google again, then set your password.","Demi keamanan, masuk lagi dengan Google, lalu atur kata sandi Anda."),true);await signOut(auth);setTimeout(()=>location.reload(),2500);return;}
+    if(error.code==="auth/requires-recent-login"){authMessage(L("For safety, sign in with Google again, then set your password.","Demi keamanan, masuk lagi dengan Google, lalu atur kata sandi Anda."),true);clearDriveSession();await signOut(auth);setTimeout(()=>location.reload(),2500);return;}
     showError(error);
   }finally{btn.disabled=false;setupTexts();}
 }
@@ -515,9 +515,10 @@ $id("loginLanguage")?.addEventListener("change",()=>{if(setupUser){setupTexts();
 // ---- after sign-in: the notice once per account, then straight to the projects ------
 const ackKey=u=>"also.noticeAccepted."+u.uid;
 async function goToWorkspace(u){
+  enforceDriveAccountMatch(u&&u.email);
   if(maintenanceOn&&!(await teamAccess(u))){
     const email=u.email||"",emailConfirmed=u.emailVerified!==false; // shown only to this person, so a wrong address is easy to spot
-    forgetTeamAccess();await signOut(auth).catch(()=>{});
+    forgetTeamAccess();clearDriveSession();await signOut(auth).catch(()=>{});
     showMaintenance({denied:true,email,emailConfirmed,onTeamSignIn:()=>{},onOtherAccount:()=>{const b=$id("googleSignIn");if(b)social(b,google);}});return;}
   if(needsPassword(u)){showSetup(u);return;}
   let seen=false;try{seen=localStorage.getItem(ackKey(u))==="1"}catch(e){}
@@ -559,13 +560,16 @@ async function submitEmail(){
       const {user}=await createUserWithEmailAndPassword(auth,email,password);
       await updateProfile(user,{displayName:email.split("@")[0]});
       await sendEmailVerification(user,{url:returnUrl()});
+      clearDriveSession();
       await signOut(auth);
       $id("password").value="";setMode("signin");
       authMessage(L("Account created. Open the confirmation link we sent to "+email+", then sign in.","Akun dibuat. Buka tautan konfirmasi yang dikirim ke "+email+", lalu masuk."),false);
     }else{
+      clearDriveSession();
       const {user}=await signInWithEmailAndPassword(auth,email,password);
       if(!user.emailVerified){
         await sendEmailVerification(user,{url:returnUrl()}).catch(()=>{});
+        clearDriveSession();
         await signOut(auth);
         authMessage(L("Confirm your email first. We sent a new confirmation link to "+email+".","Konfirmasi email Anda dulu. Tautan konfirmasi baru sudah dikirim ke "+email+"."),true);
       }else{busyFlow=false;goToWorkspace(user);}
@@ -596,6 +600,7 @@ const standaloneApp=()=>{try{return matchMedia("(display-mode: standalone)").mat
 const POPUP_FALLBACK=new Set(["auth/popup-blocked","auth/operation-not-supported-in-this-environment","auth/web-storage-unsupported"]);
 async function social(button,provider){
   if(!notFromFile())return;
+  clearDriveSession();
   const label=button.textContent;button.disabled=true;button.textContent=L("Connecting…","Menghubungkan…");auth.languageCode=lang();
   const reset=()=>{button.disabled=false;button.textContent=label;};
   // The installed app has no browser tabs for a pop-up: it signs in in the same window, as before.
@@ -614,7 +619,7 @@ const microsoft=new OAuthProvider("microsoft.com");microsoft.setCustomParameters
 $id("googleSignIn")?.addEventListener("click",e=>social(e.currentTarget,google));
 $id("microsoftSignIn")?.addEventListener("click",e=>social(e.currentTarget,microsoft));
 
-$id("logout")?.addEventListener("click",async()=>{await signOut(auth);});
+$id("logout")?.addEventListener("click",async()=>{clearDriveSession();await signOut(auth);});
 
 // ---- page load: finish a returning Google/Microsoft sign-in, or a remembered session --
 applyMode();

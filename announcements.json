@@ -2,6 +2,23 @@
   "note": "App-wide notices shown in every account's bell (software updates, terms and policy changes). Newest first. The newest \"update\" entry is also shown once to each account as a What's new card the first time the app opens after it is deployed. Every pull request with a change users will notice adds its entry here (id unique, never reused; items and items_id are the short lines of the card, technical terms in English in both languages).",
   "items": [
     {
+      "id": "2026-12-27-drive-session-isolation-on-signout",
+      "type": "update",
+      "date": "2026-12-27T08:45:00+07:00",
+      "title": "Security fix: Full Google Drive Detachment on Sign-Out & Strict Account Isolation",
+      "title_id": "Perbaikan keamanan: Pelepasan Penuh Google Drive saat Keluar & Isolasi Akun Ketat",
+      "body": "Signing out of ALSO now completely detaches and revokes your Google Drive session so switching accounts on the same phone or computer never retains or displays a previously signed-out account's Drive connection.",
+      "body_id": "Keluar dari ALSO kini melepaskan dan mencabut sesi Google Drive Anda sepenuhnya sehingga berganti akun di ponsel atau komputer yang sama tidak akan pernah menyimpan atau menampilkan koneksi Drive milik akun sebelumnya.",
+      "items": [
+        "Automatic Drive Detachment on Sign-Out: signing out revokes and wipes all cached Google Drive tokens and redirect state immediately.",
+        "Strict Account Binding on Sign-In: Google Drive always syncs exclusively with your currently signed-in ALSO account and never displays or reuses another account's email or Drive session."
+      ],
+      "items_id": [
+        "Pelepasan Drive Otomatis saat Keluar: keluar dari ALSO langsung mencabut dan menghapus seluruh token serta sesi Google Drive tersimpan.",
+        "Pengikatan Akun Ketat saat Masuk: Google Drive selalu tersinkron khusus dengan akun ALSO yang sedang masuk dan tidak pernah menampilkan atau memakai ulang email maupun sesi Drive milik akun lain."
+      ]
+    },
+    {
       "id": "2026-12-27-cde-multiuser-folders-and-direct-register",
       "type": "update",
       "date": "2026-12-27T08:05:00+07:00",

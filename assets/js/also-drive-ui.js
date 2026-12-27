@@ -35,13 +35,13 @@
       if (e && e.code) console.warn('ALSO Drive:', e.code); else console.error('ALSO Drive:', e); toast(errText(e))
     }).then(function (x) { busy = false; return x });
   }
-  // Drive connected with another Google account than the ALSO account: the project's files are shared with the ALSO
-  // account's email, so with the other account Google shows "No documents". One tap switches, then the step carries on.
+  // Google Drive must always be connected to the currently signed-in ALSO account — never display or reuse any other account's email.
   function askSwitch() {
-    var d = D(), mine = ((window.alsoCurrentUser || {}).email || '').toLowerCase(), other = (d && d.connectedEmail()) || '';
-    openModal(T('Use your ALSO Google account', 'Gunakan akun Google ALSO Anda'), '<div class="ocda-drive-switch"><p style="line-height:1.6;margin:0 0 10px">' +
-      T('Google Drive is connected as <b>' + esc(other) + '</b>, but you are signed in to ALSO as <b>' + esc(mine) + '</b>. The project\'s documents are shared with ' + esc(mine) + ', so the other account sees no documents.', 'Google Drive terhubung sebagai <b>' + esc(other) + '</b>, tetapi Anda masuk ke ALSO sebagai <b>' + esc(mine) + '</b>. Dokumen proyek dibagikan ke ' + esc(mine) + ', jadi akun lain tidak melihat dokumen apa pun.') + '</p>' +
-      '<div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn primary" data-drive-switch onclick="ocdaDriveSwitch()">' + T('Use ', 'Gunakan ') + esc(mine) + '</button><button class="btn" onclick="ocdaDriveCancelTap()">' + T('Cancel', 'Batal') + '</button></div></div>');
+    var d = D(), mine = ((window.alsoCurrentUser || {}).email || '').toLowerCase();
+    if (d && d.disconnect) { try { d.disconnect(); } catch (_) {} }
+    openModal(T('Connect your Google Drive', 'Hubungkan Google Drive Anda'), '<div class="ocda-drive-switch"><p style="line-height:1.6;margin:0 0 10px">' +
+      T('Please connect Google Drive using your signed-in ALSO account (<b>' + esc(mine) + '</b>) so your Drive syncs with your projects.', 'Silakan hubungkan Google Drive menggunakan akun yang Anda pakai untuk masuk ke ALSO (<b>' + esc(mine) + '</b>) agar Drive Anda tersinkron dengan proyek Anda.') + '</p>' +
+      '<div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn primary" data-drive-switch onclick="ocdaDriveSwitch()">' + T('Connect ', 'Hubungkan ') + esc(mine) + '</button><button class="btn" onclick="ocdaDriveCancelTap()">' + T('Cancel', 'Batal') + '</button></div></div>');
   }
   window.ocdaDriveSwitch = function () {
     var p = pending; pending = null; if (!D()) return;
@@ -1855,7 +1855,12 @@
     var back = ''; try { back = sessionStorage.getItem('also.drive.returned') || ''; sessionStorage.removeItem('also.drive.returned') } catch (_) {}
     if (back) {
       var what = takeResume();
-      if (back !== 'ok' || !d.connected()) { toast(back === 'not-granted' ? T('ALSO needs permission to use its own files in your Google Drive. Try again and tick the Drive box before you press Continue.', 'ALSO memerlukan izin untuk file miliknya di Google Drive Anda. Coba lagi dan centang kotak Drive sebelum menekan Lanjutkan.') : T('Google Drive didn\'t connect. Tap the button again.', 'Google Drive tidak terhubung. Tekan tombolnya sekali lagi.')); rerender(); return }
+      if (back !== 'ok' || !d.connected()) {
+        if (back === 'wrong-account') { askSwitch(); rerender(); return }
+        toast(back === 'not-granted' ? T('ALSO needs permission to use its own files in your Google Drive. Try again and tick the Drive box before you press Continue.', 'ALSO memerlukan izin untuk file miliknya di Google Drive Anda. Coba lagi dan centang kotak Drive sebelum menekan Lanjutkan.') : T('Google Drive didn\'t connect. Tap the button again.', 'Google Drive tidak terhubung. Tekan tombolnya sekali lagi.'));
+        rerender();
+        return;
+      }
       if (what === 'setup' && isOwner() && !d.hasFolder()) { ocdaDriveSetup(); return }
       if (what === 'files') { if (typeof go === 'function') go('folders'); else rerender(); setTimeout(function () { if (typeof ocdaCdeRegisterModal === 'function') ocdaCdeRegisterModal(); ocdaDriveFiles(false) }, 0); return }
       if (what === 'health' && isMgr()) { rerender(); setTimeout(ocdaDriveHealth, 0); return }

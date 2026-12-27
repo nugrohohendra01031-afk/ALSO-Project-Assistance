@@ -280,7 +280,7 @@ await P.start();
 t('pressing Cancel at Google gives a plain message, nothing breaks', /ALSO needs permission/.test(toast(w)) && P.errors.length === 0);
 w.close();
 
-// ---- 3d. Drive connected with another Google account than the ALSO account ----
+// ---- 3d. Mismatched Google account: immediately detached, NEVER leaks the other account's email, asks to connect own ALSO account ----
 {
   const me = people.find(p => p.role === 'admin') || people[1];
   P = loadPage(me, { connected: true }); w = P.w;
@@ -288,11 +288,15 @@ w.close();
   P.drive.connectedEmail = () => 'someone.else@gmail.com';
   const anyDoc = [...register.values()][0];
   w.ocdaDriveCopy(anyDoc.id);
-  t('the wrong Google account gets a plain card naming both accounts, with one button to switch', await until(() => $(w, '#modal.show [data-drive-switch]')) && /someone\.else@gmail\.com/.test(text(w, '#modal')) && new RegExp(me.email.replace('.', '\\.')).test(text(w, '#modal')));
+  t('a mismatched Google Drive token is immediately detached and prompts to connect the signed-in ALSO account (NEVER showing another user\'s email)',
+    await until(() => $(w, '#modal.show [data-drive-switch]')) &&
+    !P.drive.connected() &&
+    !/someone\.else@gmail\.com/.test(text(w, '#modal')) &&
+    new RegExp(me.email.replace('.', '\\.')).test(text(w, '#modal')));
   P.drive.connectedEmail = () => me.email;
   P.drive.next.pick = [anyDoc.publishedFileId || anyDoc.driveFileId];
   $(w, '#modal.show [data-drive-switch]').click();
-  t('after switching, the same step carries on and the document opens', await until(() => /Got your copy|Opening/.test(toast(w))) && P.errors.length === 0, toast(w));
+  t('after connecting with their own ALSO account, the same step carries on and the document opens', await until(() => /Got your copy|Opening/.test(toast(w))) && P.errors.length === 0, toast(w));
   await sleep(300);
   w.close();
 }

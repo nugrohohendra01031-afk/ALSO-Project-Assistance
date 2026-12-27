@@ -34,7 +34,7 @@ $('#maintenance').remove();
 M.showMaintenance({ onTeamSignIn: () => {} });
 check(!$('#maintenance .mdenied') && !$('#maintenance .mother'), 'ordinary visitor sees no refusal or address');
 
-const page = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
+const page = readFileSync(new URL('../index.html', import.meta.url), 'utf8').replace(/\r\n/g, '\n');
 check(/showMaintenance\(\{denied:true,email,emailConfirmed,onTeamSignIn:\(\)=>\{\},onOtherAccount:/.test(page), 'sign-in page passes the refused address and the picker');
 check(/const email=u\.email\|\|""/.test(page) && page.indexOf('const email=u.email') < page.indexOf('await signOut(auth).catch(()=>{});\n    showMaintenance'), 'address is read before signing the account out');
 

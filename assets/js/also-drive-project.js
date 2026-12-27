@@ -157,7 +157,7 @@ const TEXT = {
   "google-native": ["Google Docs, Sheets and Slides files can't be registered. Save a PDF copy into the project folder and pick that.", "File Google Dokumen, Spreadsheet, dan Slide tidak dapat didaftarkan. Simpan salinan PDF ke folder proyek lalu pilih itu."],
   "not-reviewed-yet": ["Only the project Owner approves documents.", "Hanya pemilik proyek yang menyetujui dokumen."],
   "not-published": ["This document is waiting for the Owner's approval. It can be opened once it is published.", "Dokumen ini menunggu persetujuan Owner. Dokumen dapat dibuka setelah diterbitkan."],
-  "wrong-google-account": ["Google Drive is connected to another Google account than the one associated with your project access. Switch to the Google account that has access to the project files.", "Google Drive terhubung ke akun Google lain dari akun yang memiliki akses ke proyek ini. Ganti ke akun Google yang memiliki akses ke file proyek."],
+  "wrong-google-account": ["Please connect Google Drive using your signed-in ALSO account so your Drive stays synced with your projects.", "Hubungkan Google Drive menggunakan akun Google yang Anda pakai untuk masuk ke ALSO agar Drive tersinkron dengan proyek Anda."],
   "not-admin": ["Only a project Admin reviews submissions.", "Hanya Admin proyek yang memeriksa pengajuan."],
   "folder-picked": ["That is a folder. Pick a file inside the project folder.", "Itu sebuah folder. Pilih file di dalam folder proyek."],
   "system-folder": ["ISO 19650 system folders (03 PUBLISHED, 04 ARCHIVE) cannot be renamed, moved, or deleted.", "Folder sistem ISO 19650 (03 PUBLISHED, 04 ARCHIVE) tidak dapat diubah nama, dipindahkan, atau dihapus."],
@@ -228,8 +228,16 @@ export function createProjectDrive({ drive, data, getProject, getUser, getRole, 
     })().catch(e => { projectsMemo = null; throw e }));
   };
   const ensureConnected = async () => {
+    // A Drive token belonging to any account other than the signed-in ALSO user is immediately detached — never reused.
+    if (drive.connected() && accountMismatch()) {
+      await Promise.resolve(drive.disconnect && drive.disconnect());
+      fail("wrong-google-account");
+    }
     if (!drive.connected()) await drive.connect({ hint: user().email || "" });
-    if (accountMismatch()) fail("wrong-google-account");
+    if (accountMismatch()) {
+      await Promise.resolve(drive.disconnect && drive.disconnect());
+      fail("wrong-google-account");
+    }
     if (!tidied) { tidied = true; try { await api.tidyFolders() } catch (e) { if (e && e.code === "auth") { tidied = false; throw e } } }
     if (isOwner() && S.config && !review()) { try { await makeReview() } catch (e) { if (e && e.code === "auth") throw e; console.warn("ALSO review folder:", e && e.code || e) } }
   };
@@ -809,6 +817,10 @@ export function createProjectDrive({ drive, data, getProject, getUser, getRole, 
     myRequest: () => S.myRequest,
 
     async load() {
+      // Never retain a Google Drive token that belongs to another/previously signed-out account.
+      if (drive.connected() && accountMismatch()) {
+        try { await drive.disconnect(); } catch (_) {}
+      }
       const pid = project().id; if (!pid) return S;
       S.config = await data.getConfig(pid).catch(() => null);
       if (S.config && role()) S.access = await data.getAccess(pid).catch(() => null);

@@ -52,12 +52,48 @@ export async function updateAuthDisplayName(u,name){
   try{await updateProfile(u,{displayName:String(name).trim().slice(0,120)})}catch(e){console.warn("ALSO auth displayName:",e?.code||e)}
 }
 
+// Detaches Google Drive completely on sign-out or account change so one user's Drive token can NEVER leak into another user's session.
+export function clearDriveSession(){
+  try{
+    const raw=sessionStorage.getItem("also.drive.token");
+    if(raw){
+      try{
+        const tok=JSON.parse(raw);
+        if(tok&&tok.value)globalThis.google?.accounts?.oauth2?.revoke?.(tok.value,()=>{});
+      }catch(_){}
+    }
+    sessionStorage.removeItem("also.drive.token");
+    sessionStorage.removeItem("also.drive.returned");
+    const drop=[];
+    for(let i=0;i<sessionStorage.length;i++){
+      const k=sessionStorage.key(i);
+      if(k&&k.indexOf("also.folderSkip.")===0)drop.push(k);
+    }
+    drop.forEach(k=>sessionStorage.removeItem(k));
+  }catch(_){}
+  try{
+    localStorage.removeItem("also.drive.resume");
+    localStorage.removeItem("also.drive.redirect");
+  }catch(_){}
+}
+export function enforceDriveAccountMatch(email){
+  const mine=String(email||"").trim().toLowerCase();
+  try{
+    const raw=sessionStorage.getItem("also.drive.token");
+    if(!raw)return;
+    const tok=JSON.parse(raw);
+    const connected=String((tok&&tok.email)||"").trim().toLowerCase();
+    if(!mine||!connected||connected!==mine)clearDriveSession();
+  }catch(_){clearDriveSession();}
+}
+
 export async function requireUser(){
   await auth.authStateReady();
   const u=auth.currentUser;
-  if(!isAcceptedUser(u)){location.replace("index.html");return null;}
+  if(!isAcceptedUser(u)){clearDriveSession();location.replace("index.html");return null;}
   // Maintenance pause: only team accounts get past this point; the sign-in page shows the notice.
-  if(MAINTENANCE.on&&!useEmulator&&!(await teamAccess(u))){location.replace("index.html");return null;}
+  if(MAINTENANCE.on&&!useEmulator&&!(await teamAccess(u))){clearDriveSession();location.replace("index.html");return null;}
+  enforceDriveAccountMatch(u.email);
   return u;
 }
 // Other modules add clean-up steps here (also-data.js deletes this device's copy of the database).
@@ -66,8 +102,10 @@ export const signOutHooks=[];
 export const beforeSignOutHooks=[];
 export async function signOutToLogin(){
   for(const f of beforeSignOutHooks){try{await f()}catch(e){}}
+  clearDriveSession();
   await signOut(auth);
   forgetTeamAccess();
+  clearDriveSession();
   for(const f of signOutHooks){try{await f()}catch(e){}}
   location.replace("index.html");
 }
