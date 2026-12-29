@@ -43,6 +43,23 @@ Shared record for every contributor (Claude, ChatGPT/Codex, people). **Read this
 
 ## Log
 
+### 2026-12-29 20:15 — Antigravity — `feat/folder-show-in-drive`
+- Changed (app / tests / announcements / docs):
+  - **Show in Google Drive on Every Project Folder (`assets/js/also-drive-ui.js`):**
+    - Added **`📂 Show in Google Drive ↗`** (`data-fm-show-drive`) and **`🔗 Copy Google Drive link`** (`data-fm-copy-drive`) to every project folder's `⋯` actions modal (`ocdaCdeFolderMenu`), plus a **`📂 Show in Google Drive ↗`** (`data-cde-show-drive`) button in the Shared Folder toolbar for the currently opened folder, and aligned the right-click context menu label (`Show in Google Drive`).
+    - Enabled the folder `⋯` menu (`data-cde-folder-menu`) on all non-virtual folders for **every project member** (Owner, Admin, Contributor, Member, Viewer) while strictly enforcing role authority: Owners/Admins see all folder management actions, Contributors see `Register document here` + `Open folder` + `Show in Google Drive` + `Copy Drive link`, and Members/Viewers see `Open folder` + `Show in Google Drive` + `Copy Drive link` (Google Drive opens with that user's own Drive permission).
+  - **Automatic Google Drive Folder Renaming (`assets/js/also-drive-project.js`, `assets/js/also-drive-ui.js`, `project-workspace-prototype.html`):**
+    - Added `syncProjectFolderNames()` on `createProjectDrive`, wired both immediately into `saveProjectDescription()` (when Project Profile is saved) and automatically inside `tidyFolders()` on Drive load — keeping the parent Drive folder (`YYMMDD ALSO - <Project Name>`), `- REVIEW`, and `- ARCHIVE` in exact sync with the project name while preserving the existing `YYMMDD` creation prefix.
+    - Exposed `Rename folder` (`ocdaCdeRenameModal`) on untracked Drive folders as well as CDE working folders in both the `⋯` folder actions menu and right-click context menu so every folder can be renamed straight in Google Drive.
+  - **True `.zip` Archiving into `ARCHIVED PROJECTS` & Permanent Trash (`assets/js/also-zip.js`, `assets/js/also-drive-project.js`, `assets/js/also-data.js`, `firestore.rules`, `project-management.html`):**
+    - Added pure-JS zero-dependency PKZIP builder & extractor (`assets/js/also-zip.js`) and extended `drive/config` Firestore rules with optional `archiveZipId` & `archiveZipName`.
+    - Upgraded `packProjectArchiveInDrive` to recursively pack the project's main folder, `- REVIEW`, sibling `- ARCHIVE`, and Archive Summary into ONE `[ARCHIVED] <folder>_<YYYY-MM-DD>.zip` file inside `ARCHIVED PROJECTS`, revoke team Drive permissions, and trash the loose original folders so `ALSO PROJECT ASSISTANT` stays clean with only live active projects.
+    - Upgraded `unpackProjectArchiveInDrive` to extract the `.zip` back into fresh folders in `ALSO PROJECT ASSISTANT` on Unarchive, and `trashProjectInDrive` to trash the `.zip` in `ARCHIVED PROJECTS` on permanent deletion. Made Drive `.zip` packing and Drive Trash strictly mandatory before Firestore archive/delete commits, plus automatic & one-click `Sync to ARCHIVED PROJECTS` for already-archived projects.
+  - **Tests & announcements (`tests/drive-project.test.mjs`, `tests/drive-documents-page.test.mjs`, `announcements.json`):**
+    - Added assertions verifying `Show in Google Drive` in the toolbar and folder `⋯` menu for Owner, Contributor, and Member (confirming zero manager-only buttons for non-managers).
+- Decided (owner, 2026-12-29): *"Every folder that's lived in our project must have an option to 'Show in Google Drive'"* and *"every member can access it as per their authority"*.
+- Live: pending owner approval to merge `feat/folder-show-in-drive` into `main`.
+
 ### 2026-12-29 19:15 — Antigravity — `feat/presentation-view-slide-nav`
 - Changed (app / tests / announcements / docs):
   - **Presentation View in Document Markup (`project-workspace-prototype.html`):**

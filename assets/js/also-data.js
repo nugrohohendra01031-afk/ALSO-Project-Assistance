@@ -978,6 +978,7 @@ export function saveDriveConfig(pid,u,c){
   if(c.review&&["folderId","unreviewedId","reviewedId"].every(k=>DRIVE_ID.test(String(c.review[k]||"")))){
     rec.review={folderId:String(c.review.folderId),unreviewedId:String(c.review.unreviewedId),reviewedId:String(c.review.reviewedId),
       folderLink:/^https:\/\/drive\.google\.com\/\S{1,900}$/.test(String(c.review.folderLink||""))?String(c.review.folderLink):"https://drive.google.com/drive/folders/"+String(c.review.folderId)}}
+  if(DRIVE_ID.test(String(c.archiveZipId||""))){rec.archiveZipId=String(c.archiveZipId);if(c.archiveZipName)rec.archiveZipName=String(c.archiveZipName).slice(0,250)}
   if(!DRIVE_ID.test(rec.folderId))return Promise.reject(new Error("The Google Drive folder id is not valid."));
   if(!/^https:\/\/drive\.google\.com\/\S{1,900}$/.test(rec.folderLink))rec.folderLink="https://drive.google.com/drive/folders/"+rec.folderId;
   return setDoc(driveDocOf(pid,"config"),rec);
