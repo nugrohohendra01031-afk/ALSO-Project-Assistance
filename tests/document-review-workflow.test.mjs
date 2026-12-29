@@ -849,6 +849,53 @@ t('Remove deletes the document and its review notes', !(await dbGet('documents',
   w.reviewSetTool('select');
   t('Returning to Select tool re-activates PDF hyperlinks',
     w.document.getElementById('reviewLinkLayer').classList.contains('active'));
+  // Presentation View (Drawing only full screen) on multi-page PDF: arrows, counter, hover silhouettes, keyboard nav, floating toolbox, scroll-mode restore
+  w.reviewGoPage(1);
+  await until(() => w.eval('reviewEditor.page') === 1);
+  const presPrev = w.document.getElementById('reviewSlidePrev');
+  const presNext = w.document.getElementById('reviewSlideNext');
+  const presInd = w.document.getElementById('reviewSlideIndicator');
+  const presFav = w.document.getElementById('reviewFav');
+  const hiddenInNormal = presPrev && presNext && presInd && presPrev.hidden && presNext.hidden && presInd.hidden;
+  w.reviewSetViewMode('scroll');
+  w.reviewToggleFocus(true);
+  const presTotal = w.reviewPageCountNow();
+  const shownInFocus = presTotal === 3 && !presPrev.hidden && !presNext.hidden && !presInd.hidden && presPrev.disabled && !presNext.disabled &&
+    w.reviewEffectiveViewMode() === 'single' && w.reviewViewMode() === 'scroll' &&
+    presInd.textContent.replace(/\s+/g, '') === '1/3' && !!presFav && !presFav.hidden;
+  presNext.click();
+  await until(() => w.eval('reviewEditor.page') === 2);
+  const afterNextClick = w.eval('reviewEditor.page') === 2 && !presPrev.disabled && presInd.textContent.replace(/\s+/g, '') === '2/3';
+  w.reviewSlidePeekHover(-1, true);
+  const peekPrevEl = w.document.getElementById('reviewSlidePeekPrev');
+  const peekShown = !!peekPrevEl && !peekPrevEl.hidden && peekPrevEl.classList.contains('is-visible');
+  w.reviewSlidePeekHover(-1, false);
+  w.document.dispatchEvent(new w.KeyboardEvent('keydown', { key: 'ArrowLeft', bubbles: true, cancelable: true }));
+  await until(() => w.eval('reviewEditor.page') === 1);
+  const keyLeftOk = w.eval('reviewEditor.page') === 1 && presPrev.disabled;
+  w.document.dispatchEvent(new w.KeyboardEvent('keydown', { key: 'PageDown', bubbles: true, cancelable: true }));
+  await until(() => w.eval('reviewEditor.page') === 2);
+  const keyPgDnOk = w.eval('reviewEditor.page') === 2;
+  w.document.dispatchEvent(new w.KeyboardEvent('keydown', { key: 'End', bubbles: true, cancelable: true }));
+  await until(() => w.eval('reviewEditor.page') === 3);
+  const keyEndOk = w.eval('reviewEditor.page') === 3 && presNext.disabled;
+  w.document.dispatchEvent(new w.KeyboardEvent('keydown', { key: 'Home', bubbles: true, cancelable: true }));
+  await until(() => w.eval('reviewEditor.page') === 1);
+  const keyHomeOk = w.eval('reviewEditor.page') === 1;
+  w.reviewSetDocMode('read');
+  w.document.dispatchEvent(new w.KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true, cancelable: true }));
+  await until(() => w.eval('reviewEditor.page') === 2);
+  const keyReadModeOk = w.eval('reviewEditor.page') === 2;
+  w.reviewSetDocMode('markup');
+  const commentBox = w.document.getElementById('reviewCommentInput');
+  commentBox.dispatchEvent(new w.KeyboardEvent('keydown', { key: 'ArrowLeft', bubbles: true, cancelable: true }));
+  const inputGuardOk = w.eval('reviewEditor.page') === 2;
+  w.reviewToggleFocus(false);
+  const exitClean = presPrev.hidden && presNext.hidden && presInd.hidden && w.reviewEffectiveViewMode() === 'scroll';
+  w.reviewSetViewMode('single');
+  t('Presentation View shows Left/Right slide buttons, counter, hover silhouettes, keyboard nav (Markup & Reading), keeps floating toolbox, and restores Scroll mode on exit',
+    hiddenInNormal && shownInFocus && afterNextClick && peekShown && keyLeftOk && keyPgDnOk && keyEndOk && keyHomeOk && keyReadModeOk && inputGuardOk && exitClean,
+    `norm=${hiddenInNormal} focus=${shownInFocus} click=${afterNextClick} peek=${peekShown} kL=${keyLeftOk} kPD=${keyPgDnOk} kEnd=${keyEndOk} kHome=${keyHomeOk} read=${keyReadModeOk} inp=${inputGuardOk} exit=${exitClean}`);
   // Middle mouse button pan works even while a drawing tool (e.g. pen) is selected
   w.reviewSetTool('pen');
   const scMid = w.document.getElementById('reviewPageScroll');
@@ -1746,6 +1793,14 @@ t('Remove deletes the document and its review notes', !(await dbGet('documents',
   t('Length/Polyline/Area Properties support per-markup Unit, Decimal Places, and Show/Hide Unit Symbol (independent of sheet scale, copied by Match Properties)',
     lenInheritOk && measUnitCtrlsOk && lenMmNoSym && lenM2Sym && matchUnitOk,
     `inh=${lenInheritOk} ctrls=${measUnitCtrlsOk} mmNo=${lenMmNoSym}(${w.reviewMeasureText(lenA)}) m2=${lenM2Sym} match=${matchUnitOk}(${w.reviewMeasureText(lenB)})`);
+
+  // 20) Single-page PDF keeps Presentation View slide arrows & counter hidden
+  w.reviewToggleFocus(true);
+  const singleHiddenOk = w.document.getElementById('reviewSlidePrev').hidden &&
+    w.document.getElementById('reviewSlideNext').hidden &&
+    w.document.getElementById('reviewSlideIndicator').hidden;
+  w.reviewToggleFocus(false);
+  t('Presentation View keeps Left/Right slide buttons and counter hidden on a 1-page document', singleHiddenOk);
 
   w.eval('reviewEditor.isNew=false'); w.eval('closeModal()');
   t('no page script errors in the PDF hyperlinks session', errors.length === 0, errors.slice(0, 3).join(' | '));

@@ -2,6 +2,25 @@
   "note": "App-wide notices shown in every account's bell (software updates, terms and policy changes). Newest first. The newest \"update\" entry is also shown once to each account as a What's new card the first time the app opens after it is deployed. Every pull request with a change users will notice adds its entry here (id unique, never reused; items and items_id are the short lines of the card, technical terms in English in both languages).",
   "items": [
     {
+      "id": "2026-12-29-presentation-view-slide-nav",
+      "type": "update",
+      "date": "2026-12-29T19:15:00+07:00",
+      "title": "What's new: Presentation View with Slide Arrows, Keyboard Navigation & Page Silhouettes",
+      "title_id": "Yang baru: Tampilan Presentasi dengan Panah Geser, Navigasi Keyboard & Siluet Halaman",
+      "body": "Full-screen Drawing only view in Document Markup now works as a smooth Presentation View with Left/Right slide buttons, full keyboard arrow control, subtle prev/next page silhouettes while switching sheets, and your floating toolbox always ready for live markups.",
+      "body_id": "Tampilan layar penuh Hanya gambar di Document Markup kini berfungsi sebagai Presentation View yang mulus dengan tombol panah Kiri/Kanan, navigasi tombol panah keyboard, siluet halaman sebelum/berikutnya saat berpindah lembar, dan kotak alat mengambang yang tetap siap untuk markup langsung.",
+      "items": [
+        "Left & Right Slide Arrows + Slide Counter: entering Drawing only (full screen) on multi-page documents shows edge Left/Right arrow buttons and a compact page counter pill while keeping the floating Favourite Tools bar available everywhere.",
+        "Keyboard Slide Controls: use ArrowLeft / ArrowRight, PageUp / PageDown, and Home / End to flip sheets smoothly in both Markup mode and Reading mode (automatically ignored while typing in comments or text notes).",
+        "Smooth Prev/Next Page Silhouettes: hovering an edge arrow reveals a subtle peek silhouette of the adjacent sheet behind the page, and switching sheets glides smoothly with both the outgoing previous sheet and upcoming next sheet silhouettes visible."
+      ],
+      "items_id": [
+        "Panah Geser Kiri & Kanan + Penghitung Halaman: masuk ke mode Hanya gambar (layar penuh) pada dokumen multi-halaman kini menampilkan tombol panah Kiri/Kanan di tepi layar dan indikator nomor halaman ringkas sambil tetap mempertahankan bilah alat mengambang di mana saja.",
+        "Kontrol Slide Keyboard: gunakan ArrowLeft / ArrowRight, PageUp / PageDown, serta Home / End untuk berpindah halaman dengan mulus di Markup mode maupun Reading mode (otomatis nonaktif saat mengetik komentar atau catatan teks).",
+        "Siluet Halaman Sebelum/Berikutnya yang Mulus: mengarahkan kursor ke panah tepi menampilkan pratinjau siluet lembar di sebelahnya di balik halaman aktif, dan perpindahan halaman meluncur mulus dengan siluet lembar sebelumnya dan berikutnya tetap terlihat."
+      ]
+    },
+    {
       "id": "2026-12-27-doc-status-priority-notifications",
       "type": "update",
       "date": "2026-12-27T09:50:00+07:00",
