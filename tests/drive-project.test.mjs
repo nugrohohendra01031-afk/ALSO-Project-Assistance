@@ -651,6 +651,32 @@ t('if the owner closes Google\'s window, nothing changes and the change keeps wa
   const mig2 = await p7.tidyFolders();
   t('tidyFolders preserves a non-empty legacy 03 PUBLISHED folder untouched so zero files are lost',
     mig2.removedEmptyPublished === false && !w6.files.get(oldPubNonEmpty.id).trashed && st7.config.stages.published === oldPubNonEmpty.id);
+
+  // ---- Auto-rename parent Google Drive folders (main, - REVIEW, - ARCHIVE) when project name changes ----
+  const w8 = createDriveWorld(), st8 = {};
+  const pj8 = { id: 'P8', name: 'AJUAN RENOVASI SARPRAS - PTUN JAMB', createdAt: '2026-12-28T10:00:00Z', ownerUid: H.uid, roles: { uH: 'owner' }, memberInfo: { uH: { name: H.name, email: H.email } } };
+  const d8 = w8.account(H.email, { connected: true });
+  const p8 = createProjectDrive({ drive: d8, data: createDriveData(st8, H, () => pj8), getProject: () => pj8, getUser: () => H, getRole: () => 'owner' });
+  await p8.setupFolder();
+  const origPrefix = st8.config.folderName.slice(0, 6);
+  pj8.name = 'AJUAN RENOVASI SARPRAS - PTUN JAMBI';
+  const rn8 = await p8.syncProjectFolderNames();
+  t('syncProjectFolderNames renames main, - REVIEW, and - ARCHIVE folders in Google Drive while preserving the YYMMDD prefix',
+    rn8.renamed === true &&
+    st8.config.folderName === `${origPrefix} ALSO - AJUAN RENOVASI SARPRAS - PTUN JAMBI` &&
+    w8.files.get(st8.config.folderId).name === `${origPrefix} ALSO - AJUAN RENOVASI SARPRAS - PTUN JAMBI` &&
+    w8.files.get(st8.config.review.folderId).name === `${origPrefix} ALSO - AJUAN RENOVASI SARPRAS - PTUN JAMBI - REVIEW` &&
+    w8.files.get(st8.config.stages.archive).name === `${origPrefix} ALSO - AJUAN RENOVASI SARPRAS - PTUN JAMBI - ARCHIVE`);
+  const rn8Again = await p8.syncProjectFolderNames();
+  t('syncProjectFolderNames is a no-op when Google Drive folders already match the project name', rn8Again.renamed === false);
+  // Rename again and verify tidyFolders() automatically catches and syncs it on next Drive connect
+  pj8.name = 'PERENCANAAN SEKOLAH RAKYAT - SR MERANGIN';
+  const tidyRn = await p8.tidyFolders();
+  t('tidyFolders automatically syncs Drive parent folders whenever the project name was changed earlier',
+    tidyRn.renamedProject === true &&
+    w8.files.get(st8.config.folderId).name === `${origPrefix} ALSO - PERENCANAAN SEKOLAH RAKYAT - SR MERANGIN` &&
+    w8.files.get(st8.config.review.folderId).name === `${origPrefix} ALSO - PERENCANAAN SEKOLAH RAKYAT - SR MERANGIN - REVIEW` &&
+    w8.files.get(st8.config.stages.archive).name === `${origPrefix} ALSO - PERENCANAAN SEKOLAH RAKYAT - SR MERANGIN - ARCHIVE`);
 }
 
 console.log(`${pass} PASS, ${fail} FAIL`);

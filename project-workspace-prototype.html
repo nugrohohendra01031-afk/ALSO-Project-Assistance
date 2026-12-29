@@ -1497,10 +1497,26 @@ function saveProjectDescription(){
  var name=nameField.value.trim(),description=descriptionField.value.trim(),locationName=locationField.value.trim(),template=typeField.value.trim(),contractPeriod=periodField?periodField.value.trim():'',status=statusField?statusField.value.trim():(activeProject.status||'In Progress'),clientName=clientField?clientField.value.trim():'';
  if(!name){toast('Project name is required.');nameField.focus();return}
  if(!window.alsoMembers){toast('Not connected to the database yet.');return}
+ var prevName=String(activeProject.name||'').trim();
  var patch={name:name,description:description,location:locationName,template:template||'Custom Project',contractPeriod:contractPeriod,status:status||'In Progress',clientName:clientName};
  window.alsoMembers.saveFields(patch).then(function(){
   Object.assign(activeProject,patch);
-  closeModal();render();toast(window.workspaceLanguage==='id'?'Profil proyek diperbarui.':'Project profile updated.');
+  if(window.alsoCurrentProject)window.alsoCurrentProject.name=name;
+  closeModal();render();
+  var nameChanged=prevName!==name;
+  if(nameChanged&&window.alsoDrive&&window.alsoDrive.hasFolder&&window.alsoDrive.hasFolder()&&window.alsoDrive.syncProjectFolderNames&&window.alsoDrive.connected&&window.alsoDrive.connected()){
+   window.alsoDrive.syncProjectFolderNames(name).then(function(r){
+    if(r&&r.renamed){
+     if(typeof ocdaCdeRefresh==='function'&&current==='folders')ocdaCdeRefresh();
+     render();
+     toast(window.workspaceLanguage==='id'?'Profil proyek & folder Google Drive diperbarui.':'Project profile & Google Drive folders renamed.');
+    }else{
+     toast(window.workspaceLanguage==='id'?'Profil proyek diperbarui.':'Project profile updated.');
+    }
+   }).catch(function(e){console.warn('ALSO Drive project rename:',e&&e.code||e);toast(window.workspaceLanguage==='id'?'Profil proyek diperbarui. Folder Google Drive akan disinkronkan saat Drive terhubung.':'Project profile updated. Google Drive folder will sync next time Drive connects.')});
+  }else{
+   toast(window.workspaceLanguage==='id'?'Profil proyek diperbarui.':'Project profile updated.');
+  }
  }).catch(function(e){toast(window.alsoMembers.errorText(e))});
 }
 function openModal(title,content){$('#modalTitle').textContent=title;$('#modalContent').innerHTML=content;$('#modal').classList.add('show')}function closeModal(){$('#modal').classList.remove('show')}
@@ -1617,7 +1633,7 @@ if(user){
       }catch(e){toast(D.errorText(e))}
     },
     errorText:D.errorText,
-    saveFields:fields=>{if(!D.canManage(myRole()))return Promise.reject(new Error(t("Only the Owner and Admins can edit the project.","Hanya Owner dan Admin yang dapat mengubah proyek.")));return D.updateProjectFields(projectId,fields)},
+    saveFields:fields=>{if(!D.canManage(myRole()))return Promise.reject(new Error(t("Only the Owner and Admins can edit the project.","Hanya Owner dan Admin yang dapat mengubah proyek.")));return D.updateProjectFields(projectId,fields).then(()=>{if(project)project={...project,...fields};if(window.alsoCurrentProject&&fields&&fields.name)window.alsoCurrentProject.name=fields.name})},
     markup(){
       if(!project)return `<div class="card"><p class="muted">${t("Loading members…","Memuat anggota…")}</p></div>`;
       const manage=D.canManage(myRole()),list=members();

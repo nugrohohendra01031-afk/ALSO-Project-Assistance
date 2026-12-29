@@ -1090,6 +1090,7 @@
         if (wf) {
           items.push({ id: 'rename', icon: '✎', label: T('Rename / Edit CDE code', 'Ubah nama / kode CDE'), run: function () { ocdaCdeRenameModal(folderId); } });
         } else {
+          items.push({ id: 'rename', icon: '✎', label: T('Rename folder', 'Ubah nama folder'), run: function () { ocdaCdeRenameModal(folderId); } });
           items.push({ id: 'adopt', icon: '✓', label: T('Adopt as CDE folder', 'Jadikan folder CDE'), run: function () { ocdaCdeAdoptModal(folderId, name); } });
         }
         items.push({ id: 'move', icon: '⇄', label: T('Move folder…', 'Pindahkan folder…'), run: function () { ocdaCdeMoveFolderModal(folderId); } });
@@ -1321,6 +1322,7 @@
       btns += '<button type="button" class="btn" data-fm-rename style="width:100%" onclick="closeModal();ocdaCdeRenameModal(' + q + ')">✎ ' + T('Rename / Edit code', 'Ubah nama / kode') + '</button>';
     } else {
       btns += '<button type="button" class="btn primary" data-fm-adopt style="width:100%" onclick="closeModal();ocdaCdeAdoptModal(' + q + ',' + qn + ')">✓ ' + T('Adopt as CDE working folder', 'Jadikan folder kerja CDE') + '</button>';
+      btns += '<button type="button" class="btn" data-fm-rename style="width:100%" onclick="closeModal();ocdaCdeRenameModal(' + q + ')">✎ ' + T('Rename folder', 'Ubah nama folder') + '</button>';
       btns += '<button type="button" class="btn" data-fm-sub style="width:100%" onclick="closeModal();ocdaCdeNewFolderModal(' + q + ')">＋ ' + T('Add subfolder here', 'Tambah subfolder di sini') + '</button>';
       if (d.importDriveFolders) btns += '<button type="button" class="btn" data-fm-import style="width:100%" onclick="closeModal();ocdaCdeImportDriveFolders(' + q + ')">⬇ ' + T('Import Drive folders here', 'Impor folder Drive di sini') + '</button>';
       if (d.copyWorkingFolderStructure) btns += '<button type="button" class="btn" data-fm-copy-struct style="width:100%" onclick="closeModal();ocdaCdeCopyStructureModal(' + q + ')">⧉ ' + T('Copy subfolder structure to…', 'Salin struktur subfolder ke…') + '</button>';
@@ -1977,10 +1979,11 @@
     }
     if (d.connected() && d.syncSubmissionSharing) d.syncSubmissionSharing().catch(function (e) { console.warn('ALSO Drive sharing:', e && e.code || e) });
     if (d.connected() && d.tidyFolders) d.tidyFolders().then(function (r) {
-      if (r && (r.moved || r.migratedArchive || r.removedEmptyPublished)) {
+      if (r && (r.moved || r.migratedArchive || r.removedEmptyPublished || r.renamedProject)) {
         browserClearCache();
         rerender();
-        if (r.migratedArchive) toast(T('Moved Document Archive outside your project deliverables folder (- ARCHIVE).', 'Folder Arsip Dokumen dipindahkan ke luar folder proyek utama (- ARCHIVE).'));
+        if (r.renamedProject) toast(T('Project Google Drive folders renamed to match project name.', 'Folder Google Drive proyek otomatis diubah mengikuti nama proyek.'));
+        else if (r.migratedArchive) toast(T('Moved Document Archive outside your project deliverables folder (- ARCHIVE).', 'Folder Arsip Dokumen dipindahkan ke luar folder proyek utama (- ARCHIVE).'));
         else if (r.moved) toast(T('Your ALSO folders are now in My Drive › ALSO › ALSO PROJECT ASSISTANT.', 'Folder ALSO Anda kini ada di My Drive › ALSO › ALSO PROJECT ASSISTANT.'));
       }
     }).catch(function (e) { console.warn('ALSO Drive tidy:', e && e.code || e) });

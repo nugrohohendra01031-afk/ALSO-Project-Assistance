@@ -715,6 +715,39 @@ export function createProjectDrive({ drive, data, getProject, getUser, getRole, 
       return { id: folderId, name: clean, path: newPath, code: newCode };
     },
 
+    // Owner: keep the project's parent Google Drive folders (main, - REVIEW, - ARCHIVE) in sync with the exact project name.
+    // Preserves the existing YYMMDD creation prefix when present so chronological sorting never jumps.
+    async syncProjectFolderNames(nameOverride = "") {
+      if (!isOwner() || !S.config || !S.config.folderId || !drive.connected() || !drive.renameFile) {
+        return { renamed: false, folderName: (S.config && S.config.folderName) || "" };
+      }
+      const p = project() || {};
+      const rawName = String(nameOverride || p.name || "").trim();
+      if (!rawName) return { renamed: false, folderName: S.config.folderName || "" };
+      const curName = String(S.config.folderName || "").trim();
+      const existingStamp = curName.match(/^(\d{6})\s+/);
+      const stamp = existingStamp ? existingStamp[1] : dateStampYYMMDD(p.createdAt);
+      const clean = projectBaseParts(rawName, p.createdAt).clean;
+      const wantedMain = (stamp + " " + FOLDER_PREFIX + clean).slice(0, 200);
+      const wantedReview = (stamp + " " + FOLDER_PREFIX + clean + " - REVIEW").slice(0, 200);
+      const wantedArchive = (stamp + " " + FOLDER_PREFIX + clean + " - ARCHIVE").slice(0, 200);
+      if (curName === wantedMain) return { renamed: false, folderName: wantedMain };
+      await drive.renameFile(S.config.folderId, wantedMain);
+      if (S.config.review && S.config.review.folderId) {
+        try { await drive.renameFile(S.config.review.folderId, wantedReview); }
+        catch (e) { if (e && e.code === "auth") throw e; console.warn("ALSO rename review folder:", e && e.code || e); }
+      }
+      const arId = S.config.stages && S.config.stages.archive;
+      const arIsLegacyChild = !!(arId && S.config.subfolders && S.config.subfolders[arId]);
+      if (arId && !arIsLegacyChild) {
+        try { await drive.renameFile(arId, wantedArchive); }
+        catch (e) { if (e && e.code === "auth") throw e; console.warn("ALSO rename archive folder:", e && e.code || e); }
+      }
+      S.config = { ...S.config, folderName: wantedMain };
+      await data.saveConfig(p.id, S.config);
+      return { renamed: true, folderName: wantedMain, reviewFolderName: wantedReview, archiveFolderName: wantedArchive };
+    },
+
     // Owner or Admin: move a folder to another parent folder inside the active project root (with cycle protection).
     async moveWorkingFolder(folderId, destParentId) {
       if (!isManager()) fail("not-manager");
@@ -1009,8 +1042,16 @@ export function createProjectDrive({ drive, data, getProject, getUser, getRole, 
           await data.saveConfig(project().id, S.config);
         }
       }
+      // 4. Keep the parent project folder (+ sibling - REVIEW and - ARCHIVE) synced to the exact current project name.
+      let renamedProject = false;
+      if (isOwner() && S.config && S.config.folderId) {
+        try {
+          const rn = await api.syncProjectFolderNames();
+          renamedProject = !!(rn && rn.renamed);
+        } catch (e) { if (e && e.code === "auth") throw e; console.warn("ALSO sync project folder name:", e && e.code || e); }
+      }
       S.tidied = moved;
-      return { moved, migratedArchive, removedEmptyPublished };
+      return { moved, migratedArchive, removedEmptyPublished, renamedProject };
     },
 
     // The files ALSO can show from this person's own submissions folder (01 WIP and 02 SHARED), newest first, each with
