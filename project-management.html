@@ -429,7 +429,7 @@ function renderProjects(){
     const saved=Object.keys((p.archivedMembers&&p.archivedMembers.roles)||{}).length;
     return '<article class="project-card" style="opacity:.92" data-archived-project="'+esc(p.id)+'"><div class="row" style="border:0;padding:0;flex-wrap:wrap"><span class="badge amber">'+esc(reasonLabel(p.archiveReason))+'</span><span class="role-badge owner">'+esc(roleLabel("owner"))+'</span></div><h3>'+esc(p.name)+'</h3>'+(p.archiveNote?'<p style="margin:4px 0 8px">'+esc(p.archiveNote)+'</p>':'<p>'+esc(p.description||"")+'</p>')+'<div class="project-meta"><span>'+esc(p.code||"")+'</span><span>· '+t("Archived · Owner only","Diarsipkan · Khusus Owner")+'</span>'+(saved?'<span>· '+saved+' '+t(saved===1?"former member":"former members","mantan anggota")+'</span>':'')+'</div><div class="portfolio-card-actions" style="margin-top:10px"><button type="button" class="btn primary small" data-unarchive-project="'+esc(p.id)+'" onclick="openUnarchiveProjectModal(\''+esc(p.id)+'\')">'+t("Unarchive","Buka arsip")+'</button><button type="button" class="btn small danger" data-trash-project="'+esc(p.id)+'" onclick="openTrashProjectModal(\''+esc(p.id)+'\')">'+t("Move to Trash","Pindah ke Sampah")+'</button></div></article>';
   };
-  const archivedSection=archived.length?'<section class="portfolio-invitations" id="archivedProjectsSection" style="margin-top:22px"><div class="sectiontop"><div><h2>'+t("Archived projects","Proyek diarsipkan")+'</h2><span class="tiny muted">'+t("Packed in your Google Drive (ARCHIVED PROJECTS). Only you as Owner can unarchive or move to Trash.","Tersimpan di Google Drive Anda (ARCHIVED PROJECTS). Hanya Anda sebagai Owner yang dapat membuka arsip atau memindahkan ke Sampah.")+'</span></div><span class="tiny muted">'+count(archived.length)+'</span></div><div class="portfolio-grid">'+archived.map(archivedCard).join("")+'</div></section>':"";
+  const archivedSection=archived.length?'<section class="portfolio-invitations" id="archivedProjectsSection" style="margin-top:22px"><div class="sectiontop"><div><h2>'+t("Archived projects","Proyek diarsipkan")+'</h2><span class="tiny muted">'+t("Stored in your Google Drive (ARCHIVED PROJECTS) until moved to Trash (permanent deletion). Only you as Owner can unarchive or move to Trash.","Tersimpan di Google Drive Anda (ARCHIVED PROJECTS) sampai dipindahkan ke Sampah (penghapusan permanen). Hanya Anda sebagai Owner yang dapat membuka arsip atau memindahkan ke Sampah.")+'</span></div><div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">'+(G.configured()?'<button type="button" class="btn small" data-sync-archived-drive onclick="syncArchivedProjectsToDrive(true)">📦 '+t("Sync to ARCHIVED PROJECTS","Sinkronkan ke ARCHIVED PROJECTS")+'</button>':'')+'<span class="tiny muted">'+count(archived.length)+'</span></div></div><div class="portfolio-grid">'+archived.map(archivedCard).join("")+'</div></section>':"";
   const pending=(v,i)=>'<article class="project-card pending"><div class="row" style="border:0;padding:0"><span class="badge">'+t("Invitation","Undangan")+'</span><span class="role-badge '+esc(v.role)+'">'+esc(roleLabel(v.role))+'</span></div><h3>'+esc(v.projectName||t("A project","Sebuah proyek"))+'</h3><p>'+esc(v.invitedByName||t("Someone","Seseorang"))+' '+t("invited you to join as","mengundang Anda bergabung sebagai")+' '+esc(roleLabel(v.role))+'.</p><div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px"><button class="btn primary" onclick="acceptInvite('+i+')">'+t("Accept","Terima")+'</button><button class="btn" onclick="declineInvite('+i+')">'+t("Decline","Tolak")+'</button></div></article>';
   const unconfirmed=!user.emailVerified?'<div class="notice warn" style="grid-column:1/-1">'+t("Your email address is not confirmed yet, so invitations sent to it can't show here.","Alamat email Anda belum dikonfirmasi, jadi undangan ke email ini belum dapat tampil di sini.")+' <button type="button" class="btn small" onclick="sendConfirm()">'+t("Send confirmation email","Kirim email konfirmasi")+'</button></div>':"";
   const invErr=inviteError?'<div class="notice warn" style="grid-column:1/-1">'+t("Invitations could not be loaded:","Undangan tidak dapat dimuat:")+' '+esc(inviteError)+'</div>':"";
@@ -545,22 +545,48 @@ window.confirmArchiveProject=async pid=>{
   const reason=document.querySelector('input[name="archReason"]:checked')?.value||"completed";
   const note=String(($("#archNote")||{}).value||"").trim();
   const message=String(($("#archMsgInput")||{}).value||"").trim();
-  btn.disabled=true;btn.textContent=t("Archiving & packing…","Mengarsipkan & mengemas…");
+  btn.disabled=true;btn.textContent=t("Moving to ARCHIVED PROJECTS…","Memindahkan ke ARCHIVED PROJECTS…");
   let driveMsg="";
   try{
     const cfg=await D.getDriveConfig(pid).catch(()=>null);
     if(cfg&&cfg.folderId&&G.configured()){
-      try{
-        if(!G.connected())await G.connect({hint:user.email||""});
-        const docs=await D.listDocuments(pid).catch(()=>[]);
-        const packed=await packProjectArchiveInDrive({drive:G,config:cfg,project:p,ownerEmail:user.email||"",reason,note,docs});
-        if(packed.packed)driveMsg=t(" Google Drive folder packed into ARCHIVED PROJECTS."," Folder Google Drive dikemas ke ARCHIVED PROJECTS.");
-      }catch(de){console.warn("ALSO archive Drive pack:",de?.code||de);driveMsg=t(" (Google Drive packing skipped—connect Drive later if needed.)"," (Pengemasan Google Drive dilewati—hubungkan Drive nanti jika perlu.)");}
+      // Non-negotiable rule: every archived project with a Drive folder MUST be moved into ARCHIVED PROJECTS first.
+      if(!G.connected())await G.connect({hint:user.email||""});
+      const docs=await D.listDocuments(pid).catch(()=>[]);
+      const packed=await packProjectArchiveInDrive({drive:G,config:cfg,project:p,ownerEmail:user.email||"",reason,note,docs});
+      if(!packed||!packed.packed){
+        throw new Error(t("Could not move the project folder to ARCHIVED PROJECTS in Google Drive. Please ensure Google Drive is connected and try again.","Gagal memindahkan folder proyek ke ARCHIVED PROJECTS di Google Drive. Pastikan Google Drive terhubung lalu coba lagi."));
+      }
+      driveMsg=t(" Google Drive folder moved to ARCHIVED PROJECTS."," Folder Google Drive dipindahkan ke ARCHIVED PROJECTS.");
     }
     const res=await D.archiveProject(p,user,{reason,note,message,lang:uiLanguage});
     closeModal();
     toast(t(`Archived "${p.name}". ${res.notified} member(s) notified and removed.${driveMsg}`,`"${p.name}" diarsipkan. ${res.notified} anggota diberitahu dan dikeluarkan.${driveMsg}`));
   }catch(e){toast(D.errorText(e));btn.disabled=false;btn.textContent=t("Archive project","Arsipkan proyek");}
+};
+const archivedDriveSynced=new Set();
+window.syncArchivedProjectsToDrive=async(interactive=false)=>{
+  if(!user||!G.configured())return;
+  const mine=(projects||[]).filter(p=>p.archived&&p.ownerUid===user.uid);
+  if(!mine.length)return;
+  if(!G.connected()){
+    if(!interactive)return;
+    try{await G.connect({hint:user.email||""})}catch(e){toast(D.errorText(e));return}
+  }
+  let moved=0,checked=0;
+  for(const p of mine){
+    if(!interactive&&archivedDriveSynced.has(p.id))continue;
+    try{
+      const cfg=await D.getDriveConfig(p.id).catch(()=>null);
+      if(!cfg||!cfg.folderId){archivedDriveSynced.add(p.id);continue}
+      checked++;
+      const docs=await D.listDocuments(p.id).catch(()=>[]);
+      const r=await packProjectArchiveInDrive({drive:G,config:cfg,project:p,ownerEmail:user.email||"",reason:p.archiveReason||"completed",note:p.archiveNote||"",docs});
+      if(r&&r.packed){archivedDriveSynced.add(p.id);if(!r.alreadyPacked)moved++;}
+    }catch(e){console.warn("ALSO sync archived Drive:",p.id,e?.code||e);}
+  }
+  if(moved)toast(t(`Moved ${moved} archived project folder(s) into ARCHIVED PROJECTS in Google Drive.`,`${moved} folder proyek arsip dipindahkan ke ARCHIVED PROJECTS di Google Drive.`));
+  else if(interactive)toast(t("All archived projects are already inside ARCHIVED PROJECTS in Google Drive.","Semua proyek arsip sudah berada di dalam ARCHIVED PROJECTS di Google Drive."));
 };
 window.openUnarchiveProjectModal=pid=>{
   const p=(projects||[]).find(x=>x.id===pid);if(!p||p.ownerUid!==user.uid||!p.archived)return;
@@ -593,8 +619,8 @@ window.confirmUnarchiveProject=async pid=>{
 };
 window.openTrashProjectModal=pid=>{
   const p=(projects||[]).find(x=>x.id===pid);if(!p||p.ownerUid!==user.uid||!p.archived)return;
-  openModal(t("Move archived project to Trash","Pindahkan proyek arsip ke Sampah"),`<div class="reportform">
-    <div class="field full"><div class="notice warn" style="margin:0">${t(`This removes "${p.name}" from ALSO and moves its Google Drive folder to Google Drive Trash (recoverable in Google Drive Trash for 30 days).`,`Tindakan ini menghapus "${p.name}" dari ALSO dan memindahkan folder Google Drive-nya ke Sampah Google Drive (dapat dipulihkan di Sampah Drive selama 30 hari).`)}</div></div>
+  openModal(t("Move archived project to Trash (Permanent)","Pindahkan proyek arsip ke Sampah (Permanen)"),`<div class="reportform">
+    <div class="field full"><div class="notice warn" style="margin:0">${t(`Permanent deletion: this removes "${p.name}" permanently from ALSO and moves its archived folder from ARCHIVED PROJECTS into Google Drive Trash.`,`Penghapusan permanen: tindakan ini menghapus "${p.name}" secara permanen dari ALSO dan memindahkan folder arsipnya dari ARCHIVED PROJECTS ke Sampah Google Drive.`)}</div></div>
     <div class="field full"><label>${t("TYPE THE PROJECT NAME TO CONFIRM","KETIK NAMA PROYEK UNTUK KONFIRMASI")}</label><input id="trashConfirmName" type="text" autocomplete="off" placeholder="${esc(p.name)}"></div>
     <div class="field full" style="display:flex;justify-content:flex-end;gap:8px;flex-direction:row"><button type="button" class="btn" onclick="closeModal()">${t("Cancel","Batal")}</button><button type="button" class="btn danger" id="confirmTrashBtn" data-confirm-trash disabled onclick="confirmTrashProject('${esc(p.id)}')">${t("Move to Trash","Pindahkan ke Sampah")}</button></div>
   </div>`);
@@ -614,11 +640,13 @@ window.confirmTrashProject=async pid=>{
   try{
     const cfg=await D.getDriveConfig(pid).catch(()=>null);
     if(cfg&&cfg.folderId&&G.configured()){
-      try{
-        if(!G.connected())await G.connect({hint:user.email||""});
-        const tr=await trashProjectInDrive({drive:G,config:cfg});
-        if(tr&&tr.trashedMain)driveNote=t(" Google Drive folder moved to Trash."," Folder Google Drive dipindahkan ke Sampah.");
-      }catch(de){console.warn("ALSO trash Drive:",de?.code||de);driveNote=t(" (Drive folder kept in ARCHIVED PROJECTS—remove it in Drive if desired.)"," (Folder Drive tetap di ARCHIVED PROJECTS—hapus langsung di Drive bila perlu.)");}
+      // Non-negotiable rule: sending to Trash MUST also send the project folder in ARCHIVED PROJECTS to Google Drive Trash.
+      if(!G.connected())await G.connect({hint:user.email||""});
+      const tr=await trashProjectInDrive({drive:G,config:cfg});
+      if(!tr||!tr.trashedMain){
+        throw new Error(t("Could not move the archived folder to Google Drive Trash. Connect Google Drive and try again.","Gagal memindahkan folder arsip ke Sampah Google Drive. Hubungkan Google Drive lalu coba lagi."));
+      }
+      driveNote=t(" Google Drive folder moved to Trash."," Folder Google Drive dipindahkan ke Sampah.");
     }
     await D.deleteArchivedProject(p,user);
     closeModal();
@@ -734,7 +762,7 @@ if(user){
   window.alsoProfileMenu=UP.mountUserProfileMenu({user,lang:uiLanguage,getProjects:()=>projects,onProfileChange:()=>{if(view==="projects")renderProjects()},openModal,closeModal,toast});
   try{await D.ensureProfile(user)}catch(e){console.error("ALSO: account profile synchronisation failed",e);toast(t("Your ALSO account profile could not be synchronised. Account discovery may be unavailable until this is resolved.","Profil akun ALSO gagal disinkronkan. Pencarian akun mungkin belum tersedia."))}
   const fail=e=>{console.error("ALSO database:",e);projectError=D.errorText(e)+" "+t("If this keeps happening, the shared database may not be set up yet.","Jika terus terjadi, database bersama mungkin belum disiapkan.");render()};
-  D.watchMyProjects(user,list=>{projects=list;projectError="";render()},fail);
+  D.watchMyProjects(user,list=>{projects=list;projectError="";render();window.syncArchivedProjectsToDrive(false)},fail);
   D.watchPortfolioPreferences(user,prefs=>{portfolioPrefs=prefs;portfolioPrefsReady=true;render()},e=>{console.error("ALSO portfolio preferences:",e);portfolioPrefsReady=true;toast(D.errorText(e));render()});
   D.watchContacts(user,list=>{contacts=list;presence.watch(accepted().map(c=>c.other.uid));render()},e=>console.error("ALSO contacts:",e));
   D.startPresence(user);

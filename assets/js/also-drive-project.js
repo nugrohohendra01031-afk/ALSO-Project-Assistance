@@ -1534,34 +1534,38 @@ export async function packProjectArchiveInDrive({ drive, config, project = {}, o
   if (!drive || !config || !config.folderId) return { packed: false, revokedCount: 0, summaryFileId: "" };
   const archivedRootId = await ensureArchivedProjectsRoot(drive);
   const moveAndMark = async fid => {
-    if (!fid) return false;
+    if (!fid) return { ok: false, moved: false, alreadyThere: false };
     try {
       const f = await drive.getFile(fid);
-      if (!f || f.trashed) return false;
+      if (!f || f.trashed) return { ok: false, moved: false, alreadyThere: false };
       const from = (f.parents || [])[0] || "";
-      if (from !== archivedRootId) await drive.moveFile(fid, archivedRootId, from);
+      const alreadyThere = from === archivedRootId;
+      if (!alreadyThere) await drive.moveFile(fid, archivedRootId, from);
       const nextName = addArchivePrefix(f.name);
       if (drive.renameFile && f.name !== nextName) await drive.renameFile(fid, nextName);
-      return true;
-    } catch (e) { if (e && e.code === "auth") throw e; return false; }
+      return { ok: true, moved: !alreadyThere, alreadyThere };
+    } catch (e) { if (e && e.code === "auth") throw e; return { ok: false, moved: false, alreadyThere: false }; }
   };
-  const movedMain = await moveAndMark(config.folderId);
+  const mainRes = await moveAndMark(config.folderId);
+  const movedMain = mainRes.ok;
   const revId = config.review && config.review.folderId;
-  const movedReview = revId ? await moveAndMark(revId) : false;
+  const movedReview = revId ? (await moveAndMark(revId)).ok : false;
   const arId = config.stages && config.stages.archive;
   const siblingArchive = !!(arId && (!config.subfolders || !config.subfolders[arId]));
-  const movedArchive = siblingArchive ? await moveAndMark(arId) : false;
+  const movedArchive = siblingArchive ? (await moveAndMark(arId)).ok : false;
   const targetSummaryDir = arId || config.folderId;
   let summaryFileId = "";
-  try {
-    const txt = buildArchiveSummaryText({ project, config, reason, note, docs });
-    const blob = new Blob([txt], { type: "text/plain;charset=utf-8" });
-    const stamp = new Date().toISOString().slice(0, 10);
-    const up = await drive.upload(blob, targetSummaryDir, `Project Archive Summary_${stamp}.txt`);
-    summaryFileId = (up && up.id) || "";
-  } catch (e) { if (e && e.code === "auth") throw e; }
+  if (movedMain && !mainRes.alreadyThere) {
+    try {
+      const txt = buildArchiveSummaryText({ project, config, reason, note, docs });
+      const blob = new Blob([txt], { type: "text/plain;charset=utf-8" });
+      const stamp = new Date().toISOString().slice(0, 10);
+      const up = await drive.upload(blob, targetSummaryDir, `Project Archive Summary_${stamp}.txt`);
+      summaryFileId = (up && up.id) || "";
+    } catch (e) { if (e && e.code === "auth") throw e; }
+  }
   const revokedCount = await revokeNonOwnerDriveAccess(drive, [config.folderId, revId, config.review && config.review.unreviewedId, siblingArchive ? arId : ""], ownerEmail);
-  return { packed: movedMain, archivedRootId, movedMain, movedReview, movedArchive, revokedCount, summaryFileId };
+  return { packed: movedMain, alreadyPacked: mainRes.alreadyThere, archivedRootId, movedMain, movedReview, movedArchive, revokedCount, summaryFileId };
 }
 
 // Unpacks the project's Google Drive folders back into ALSO › ALSO PROJECT ASSISTANT and optionally restores team permissions.
@@ -1611,17 +1615,21 @@ export async function unpackProjectArchiveInDrive({ drive, config, restorePeople
   return { unpacked: movedMain, projectsRootId, movedMain, movedReview, movedArchive, restoredCount };
 }
 
-// Moves the archived project's Google Drive folders into the Owner's Google Drive Trash (recoverable for 30 days).
+// Moves the archived project's Google Drive folders into the Owner's Google Drive Trash (permanent deletion from ALSO).
 export async function trashProjectInDrive({ drive, config }) {
   if (!drive || !config || !config.folderId) return { trashedMain: false, trashedReview: false, trashedArchive: false };
-  let trashedMain = false, trashedReview = false, trashedArchive = false;
-  try { await drive.trashFile(config.folderId); trashedMain = true; } catch (e) { if (e && e.code === "auth") throw e; }
-  if (config.review && config.review.folderId) {
-    try { await drive.trashFile(config.review.folderId); trashedReview = true; } catch (e) { if (e && e.code === "auth") throw e; }
-  }
+  const trashOne = async fid => {
+    if (!fid) return false;
+    try { await drive.trashFile(fid); return true; }
+    catch (e) {
+      if (e && e.code === "auth") throw e;
+      if (e && e.code === "not-found") return true;
+      return false;
+    }
+  };
+  const trashedMain = await trashOne(config.folderId);
+  const trashedReview = (config.review && config.review.folderId) ? await trashOne(config.review.folderId) : false;
   const arId = config.stages && config.stages.archive;
-  if (arId && (!config.subfolders || !config.subfolders[arId])) {
-    try { await drive.trashFile(arId); trashedArchive = true; } catch (e) { if (e && e.code === "auth") throw e; }
-  }
+  const trashedArchive = (arId && (!config.subfolders || !config.subfolders[arId])) ? await trashOne(arId) : false;
   return { trashedMain, trashedReview, trashedArchive };
 }

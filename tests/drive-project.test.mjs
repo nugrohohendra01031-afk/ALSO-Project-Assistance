@@ -588,13 +588,19 @@ t('if the owner closes Google\'s window, nothing changes and the change keeps wa
     reason: 'completed', note: 'Final BA handed over', docs: [{ id: 'D-1', title: 'Pile Cap', status: 'published', folderCode: 'DED-STR2', revCode: 'C01' }]
   });
   t('packProjectArchiveInDrive moves working, review & sibling archive folders into ARCHIVED PROJECTS, adds [ARCHIVED] prefix, uploads summary in archive, and revokes non-owner Drive access',
-    packed.packed === true && packed.movedMain && packed.movedReview && packed.movedArchive && !!packed.summaryFileId &&
+    packed.packed === true && packed.alreadyPacked === false && packed.movedMain && packed.movedReview && packed.movedArchive && !!packed.summaryFileId &&
     w5.files.get(st5.config.folderId).parents[0] === packed.archivedRootId &&
     w5.files.get(st5.config.folderId).name.startsWith('[ARCHIVED] ') &&
     w5.files.get(st5.config.review.folderId).parents[0] === packed.archivedRootId &&
     w5.files.get(st5.config.stages.archive).parents[0] === packed.archivedRootId &&
     w5.files.get(packed.summaryFileId).parents[0] === st5.config.stages.archive &&
     (w5.perms.get(st5.config.folderId) || []).every(p => p.role === 'owner'));
+  const packedAgain = await packProjectArchiveInDrive({
+    drive: o5.drive, config: st5.config, project: pj5, ownerEmail: H.email,
+    reason: 'completed', note: 'Final BA handed over', docs: []
+  });
+  t('re-syncing an already-archived project is idempotent (keeps folder in ARCHIVED PROJECTS without writing duplicate summary)',
+    packedAgain.packed === true && packedAgain.alreadyPacked === true && packedAgain.summaryFileId === '');
 
   const unpacked = await unpackProjectArchiveInDrive({
     drive: o5.drive, config: st5.config,

@@ -51,6 +51,10 @@ Shared record for every contributor (Claude, ChatGPT/Codex, people). **Read this
   - **Automatic Google Drive Folder Renaming (`assets/js/also-drive-project.js`, `assets/js/also-drive-ui.js`, `project-workspace-prototype.html`):**
     - Added `syncProjectFolderNames()` on `createProjectDrive`, wired both immediately into `saveProjectDescription()` (when Project Profile is saved) and automatically inside `tidyFolders()` on Drive load — keeping the parent Drive folder (`YYMMDD ALSO - <Project Name>`), `- REVIEW`, and `- ARCHIVE` in exact sync with the project name while preserving the existing `YYMMDD` creation prefix.
     - Exposed `Rename folder` (`ocdaCdeRenameModal`) on untracked Drive folders as well as CDE working folders in both the `⋯` folder actions menu and right-click context menu so every folder can be renamed straight in Google Drive.
+  - **Mandatory ARCHIVED PROJECTS Move & Permanent Trash (`project-management.html`, `assets/js/also-drive-project.js`):**
+    - Made moving a project's Drive folders (main, `- REVIEW`, sibling `- ARCHIVE`) into `ARCHIVED PROJECTS` strictly mandatory before `D.archiveProject(...)` commits (no longer silently skipped if Drive fails or is disconnected).
+    - Made moving the archived folder to Google Drive Trash strictly mandatory before `D.deleteArchivedProject(...)` commits permanent deletion.
+    - Made `packProjectArchiveInDrive` idempotent (`alreadyPacked` skips duplicate summary uploads) and added automatic background sync + a one-click `Sync to ARCHIVED PROJECTS` button on the Archived Projects section so any previously archived project is guaranteed to move into `ARCHIVED PROJECTS`.
   - **Tests & announcements (`tests/drive-project.test.mjs`, `tests/drive-documents-page.test.mjs`, `announcements.json`):**
     - Added assertions verifying `Show in Google Drive` in the toolbar and folder `⋯` menu for Owner, Contributor, and Member (confirming zero manager-only buttons for non-managers).
 - Decided (owner, 2026-12-29): *"Every folder that's lived in our project must have an option to 'Show in Google Drive'"* and *"every member can access it as per their authority"*.

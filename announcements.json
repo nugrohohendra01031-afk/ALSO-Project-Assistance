@@ -12,12 +12,14 @@
       "items": [
         "Show in Google Drive on Every Folder: open any folder's ⋯ menu, right-click a folder, or click Show in Google Drive in the toolbar to jump straight to that exact folder in Google Drive — available to every project member according to their role authority.",
         "Auto-Sync Project Folder Name in Google Drive: whenever a project name is edited in Project Profile, ALSO automatically renames the parent Google Drive folder (+ - REVIEW and - ARCHIVE) to match the exact project name while preserving its YYMMDD date prefix.",
-        "Rename Any Folder Straight in Google Drive: Owners and Admins can now rename both CDE working folders and untracked Google Drive folders directly from the folder ⋯ menu or right-click menu, updating Google Drive automatically."
+        "Rename Any Folder Straight in Google Drive: Owners and Admins can now rename both CDE working folders and untracked Google Drive folders directly from the folder ⋯ menu or right-click menu, updating Google Drive automatically.",
+        "Strict Archived Projects Enforcement: archiving a project now strictly requires moving its Google Drive folders into ARCHIVED PROJECTS (where they stay until permanently sent to Trash), with automatic sync and a one-click Sync to ARCHIVED PROJECTS button for already-archived projects."
       ],
       "items_id": [
         "Tampilkan di Google Drive di Setiap Folder: buka menu ⋯ folder mana pun, klik kanan folder, atau klik Tampilkan di Google Drive di bilah atas untuk langsung membuka folder tersebut di Google Drive — tersedia untuk setiap anggota proyek sesuai hak akses perannya.",
         "Sinkronisasi Otomatis Nama Folder Proyek di Google Drive: setiap kali nama proyek diubah di Profil Proyek, ALSO otomatis mengubah nama folder induk Google Drive (+ - REVIEW dan - ARCHIVE) mengikuti nama proyek persis sambil mempertahankan awalan tanggal YYMMDD.",
-        "Ubah Nama Setiap Folder Langsung di Google Drive: Owner dan Admin kini dapat mengubah nama folder kerja CDE maupun folder Drive yang belum terdaftar langsung dari menu ⋯ atau klik kanan, otomatis berubah di Google Drive."
+        "Ubah Nama Setiap Folder Langsung di Google Drive: Owner dan Admin kini dapat mengubah nama folder kerja CDE maupun folder Drive yang belum terdaftar langsung dari menu ⋯ atau klik kanan, otomatis berubah di Google Drive.",
+        "Aturan Ketat ARCHIVED PROJECTS: mengarsipkan proyek kini wajib memindahkan folder Google Drive-nya ke dalam ARCHIVED PROJECTS (tetap di sana sampai dikirim ke Sampah untuk penghapusan permanen), lengkap dengan sinkronisasi otomatis dan tombol Sinkronkan ke ARCHIVED PROJECTS untuk proyek yang sudah diarsipkan sebelumnya."
       ]
     },
     {
