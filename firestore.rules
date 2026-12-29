@@ -382,7 +382,7 @@ service cloud.firestore {
       match /drive/{driveId} {
         function pd() { return projectData(pid); }
         function validConfig(d) {
-          return d.keys().hasOnly(['folderId','folderLink','folderName','ownerUid','ownerEmail','subfolders','workingFolders','stages','review','updatedAt'])
+          return d.keys().hasOnly(['folderId','folderLink','folderName','ownerUid','ownerEmail','subfolders','workingFolders','stages','review','archiveZipId','archiveZipName','updatedAt'])
             && d.folderId is string && d.folderId.matches('^[A-Za-z0-9_-]{10,200}$')
             && d.folderLink is string && d.folderLink.size() <= 1000 && d.folderLink.matches('^https://drive[.]google[.]com/[^ ]+$')
             && d.folderName is string && d.folderName.size() <= 200
@@ -391,6 +391,8 @@ service cloud.firestore {
             && d.subfolders is map && d.subfolders.size() <= 50
             && (!('workingFolders' in d) || (d.workingFolders is map && d.workingFolders.size() <= 100))
             && (!('stages' in d) || (d.stages is map && d.stages.keys().hasOnly(['wip', 'shared', 'published', 'archive'])))
+            && (!('archiveZipId' in d) || (d.archiveZipId is string && (d.archiveZipId == '' || d.archiveZipId.matches('^[A-Za-z0-9_-]{10,200}$'))))
+            && (!('archiveZipName' in d) || (d.archiveZipName is string && d.archiveZipName.size() <= 250))
             // The Owner's review folder next to the project folder (01 UNREVIEWED, 02 REVIEWED).
             && (!('review' in d) || (d.review is map && d.review.keys().hasOnly(['folderId', 'folderLink', 'unreviewedId', 'reviewedId'])
                 && d.review.folderId.matches('^[A-Za-z0-9_-]{10,200}$') && d.review.unreviewedId.matches('^[A-Za-z0-9_-]{10,200}$')

@@ -44,6 +44,36 @@ Shared record for every contributor (Claude, ChatGPT/Codex, people). **Read this
 
 ## Log
 
+### 2026-12-29 20:15 — Antigravity — `feat/folder-show-in-drive`
+- Changed (app / tests / announcements / docs):
+  - **Show in Google Drive on Every Project Folder (`assets/js/also-drive-ui.js`):**
+    - Added **`📂 Show in Google Drive ↗`** (`data-fm-show-drive`) and **`🔗 Copy Google Drive link`** (`data-fm-copy-drive`) to every project folder's `⋯` actions modal (`ocdaCdeFolderMenu`), plus a **`📂 Show in Google Drive ↗`** (`data-cde-show-drive`) button in the Shared Folder toolbar for the currently opened folder, and aligned the right-click context menu label (`Show in Google Drive`).
+    - Enabled the folder `⋯` menu (`data-cde-folder-menu`) on all non-virtual folders for **every project member** (Owner, Admin, Contributor, Member, Viewer) while strictly enforcing role authority: Owners/Admins see all folder management actions, Contributors see `Register document here` + `Open folder` + `Show in Google Drive` + `Copy Drive link`, and Members/Viewers see `Open folder` + `Show in Google Drive` + `Copy Drive link` (Google Drive opens with that user's own Drive permission).
+  - **Automatic Google Drive Folder Renaming (`assets/js/also-drive-project.js`, `assets/js/also-drive-ui.js`, `project-workspace-prototype.html`):**
+    - Added `syncProjectFolderNames()` on `createProjectDrive`, wired both immediately into `saveProjectDescription()` (when Project Profile is saved) and automatically inside `tidyFolders()` on Drive load — keeping the parent Drive folder (`YYMMDD ALSO - <Project Name>`), `- REVIEW`, and `- ARCHIVE` in exact sync with the project name while preserving the existing `YYMMDD` creation prefix.
+    - Exposed `Rename folder` (`ocdaCdeRenameModal`) on untracked Drive folders as well as CDE working folders in both the `⋯` folder actions menu and right-click context menu so every folder can be renamed straight in Google Drive.
+  - **True `.zip` Archiving into `ARCHIVED PROJECTS` & Permanent Trash (`assets/js/also-zip.js`, `assets/js/also-drive-project.js`, `assets/js/also-data.js`, `firestore.rules`, `project-management.html`):**
+    - Added pure-JS zero-dependency PKZIP builder & extractor (`assets/js/also-zip.js`) and extended `drive/config` Firestore rules with optional `archiveZipId` & `archiveZipName`.
+    - Upgraded `packProjectArchiveInDrive` to recursively pack the project's main folder, `- REVIEW`, sibling `- ARCHIVE`, and Archive Summary into ONE `[ARCHIVED] <folder>_<YYYY-MM-DD>.zip` file inside `ARCHIVED PROJECTS`, revoke team Drive permissions, and trash the loose original folders so `ALSO PROJECT ASSISTANT` stays clean with only live active projects.
+    - Upgraded `unpackProjectArchiveInDrive` to extract the `.zip` back into fresh folders in `ALSO PROJECT ASSISTANT` on Unarchive, and `trashProjectInDrive` to trash the `.zip` in `ARCHIVED PROJECTS` on permanent deletion. Made Drive `.zip` packing and Drive Trash strictly mandatory before Firestore archive/delete commits, plus automatic & one-click `Sync to ARCHIVED PROJECTS` for already-archived projects.
+  - **Tests & announcements (`tests/drive-project.test.mjs`, `tests/drive-documents-page.test.mjs`, `announcements.json`):**
+    - Added assertions verifying `Show in Google Drive` in the toolbar and folder `⋯` menu for Owner, Contributor, and Member (confirming zero manager-only buttons for non-managers).
+- Decided (owner, 2026-12-29): *"Every folder that's lived in our project must have an option to 'Show in Google Drive'"* and *"every member can access it as per their authority"*.
+- Live: pending owner approval to merge `feat/folder-show-in-drive` into `main`.
+
+### 2026-12-29 19:15 — Antigravity — `feat/presentation-view-slide-nav`
+- Changed (app / tests / announcements / docs):
+  - **Presentation View in Document Markup (`project-workspace-prototype.html`):**
+    - Enhanced the panel-free full-screen (`Drawing only` / `review-focus`) view to act as a Presentation View while keeping the floating Favourite Tools bar (`#reviewFav`) available everywhere for live markups.
+    - Added accessible Left (`#reviewSlidePrev`) and Right (`#reviewSlideNext`) edge slide buttons (`>= 44 px` target size, Light & Dark theme semantic tokens, visible `:focus-visible`, disabled boundary states, hidden automatically on 1-page documents) and a top-left slide counter pill (`#reviewSlideIndicator`, `aria-live="polite"`).
+    - Added full keyboard slide navigation (`ArrowLeft` / `ArrowRight`, `PageUp` / `PageDown`, and `Home` / `End` in Presentation View) working in both Markup and Reading modes while safely ignoring keystrokes when typing in inputs/textareas, when dialogs/menus are open, or during active drawing/dragging.
+    - Added smooth GPU-composited directional slide transitions (`reviewCaptureSlideSnapshot`, `reviewCommitSlideTransition`) with receding outgoing-page silhouette + leading next-page silhouette peeking cleanly behind the active sheet (`z-index` layered below `#reviewPageScroll`), plus hover/focus edge peek silhouettes (`#reviewSlidePeekPrev`, `#reviewSlidePeekNext`), subtle boundary nudge, and full `prefers-reduced-motion: reduce` support.
+    - Preserved the user's saved `Scroll pages` preference via `reviewEffectiveViewMode()` so Presentation View always presents crisp fit-to-screen single slides and restores Scroll mode upon exiting.
+  - **Tests & announcements (`tests/document-review-workflow.test.mjs`, `announcements.json`):**
+    - Added multi-page and single-page Presentation View regression assertions in `tests/document-review-workflow.test.mjs` and a bilingual What's new entry in `announcements.json`.
+- Decided (owner, 2026-12-29): keep the floating toolbox everywhere ("Floating toolbox is the essence of this feature. Keep it everywhere"), add Left/Right `< >` slide buttons and keyboard arrow support in the document-only full-screen view, and make page switching smoothly show previous and next page silhouettes.
+- Live: pending owner approval to merge `feat/presentation-view-slide-nav` into `main`.
+
 ### 2026-12-28 05:45 — Claude — `claude/android-twa-wrapper`
 - Changed (app / CI / docs): added `android/`, an Android Studio project for ALSO Project Assistant as a Trusted Web Activity (Android Browser Helper `LauncherActivity`, Custom Tab fallback, package id `com.alsoengineers.projectassistant`, minSdk 23, web app icons and `#0B2346` bars, Gradle wrapper included). Added `well-known/assetlinks.json`, served at `/.well-known/assetlinks.json` as `application/json` through a Hosting rewrite (Hosting's `**/.*` ignore skips dot folders); `android/**` is kept off the app site. The web app marks the Android app window (`?source=android` or the app's referrer, `sessionStorage` `also.androidApp`) in `also-pwa.js`, and `index.html` / `also-drive.js` treat it as the installed app (same-window Google sign-in and Drive connect via `drive-return.html`, no Install button). New `tests/android-app.test.mjs` (23 checks), one more case in `tests/signin-popup.test.mjs`, and `.github/workflows/android-build.yml` builds the debug APK.
 - Live: `/.well-known/assetlinks.json` (fingerprint list empty) and the Android-window check. Nothing changes for browser tabs or the installed web app.

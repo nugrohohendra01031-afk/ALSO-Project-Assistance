@@ -2,6 +2,46 @@
   "note": "App-wide notices shown in every account's bell (software updates, terms and policy changes). Newest first. The newest \"update\" entry is also shown once to each account as a What's new card the first time the app opens after it is deployed. Every pull request with a change users will notice adds its entry here (id unique, never reused; items and items_id are the short lines of the card, technical terms in English in both languages).",
   "items": [
     {
+      "id": "2026-12-29-folder-show-in-google-drive",
+      "type": "update",
+      "date": "2026-12-29T20:15:00+07:00",
+      "title": "What's new: Show in Google Drive on Every Folder & Auto-Sync Folder Renaming",
+      "title_id": "Yang baru: Tampilkan di Google Drive di Setiap Folder & Sinkronisasi Nama Folder Otomatis",
+      "body": "Every project folder in CDE Folders now includes a direct Show in Google Drive option for all roles per their authority, every folder can be renamed directly in Google Drive from folder management, and renaming a project automatically renames its parent Google Drive folders to match.",
+      "body_id": "Setiap folder proyek di Folder CDE kini memiliki opsi Tampilkan di Google Drive untuk semua peran sesuai kewenangannya, setiap folder dapat diganti namanya langsung di Google Drive dari pengelolaan folder, dan mengganti nama proyek otomatis mengganti nama folder induk Google Drive agar selalu cocok.",
+      "items": [
+        "Show in Google Drive on Every Folder: open any folder's ⋯ menu, right-click a folder, or click Show in Google Drive in the toolbar to jump straight to that exact folder in Google Drive — available to every project member according to their role authority.",
+        "Auto-Sync Project Folder Name in Google Drive: whenever a project name is edited in Project Profile, ALSO automatically renames the parent Google Drive folder (+ - REVIEW and - ARCHIVE) to match the exact project name while preserving its YYMMDD date prefix.",
+        "Rename Any Folder Straight in Google Drive: Owners and Admins can now rename both CDE working folders and untracked Google Drive folders directly from the folder ⋯ menu or right-click menu, updating Google Drive automatically.",
+        "Strict .zip Archiving into ARCHIVED PROJECTS: archiving a project now packs its entire Google Drive working folder, - REVIEW, sibling - ARCHIVE, and Archive Summary into a single .zip file inside ARCHIVED PROJECTS and cleans up the live folder from ALSO PROJECT ASSISTANT — staying there until unarchived (auto-extracted) or permanently sent to Trash."
+      ],
+      "items_id": [
+        "Tampilkan di Google Drive di Setiap Folder: buka menu ⋯ folder mana pun, klik kanan folder, atau klik Tampilkan di Google Drive di bilah atas untuk langsung membuka folder tersebut di Google Drive — tersedia untuk setiap anggota proyek sesuai hak akses perannya.",
+        "Sinkronisasi Otomatis Nama Folder Proyek di Google Drive: setiap kali nama proyek diubah di Profil Proyek, ALSO otomatis mengubah nama folder induk Google Drive (+ - REVIEW dan - ARCHIVE) mengikuti nama proyek persis sambil mempertahankan awalan tanggal YYMMDD.",
+        "Ubah Nama Setiap Folder Langsung di Google Drive: Owner dan Admin kini dapat mengubah nama folder kerja CDE maupun folder Drive yang belum terdaftar langsung dari menu ⋯ atau klik kanan, otomatis berubah di Google Drive.",
+        "Pengarsipan .zip Ketat ke ARCHIVED PROJECTS: mengarsipkan proyek kini mengemas seluruh folder kerja Google Drive, - REVIEW, - ARCHIVE, dan Ringkasan Arsip ke dalam satu file .zip di dalam ARCHIVED PROJECTS lalu membersihkan folder aktif dari ALSO PROJECT ASSISTANT — tersimpan di sana hingga dibuka arsipnya (ekstrak otomatis) atau dihapus permanen ke Sampah."
+      ]
+    },
+    {
+      "id": "2026-12-29-presentation-view-slide-nav",
+      "type": "update",
+      "date": "2026-12-29T19:15:00+07:00",
+      "title": "What's new: Presentation View with Slide Arrows, Keyboard Navigation & Page Silhouettes",
+      "title_id": "Yang baru: Tampilan Presentasi dengan Panah Geser, Navigasi Keyboard & Siluet Halaman",
+      "body": "Full-screen Drawing only view in Document Markup now works as a smooth Presentation View with Left/Right slide buttons, full keyboard arrow control, subtle prev/next page silhouettes while switching sheets, and your floating toolbox always ready for live markups.",
+      "body_id": "Tampilan layar penuh Hanya gambar di Document Markup kini berfungsi sebagai Presentation View yang mulus dengan tombol panah Kiri/Kanan, navigasi tombol panah keyboard, siluet halaman sebelum/berikutnya saat berpindah lembar, dan kotak alat mengambang yang tetap siap untuk markup langsung.",
+      "items": [
+        "Left & Right Slide Arrows + Slide Counter: entering Drawing only (full screen) on multi-page documents shows edge Left/Right arrow buttons and a compact page counter pill while keeping the floating Favourite Tools bar available everywhere.",
+        "Keyboard Slide Controls: use ArrowLeft / ArrowRight, PageUp / PageDown, and Home / End to flip sheets smoothly in both Markup mode and Reading mode (automatically ignored while typing in comments or text notes).",
+        "Smooth Prev/Next Page Silhouettes: hovering an edge arrow reveals a subtle peek silhouette of the adjacent sheet behind the page, and switching sheets glides smoothly with both the outgoing previous sheet and upcoming next sheet silhouettes visible."
+      ],
+      "items_id": [
+        "Panah Geser Kiri & Kanan + Penghitung Halaman: masuk ke mode Hanya gambar (layar penuh) pada dokumen multi-halaman kini menampilkan tombol panah Kiri/Kanan di tepi layar dan indikator nomor halaman ringkas sambil tetap mempertahankan bilah alat mengambang di mana saja.",
+        "Kontrol Slide Keyboard: gunakan ArrowLeft / ArrowRight, PageUp / PageDown, serta Home / End untuk berpindah halaman dengan mulus di Markup mode maupun Reading mode (otomatis nonaktif saat mengetik komentar atau catatan teks).",
+        "Siluet Halaman Sebelum/Berikutnya yang Mulus: mengarahkan kursor ke panah tepi menampilkan pratinjau siluet lembar di sebelahnya di balik halaman aktif, dan perpindahan halaman meluncur mulus dengan siluet lembar sebelumnya dan berikutnya tetap terlihat."
+      ]
+    },
+    {
       "id": "2026-12-27-doc-status-priority-notifications",
       "type": "update",
       "date": "2026-12-27T09:50:00+07:00",

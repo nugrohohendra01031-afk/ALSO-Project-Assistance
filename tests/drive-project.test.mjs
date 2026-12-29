@@ -582,38 +582,49 @@ t('if the owner closes Google\'s window, nothing changes and the change keeps wa
     await rejects(o5.pd.copyWorkingFolderStructure(lapDir.id, lapDir.id), 'bad-folder-move') &&
     await rejects(o5.pd.copyWorkingFolderStructure(lapDir.id, lapASub.id), 'bad-folder-move'));
 
-  // ---- Owner-only Project Archiving: Drive pack, Summary upload, permission revoke, Unarchive & Trash (including sibling - ARCHIVE!) ----
+  // ---- Owner-only Project Archiving: TRUE .zip packing into ARCHIVED PROJECTS, original folders cleaned, ZIP Unarchive & Permanent Trash ----
+  w5.addFile({ name: 'A1_PileCap_C01.pdf', parents: [dedRootId], ownerEmail: H.email, byApp: true, bytes: new TextEncoder().encode('PDF-PILE-CAP-BYTES') });
   const packed = await packProjectArchiveInDrive({
     drive: o5.drive, config: st5.config, project: pj5, ownerEmail: H.email,
     reason: 'completed', note: 'Final BA handed over', docs: [{ id: 'D-1', title: 'Pile Cap', status: 'published', folderCode: 'DED-STR2', revCode: 'C01' }]
   });
-  t('packProjectArchiveInDrive moves working, review & sibling archive folders into ARCHIVED PROJECTS, adds [ARCHIVED] prefix, uploads summary in archive, and revokes non-owner Drive access',
-    packed.packed === true && packed.movedMain && packed.movedReview && packed.movedArchive && !!packed.summaryFileId &&
-    w5.files.get(st5.config.folderId).parents[0] === packed.archivedRootId &&
-    w5.files.get(st5.config.folderId).name.startsWith('[ARCHIVED] ') &&
-    w5.files.get(st5.config.review.folderId).parents[0] === packed.archivedRootId &&
-    w5.files.get(st5.config.stages.archive).parents[0] === packed.archivedRootId &&
-    w5.files.get(packed.summaryFileId).parents[0] === st5.config.stages.archive &&
-    (w5.perms.get(st5.config.folderId) || []).every(p => p.role === 'owner'));
-
-  const unpacked = await unpackProjectArchiveInDrive({
-    drive: o5.drive, config: st5.config,
-    restorePeople: [{ email: A.email, role: 'admin' }, { email: 'c@gmail.com', role: 'contributor' }]
-  });
-  t('unpackProjectArchiveInDrive restores working, review & sibling archive folders back to ALSO PROJECT ASSISTANT and restores team Drive roles',
-    unpacked.unpacked === true && unpacked.movedArchive && unpacked.restoredCount === 2 &&
-    w5.files.get(st5.config.folderId).parents[0] === unpacked.projectsRootId &&
-    w5.files.get(st5.config.stages.archive).parents[0] === unpacked.projectsRootId &&
-    !w5.files.get(st5.config.folderId).name.startsWith('[ARCHIVED]') &&
-    (w5.perms.get(st5.config.folderId) || []).some(p => p.emailAddress === A.email && p.role === 'writer') &&
-    (w5.perms.get(st5.config.stages.archive) || []).some(p => p.emailAddress === 'c@gmail.com' && p.role === 'writer'));
-
-  const trashed = await trashProjectInDrive({ drive: o5.drive, config: st5.config });
-  t('trashProjectInDrive moves working, review & sibling archive folders to Google Drive Trash',
-    trashed.trashedMain && trashed.trashedReview && trashed.trashedArchive &&
+  const zipFileMeta = w5.files.get(packed.zipFileId);
+  t('packProjectArchiveInDrive packs the whole project into a single .zip inside ARCHIVED PROJECTS, revokes team Drive access, and cleans up original loose folders',
+    packed.packed === true && packed.alreadyPacked === false && !!packed.zipFileId && packed.fileCount >= 1 &&
+    zipFileMeta && zipFileMeta.parents[0] === packed.archivedRootId && /\.zip$/i.test(zipFileMeta.name) && zipFileMeta.name.startsWith('[ARCHIVED] ') &&
+    zipFileMeta.bytes && zipFileMeta.bytes[0] === 0x50 && zipFileMeta.bytes[1] === 0x4b &&
     w5.files.get(st5.config.folderId).trashed === true &&
     w5.files.get(st5.config.review.folderId).trashed === true &&
-    w5.files.get(st5.config.stages.archive).trashed === true);
+    w5.files.get(st5.config.stages.archive).trashed === true &&
+    (w5.perms.get(st5.config.folderId) || []).every(p => p.role === 'owner'));
+  const cfgWithZip = { ...st5.config, archiveZipId: packed.zipFileId, archiveZipName: packed.zipFileName };
+  const packedAgain = await packProjectArchiveInDrive({
+    drive: o5.drive, config: cfgWithZip, project: pj5, ownerEmail: H.email,
+    reason: 'completed', note: 'Final BA handed over', docs: []
+  });
+  t('re-syncing an already-zipped archived project is idempotent (keeps existing .zip in ARCHIVED PROJECTS without duplicating)',
+    packedAgain.packed === true && packedAgain.alreadyPacked === true && packedAgain.zipFileId === packed.zipFileId);
+
+  const unpacked = await unpackProjectArchiveInDrive({
+    drive: o5.drive, config: cfgWithZip, project: pj5,
+    restorePeople: [{ email: A.email, role: 'admin' }, { email: 'c@gmail.com', role: 'contributor' }]
+  });
+  t('unpackProjectArchiveInDrive extracts the .zip back into fresh folders in ALSO PROJECT ASSISTANT, restores files & team roles, and trashes the old .zip',
+    unpacked.unpacked === true && !!unpacked.restoredConfig && unpacked.restoredFiles >= 1 && unpacked.restoredCount === 2 &&
+    w5.files.get(unpacked.restoredConfig.folderId).parents[0] === unpacked.projectsRootId &&
+    w5.files.get(unpacked.restoredConfig.stages.archive).parents[0] === unpacked.projectsRootId &&
+    !w5.files.get(unpacked.restoredConfig.folderId).name.startsWith('[ARCHIVED]') &&
+    w5.files.get(packed.zipFileId).trashed === true &&
+    (w5.perms.get(unpacked.restoredConfig.folderId) || []).some(p => p.emailAddress === A.email && p.role === 'writer') &&
+    (w5.perms.get(unpacked.restoredConfig.stages.archive) || []).some(p => p.emailAddress === 'c@gmail.com' && p.role === 'writer'));
+
+  // Re-pack into a fresh zip and verify trashProjectInDrive permanently trashes the .zip in ARCHIVED PROJECTS
+  const packed2 = await packProjectArchiveInDrive({
+    drive: o5.drive, config: unpacked.restoredConfig, project: pj5, ownerEmail: H.email, reason: 'completed'
+  });
+  const trashed = await trashProjectInDrive({ drive: o5.drive, config: { ...unpacked.restoredConfig, archiveZipId: packed2.zipFileId } });
+  t('trashProjectInDrive permanently moves the archived .zip in ARCHIVED PROJECTS into Google Drive Trash',
+    trashed.trashedMain && trashed.trashedZip && w5.files.get(packed2.zipFileId).trashed === true);
 }
 
 // ---- Safe Automatic Migration (tidyFolders) for Legacy Projects with in-project 03 PUBLISHED & 04 ARCHIVE ----
@@ -651,6 +662,32 @@ t('if the owner closes Google\'s window, nothing changes and the change keeps wa
   const mig2 = await p7.tidyFolders();
   t('tidyFolders preserves a non-empty legacy 03 PUBLISHED folder untouched so zero files are lost',
     mig2.removedEmptyPublished === false && !w6.files.get(oldPubNonEmpty.id).trashed && st7.config.stages.published === oldPubNonEmpty.id);
+
+  // ---- Auto-rename parent Google Drive folders (main, - REVIEW, - ARCHIVE) when project name changes ----
+  const w8 = createDriveWorld(), st8 = {};
+  const pj8 = { id: 'P8', name: 'AJUAN RENOVASI SARPRAS - PTUN JAMB', createdAt: '2026-12-28T10:00:00Z', ownerUid: H.uid, roles: { uH: 'owner' }, memberInfo: { uH: { name: H.name, email: H.email } } };
+  const d8 = w8.account(H.email, { connected: true });
+  const p8 = createProjectDrive({ drive: d8, data: createDriveData(st8, H, () => pj8), getProject: () => pj8, getUser: () => H, getRole: () => 'owner' });
+  await p8.setupFolder();
+  const origPrefix = st8.config.folderName.slice(0, 6);
+  pj8.name = 'AJUAN RENOVASI SARPRAS - PTUN JAMBI';
+  const rn8 = await p8.syncProjectFolderNames();
+  t('syncProjectFolderNames renames main, - REVIEW, and - ARCHIVE folders in Google Drive while preserving the YYMMDD prefix',
+    rn8.renamed === true &&
+    st8.config.folderName === `${origPrefix} ALSO - AJUAN RENOVASI SARPRAS - PTUN JAMBI` &&
+    w8.files.get(st8.config.folderId).name === `${origPrefix} ALSO - AJUAN RENOVASI SARPRAS - PTUN JAMBI` &&
+    w8.files.get(st8.config.review.folderId).name === `${origPrefix} ALSO - AJUAN RENOVASI SARPRAS - PTUN JAMBI - REVIEW` &&
+    w8.files.get(st8.config.stages.archive).name === `${origPrefix} ALSO - AJUAN RENOVASI SARPRAS - PTUN JAMBI - ARCHIVE`);
+  const rn8Again = await p8.syncProjectFolderNames();
+  t('syncProjectFolderNames is a no-op when Google Drive folders already match the project name', rn8Again.renamed === false);
+  // Rename again and verify tidyFolders() automatically catches and syncs it on next Drive connect
+  pj8.name = 'PERENCANAAN SEKOLAH RAKYAT - SR MERANGIN';
+  const tidyRn = await p8.tidyFolders();
+  t('tidyFolders automatically syncs Drive parent folders whenever the project name was changed earlier',
+    tidyRn.renamedProject === true &&
+    w8.files.get(st8.config.folderId).name === `${origPrefix} ALSO - PERENCANAAN SEKOLAH RAKYAT - SR MERANGIN` &&
+    w8.files.get(st8.config.review.folderId).name === `${origPrefix} ALSO - PERENCANAAN SEKOLAH RAKYAT - SR MERANGIN - REVIEW` &&
+    w8.files.get(st8.config.stages.archive).name === `${origPrefix} ALSO - PERENCANAAN SEKOLAH RAKYAT - SR MERANGIN - ARCHIVE`);
 }
 
 console.log(`${pass} PASS, ${fail} FAIL`);
