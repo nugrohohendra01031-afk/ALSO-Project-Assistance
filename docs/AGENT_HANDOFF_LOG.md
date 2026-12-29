@@ -43,6 +43,19 @@ Shared record for every contributor (Claude, ChatGPT/Codex, people). **Read this
 
 ## Log
 
+### 2026-12-29 19:15 — Antigravity — `feat/presentation-view-slide-nav`
+- Changed (app / tests / announcements / docs):
+  - **Presentation View in Document Markup (`project-workspace-prototype.html`):**
+    - Enhanced the panel-free full-screen (`Drawing only` / `review-focus`) view to act as a Presentation View while keeping the floating Favourite Tools bar (`#reviewFav`) available everywhere for live markups.
+    - Added accessible Left (`#reviewSlidePrev`) and Right (`#reviewSlideNext`) edge slide buttons (`>= 44 px` target size, Light & Dark theme semantic tokens, visible `:focus-visible`, disabled boundary states, hidden automatically on 1-page documents) and a top-left slide counter pill (`#reviewSlideIndicator`, `aria-live="polite"`).
+    - Added full keyboard slide navigation (`ArrowLeft` / `ArrowRight`, `PageUp` / `PageDown`, and `Home` / `End` in Presentation View) working in both Markup and Reading modes while safely ignoring keystrokes when typing in inputs/textareas, when dialogs/menus are open, or during active drawing/dragging.
+    - Added smooth GPU-composited directional slide transitions (`reviewCaptureSlideSnapshot`, `reviewCommitSlideTransition`) with receding outgoing-page silhouette + leading next-page silhouette peeking cleanly behind the active sheet (`z-index` layered below `#reviewPageScroll`), plus hover/focus edge peek silhouettes (`#reviewSlidePeekPrev`, `#reviewSlidePeekNext`), subtle boundary nudge, and full `prefers-reduced-motion: reduce` support.
+    - Preserved the user's saved `Scroll pages` preference via `reviewEffectiveViewMode()` so Presentation View always presents crisp fit-to-screen single slides and restores Scroll mode upon exiting.
+  - **Tests & announcements (`tests/document-review-workflow.test.mjs`, `announcements.json`):**
+    - Added multi-page and single-page Presentation View regression assertions in `tests/document-review-workflow.test.mjs` and a bilingual What's new entry in `announcements.json`.
+- Decided (owner, 2026-12-29): keep the floating toolbox everywhere ("Floating toolbox is the essence of this feature. Keep it everywhere"), add Left/Right `< >` slide buttons and keyboard arrow support in the document-only full-screen view, and make page switching smoothly show previous and next page silhouettes.
+- Live: pending owner approval to merge `feat/presentation-view-slide-nav` into `main`.
+
 ### 2026-12-28 — OpenAI — `feat/document-register-edit-show-folder`
 - Changed (app / data / rules / tests):
   - Added Edit registry to the Document Hub ellipsis menu. The submitter, Owner or Admin can correct the register title; the Drive filename, file bytes, revision sequence, folder binding and lifecycle history are unchanged.
