@@ -1097,9 +1097,9 @@
     }
     items.push({ sep: true });
     if (pathTxt) items.push({ id: 'copy-path', icon: '📋', label: T('Copy folder path', 'Salin jalur folder'), run: function () { copyTextSilent(pathTxt, T('Folder path copied.', 'Jalur folder disalin.')); } });
-    if (driveUrl) {
+    if (driveUrl && !cdeIsVirtualId(folderId)) {
+      items.push({ id: 'open-drive', icon: '📂', label: T('Show in Google Drive', 'Tampilkan di Google Drive'), run: function () { window.open(driveUrl, '_blank', 'noopener,noreferrer'); } });
       items.push({ id: 'copy-link', icon: '🔗', label: T('Copy Google Drive link', 'Salin tautan Google Drive'), run: function () { copyTextSilent(driveUrl, T('Drive link copied.', 'Tautan Drive disalin.')); } });
-      items.push({ id: 'open-drive', icon: '↗', label: T('Open in Google Drive', 'Buka di Google Drive'), run: function () { window.open(driveUrl, '_blank', 'noopener,noreferrer'); } });
     }
     if (isMgr() && !isRoot && !isSys && folderId) {
       items.push({ sep: true });
@@ -1291,13 +1291,27 @@
   };
 
   window.ocdaCdeFolderMenu = function (folderId) {
-    if (!isMgr() || !D()) return;
+    if (!D() || !folderId || cdeIsVirtualId(folderId)) return;
     var d = D();
-    if (d.isSystemFolder && d.isSystemFolder(folderId)) return;
     var item = projectBrowser.items.find(function (x) { return x.id === folderId; });
     var wf = d.workingFolderFor && d.workingFolderFor(folderId);
+    var isSys = !!(d.isSystemFolder && d.isSystemFolder(folderId));
     var name = (item && item.name) || (wf && wf.path ? wf.path.split('/').pop() : T('Folder', 'Folder'));
     var q = '\'' + esc(folderId) + '\'', qn = '\'' + esc(name) + '\'';
+    var driveUrl = 'https://drive.google.com/drive/folders/' + encodeURIComponent(folderId);
+    // Everyone (Owner, Admin, Contributor, Member, Viewer) can show any project folder in Google Drive; Google opens it with
+    // that person's own Drive access (edit for Owner/Admin, view for the rest), so nobody gets more than their role allows.
+    var showDrive = '<a class="btn" data-fm-show-drive style="width:100%;text-align:center;box-sizing:border-box" href="' + esc(driveUrl) + '" target="_blank" rel="noopener noreferrer" onclick="closeModal()">📂 ' + T('Show in Google Drive', 'Tampilkan di Google Drive') + ' ↗</a>' +
+      '<button type="button" class="btn" data-fm-copy-drive style="width:100%" onclick="ocdaDriveCopyLink(\'' + esc(driveUrl) + '\')">🔗 ' + T('Copy Google Drive link', 'Salin tautan Google Drive') + '</button>';
+    var accessNote = '<div class="tiny muted" style="margin-top:2px;line-height:1.5">' + (isMgr() ? T('Opens in Google Drive with your edit access.', 'Dibuka di Google Drive dengan akses edit Anda.') : T('Opens in Google Drive with your view access, as per your project role.', 'Dibuka di Google Drive dengan akses lihat sesuai peran Anda di proyek.')) + '</div>';
+    if (!isMgr() || isSys) {
+      var lim = '';
+      if (wf && !isSys && typeof ocdaCanAdd === 'function' && ocdaCanAdd()) lim += '<button type="button" class="btn primary" data-fm-register style="width:100%" onclick="closeModal();ocdaCdeRegisterModal(' + q + ')">📄 ' + T('Register document here', 'Daftarkan dokumen di sini') + '</button>';
+      lim += '<button type="button" class="btn" data-fm-open style="width:100%" onclick="closeModal();ocdaDriveBrowserEnter(' + q + ')">📁 ' + T('Open folder', 'Buka folder') + '</button>';
+      lim += showDrive;
+      openModal(name, '<div class="ocda-folder-actions" style="display:flex;flex-direction:column;gap:8px"><div class="tiny muted" style="margin-bottom:4px">' + (wf ? '📁 ' + esc(wf.path) + ' · <b>' + esc(wf.code) + '</b>' : esc(name)) + '</div>' + lim + accessNote + '</div>');
+      return;
+    }
     var btns = '';
     if (wf) {
       if (typeof ocdaCanAdd === 'function' && ocdaCanAdd()) btns += '<button type="button" class="btn primary" data-fm-register style="width:100%" onclick="closeModal();ocdaCdeRegisterModal(' + q + ')">📄 ' + T('Register document here', 'Daftarkan dokumen di sini') + '</button>';
@@ -1312,6 +1326,7 @@
       if (d.copyWorkingFolderStructure) btns += '<button type="button" class="btn" data-fm-copy-struct style="width:100%" onclick="closeModal();ocdaCdeCopyStructureModal(' + q + ')">⧉ ' + T('Copy subfolder structure to…', 'Salin struktur subfolder ke…') + '</button>';
     }
     btns += '<button type="button" class="btn" data-fm-move style="width:100%" onclick="closeModal();ocdaCdeMoveFolderModal(' + q + ')">⇄ ' + T('Move folder', 'Pindahkan folder') + '</button>';
+    btns += showDrive;
     btns += '<button type="button" class="btn danger" data-fm-delete style="width:100%;color:var(--red);border-color:var(--red)" onclick="closeModal();ocdaCdeDeleteFolder(' + q + ',' + qn + ')">🗑 ' + T('Delete folder (empty only)', 'Hapus folder (khusus kosong)') + '</button>';
     openModal(name, '<div class="ocda-folder-actions" style="display:flex;flex-direction:column;gap:8px"><div class="tiny muted" style="margin-bottom:4px">' + (wf ? '📁 ' + esc(wf.path) + ' · <b>' + esc(wf.code) + '</b>' : T('Untracked folder in Google Drive (not yet in CDE working folders)', 'Folder belum terdaftar di folder kerja CDE')) + '</div>' + btns + '</div>');
   };
@@ -1400,6 +1415,7 @@
           (curWf && curWf.code ? ' ' + badge(curWf.code, 'blue') : '') +
         '</div>' +
         '<div class="ocda-cde-toolbar-right">' +
+          (curId && !cdeIsVirtualId(curId) ? '<a class="btn ocda-cde-archive-btn" data-cde-show-drive href="https://drive.google.com/drive/folders/' + encodeURIComponent(curId) + '" target="_blank" rel="noopener noreferrer" title="' + T('Show this folder in Google Drive (opens with your own Drive access)', 'Tampilkan folder ini di Google Drive (dibuka dengan akses Drive Anda)') + '">📂 ' + T('Show in Google Drive', 'Tampilkan di Google Drive') + ' ↗</a>' : '') +
           (st.archive && canSeeArchive ? '<button type="button" class="btn ocda-cde-archive-btn' + (curId === st.archive ? ' active' : '') + '" data-cde-archive-link onclick="ocdaDriveBrowserEnter(\'' + esc(curId === st.archive ? f.folderId : st.archive) + '\')">🗄️ ' + T('Document Archive', 'Arsip Dokumen') + '</button>' : '') +
           (st.published ? '<button type="button" class="btn ocda-cde-archive-btn' + (curId === st.published ? ' active' : '') + '" onclick="ocdaDriveBrowserEnter(\'' + esc(curId === st.published ? f.folderId : st.published) + '\')">📦 ' + T('Published (Legacy)', 'Published (Lama)') + '</button>' : '') +
         '</div>' +
@@ -1435,7 +1451,7 @@
           if (folder) {
             html += '<div class="ocda-cde-row" oncontextmenu="ocdaCdeFolderContext(event,\'' + esc(item.id) + '\')">' +
               '<button type="button" class="ocda-browser-row ocda-cde-row-main" data-browser-folder="' + esc(item.id) + '" onclick="ocdaDriveBrowserEnter(\'' + esc(item.id) + '\')"><span aria-hidden="true" style="font-size:18px;flex:none">' + icon + '</span><span style="min-width:0;flex:1"><span style="display:block;font-size:13px;font-weight:600;overflow-wrap:anywhere">' + esc(item.name || T('Untitled', 'Tanpa judul')) + '</span><span class="tiny muted" style="display:block">' + subLabel + '</span></span>' + chip + '</button>' +
-              (isMgr() && !sysFolder && !isVirt ? '<button type="button" class="btn ocda-cde-row-more" data-cde-folder-menu="' + esc(item.id) + '" aria-label="' + T('Folder actions', 'Aksi folder') + '" onclick="ocdaCdeFolderMenu(\'' + esc(item.id) + '\')">⋯</button>' : '<span class="tiny muted" aria-hidden="true" style="padding:0 8px;font-size:15px">›</span>') +
+              (!isVirt ? '<button type="button" class="btn ocda-cde-row-more" data-cde-folder-menu="' + esc(item.id) + '" aria-label="' + T('Folder actions', 'Aksi folder') + '" onclick="ocdaCdeFolderMenu(\'' + esc(item.id) + '\')">⋯</button>' : '<span class="tiny muted" aria-hidden="true" style="padding:0 8px;font-size:15px">›</span>') +
             '</div>';
           } else {
             html += '<div class="ocda-cde-row" oncontextmenu="ocdaCdeFileContext(event,\'' + esc(item.id) + '\')">' +

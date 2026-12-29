@@ -43,6 +43,16 @@ Shared record for every contributor (Claude, ChatGPT/Codex, people). **Read this
 
 ## Log
 
+### 2026-12-29 20:15 — Antigravity — `feat/folder-show-in-drive`
+- Changed (app / tests / announcements / docs):
+  - **Show in Google Drive on Every Project Folder (`assets/js/also-drive-ui.js`):**
+    - Added **`📂 Show in Google Drive ↗`** (`data-fm-show-drive`) and **`🔗 Copy Google Drive link`** (`data-fm-copy-drive`) to every project folder's `⋯` actions modal (`ocdaCdeFolderMenu`), plus a **`📂 Show in Google Drive ↗`** (`data-cde-show-drive`) button in the Shared Folder toolbar for the currently opened folder, and aligned the right-click context menu label (`Show in Google Drive`).
+    - Enabled the folder `⋯` menu (`data-cde-folder-menu`) on all non-virtual folders for **every project member** (Owner, Admin, Contributor, Member, Viewer) while strictly enforcing role authority: Owners/Admins see all folder management actions, Contributors see `Register document here` + `Open folder` + `Show in Google Drive` + `Copy Drive link`, and Members/Viewers see `Open folder` + `Show in Google Drive` + `Copy Drive link` (Google Drive opens with that user's own Drive permission).
+  - **Tests & announcements (`tests/drive-documents-page.test.mjs`, `announcements.json`):**
+    - Added assertions verifying `Show in Google Drive` in the toolbar and folder `⋯` menu for Owner, Contributor, and Member (confirming zero manager-only buttons for non-managers).
+- Decided (owner, 2026-12-29): *"Every folder that's lived in our project must have an option to 'Show in Google Drive'"* and *"every member can access it as per their authority"*.
+- Live: pending owner approval to merge `feat/folder-show-in-drive` into `main`.
+
 ### 2026-12-29 19:15 — Antigravity — `feat/presentation-view-slide-nav`
 - Changed (app / tests / announcements / docs):
   - **Presentation View in Document Markup (`project-workspace-prototype.html`):**

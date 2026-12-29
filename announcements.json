@@ -2,6 +2,25 @@
   "note": "App-wide notices shown in every account's bell (software updates, terms and policy changes). Newest first. The newest \"update\" entry is also shown once to each account as a What's new card the first time the app opens after it is deployed. Every pull request with a change users will notice adds its entry here (id unique, never reused; items and items_id are the short lines of the card, technical terms in English in both languages).",
   "items": [
     {
+      "id": "2026-12-29-folder-show-in-google-drive",
+      "type": "update",
+      "date": "2026-12-29T20:15:00+07:00",
+      "title": "What's new: Show in Google Drive on Every Project Folder for All Roles",
+      "title_id": "Yang baru: Tampilkan di Google Drive di Setiap Folder Proyek untuk Semua Peran",
+      "body": "Every project folder in CDE Folders now includes a direct Show in Google Drive option in the folder actions menu, right-click menu, and folder toolbar — accessible to every project member according to their role's Google Drive permissions.",
+      "body_id": "Setiap folder proyek di Folder CDE kini memiliki opsi langsung Tampilkan di Google Drive pada menu aksi folder, menu klik kanan, dan bilah atas folder — dapat diakses setiap anggota proyek sesuai hak akses Google Drive perannya.",
+      "items": [
+        "Show in Google Drive on Every Folder: open any folder's ⋯ menu, right-click a folder, or click Show in Google Drive in the toolbar to jump straight to that exact folder in Google Drive.",
+        "Role-Based Access Preserved: Owners and Admins open folders with edit access, while Contributors, Members, and Viewers open them with view access — without exposing manager-only folder actions.",
+        "One-Click Copy Drive Link: quickly copy any project folder's Google Drive link directly from its folder actions menu."
+      ],
+      "items_id": [
+        "Tampilkan di Google Drive di Setiap Folder: buka menu ⋯ folder mana pun, klik kanan folder, atau klik Tampilkan di Google Drive di bilah atas untuk langsung membuka folder tersebut di Google Drive.",
+        "Akses Sesuai Peran Tetap Terjaga: Owner dan Admin membuka folder dengan akses edit, sedangkan Contributor, Member, dan Viewer membukanya dengan akses lihat — tanpa menampilkan aksi pengelolaan khusus manajer.",
+        "Salin Tautan Drive Sekali Klik: salin tautan Google Drive folder proyek mana pun langsung dari menu aksi folder."
+      ]
+    },
+    {
       "id": "2026-12-29-presentation-view-slide-nav",
       "type": "update",
       "date": "2026-12-29T19:15:00+07:00",

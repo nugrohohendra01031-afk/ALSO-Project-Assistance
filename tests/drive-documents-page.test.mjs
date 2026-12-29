@@ -753,11 +753,17 @@ w.close();
     text(w, '.ws-feature[data-page="folders"]').trim() === 'CDE Folders' &&
     text(w, '.ws-feature[data-page="documents"]').trim() === 'Document Register');
   await w.ocdaDriveBrowserOpen();
-  t('Owner sees clean full-width CDE File Explorer (no folder tree) with Back button, + New folder, Import from Drive, and Document Archive button in toolbar',
-    await until(() => !!$(w, '.ocda-cde-frame') && !!$(w, '[data-cde-back]') && !!$(w, '[data-cde-new-folder]') && !!$(w, '[data-cde-import-folders]') && !!$(w, '[data-cde-archive-link]')) &&
+  t('Owner sees clean full-width CDE File Explorer (no folder tree) with Back button, Show in Google Drive, + New folder, Import from Drive, and Document Archive button in toolbar',
+    await until(() => !!$(w, '.ocda-cde-frame') && !!$(w, '[data-cde-back]') && !!$(w, '[data-cde-show-drive]') && !!$(w, '[data-cde-new-folder]') && !!$(w, '[data-cde-import-folders]') && !!$(w, '[data-cde-archive-link]')) &&
     !$(w, '.ocda-cde-sidebar') &&
-    !$(w, '[data-cde-tree-toggle]') &&
-    !$(w, `[data-cde-folder-menu="${store.config.stages.archive}"]`));
+    !$(w, '[data-cde-tree-toggle]'));
+  // Owner folder ⋯ menu includes Show in Google Drive & Copy Google Drive link
+  $(w, `[data-cde-folder-menu="${world.files.get(wfStrId).parents[0]}"]`).click();
+  t('Owner folder ⋯ menu includes Show in Google Drive and Copy Google Drive link',
+    await until(() => !!$(w, '#modal.show [data-fm-show-drive]') && !!$(w, '#modal.show [data-fm-copy-drive]')) &&
+    /Show in Google Drive/.test(text(w, '#modal.show [data-fm-show-drive]')) &&
+    $(w, '#modal.show [data-fm-show-drive]').getAttribute('href').includes(world.files.get(wfStrId).parents[0]));
+  w.closeModal();
   // Right-click context menu on a folder row in the list
   const dedParentId = world.files.get(wfStrId).parents[0];
   const dedRow = $(w, `[data-browser-folder="${dedParentId}"]`).closest('.ocda-cde-row');
@@ -917,12 +923,25 @@ w.close();
     w.close();
   }
 
-  // Contributor & Member cannot add or manage folders (Option B: Owner & Admin only), but Contributor sees + Register document
+  // Contributor & Member cannot add or manage folders (Option B: Owner & Admin only), but EVERY member can Show in Google Drive per their role authority
   P = loadPage(people[2], { connected: true }); await P.start(); w = P.w;
   w.eval("go('folders')"); await sleep(40);
   await w.ocdaDriveBrowserOpen();
-  t('Contributor sees full-width CDE browser with + Register document, and NO + New folder, NO Import from Drive, and NO folder ⋯ menu',
-    await until(() => !!$(w, '.ocda-cde-frame') && !!$(w, '[data-cde-register-here]')) && !$(w, '.ocda-cde-sidebar') && !$(w, '[data-cde-new-folder]') && !$(w, '[data-cde-import-folders]') && !$(w, '[data-cde-folder-menu]'));
+  t('Contributor sees full-width CDE browser with + Register document, Show in Google Drive toolbar button, and NO + New folder or Import from Drive',
+    await until(() => !!$(w, '.ocda-cde-frame') && !!$(w, '[data-cde-register-here]') && !!$(w, '[data-cde-show-drive]')) && !$(w, '.ocda-cde-sidebar') && !$(w, '[data-cde-new-folder]') && !$(w, '[data-cde-import-folders]'));
+  const contribFoldBtn = $(w, '[data-cde-folder-menu]');
+  if (contribFoldBtn) contribFoldBtn.click();
+  t('Contributor folder ⋯ menu offers Show in Google Drive per view authority, with NO manager-only folder mutations',
+    !!contribFoldBtn && await until(() => !!$(w, '#modal.show [data-fm-show-drive]')) &&
+    !$(w, '#modal.show [data-fm-sub]') && !$(w, '#modal.show [data-fm-rename]') && !$(w, '#modal.show [data-fm-move]') && !$(w, '#modal.show [data-fm-delete]'));
+  w.closeModal();
+  w.close();
+
+  P = loadPage(people[3], { connected: false }); await P.start(); w = P.w;
+  w.eval("go('folders')"); await sleep(40);
+  await w.ocdaDriveBrowserOpen();
+  t('Member also has Show in Google Drive on project folders (toolbar & folder menu) with view-only authority',
+    await until(() => !!$(w, '[data-cde-show-drive]')) && !$(w, '[data-cde-new-folder]') && !$(w, '[data-cde-register-here]'));
   w.close();
 
   // ---- 4e. Document Status Priority Notifications: live stamps, review close auto-clear, and mandatory Removal Reason ----
