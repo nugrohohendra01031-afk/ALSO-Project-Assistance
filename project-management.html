@@ -535,7 +535,7 @@ window.openArchiveProjectModal=pid=>{
     </div>
     <div class="field full"><label>${t("OPTIONAL CLOSEOUT NOTE","CATATAN PENUTUPAN (OPSIONAL)")}</label><input id="archNote" type="text" maxlength="300" placeholder="${t("e.g. Final handover BA signed on 26 Dec","mis. BA Serah Terima ditandatangani 26 Des")}" oninput="updateArchivePreview('${esc(p.id)}')"></div>
     <div class="field full"><div style="display:flex;align-items:center;justify-content:space-between;gap:8px"><label for="archMsgInput" style="margin:0">${t("MESSAGE TO ALL MEMBERS (EDITABLE)","PESAN KE SEMUA ANGGOTA (DAPAT DIEDIT)")} (${others})</label><div style="display:flex;align-items:center;gap:8px"><span id="archMsgCount" class="tiny muted">0/300</span><button type="button" class="btn small" onclick="updateArchivePreview('${esc(p.id)}',true)">${t("Reset template","Reset templat")}</button></div></div><textarea id="archMsgInput" rows="3" maxlength="300" oninput="onArchiveMsgInput()" placeholder="${t("Edit the notification message sent to all project members…","Edit pesan notifikasi yang dikirim ke semua anggota proyek…")}"></textarea></div>
-    <div class="field full"><p class="field-help" style="margin:0">${t("Archiving automatically notifies all project members, removes their access to this project, packs the Google Drive working folder into ARCHIVED PROJECTS with an archive summary, and revokes team Drive access. Only you as Owner can unarchive or move it to Trash.","Pengarsipan otomatis mengirim notifikasi ke seluruh anggota proyek, mencabut akses mereka, mengemas folder kerja Google Drive ke ARCHIVED PROJECTS beserta ringkasan arsip, dan mencabut izin Drive tim. Hanya Anda sebagai Owner yang dapat membuka arsip atau memindahkan ke Sampah.")}</p></div>
+    <div class="field full"><p class="field-help" style="margin:0">${t("Archiving automatically notifies all project members, removes their access, packs the entire Google Drive project into a single .zip file inside ARCHIVED PROJECTS, and cleans up the live folder from ALSO PROJECT ASSISTANT. Only you as Owner can unarchive or permanently delete (Trash) it.","Pengarsipan otomatis mengirim notifikasi ke seluruh anggota proyek, mencabut akses mereka, mengemas seluruh folder proyek Google Drive menjadi satu file .zip di dalam ARCHIVED PROJECTS, lalu membersihkan folder aktif dari ALSO PROJECT ASSISTANT. Hanya Anda sebagai Owner yang dapat membuka arsip atau menghapus permanen (Sampah).")}</p></div>
     <div class="field full" style="display:flex;justify-content:flex-end;gap:8px;flex-direction:row"><button type="button" class="btn" onclick="closeModal()">${t("Cancel","Batal")}</button><button type="button" class="btn primary" id="confirmArchiveBtn" data-confirm-archive onclick="confirmArchiveProject('${esc(p.id)}')">${t("Archive project","Arsipkan proyek")}</button></div>
   </div>`);
   window.updateArchivePreview(p.id,true);
@@ -545,19 +545,20 @@ window.confirmArchiveProject=async pid=>{
   const reason=document.querySelector('input[name="archReason"]:checked')?.value||"completed";
   const note=String(($("#archNote")||{}).value||"").trim();
   const message=String(($("#archMsgInput")||{}).value||"").trim();
-  btn.disabled=true;btn.textContent=t("Moving to ARCHIVED PROJECTS…","Memindahkan ke ARCHIVED PROJECTS…");
+  btn.disabled=true;btn.textContent=t("Packing .zip into ARCHIVED PROJECTS…","Mengemas .zip ke ARCHIVED PROJECTS…");
   let driveMsg="";
   try{
     const cfg=await D.getDriveConfig(pid).catch(()=>null);
     if(cfg&&cfg.folderId&&G.configured()){
-      // Non-negotiable rule: every archived project with a Drive folder MUST be moved into ARCHIVED PROJECTS first.
+      // Non-negotiable rule: every archived project with a Drive folder MUST be packed as a .zip inside ARCHIVED PROJECTS first.
       if(!G.connected())await G.connect({hint:user.email||""});
       const docs=await D.listDocuments(pid).catch(()=>[]);
-      const packed=await packProjectArchiveInDrive({drive:G,config:cfg,project:p,ownerEmail:user.email||"",reason,note,docs});
-      if(!packed||!packed.packed){
-        throw new Error(t("Could not move the project folder to ARCHIVED PROJECTS in Google Drive. Please ensure Google Drive is connected and try again.","Gagal memindahkan folder proyek ke ARCHIVED PROJECTS di Google Drive. Pastikan Google Drive terhubung lalu coba lagi."));
+      const packed=await packProjectArchiveInDrive({drive:G,config:cfg,project:p,ownerEmail:user.email||"",reason,note,docs,onProgress:(n)=>{btn.textContent=t(`Packing .zip (${n} file${n===1?"":"s"})…`,`Mengemas .zip (${n} file)…`)}});
+      if(!packed||!packed.packed||!packed.zipFileId){
+        throw new Error(t("Could not pack the project into a .zip inside ARCHIVED PROJECTS in Google Drive. Please ensure Google Drive is connected and try again.","Gagal mengemas proyek menjadi .zip di dalam ARCHIVED PROJECTS di Google Drive. Pastikan Google Drive terhubung lalu coba lagi."));
       }
-      driveMsg=t(" Google Drive folder moved to ARCHIVED PROJECTS."," Folder Google Drive dipindahkan ke ARCHIVED PROJECTS.");
+      await D.saveDriveConfig(pid,user,{...cfg,archiveZipId:packed.zipFileId,archiveZipName:packed.zipFileName||""}).catch(e=>console.warn("ALSO save archiveZipId:",e?.code||e));
+      driveMsg=t(` Packed as ${packed.zipFileName||".zip"} in ARCHIVED PROJECTS.`,` Dikemas sebagai ${packed.zipFileName||".zip"} di ARCHIVED PROJECTS.`);
     }
     const res=await D.archiveProject(p,user,{reason,note,message,lang:uiLanguage});
     closeModal();
@@ -573,20 +574,25 @@ window.syncArchivedProjectsToDrive=async(interactive=false)=>{
     if(!interactive)return;
     try{await G.connect({hint:user.email||""})}catch(e){toast(D.errorText(e));return}
   }
-  let moved=0,checked=0;
+  let moved=0;
   for(const p of mine){
     if(!interactive&&archivedDriveSynced.has(p.id))continue;
     try{
       const cfg=await D.getDriveConfig(p.id).catch(()=>null);
       if(!cfg||!cfg.folderId){archivedDriveSynced.add(p.id);continue}
-      checked++;
       const docs=await D.listDocuments(p.id).catch(()=>[]);
       const r=await packProjectArchiveInDrive({drive:G,config:cfg,project:p,ownerEmail:user.email||"",reason:p.archiveReason||"completed",note:p.archiveNote||"",docs});
-      if(r&&r.packed){archivedDriveSynced.add(p.id);if(!r.alreadyPacked)moved++;}
+      if(r&&r.packed&&r.zipFileId){
+        archivedDriveSynced.add(p.id);
+        if(!r.alreadyPacked){
+          moved++;
+          await D.saveDriveConfig(p.id,user,{...cfg,archiveZipId:r.zipFileId,archiveZipName:r.zipFileName||""}).catch(()=>{});
+        }
+      }
     }catch(e){console.warn("ALSO sync archived Drive:",p.id,e?.code||e);}
   }
-  if(moved)toast(t(`Moved ${moved} archived project folder(s) into ARCHIVED PROJECTS in Google Drive.`,`${moved} folder proyek arsip dipindahkan ke ARCHIVED PROJECTS di Google Drive.`));
-  else if(interactive)toast(t("All archived projects are already inside ARCHIVED PROJECTS in Google Drive.","Semua proyek arsip sudah berada di dalam ARCHIVED PROJECTS di Google Drive."));
+  if(moved)toast(t(`Packed ${moved} archived project(s) into .zip files inside ARCHIVED PROJECTS.`,`${moved} proyek arsip dikemas menjadi file .zip di dalam ARCHIVED PROJECTS.`));
+  else if(interactive)toast(t("All archived projects are already packed as .zip files inside ARCHIVED PROJECTS.","Semua proyek arsip sudah dikemas sebagai file .zip di dalam ARCHIVED PROJECTS."));
 };
 window.openUnarchiveProjectModal=pid=>{
   const p=(projects||[]).find(x=>x.id===pid);if(!p||p.ownerUid!==user.uid||!p.archived)return;
@@ -609,7 +615,8 @@ window.confirmUnarchiveProject=async pid=>{
       try{
         if(!G.connected())await G.connect({hint:user.email||""});
         const restorePeople=restore&&p.archivedMembers&&p.archivedMembers.roles?Object.entries(p.archivedMembers.roles).map(([uid,role])=>({email:p.archivedMembers.memberInfo?.[uid]?.email||"",role})).filter(x=>x.email):[];
-        await unpackProjectArchiveInDrive({drive:G,config:cfg,restorePeople});
+        const unp=await unpackProjectArchiveInDrive({drive:G,config:cfg,project:p,restorePeople});
+        if(unp&&unp.restoredConfig)await D.saveDriveConfig(pid,user,unp.restoredConfig).catch(e=>console.warn("ALSO save restored config:",e?.code||e));
       }catch(de){console.warn("ALSO unarchive Drive unpack:",de?.code||de);}
     }
     const res=await D.unarchiveProject(p,user,{restoreMembers:restore});

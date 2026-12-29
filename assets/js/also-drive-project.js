@@ -22,6 +22,7 @@
 
 import { revName, recordFileName } from "./also-sheet-status.js";
 import { cleanBlueprint, makeFolderCode, normalizeFolderCode, applyFolderSignature } from "./also-folder-templates.js";
+import { buildZip, extractZip } from "./also-zip.js";
 
 export const FOLDER_PREFIX = "ALSO - ";
 // Owner's decision (2026-12-24 & 2026-12-27): nothing loose in My Drive, and every project folder starts with a
@@ -1528,50 +1529,177 @@ async function revokeNonOwnerDriveAccess(drive, folderIds, ownerEmail) {
   return revoked;
 }
 
-// Packs the project's Google Drive folders into ALSO › ALSO PROJECT ASSISTANT › ARCHIVED PROJECTS,
-// writes a Project Archive Summary inside 04 ARCHIVE (or root), and revokes all non-Owner Drive permissions.
-export async function packProjectArchiveInDrive({ drive, config, project = {}, ownerEmail = "", reason = "completed", note = "", docs = [] }) {
-  if (!drive || !config || !config.folderId) return { packed: false, revokedCount: 0, summaryFileId: "" };
+// Packs the entire project (working folder, - REVIEW, sibling - ARCHIVE, and Archive Summary) into ONE .zip file
+// inside ALSO › ALSO PROJECT ASSISTANT › ARCHIVED PROJECTS, revokes all non-Owner Drive permissions, and trashes the
+// original loose folders so ALSO PROJECT ASSISTANT stays clean with only live active projects.
+export async function packProjectArchiveInDrive({ drive, config, project = {}, ownerEmail = "", reason = "completed", note = "", docs = [], onProgress = null }) {
+  if (!drive || !config || !config.folderId) return { packed: false, revokedCount: 0, zipFileId: "", zipFileName: "", fileCount: 0 };
   const archivedRootId = await ensureArchivedProjectsRoot(drive);
-  const moveAndMark = async fid => {
-    if (!fid) return { ok: false, moved: false, alreadyThere: false };
+  // Idempotent check: if a live .zip archive already sits inside ARCHIVED PROJECTS, do not duplicate it.
+  if (config.archiveZipId) {
     try {
-      const f = await drive.getFile(fid);
-      if (!f || f.trashed) return { ok: false, moved: false, alreadyThere: false };
-      const from = (f.parents || [])[0] || "";
-      const alreadyThere = from === archivedRootId;
-      if (!alreadyThere) await drive.moveFile(fid, archivedRootId, from);
-      const nextName = addArchivePrefix(f.name);
-      if (drive.renameFile && f.name !== nextName) await drive.renameFile(fid, nextName);
-      return { ok: true, moved: !alreadyThere, alreadyThere };
-    } catch (e) { if (e && e.code === "auth") throw e; return { ok: false, moved: false, alreadyThere: false }; }
-  };
-  const mainRes = await moveAndMark(config.folderId);
-  const movedMain = mainRes.ok;
-  const revId = config.review && config.review.folderId;
-  const movedReview = revId ? (await moveAndMark(revId)).ok : false;
-  const arId = config.stages && config.stages.archive;
-  const siblingArchive = !!(arId && (!config.subfolders || !config.subfolders[arId]));
-  const movedArchive = siblingArchive ? (await moveAndMark(arId)).ok : false;
-  const targetSummaryDir = arId || config.folderId;
-  let summaryFileId = "";
-  if (movedMain && !mainRes.alreadyThere) {
-    try {
-      const txt = buildArchiveSummaryText({ project, config, reason, note, docs });
-      const blob = new Blob([txt], { type: "text/plain;charset=utf-8" });
-      const stamp = new Date().toISOString().slice(0, 10);
-      const up = await drive.upload(blob, targetSummaryDir, `Project Archive Summary_${stamp}.txt`);
-      summaryFileId = (up && up.id) || "";
+      const existing = await drive.getFile(config.archiveZipId);
+      if (existing && !existing.trashed && (existing.parents || []).includes(archivedRootId)) {
+        return { packed: true, alreadyPacked: true, archivedRootId, zipFileId: existing.id, zipFileName: existing.name || config.archiveZipName || "", fileCount: 0, revokedCount: 0, trashedOriginals: true };
+      }
     } catch (e) { if (e && e.code === "auth") throw e; }
   }
+  const cleanRootName = stripArchivePrefix(config.folderName || folderNameFor(project.name || "Project", project.createdAt));
+  const entries = [];
+  const skippedNative = [];
+  let fileCount = 0;
+  const listDir = async fid => {
+    if (drive.listFolderContents) return drive.listFolderContents(fid);
+    if (drive.listFolder) return drive.listFolder(fid);
+    return [];
+  };
+  const collectFolder = async (fid, prefix, depth = 0) => {
+    if (!fid || depth > 12) return;
+    let folderMeta = null;
+    try { folderMeta = await drive.getFile(fid); } catch (e) { if (e && e.code === "auth") throw e; return; }
+    if (!folderMeta || folderMeta.trashed) return;
+    entries.push({ path: prefix + "/", isDir: true });
+    let children = [];
+    try { children = await listDir(fid); } catch (e) { if (e && e.code === "auth") throw e; return; }
+    for (const item of (children || [])) {
+      if (!item || item.trashed) continue;
+      const itemPath = prefix + "/" + String(item.name || "item").replace(/[\\/]/g, "_");
+      if (item.mimeType === "application/vnd.google-apps.folder") {
+        await collectFolder(item.id, itemPath, depth + 1);
+      } else if (GOOGLE_NATIVE.test(item.mimeType || "")) {
+        skippedNative.push(itemPath);
+      } else {
+        try {
+          if (typeof onProgress === "function") onProgress(fileCount + 1, item.name || itemPath);
+          const raw = await drive.download(item.id);
+          const bytes = raw instanceof Uint8Array ? raw : new Uint8Array(raw || 0);
+          entries.push({ path: itemPath, bytes, date: item.modifiedTime ? new Date(item.modifiedTime) : new Date() });
+          fileCount++;
+        } catch (e) { if (e && e.code === "auth") throw e; }
+      }
+    }
+  };
+
+  await collectFolder(config.folderId, cleanRootName);
+  const revId = config.review && config.review.folderId;
+  if (revId) await collectFolder(revId, "REVIEW");
+  const arId = config.stages && config.stages.archive;
+  const siblingArchive = !!(arId && (!config.subfolders || !config.subfolders[arId]));
+  if (siblingArchive) await collectFolder(arId, "DOCUMENT_ARCHIVE");
+
+  const stamp = new Date().toISOString().slice(0, 10);
+  const summaryLines = [
+    buildArchiveSummaryText({ project, config, reason, note, docs }),
+    "",
+    `Packed files in ZIP: ${fileCount}`,
+    ...(skippedNative.length ? ["Skipped Google-native files (export manually in Drive if needed):", ...skippedNative.map(s => "  - " + s)] : [])
+  ].join("\n");
+  entries.unshift({ path: `Project Archive Summary_${stamp}.txt`, bytes: new TextEncoder().encode(summaryLines) });
+
+  const zipBytes = buildZip(entries);
+  const zipName = addArchivePrefix(`${cleanRootName}_${stamp}.zip`).slice(0, 240);
+  const zipBlob = new Blob([zipBytes], { type: "application/zip" });
+  const zipFile = await drive.upload(zipBlob, archivedRootId, zipName);
+  if (!zipFile || !zipFile.id) return { packed: false, revokedCount: 0, zipFileId: "", zipFileName: "", fileCount };
+
+  // Only after the .zip is safely stored in ARCHIVED PROJECTS: revoke non-Owner access & trash original live folders.
   const revokedCount = await revokeNonOwnerDriveAccess(drive, [config.folderId, revId, config.review && config.review.unreviewedId, siblingArchive ? arId : ""], ownerEmail);
-  return { packed: movedMain, alreadyPacked: mainRes.alreadyThere, archivedRootId, movedMain, movedReview, movedArchive, revokedCount, summaryFileId };
+  const trashSafe = async fid => {
+    if (!fid) return false;
+    try { await drive.trashFile(fid); return true; } catch (e) { if (e && e.code === "auth") throw e; return false; }
+  };
+  const trashedMain = await trashSafe(config.folderId);
+  const trashedReview = revId ? await trashSafe(revId) : false;
+  const trashedArchive = siblingArchive ? await trashSafe(arId) : false;
+
+  return {
+    packed: true, alreadyPacked: false, archivedRootId,
+    zipFileId: zipFile.id, zipFileName: zipFile.name || zipName,
+    fileCount, skippedNative, revokedCount,
+    trashedOriginals: trashedMain, trashedMain, trashedReview, trashedArchive
+  };
 }
 
-// Unpacks the project's Google Drive folders back into ALSO › ALSO PROJECT ASSISTANT and optionally restores team permissions.
-export async function unpackProjectArchiveInDrive({ drive, config, restorePeople = [] }) {
+// Unpacks an archived project back into ALSO › ALSO PROJECT ASSISTANT (extracting from its .zip archive when ZIP-packed,
+// or moving legacy folders back), and optionally restores team permissions.
+export async function unpackProjectArchiveInDrive({ drive, config, project = {}, restorePeople = [] }) {
   if (!drive || !config || !config.folderId) return { unpacked: false, restoredCount: 0 };
   const projectsRootId = await ensureAppProjectsRoot(drive);
+  const restorePerms = async (mainId, revId, unrevId, arId) => {
+    let restoredCount = 0;
+    for (const person of (restorePeople || [])) {
+      const email = normEmail(person && person.email);
+      const dr = wantedDriveRole(person && person.role);
+      if (!email || !dr) continue;
+      try {
+        await drive.addPermission(mainId, email, dr, "");
+        if (revId) { const rr = wantedReviewRole(person.role); if (rr) await drive.addPermission(revId, email, rr, ""); }
+        if (unrevId) { const ur = wantedUploadRole(person.role); if (ur) await drive.addPermission(unrevId, email, ur, ""); }
+        if (arId) { const ar = wantedArchiveRole(person.role); if (ar) await drive.addPermission(arId, email, ar, ""); }
+        restoredCount++;
+      } catch (e) { if (e && e.code === "auth") throw e; }
+    }
+    return restoredCount;
+  };
+
+  // ZIP-packed project archive: extract straight back into fresh project folders in ALSO PROJECT ASSISTANT
+  if (config.archiveZipId) {
+    const rawZip = await drive.download(config.archiveZipId);
+    const items = extractZip(rawZip instanceof Uint8Array ? rawZip : new Uint8Array(rawZip || 0));
+    const cleanRootName = stripArchivePrefix(config.folderName || folderNameFor(project.name || "Project", project.createdAt));
+    const mainDir = await drive.createFolder(cleanRootName, projectsRootId);
+    const revDir = await drive.createFolder(cleanRootName + " - REVIEW", projectsRootId);
+    const unrevDir = await drive.createFolder("01 UNREVIEWED", revDir.id);
+    const revdDir = await drive.createFolder("02 REVIEWED", revDir.id);
+    const arDir = await drive.createFolder(cleanRootName + " - ARCHIVE", projectsRootId);
+
+    const dirCache = new Map([["", mainDir.id], [cleanRootName, mainDir.id], ["REVIEW", revDir.id], ["REVIEW/01 UNREVIEWED", unrevDir.id], ["REVIEW/02 REVIEWED", revdDir.id], ["DOCUMENT_ARCHIVE", arDir.id]]);
+    const ensurePath = async relDir => {
+      const norm = String(relDir || "").replace(/^\/+|\/+$/g, "");
+      if (dirCache.has(norm)) return dirCache.get(norm);
+      const segs = norm.split("/").filter(Boolean);
+      let curKey = "", curId = mainDir.id;
+      for (const seg of segs) {
+        const nextKey = curKey ? curKey + "/" + seg : seg;
+        if (dirCache.has(nextKey)) { curId = dirCache.get(nextKey); curKey = nextKey; continue; }
+        const created = await drive.createFolder(seg, curId);
+        dirCache.set(nextKey, created.id);
+        curId = created.id; curKey = nextKey;
+      }
+      return curId;
+    };
+
+    let restoredFiles = 0;
+    for (const entry of items) {
+      const p = String(entry.path || "").replace(/^\/+/, "");
+      if (!p || /^Project Archive Summary_.*\.txt$/i.test(p)) continue;
+      if (entry.isDir) { await ensurePath(p); continue; }
+      const slash = p.lastIndexOf("/");
+      const parentPath = slash >= 0 ? p.slice(0, slash) : "";
+      const fileName = slash >= 0 ? p.slice(slash + 1) : p;
+      const parentId = await ensurePath(parentPath);
+      const blob = new Blob([entry.bytes], { type: "application/octet-stream" });
+      await drive.upload(blob, parentId, fileName);
+      restoredFiles++;
+    }
+
+    const restoredCount = await restorePerms(mainDir.id, revDir.id, unrevDir.id, arDir.id);
+    try { await drive.trashFile(config.archiveZipId); } catch (e) { if (e && e.code === "auth") throw e; }
+
+    const restoredConfig = {
+      folderId: mainDir.id,
+      folderLink: mainDir.webViewLink || ("https://drive.google.com/drive/folders/" + mainDir.id),
+      folderName: cleanRootName,
+      ownerUid: config.ownerUid || "",
+      ownerEmail: config.ownerEmail || "",
+      subfolders: {},
+      stages: { archive: arDir.id },
+      review: { folderId: revDir.id, unreviewedId: unrevDir.id, reviewedId: revdDir.id, folderLink: revDir.webViewLink || ("https://drive.google.com/drive/folders/" + revDir.id) }
+    };
+    return { unpacked: true, projectsRootId, restoredConfig, restoredFiles, restoredCount, movedMain: true, movedReview: true, movedArchive: true };
+  }
+
+  // Legacy folder-based archive fallback (no archiveZipId)
   const restoreOne = async fid => {
     if (!fid) return false;
     try {
@@ -1590,34 +1718,13 @@ export async function unpackProjectArchiveInDrive({ drive, config, restorePeople
   const arId = config.stages && config.stages.archive;
   const siblingArchive = !!(arId && (!config.subfolders || !config.subfolders[arId]));
   const movedArchive = siblingArchive ? await restoreOne(arId) : false;
-  let restoredCount = 0;
-  for (const person of (restorePeople || [])) {
-    const email = normEmail(person && person.email);
-    const dr = wantedDriveRole(person && person.role);
-    if (!email || !dr) continue;
-    try {
-      await drive.addPermission(config.folderId, email, dr, "");
-      if (revId) {
-        const rr = wantedReviewRole(person.role);
-        if (rr) await drive.addPermission(revId, email, rr, "");
-      }
-      if (config.review && config.review.unreviewedId) {
-        const ur = wantedUploadRole(person.role);
-        if (ur) await drive.addPermission(config.review.unreviewedId, email, ur, "");
-      }
-      if (siblingArchive) {
-        const ar = wantedArchiveRole(person.role);
-        if (ar) await drive.addPermission(arId, email, ar, "");
-      }
-      restoredCount++;
-    } catch (e) { if (e && e.code === "auth") throw e; }
-  }
+  const restoredCount = await restorePerms(config.folderId, revId, config.review && config.review.unreviewedId, siblingArchive ? arId : "");
   return { unpacked: movedMain, projectsRootId, movedMain, movedReview, movedArchive, restoredCount };
 }
 
-// Moves the archived project's Google Drive folders into the Owner's Google Drive Trash (permanent deletion from ALSO).
+// Moves the archived project's .zip archive (and any remaining folders) into Google Drive Trash (permanent deletion from ALSO).
 export async function trashProjectInDrive({ drive, config }) {
-  if (!drive || !config || !config.folderId) return { trashedMain: false, trashedReview: false, trashedArchive: false };
+  if (!drive || !config || (!config.folderId && !config.archiveZipId)) return { trashedMain: false, trashedZip: false, trashedReview: false, trashedArchive: false };
   const trashOne = async fid => {
     if (!fid) return false;
     try { await drive.trashFile(fid); return true; }
@@ -1627,9 +1734,10 @@ export async function trashProjectInDrive({ drive, config }) {
       return false;
     }
   };
-  const trashedMain = await trashOne(config.folderId);
+  const trashedZip = config.archiveZipId ? await trashOne(config.archiveZipId) : false;
+  const trashedFolder = config.folderId ? await trashOne(config.folderId) : false;
   const trashedReview = (config.review && config.review.folderId) ? await trashOne(config.review.folderId) : false;
   const arId = config.stages && config.stages.archive;
   const trashedArchive = (arId && (!config.subfolders || !config.subfolders[arId])) ? await trashOne(arId) : false;
-  return { trashedMain, trashedReview, trashedArchive };
+  return { trashedMain: trashedZip || trashedFolder, trashedZip, trashedFolder, trashedReview, trashedArchive };
 }

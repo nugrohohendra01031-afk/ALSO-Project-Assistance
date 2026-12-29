@@ -582,44 +582,49 @@ t('if the owner closes Google\'s window, nothing changes and the change keeps wa
     await rejects(o5.pd.copyWorkingFolderStructure(lapDir.id, lapDir.id), 'bad-folder-move') &&
     await rejects(o5.pd.copyWorkingFolderStructure(lapDir.id, lapASub.id), 'bad-folder-move'));
 
-  // ---- Owner-only Project Archiving: Drive pack, Summary upload, permission revoke, Unarchive & Trash (including sibling - ARCHIVE!) ----
+  // ---- Owner-only Project Archiving: TRUE .zip packing into ARCHIVED PROJECTS, original folders cleaned, ZIP Unarchive & Permanent Trash ----
+  w5.addFile({ name: 'A1_PileCap_C01.pdf', parents: [dedRootId], ownerEmail: H.email, byApp: true, bytes: new TextEncoder().encode('PDF-PILE-CAP-BYTES') });
   const packed = await packProjectArchiveInDrive({
     drive: o5.drive, config: st5.config, project: pj5, ownerEmail: H.email,
     reason: 'completed', note: 'Final BA handed over', docs: [{ id: 'D-1', title: 'Pile Cap', status: 'published', folderCode: 'DED-STR2', revCode: 'C01' }]
   });
-  t('packProjectArchiveInDrive moves working, review & sibling archive folders into ARCHIVED PROJECTS, adds [ARCHIVED] prefix, uploads summary in archive, and revokes non-owner Drive access',
-    packed.packed === true && packed.alreadyPacked === false && packed.movedMain && packed.movedReview && packed.movedArchive && !!packed.summaryFileId &&
-    w5.files.get(st5.config.folderId).parents[0] === packed.archivedRootId &&
-    w5.files.get(st5.config.folderId).name.startsWith('[ARCHIVED] ') &&
-    w5.files.get(st5.config.review.folderId).parents[0] === packed.archivedRootId &&
-    w5.files.get(st5.config.stages.archive).parents[0] === packed.archivedRootId &&
-    w5.files.get(packed.summaryFileId).parents[0] === st5.config.stages.archive &&
-    (w5.perms.get(st5.config.folderId) || []).every(p => p.role === 'owner'));
-  const packedAgain = await packProjectArchiveInDrive({
-    drive: o5.drive, config: st5.config, project: pj5, ownerEmail: H.email,
-    reason: 'completed', note: 'Final BA handed over', docs: []
-  });
-  t('re-syncing an already-archived project is idempotent (keeps folder in ARCHIVED PROJECTS without writing duplicate summary)',
-    packedAgain.packed === true && packedAgain.alreadyPacked === true && packedAgain.summaryFileId === '');
-
-  const unpacked = await unpackProjectArchiveInDrive({
-    drive: o5.drive, config: st5.config,
-    restorePeople: [{ email: A.email, role: 'admin' }, { email: 'c@gmail.com', role: 'contributor' }]
-  });
-  t('unpackProjectArchiveInDrive restores working, review & sibling archive folders back to ALSO PROJECT ASSISTANT and restores team Drive roles',
-    unpacked.unpacked === true && unpacked.movedArchive && unpacked.restoredCount === 2 &&
-    w5.files.get(st5.config.folderId).parents[0] === unpacked.projectsRootId &&
-    w5.files.get(st5.config.stages.archive).parents[0] === unpacked.projectsRootId &&
-    !w5.files.get(st5.config.folderId).name.startsWith('[ARCHIVED]') &&
-    (w5.perms.get(st5.config.folderId) || []).some(p => p.emailAddress === A.email && p.role === 'writer') &&
-    (w5.perms.get(st5.config.stages.archive) || []).some(p => p.emailAddress === 'c@gmail.com' && p.role === 'writer'));
-
-  const trashed = await trashProjectInDrive({ drive: o5.drive, config: st5.config });
-  t('trashProjectInDrive moves working, review & sibling archive folders to Google Drive Trash',
-    trashed.trashedMain && trashed.trashedReview && trashed.trashedArchive &&
+  const zipFileMeta = w5.files.get(packed.zipFileId);
+  t('packProjectArchiveInDrive packs the whole project into a single .zip inside ARCHIVED PROJECTS, revokes team Drive access, and cleans up original loose folders',
+    packed.packed === true && packed.alreadyPacked === false && !!packed.zipFileId && packed.fileCount >= 1 &&
+    zipFileMeta && zipFileMeta.parents[0] === packed.archivedRootId && /\.zip$/i.test(zipFileMeta.name) && zipFileMeta.name.startsWith('[ARCHIVED] ') &&
+    zipFileMeta.bytes && zipFileMeta.bytes[0] === 0x50 && zipFileMeta.bytes[1] === 0x4b &&
     w5.files.get(st5.config.folderId).trashed === true &&
     w5.files.get(st5.config.review.folderId).trashed === true &&
-    w5.files.get(st5.config.stages.archive).trashed === true);
+    w5.files.get(st5.config.stages.archive).trashed === true &&
+    (w5.perms.get(st5.config.folderId) || []).every(p => p.role === 'owner'));
+  const cfgWithZip = { ...st5.config, archiveZipId: packed.zipFileId, archiveZipName: packed.zipFileName };
+  const packedAgain = await packProjectArchiveInDrive({
+    drive: o5.drive, config: cfgWithZip, project: pj5, ownerEmail: H.email,
+    reason: 'completed', note: 'Final BA handed over', docs: []
+  });
+  t('re-syncing an already-zipped archived project is idempotent (keeps existing .zip in ARCHIVED PROJECTS without duplicating)',
+    packedAgain.packed === true && packedAgain.alreadyPacked === true && packedAgain.zipFileId === packed.zipFileId);
+
+  const unpacked = await unpackProjectArchiveInDrive({
+    drive: o5.drive, config: cfgWithZip, project: pj5,
+    restorePeople: [{ email: A.email, role: 'admin' }, { email: 'c@gmail.com', role: 'contributor' }]
+  });
+  t('unpackProjectArchiveInDrive extracts the .zip back into fresh folders in ALSO PROJECT ASSISTANT, restores files & team roles, and trashes the old .zip',
+    unpacked.unpacked === true && !!unpacked.restoredConfig && unpacked.restoredFiles >= 1 && unpacked.restoredCount === 2 &&
+    w5.files.get(unpacked.restoredConfig.folderId).parents[0] === unpacked.projectsRootId &&
+    w5.files.get(unpacked.restoredConfig.stages.archive).parents[0] === unpacked.projectsRootId &&
+    !w5.files.get(unpacked.restoredConfig.folderId).name.startsWith('[ARCHIVED]') &&
+    w5.files.get(packed.zipFileId).trashed === true &&
+    (w5.perms.get(unpacked.restoredConfig.folderId) || []).some(p => p.emailAddress === A.email && p.role === 'writer') &&
+    (w5.perms.get(unpacked.restoredConfig.stages.archive) || []).some(p => p.emailAddress === 'c@gmail.com' && p.role === 'writer'));
+
+  // Re-pack into a fresh zip and verify trashProjectInDrive permanently trashes the .zip in ARCHIVED PROJECTS
+  const packed2 = await packProjectArchiveInDrive({
+    drive: o5.drive, config: unpacked.restoredConfig, project: pj5, ownerEmail: H.email, reason: 'completed'
+  });
+  const trashed = await trashProjectInDrive({ drive: o5.drive, config: { ...unpacked.restoredConfig, archiveZipId: packed2.zipFileId } });
+  t('trashProjectInDrive permanently moves the archived .zip in ARCHIVED PROJECTS into Google Drive Trash',
+    trashed.trashedMain && trashed.trashedZip && w5.files.get(packed2.zipFileId).trashed === true);
 }
 
 // ---- Safe Automatic Migration (tidyFolders) for Legacy Projects with in-project 03 PUBLISHED & 04 ARCHIVE ----
