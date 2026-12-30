@@ -454,11 +454,28 @@ export function watchMyInvites(u,cb,onError){
   return onSnapshot(query(collectionGroup(db,"invites"),where("email","==",normEmail(u.email))),s=>cb(s.docs.map(d=>d.data())),onError);
 }
 export async function acceptInvite(u,inv){
-  const b=writeBatch(db);
-  b.update(doc(db,"projects",inv.projectId),{[`roles.${u.uid}`]:inv.role,memberUids:arrayUnion(u.uid),
+  const b=writeBatch(db),projectRef=doc(db,"projects",inv.projectId);
+  b.update(projectRef,{[`roles.${u.uid}`]:inv.role,memberUids:arrayUnion(u.uid),
     [`memberInfo.${u.uid}`]:me(u),updatedAt:serverTimestamp()});
   b.delete(doc(db,"projects",inv.projectId,"invites",inv.email));
   await b.commit();
+  // Membership and Drive access are separate. Alert the Owner immediately; the Drive queue
+  // remains pending until the Owner's own authorised app session applies and verifies sharing.
+  try{
+    const joined=await getDoc(projectRef),p=joined.exists()?joined.data():{};
+    const ownerUid=p.ownerUid;
+    if(ownerUid&&ownerUid!==u.uid){
+      const itemId=(inv.projectId+"_drive_access_"+u.uid).slice(0,200);
+      const name=(me(u).name||u.email||"A new member").slice(0,100);
+      const text=(name+" joined \""+String(inv.projectName||p.name||"the project").slice(0,100)+"\" as "+String(inv.role||"member")+". Google Drive access is pending your authorisation.").slice(0,300);
+      const link=location.origin+"/project-workspace-prototype.html?project="+encodeURIComponent(inv.projectId)+"#members";
+      await setDoc(doc(inboxOf(ownerUid),itemId),{
+        kind:"request",projectId:inv.projectId,projectName:String(inv.projectName||p.name||"").slice(0,120),
+        channel:"members",fromUid:u.uid,fromName:name,text,link,read:false,at:serverTimestamp()
+      });
+      afterInboxWrite(u,[{uid:ownerUid,itemId}]);
+    }
+  }catch(e){console.warn("ALSO pending Drive access notice:",e?.code||e)}
 }
 export const declineInvite=inv=>deleteDoc(doc(db,"projects",inv.projectId,"invites",inv.email));
 
