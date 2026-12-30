@@ -103,7 +103,7 @@ project = { ...project, roles: { ...project.roles, uE: 'member' } };
 r = await h.pd.applyPending({ interactive: true });
 t('a permission removed by hand in Drive is shared again on the next change', perm(E.email)?.role === 'reader');
 t('back to Member: her review & archive folder access is removed', !rperm(RV.folderId, E.email) && !store.reviewAccess.people.uE && !rperm(archiveId, E.email) && !store.archiveAccess.people.uE);
-t('a Member cannot apply sharing changes', await rejects(session(E).pd.applyPending({ interactive: true }), 'not-manager'));
+t('a Member cannot apply sharing changes', await rejects(session(E).pd.applyPending({ interactive: true }), 'not-owner'));
 // Admins can see pending access but cannot execute Google Drive permission changes.
 const C = { uid: 'uC', name: 'Citra Drafter', email: 'citra@gmail.com' };
 project = { ...project, roles: { ...project.roles, uC: 'contributor' }, memberInfo: { ...project.memberInfo, uC: { name: C.name, email: C.email } } };
