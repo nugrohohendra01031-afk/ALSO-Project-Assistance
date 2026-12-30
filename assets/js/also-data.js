@@ -33,7 +33,7 @@ if(Array.isArray(F.signOutHooks))F.signOutHooks.push(clearLocalCopy);
 export const ROLES=["owner","admin","contributor","member","viewer"];
 export const INVITE_ROLES=["admin","contributor","member","viewer"];
 export const ROLE_LABEL={owner:"Owner",admin:"Admin",contributor:"Contributor",member:"Member",viewer:"Viewer"};
-export const ROLE_HELP={owner:"Created the project. Full control.",admin:"Adds, invites and removes people; edits project details.",
+export const ROLE_HELP={owner:"Created the project. Full control.",admin:"Invites members and manages routine project operations; cannot change member roles or Google Drive access.",
   contributor:"Prepares, uploads and registers documents (engineers, drafters).",member:"Works in the project.",viewer:"Can open the project and read it."};
 export const canManage=role=>role==="owner"||role==="admin";
 
