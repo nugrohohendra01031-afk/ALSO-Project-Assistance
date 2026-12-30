@@ -765,7 +765,7 @@ service cloud.firestore {
         let p = get(/databases/$(database)/documents/projects/$(d.projectId)).data;
         return (d.kind != 'request' && d.kind != 'archive' && d.kind != 'leave' && roleOf(p, me()) in ['owner', 'admin', 'contributor', 'member'] && uid in p.memberUids)
           // An access request (Drive folder or file) goes only to the project owner, from any project member, viewers included.
-          || (d.kind == 'request' && d.channel == 'documents' && roleOf(p, me()) in ['admin', 'contributor', 'member', 'viewer'] && uid == p.ownerUid)
+          || (d.kind == 'request' && d.channel in ['documents', 'members'] && roleOf(p, me()) in ['admin', 'contributor', 'member', 'viewer'] && uid == p.ownerUid)
           // An archive notice goes only from the project owner to current project members (including viewers) right before archiving.
           || (d.kind == 'archive' && d.channel == 'archive' && roleOf(p, me()) == 'owner' && uid in p.memberUids)
           // A leave notice goes only from a non-owner member to the project owner right before leaving.
