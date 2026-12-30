@@ -889,7 +889,7 @@ export function createProjectDrive({ drive, data, getProject, getUser, getRole, 
       if (isManager()) S.requests = await data.listRequests(pid).catch(() => []);
       else if (role()) S.myRequest = await data.getMyRequest(pid, user().uid).catch(() => null);
       S.loaded = true;
-      if (typeof window !== "undefined") window.dispatchEvent(new Event("also-drive-state"));
+      if (typeof window !== "undefined") window.dispatchEvent(new window.Event("also-drive-state"));
       return S;
     },
 
@@ -948,7 +948,7 @@ export function createProjectDrive({ drive, data, getProject, getUser, getRole, 
       }
       let done = 0, failed = 0;
       for (const { t, changes } of list) { const r = await applyTarget(t, changes); done += r.done; failed += r.failed }
-      if (typeof window !== "undefined") window.dispatchEvent(new Event("also-drive-state"));
+      if (typeof window !== "undefined") window.dispatchEvent(new window.Event("also-drive-state"));
       return { done, failed, waiting: 0, needsTap: false };
     },
 
