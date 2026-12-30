@@ -1,0 +1,74 @@
+import java.security.KeyStore
+import java.security.MessageDigest
+
+plugins {
+    id 'com.android.application'
+}
+
+android {
+    namespace 'com.alsoengineers.projectassistant'
+    compileSdk 35
+
+    defaultConfig {
+        // The Android package id. It is also written in /well-known/assetlinks.json on the web app,
+        // so change both together (or better: never change it once the app is on Google Play).
+        applicationId 'com.alsoengineers.projectassistant'
+        // Android 6.0+. Trusted Web Activity needs Chrome 72+, which every supported tablet has.
+        minSdk 23
+        targetSdk 35
+        versionCode 1
+        versionName '1.0.0'
+    }
+
+    buildTypes {
+        release {
+            minifyEnabled false
+        }
+    }
+}
+
+dependencies {
+    // Android Browser Helper: LauncherActivity opens the web app as a Trusted Web Activity in Chrome,
+    // or in a Custom Tab when no browser on the device supports Trusted Web Activity.
+    implementation 'com.google.androidbrowserhelper:androidbrowserhelper:2.5.0'
+    // Android Browser Helper brings Kotlin 1.6 jdk7/jdk8 libraries next to AndroidX's Kotlin 1.8, which fails the build
+    // with duplicate classes. The Kotlin BOM keeps every Kotlin library on one version.
+    implementation platform('org.jetbrains.kotlin:kotlin-bom:1.8.22')
+    implementation 'androidx.appcompat:appcompat:1.7.0'
+}
+
+// ---------------------------------------------------------------------------------------------------
+// Signing fingerprint. Chrome hides the address bar only when the SHA-256 fingerprint of the key that
+// signed this APK is listed in https://also-project-assistance.web.app/.well-known/assetlinks.json.
+// Every debug build prints its fingerprint at the end of the Build output (line "ALSO signing fingerprint")
+// and writes it to app/build/also-signing-fingerprint.txt. Nothing to run by hand; it never fails the build.
+// ---------------------------------------------------------------------------------------------------
+def debugSigning = android.signingConfigs.debug
+tasks.register('alsoSigningFingerprint') {
+    group = 'also'
+    description = 'Prints the SHA-256 fingerprint of the key that signs the debug build (for assetlinks.json).'
+    def outFile = layout.buildDirectory.file('also-signing-fingerprint.txt')
+    doLast {
+        try {
+            def storeFile = debugSigning.storeFile
+            if (storeFile == null || !storeFile.exists()) {
+                logger.lifecycle('ALSO signing fingerprint: debug keystore not found yet; it is made on the first build.')
+                return
+            }
+            def ks = KeyStore.getInstance(KeyStore.getDefaultType())
+            storeFile.withInputStream { ks.load(it, (debugSigning.storePassword ?: 'android').toCharArray()) }
+            def cert = ks.getCertificate(debugSigning.keyAlias ?: 'androiddebugkey')
+            def digest = MessageDigest.getInstance('SHA-256').digest(cert.encoded)
+            def fp = digest.collect { String.format('%02X', it & 0xff) }.join(':')
+            def f = outFile.get().asFile
+            f.parentFile.mkdirs()
+            f.text = fp + '\n'
+            logger.lifecycle("ALSO signing fingerprint (debug, this computer): ${fp}")
+        } catch (Exception e) {
+            logger.lifecycle("ALSO signing fingerprint: could not be read (${e.message}).")
+        }
+    }
+}
+tasks.configureEach { t ->
+    if (t.name == 'assembleDebug') t.finalizedBy('alsoSigningFingerprint')
+}

@@ -24,7 +24,8 @@ const env = {
   // The installed app (Add to Home screen / Install app) runs without browser tabs. There Google's pop-up window loses
   // its way (it reaches Google without its details: "Required parameter is missing: response_type"), so ALSO goes to
   // Google in the same window through drive-return.html instead (see connectInSameWindow).
-  standalone: () => { try { return !!(globalThis.matchMedia && (globalThis.matchMedia("(display-mode: standalone)").matches || globalThis.matchMedia("(display-mode: fullscreen)").matches)) || globalThis.navigator?.standalone === true } catch (e) { return false } },
+  // The Android app (android/, Trusted Web Activity) counts as the installed app too: also-pwa.js marks its window.
+  standalone: () => { try { if (globalThis.sessionStorage?.getItem("also.androidApp") === "1") return true } catch (e) {} try { return !!(globalThis.matchMedia && (globalThis.matchMedia("(display-mode: standalone)").matches || globalThis.matchMedia("(display-mode: fullscreen)").matches)) || globalThis.navigator?.standalone === true } catch (e) { return false } },
   // Phones and tablets: an installed app there has no separate windows, so Google's pop-up loses its way. On a computer
   // (Windows, Mac, Linux) an installed app opens Google's pop-up as a normal window, which works and needs no extra
   // return address in Google Cloud (owner's report 2026-12-24: redirect_uri_mismatch in the installed app on Windows).

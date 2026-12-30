@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">ALSO Project Assistant</string>
+    <!-- The page the app opens. "source=android" tells the web app it runs inside this Android app
+         (same-window Google sign-in and Drive connect, no "Install app" button). -->
+    <string name="launch_url">https://also-project-assistance.web.app/project-management.html?source=android</string>
+    <string name="provider_authority">com.alsoengineers.projectassistant.fileprovider</string>
+    <!-- Digital Asset Links, app side: this app trusts the web app. The web side is /well-known/assetlinks.json. -->
+    <string name="asset_statements" translatable="false">
+        [{
+            \"relation\": [\"delegate_permission/common.handle_all_urls\"],
+            \"target\": {
+                \"namespace\": \"web\",
+                \"site\": \"https://also-project-assistance.web.app\"
+            }
+        }]
+    </string>
+</resources>

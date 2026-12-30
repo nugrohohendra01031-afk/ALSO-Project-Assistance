@@ -24,6 +24,7 @@ Shared record for every contributor (Claude, ChatGPT/Codex, people). **Read this
 - **Hosting/backend:** Firebase only (Auth, Firestore, Hosting). Free Spark plan, so no Cloud Functions or Storage. No Supabase, Vercel or Netlify.
 - **Notifications when the app is closed:** Firebase Cloud Messaging + a Google Apps Script web app under the owner's Google account (`apps-script/push-sender`), owner's choice 2026-12-24 ("Build with Apps Script"; Google only, no Blaze, no outside providers). Dormant until the owner pastes the two values in `assets/js/also-push-config.js` (setup: `docs/PUSH_NOTIFICATIONS_SETUP.md`). Never put the service account key in the repository.
 - **Preview links:** the app's Hosting workflow (`firebase-hosting.yml`) no longer creates Firebase preview channels for pull requests once PR #54 is merged; PRs only run checks, and only a merge to `main` deploys to https://also-project-assistance.web.app. Do not add preview URLs or other hostnames (owner rule).
+- **Android app:** `android/` (Trusted Web Activity of the live web app, package `com.alsoengineers.projectassistant`); Digital Asset Links at `/.well-known/assetlinks.json` from `well-known/assetlinks.json`. Address bar shows until a signing fingerprint is listed there. See `android/README.md`.
 - **Architecture:** `docs/architecture/ADR-0001-COMPUTATIONAL-TECHNOLOGY-STRATEGY.md` (TypeScript primary; Rust→WASM preferred for new performance-critical modules; C++ where a mature library justifies it; Python for scripts). Measure before moving any feature off JavaScript.
 - **Planned roadmap — Project Overview & Client Portal:** `docs/PROJECT_OVERVIEW_CLIENT_PORTAL_PLAN.md` (4-phase plan replacing the hardcoded `overview()` prototype with live Firestore milestones, isolated external `client` portal, single-file A1 deliverable release + Reading Mode discussions, and auditable Temporary Specialist invites — adapted from OpenAI's spec to our live Firebase Spark + Google Drive CDE stack). Read before starting any Overview or Client Portal work.
 
@@ -49,7 +50,7 @@ Shared record for every contributor (Claude, ChatGPT/Codex, people). **Read this
   - **Refined CAD Selection Handles (`project-workspace-prototype.html`):** slimmed visual handle dots in `reviewDrawSelection()` (`4.5 * hu` / `4 * hu` with `1.4 * hu` stroke) while preserving generous invisible `hitR` grab targets.
   - **Proper Comment Pins (`project-workspace-prototype.html`):** added `reviewPinRadius()` and `reviewPinNodes()` (shared across screen and print/B1 SVG export) rendering a compact, proportional numbered badge (`7–10 pt`, subtle outer halo ring + soft drop-shadow + proportional centered number) centered precisely on `(x, y)`.
 - Decided (owner, 2026-12-29): *"this measurement dot is terrible. All this dot including the Comment dot is terrible. It should be proper."*
-- Live: pending owner approval to merge `fix/proper-measurement-and-comment-dots` into `main`.
+- Live: merged to `main`.
 
 ### 2026-12-29 20:15 — Antigravity — `feat/folder-show-in-drive`
 - Changed (app / tests / announcements / docs):
@@ -66,7 +67,7 @@ Shared record for every contributor (Claude, ChatGPT/Codex, people). **Read this
   - **Tests & announcements (`tests/drive-project.test.mjs`, `tests/drive-documents-page.test.mjs`, `announcements.json`):**
     - Added assertions verifying `Show in Google Drive` in the toolbar and folder `⋯` menu for Owner, Contributor, and Member (confirming zero manager-only buttons for non-managers).
 - Decided (owner, 2026-12-29): *"Every folder that's lived in our project must have an option to 'Show in Google Drive'"* and *"every member can access it as per their authority"*.
-- Live: pending owner approval to merge `feat/folder-show-in-drive` into `main`.
+- Live: merged to `main`.
 
 ### 2026-12-29 19:15 — Antigravity — `feat/presentation-view-slide-nav`
 - Changed (app / tests / announcements / docs):
@@ -79,7 +80,13 @@ Shared record for every contributor (Claude, ChatGPT/Codex, people). **Read this
   - **Tests & announcements (`tests/document-review-workflow.test.mjs`, `announcements.json`):**
     - Added multi-page and single-page Presentation View regression assertions in `tests/document-review-workflow.test.mjs` and a bilingual What's new entry in `announcements.json`.
 - Decided (owner, 2026-12-29): keep the floating toolbox everywhere ("Floating toolbox is the essence of this feature. Keep it everywhere"), add Left/Right `< >` slide buttons and keyboard arrow support in the document-only full-screen view, and make page switching smoothly show previous and next page silhouettes.
-- Live: pending owner approval to merge `feat/presentation-view-slide-nav` into `main`.
+- Live: merged to `main`.
+
+### 2026-12-28 05:45 — Claude — `claude/android-twa-wrapper`
+- Changed (app / CI / docs): added `android/`, an Android Studio project for ALSO Project Assistant as a Trusted Web Activity (Android Browser Helper `LauncherActivity`, Custom Tab fallback, package id `com.alsoengineers.projectassistant`, minSdk 23, web app icons and `#0B2346` bars, Gradle wrapper included). Added `well-known/assetlinks.json`, served at `/.well-known/assetlinks.json` as `application/json` through a Hosting rewrite (Hosting's `**/.*` ignore skips dot folders); `android/**` is kept off the app site. The web app marks the Android app window (`?source=android` or the app's referrer, `sessionStorage` `also.androidApp`) in `also-pwa.js`, and `index.html` / `also-drive.js` treat it as the installed app (same-window Google sign-in and Drive connect via `drive-return.html`, no Install button). New `tests/android-app.test.mjs` (23 checks), one more case in `tests/signin-popup.test.mjs`, and `.github/workflows/android-build.yml` builds the debug APK.
+- Live: `/.well-known/assetlinks.json` (fingerprint list empty) and the Android-window check. Nothing changes for browser tabs or the installed web app.
+- Decided (owner, 2026-12-28, also-web-page-dev channel): "Start the wrapper". Play account type (personal vs organization) is still open.
+- Open: add the Play App Signing SHA-256 (and any test build's) to `well-known/assetlinks.json` so Chrome hides the address bar; Play account; owner's tablet test. Never commit a signing key.
 
 ### 2026-12-28 — OpenAI — `feat/document-register-edit-show-folder`
 - Changed (app / data / rules / tests):

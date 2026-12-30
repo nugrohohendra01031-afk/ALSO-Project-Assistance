@@ -1,0 +1,51 @@
+name: Android app build
+
+# Builds the Android app (android/, a Trusted Web Activity of https://also-project-assistance.web.app) so every change
+# to it is checked. It publishes nothing: the APK is kept only as a run artifact (signed with this run's throw-away
+# debug key, so its fingerprint differs from any real build).
+on:
+  pull_request:
+    paths:
+      - "android/**"
+      - "well-known/**"
+      - ".github/workflows/android-build.yml"
+  push:
+    branches: [main]
+    paths:
+      - "android/**"
+      - "well-known/**"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: android-build-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  assemble-debug:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: android
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - name: Check the app and the web side point at each other
+        working-directory: .
+        run: node tests/android-app.test.mjs
+      - name: Build the debug APK
+        run: |
+          chmod +x gradlew
+          ./gradlew --no-daemon assembleDebug
+      - name: Keep the APK for this run
+        uses: actions/upload-artifact@v4
+        with:
+          name: also-project-assistant-debug-apk
+          path: android/app/build/outputs/apk/debug/*.apk
+          retention-days: 7
