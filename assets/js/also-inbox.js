@@ -51,6 +51,7 @@ export function inboxTitle(item, lang = "en") {
   if (item.kind === "archive") return T(lang, `Project archived: ${proj}`, `Proyek diarsipkan: ${proj}`);
   if (item.kind === "leave") return T(lang, `Member left: ${proj}`, `Anggota keluar: ${proj}`);
   if (item.kind === "mention") return T(lang, `${item.fromName || "Someone"} mentioned you in ${proj}`, `${item.fromName || "Seseorang"} menyebut Anda di ${proj}`);
+  if (item.kind === "request" && item.channel === "members") return T(lang, `Project member joined · Drive access pending · ${proj}`, `Anggota proyek bergabung · Akses Drive menunggu · ${proj}`);
   if (item.kind === "request") return T(lang, `${item.fromName || "A member"} asks for file access in ${proj}`, `${item.fromName || "Anggota"} meminta akses file di ${proj}`);
   if (item.kind === "update") {
     const st = item.docStage || "";
