@@ -43,6 +43,10 @@ t('a read notice stays read for that account on this device', I.noticeItems(noti
 // ---- high-priority document status, sticky non-clearable items, and Clear / Clear all ----
 {
   const stickyDoc = { id: 'P1_doc_D-1', kind: 'update', docId: 'D-1', docStage: 'returned', actionRequired: true, priority: 'high', projectId: 'P1', projectName: 'Project Beta', channel: 'documents', fromName: 'Ari', text: 'Returned for revision: Plan A (P01).', guidance: 'What to do: Open markups and submit P02.', link: ORIGIN + '/project-workspace-prototype.html?project=P1&review=D-1', read: false, at: now - 120000 };
+  const memberJoin = { id: 'P1_drive_access-u2', kind: 'request', projectId: 'P1', projectName: 'Project Beta', channel: 'members', fromName: 'Ari', text: 'Ari joined as Member. Google Drive access is pending Owner authorisation.', link: '', read: true, at: now - 1000 };
+  out.innerHTML = I.inboxRowsHTML([items[0], memberJoin], { lang: 'en' });
+  t('pending member Drive notice remains sticky after it is read', I.isStickyInboxItem(memberJoin) && !!out.querySelector('[data-inbox-lock="P1_drive_access-u2"]') && !out.querySelector('[data-inbox-clear="P1_drive_access-u2"]'));
+  t('pending member Drive notice is clearly labelled', /Project member joined · Drive access pending/.test(out.textContent));
   const stampDoc = { id: 'P1_doc_D-2', kind: 'update', docId: 'D-2', docStage: 'under_review', actionRequired: false, priority: 'high', projectId: 'P1', projectName: 'Project Beta', channel: 'documents', fromName: 'Ari', text: 'Status: Under review — Ari stamped REVIEWED on sheet 1.', guidance: 'Wait for Close review — no action needed yet.', link: ORIGIN + '/project-workspace-prototype.html?project=P1&review=D-2', read: false, at: now - 5000 };
   out.innerHTML = I.inboxRowsHTML([items[0], stampDoc, stickyDoc], { lang: 'en' });
   const r2 = [...out.querySelectorAll('.inbox-row')];
