@@ -102,7 +102,7 @@ export function createDriveData(store, me, getProject) {
     saveWorkingFolders: async (pid, wf) => { if (!['owner', 'admin'].includes(role())) throw deny(); if (!store.config) throw deny(); store.config = clone({ ...store.config, workingFolders: wf || {} }) },
     // One access record per shared folder: "access" (project folder), "reviewAccess", "uploadAccess" (review folder), "archiveAccess" (sibling archive folder).
     getAccess: async (pid, k = 'access') => { if (!role()) throw deny(); return clone(store[k]) || { people: {} } },
-    saveAccess: async (pid, people, k = 'access') => { if (!['owner', 'admin'].includes(role())) throw deny(); if (!['access', 'reviewAccess', 'uploadAccess', 'archiveAccess'].includes(k)) throw deny(); store[k] = { people: clone(people) } },
+    saveAccess: async (pid, people, k = 'access') => { if (role() !== 'owner') throw deny(); if (!['access', 'reviewAccess', 'uploadAccess', 'archiveAccess'].includes(k)) throw deny(); store[k] = { people: clone(people) } },
     listRequests: async () => { if (!['owner', 'admin'].includes(role())) throw deny(); return Object.values(clone(store.requests)) },
     getMyRequest: async (pid, uid) => clone(store.requests[uid]) || null,
     sendRequest: async (want, note) => { if (!['admin', 'member', 'viewer'].includes(role())) throw deny(); store.requests[me.uid] = { uid: me.uid, email: me.email, name: me.name, want, note, state: 'pending' }; store.bell.push({ to: getProject().ownerUid, from: me.uid, want }) },
