@@ -2107,6 +2107,7 @@
     }
     if (existing.innerHTML !== html) existing.innerHTML = html;
   }
+  window.addEventListener('also-drive-state', syncWorkspaceAccessAlert);
   var accessAlertView = document.getElementById('view');
   if (accessAlertView && window.MutationObserver) {
     var accessAlertSyncing = false;
