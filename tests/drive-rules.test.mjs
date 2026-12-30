@@ -21,7 +21,7 @@ export async function signUp(email,name){const c=await createUserWithEmailAndPas
 const store=()=>{const m=new Map();return {getItem:k=>m.has(k)?m.get(k):null,setItem:(k,v)=>m.set(k,String(v)),removeItem:k=>m.delete(k)}};
 globalThis.sessionStorage=store();globalThis.localStorage={...store(),getItem:k=>k==='also.remember'?'0':null};
 let pass=0,fail=0;const t=(n,c,extra='')=>{if(c){pass++;console.log('PASS',n,extra)}else{fail++;console.log('FAIL',n,extra)}};
-const denied=async p=>{try{await p;return false}catch(e){return /permission/i.test(e.code||e.message)}};
+const denied=async p=>{try{await p;return false}catch(e){return /permission|only the project owner/i.test(e.code||e.message)}};
 const env=await initializeTestEnvironment({projectId:'demo-also',firestore:{host:'127.0.0.1',port:8085,rules:openRules()}});
 await env.clearFirestore();
 const A={};
@@ -50,10 +50,12 @@ await A.hendra.D.saveDriveAccess(P,{[uid('elfaza')]:{email:'elfaza@gmail.com',ro
 const acc=await A.elfaza.D.getDriveAccess(P);
 t('the owner saves who Drive shares the folder with; a member reads it',acc.people[uid('elfaza')].state==='shared'&&acc.people[uid('vina')].state==='needs-google-account');
 t('a member cannot change the access record',await denied(A.elfaza.D.saveDriveAccess(P,{[uid('elfaza')]:{override:'writer'}})));
-await A.ari.D.saveDriveAccess(P,{...acc.people,[uid('citra')]:{email:'citra@gmail.com',role:'writer',permissionId:'p9',state:'shared'}});
-t('an Admin\'s app records sharing it applied (so changes don\'t wait for the owner)',(await A.vina.D.getDriveAccess(P)).people[uid('citra')]?.role==='writer');
-await A.ari.D.saveDriveAccess(P,{[uid('citra')]:{email:'citra@gmail.com',role:'writer',permissionId:'pA1',state:'shared'}},'archiveAccess');
-t('Owner and Admin can save archiveAccess for the sibling - ARCHIVE folder',(await A.hendra.D.getDriveAccess(P,'archiveAccess')).people[uid('citra')]?.role==='writer');
+t('an Admin cannot record Google Drive sharing',await denied(A.ari.D.saveDriveAccess(P,{...acc.people,[uid('citra')]:{email:'citra@gmail.com',role:'writer',permissionId:'p9',state:'shared'}})));
+await A.hendra.D.saveDriveAccess(P,{...acc.people,[uid('citra')]:{email:'citra@gmail.com',role:'writer',permissionId:'p9',state:'shared'}});
+t('the Owner records sharing after applying it in Google Drive',(await A.vina.D.getDriveAccess(P)).people[uid('citra')]?.role==='writer');
+t('an Admin cannot record archiveAccess',await denied(A.ari.D.saveDriveAccess(P,{[uid('citra')]:{email:'citra@gmail.com',role:'writer',permissionId:'pA1',state:'shared'}},'archiveAccess')));
+await A.hendra.D.saveDriveAccess(P,{[uid('citra')]:{email:'citra@gmail.com',role:'writer',permissionId:'pA1',state:'shared'}},'archiveAccess');
+t('the Owner can save archiveAccess for the sibling - ARCHIVE folder',(await A.hendra.D.getDriveAccess(P,'archiveAccess')).people[uid('citra')]?.role==='writer');
 t('a Contributor cannot change the access record',await denied(A.citra.D.saveDriveAccess(P,{}))&&await denied(A.citra.D.saveDriveAccess(P,{},'archiveAccess')));
 t('an Admin cannot change the folder record',await denied(A.ari.D.saveDriveConfig(P,A.ari.u,{...cfg,folderName:'x'})));
 
