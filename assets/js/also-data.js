@@ -376,7 +376,7 @@ export async function addContactToProject(pid,c,role="member"){
     if(p.ownerUid&&p.ownerUid!==actor.uid){
       const itemId=(pid+"_drive_access_"+c.uid).slice(0,200),name=displayName(actor)||actor.email||"Project Admin";
       const text=(String(c.name||c.email||"New member").slice(0,100)+" joined as "+String(role||"member")+". Google Drive access is pending your authorisation.").slice(0,300);
-      const link=location.origin+"/project-workspace-prototype.html?project="+encodeURIComponent(pid)+"#members";
+      const link="";
       await setDoc(doc(inboxOf(p.ownerUid),itemId),{kind:"request",projectId:pid,projectName:String(p.name||"").slice(0,120),
         channel:"members",fromUid:actor.uid,fromName:String(name).slice(0,120),text,link,read:false,at:serverTimestamp()});
       afterInboxWrite(actor,[{uid:p.ownerUid,itemId}]);
@@ -1053,7 +1053,20 @@ export function saveDriveAccess(pid,people,k="access"){
   const owner=F.auth?.currentUser?.uid;
   return getDoc(doc(db,"projects",pid)).then(p=>{
     if(!owner||!p.exists()||p.data().ownerUid!==owner)throw new Error("Only the Project Owner can change Google Drive access.");
-    return setDoc(driveDocOf(pid,accessDoc(k)),{people:clean,updatedAt:serverTimestamp()});
+    return setDoc(driveDocOf(pid,accessDoc(k)),{people:clean,updatedAt:serverTimestamp()}).then(async()=>{
+      // Clear the persistent Owner warning only after the Drive permission record confirms the
+      // member's current email and role are shared. A read/dismiss action never resolves it.
+      if(accessDoc(k)==="access"){
+        const projectData=p.data(),roles=projectData.roles||{},info=projectData.memberInfo||{},clears=[];
+        for(const [uid,rec] of Object.entries(clean)){
+          if(!rec||rec.state!=="shared"||!roles[uid]||roles[uid]==="owner")continue;
+          const email=normEmail(info[uid]&&info[uid].email),expected=(roles[uid]==="admin"||roles[uid]==="contributor")?"writer":"reader";
+          if(email&&rec.email===email&&rec.role===expected)clears.push(deleteDoc(doc(inboxOf(owner), (pid+"_drive_access_"+uid).slice(0,200))).catch(()=>{}));
+        }
+        if(clears.length)await Promise.all(clears);
+      }
+      return true;
+    });
   });
 }
 const reqRow=d=>{const x=d.data({serverTimestamps:"estimate"});return {...x,uid:d.id,createdAt:iso(x.createdAt),decidedAt:iso(x.decidedAt)}};
