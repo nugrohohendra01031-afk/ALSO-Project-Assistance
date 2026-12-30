@@ -2075,4 +2075,46 @@
     if (!window.confirm(T('Make a new project folder in your Google Drive and share it with everyone again? Registered files keep their old links until they are added again.', 'Buat folder proyek baru di Google Drive Anda dan bagikan lagi ke semua orang? File terdaftar tetap dengan tautan lama sampai ditambahkan lagi.'))) return;
     return run('', function () { return D().recreateFolder().then(function (r) { toast(T('New project folder ready. ', 'Folder proyek baru siap. ') + sharedSummary(r)); ocdaDriveHealth() }) });
   };
+
+  // Persistent project-wide Drive access alert. Restore it whenever navigation replaces #view.
+  function syncWorkspaceAccessAlert() {
+    var view = document.getElementById('view'), d = D();
+    if (!view || !d || !d.state || !d.state.loaded || !d.accessSummary) return;
+    var r = role(), summary = d.accessSummary(), existing = document.getElementById('ocdaWorkspaceAccessAlert');
+    var html = '', id = (window.workspaceLanguage || 'en') === 'id';
+    if (r === 'owner' || r === 'admin') {
+      if (!summary.total) { if (existing) existing.remove(); return; }
+      var title = id ? 'Akses Google Drive belum selesai' : 'Google Drive access needs attention';
+      var detail = !summary.configured
+        ? (id ? summary.total + ' anggota proyek belum memiliki akses folder Drive. Siapkan folder proyek untuk memulai.' : summary.total + ' project member(s) are not yet verified for the project Drive folder. Set up the project folder to begin.')
+        : (id ? summary.total + ' anggota belum memiliki akses Drive terverifikasi.' : summary.total + ' project member(s) still do not have verified Drive access.');
+      if (summary.blocked) detail += id ? ' ' + summary.blocked + ' perlu alamat Google yang valid.' : ' ' + summary.blocked + ' need a valid Google account address.';
+      html = '<div style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap">' +
+        '<div style="min-width:0;flex:1"><b style="display:block;margin-bottom:3px">' + title + '</b><span>' + detail + '</span>' +
+        '<div style="font-size:11px;opacity:.82;margin-top:4px">' + (id ? 'Peringatan ini tetap tampil sampai izin Drive berhasil diverifikasi.' : 'This warning remains until the Drive permission is successfully verified.') + '</div></div>' +
+        (r === 'owner' ? '<button type="button" class="btn primary" onclick="' + (!summary.configured ? 'ocdaDriveSetup()' : (summary.pending ? 'ocdaDriveApply()' : 'ocdaDriveHealth()')) + '">' + (!summary.configured ? (id ? 'Siapkan Drive' : 'Set up Drive') : (summary.pending ? (id ? 'Terapkan akses' : 'Apply access') : (id ? 'Periksa akses' : 'Check access'))) + '</button>' : '<span class="tiny muted">' + (id ? 'Menunggu tindakan Owner.' : 'Waiting for the Project Owner.') + '</span>') +
+        '</div>';
+    } else if (!d.myAccessVerified || !d.myAccessVerified()) {
+      html = '<div><b style="display:block;margin-bottom:3px">' + (id ? 'Akses Google Drive belum terverifikasi' : 'Google Drive access is not yet verified') + '</b>' +
+        (id ? 'Keanggotaan proyek Anda aktif, tetapi akses folder Drive masih menunggu tindakan atau verifikasi Owner.' : 'Your project membership is active, but access to the project Drive folder is still waiting for the Owner to authorise and verify it.') + '</div>';
+    } else { if (existing) existing.remove(); return; }
+    if (!existing) {
+      existing = document.createElement('section');
+      existing.id = 'ocdaWorkspaceAccessAlert';
+      existing.setAttribute('role', 'status');
+      existing.style.cssText = 'margin:0 0 12px;padding:12px 14px;border:1px solid #b98238;border-left:4px solid #e5aa55;border-radius:9px;background:#302516;color:#f8e6c8;font-size:12px;line-height:1.5';
+      view.insertBefore(existing, view.firstChild);
+    }
+    if (existing.innerHTML !== html) existing.innerHTML = html;
+  }
+  var accessAlertView = document.getElementById('view');
+  if (accessAlertView && window.MutationObserver) {
+    var accessAlertSyncing = false;
+    new MutationObserver(function () {
+      if (accessAlertSyncing) return;
+      accessAlertSyncing = true;
+      Promise.resolve().then(function () { syncWorkspaceAccessAlert(); accessAlertSyncing = false; });
+    }).observe(accessAlertView, { childList: true });
+    syncWorkspaceAccessAlert();
+  }
 })();
