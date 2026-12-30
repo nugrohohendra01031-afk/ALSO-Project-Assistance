@@ -363,9 +363,27 @@ export async function moveLocalProjects(u,list){
 
 // ---------- members ----------
 // A contact goes straight in, like adding a contact to a WhatsApp group.
-export const addContactToProject=(pid,c,role="member")=>updateDoc(doc(db,"projects",pid),{
-  [`roles.${c.uid}`]:role,memberUids:arrayUnion(c.uid),[`memberInfo.${c.uid}`]:{name:c.name||c.email||"Member",email:normEmail(c.email)},
-  lastAddedUid:c.uid,updatedAt:serverTimestamp()});
+export async function addContactToProject(pid,c,role="member"){
+  const actor=F.auth?.currentUser;
+  if(!actor)throw new Error("Sign in to continue.");
+  await updateDoc(doc(db,"projects",pid),{
+    [`roles.${c.uid}`]:role,memberUids:arrayUnion(c.uid),[`memberInfo.${c.uid}`]:{name:c.name||c.email||"Member",email:normEmail(c.email)},
+    lastAddedUid:c.uid,updatedAt:serverTimestamp()
+  });
+  // An Admin may add a contact, but the Owner must be alerted that Drive access is still pending.
+  try{
+    const pSnap=await getDoc(doc(db,"projects",pid)),p=pSnap.exists()?pSnap.data():{};
+    if(p.ownerUid&&p.ownerUid!==actor.uid){
+      const itemId=(pid+"_drive_access_"+c.uid).slice(0,200),name=displayName(actor)||actor.email||"Project Admin";
+      const text=(String(c.name||c.email||"New member").slice(0,100)+" joined as "+String(role||"member")+". Google Drive access is pending your authorisation.").slice(0,300);
+      const link=location.origin+"/project-workspace-prototype.html?project="+encodeURIComponent(pid)+"#members";
+      await setDoc(doc(inboxOf(p.ownerUid),itemId),{kind:"request",projectId:pid,projectName:String(p.name||"").slice(0,120),
+        channel:"members",fromUid:actor.uid,fromName:String(name).slice(0,120),text,link,read:false,at:serverTimestamp()});
+      afterInboxWrite(actor,[{uid:p.ownerUid,itemId}]);
+    }
+  }catch(e){console.warn("ALSO pending Drive access notice:",e?.code||e)}
+  return true;
+}
 // Role changes and removing another member are Owner-only. Firestore rules enforce this independently.
 export const setMemberRole=(pid,uid,role)=>{
   if(!ROLES.includes(role)||role==="owner")return Promise.reject(new Error("Choose a valid project role."));
