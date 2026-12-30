@@ -8,7 +8,7 @@ const T = (lang, en, id) => lang === "id" ? id : en;
 export const inboxUnread = items => (items || []).filter(x => x && x.read === false).length;
 // Document status updates that still require this person's action cannot be cleared manually — they disappear
 // automatically once the document is passed on to the next authority or superseded.
-export const isStickyInboxItem = x => !!(x && x.kind === "update" && x.actionRequired === true);
+export const isStickyInboxItem = x => !!(x && ((x.kind === "update" && x.actionRequired === true) || (x.kind === "request" && x.channel === "members")));
 export const isHighPriorityInboxItem = x => !!(x && x.kind === "update" && x.docStage !== "comment");
 
 // Where an item leads: a document markup link from this app, or the project chat channel.
@@ -146,7 +146,7 @@ export function inboxRowsHTML(items, { lang = "en", filter = "", onOpen = "alsoO
     const kindTone = hp && meta ? " stage-" + meta.tone : "";
     const detail = hp ? String(x.text || "").slice(0, 295) : String(x.text || "").slice(0, 160);
     const showFrom = x.kind !== "notice" && !hp && x.fromName;
-    const lockNote = sticky ? " · 🔒 " + T(lang, "Auto-clears once passed on", "Hilang otomatis saat diteruskan") : "";
+    const lockNote = sticky ? " · 🔒 " + (x.kind === "request" ? T(lang, "Remains until Drive access is verified", "Tetap ada sampai akses Drive terverifikasi") : T(lang, "Auto-clears once passed on", "Hilang otomatis saat diteruskan")) : "";
     return `<div class="inbox-item${hp ? " high-prio" : ""}${sticky ? " sticky" : ""}">` +
       `<button type="button" class="inbox-row${x.read === false ? " unread" : ""}${hp ? " high-prio" : ""}${sticky ? " sticky" : ""}" data-inbox-id="${esc(x.id)}"${sticky ? ' data-inbox-sticky="1"' : ""}${hp ? ' data-inbox-priority="high"' : ""} onclick="${onOpen}('${esc(x.id)}')">` +
       `<span class="inbox-kind ${x.kind}${kindTone}">${x.kind === "mention" ? "@" : x.kind === "notice" ? "i" : x.kind === "update" ? "▤" : x.kind === "leave" ? "↩" : x.kind === "archive" ? "⬡" : "#"}</span>` +
