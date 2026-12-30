@@ -100,7 +100,7 @@
     }
     if (isMgr()) {
       var n = (d.pendingAll ? d.pendingAll() : d.pending()).length, reqs = d.requests().filter(function (r) { return r.state === 'pending' }).length;
-      if (n) html += '<span class="tiny" style="color:var(--amber)">' + (n === 1 ? T('1 sharing change is waiting', '1 perubahan berbagi menunggu') : T(n + ' sharing changes are waiting', n + ' perubahan berbagi menunggu')) + '</span><button class="btn primary" data-drive-apply onclick="ocdaDriveApply()">' + T('Apply now', 'Terapkan sekarang') + '</button>';
+      if (n) html += '<span class="tiny" style="color:var(--amber)">' + (n === 1 ? T('1 sharing change is waiting', '1 perubahan berbagi menunggu') : T(n + ' sharing changes are waiting', n + ' perubahan berbagi menunggu')) + '</span>' + (isOwner() ? '<button class="btn primary" data-drive-apply onclick="ocdaDriveApply()">' + T('Apply now', 'Terapkan sekarang') + '</button>' : '<span class="tiny muted">' + T('Waiting for the Project Owner to authorise sharing.', 'Menunggu Pemilik Proyek mengizinkan akses.') + '</span>');
       if (reqs) html += '<button class="btn" style="border-color:var(--amber)" onclick="ocdaDriveHealth()">' + (reqs === 1 ? T('1 access request', '1 permintaan akses') : T(reqs + ' access requests', reqs + ' permintaan akses')) + '</button>';
     }
     if (!isOwner()) {
@@ -108,12 +108,12 @@
       if (me && me.state === 'shared') line = me.role === 'writer' ? T('You can edit this project folder.', 'Anda dapat mengedit folder proyek ini.') : T('You can view this project folder.', 'Anda dapat melihat folder proyek ini.');
       else if (me && me.state === 'needs-google-account') line = T('Google Drive could not share with your ALSO email because it has no Google account. Ask for access with the Google address you use.', 'Google Drive tidak dapat berbagi ke email ALSO Anda karena tidak memiliki akun Google. Minta akses dengan alamat Google yang Anda gunakan.');
       else line = isMgr() || role() === 'contributor'
-        ? T('Your access to this folder comes with your role. It is added by itself the next time the Owner or an Admin has ALSO open.', 'Akses Anda ke folder ini mengikuti peran Anda. Akses ditambahkan otomatis saat Owner atau Admin berikutnya membuka ALSO.')
+        ? T('Your project role is active. The Project Owner must authorise and apply your Google Drive access.', 'Peran proyek Anda aktif. Pemilik Proyek harus mengizinkan dan menerapkan akses Google Drive Anda.')
         : T('Waiting for the project owner to open ALSO; your access is added then.', 'Menunggu pemilik proyek membuka ALSO; akses Anda ditambahkan saat itu.');
       html += '<span class="tiny muted" style="flex:1 1 220px">' + line + (rq && rq.state === 'pending' ? ' ' + T('Your access request is waiting for the owner.', 'Permintaan akses Anda menunggu pemilik.') : '') + '</span>';
       // Owner's rule: the Admin is the Owner's second hand and never asks the Owner for access; Contributors neither.
       // Access follows the role. Members and Viewers may still ask for edit access.
-      if (!isMgr() && role() !== 'contributor' && !(rq && rq.state === 'pending')) html += '<button class="btn" data-request-access onclick="ocdaDriveRequest()">' + T('Request access', 'Minta akses') + '</button>';
+      if (role() !== 'owner' && !(rq && rq.state === 'pending')) html += '<button class="btn" data-request-access onclick="ocdaDriveRequest()">' + T('Request access', 'Minta akses') + '</button>';
     }
     return html + '</div>';
   };
