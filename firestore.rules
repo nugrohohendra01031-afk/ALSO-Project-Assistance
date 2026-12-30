@@ -452,7 +452,7 @@ service cloud.firestore {
         allow create: if serviceOpen() && (signedIn() && reqUid == me() && rRole() in ['admin', 'contributor', 'member', 'viewer'] && validRequest(request.resource.data));
         allow update: if serviceOpen() && (signedIn() && (
           (reqUid == me() && rRole() in ['admin', 'contributor', 'member', 'viewer'] && validRequest(request.resource.data))
-          || (rRole() in ['owner', 'admin']
+          || (rRole() == 'owner'
               && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['state', 'decidedBy', 'decidedAt'])
               && (request.resource.data.state == 'declined' || (request.resource.data.state == 'approved' && rRole() == 'owner'))
               && request.resource.data.decidedBy == me() && request.resource.data.decidedAt == request.time)));
