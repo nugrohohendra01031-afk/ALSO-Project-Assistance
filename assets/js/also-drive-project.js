@@ -1424,10 +1424,9 @@ export function createProjectDrive({ drive, data, getProject, getUser, getRole, 
       return true;
     },
 
-    // Owner approves or declines; an Admin may only decline. Approving edit gives that person Editor in Drive.
+    // Only the Project Owner may approve or decline an access request and apply the resulting Drive change.
     async decide(uid, approve) {
-      if (!isManager()) fail("not-manager");
-      if (approve && !isOwner()) fail("not-owner");
+      if (!isOwner()) fail("not-owner");
       const pid = project().id, req = S.requests.find(r => r.uid === uid);
       if (!req) return { done: 0 };
       await data.decideRequest(pid, uid, approve ? "approved" : "declined");
