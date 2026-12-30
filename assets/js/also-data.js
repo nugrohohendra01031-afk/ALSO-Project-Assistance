@@ -1032,7 +1032,11 @@ export function saveDriveAccess(pid,people,k="access"){
     if(p.error)x.error=String(p.error).slice(0,60);
     if(p.updatedAt)x.updatedAt=String(p.updatedAt).slice(0,40);
     clean[uid]=x});
-  return setDoc(driveDocOf(pid,accessDoc(k)),{people:clean,updatedAt:serverTimestamp()});
+  const owner=F.auth?.currentUser?.uid;
+  return getDoc(doc(db,"projects",pid)).then(p=>{
+    if(!owner||!p.exists()||p.data().ownerUid!==owner)throw new Error("Only the Project Owner can change Google Drive access.");
+    return setDoc(driveDocOf(pid,accessDoc(k)),{people:clean,updatedAt:serverTimestamp()});
+  });
 }
 const reqRow=d=>{const x=d.data({serverTimestamps:"estimate"});return {...x,uid:d.id,createdAt:iso(x.createdAt),decidedAt:iso(x.decidedAt)}};
 export const listAccessRequests=pid=>getDocs(accessReqOf(pid)).then(s=>s.docs.map(reqRow).sort((a,b)=>String(b.createdAt||"").localeCompare(String(a.createdAt||""))));
@@ -1046,9 +1050,12 @@ export async function sendAccessRequest(project,u,name,{want="view",note="",link
   try{await requestDriveAccess(project,u,name,{text,link})}catch(e){console.warn("ALSO access request bell:",e?.code||e)}
   return true;
 }
-export const decideAccessRequest=(pid,u,uid,state)=>["approved","declined"].includes(state)
-  ?updateDoc(doc(accessReqOf(pid),uid),{state,decidedBy:u.uid,decidedAt:serverTimestamp()})
-  :Promise.reject(new Error("Unknown decision."));
+export async function decideAccessRequest(pid,u,uid,state){
+  if(!["approved","declined"].includes(state))throw new Error("Unknown decision.");
+  const p=await getDoc(doc(db,"projects",pid));
+  if(!p.exists()||p.data().ownerUid!==u.uid)throw new Error("Only the Project Owner can decide Google Drive access requests.");
+  return updateDoc(doc(accessReqOf(pid),uid),{state,decidedBy:u.uid,decidedAt:serverTimestamp()});
+}
 
 // This person's submissions folder in their own Drive (ADR-0002): only they write it; project members read it.
 const submitOf=(pid,uid)=>doc(db,"projects",pid,"submitFolders",uid);
