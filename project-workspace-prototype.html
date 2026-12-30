@@ -2067,13 +2067,23 @@ if(user){
   const presence=D.presenceWatcher(()=>paintOnline());
   setInterval(paintOnline,60000);
   D.startPresence(user);
-  let watchingInvites=null;
+  let watchingInvites=null,driveMemberSignature="";
   D.watchProject(projectId,p=>{
     if(!p||!D.projectRole(p,user.uid)){stopChat();backToProjects();return}
     if(p.archived===true){stopChat();backToProjects(t("This project is archived. Unarchive it from All Projects to reopen it.","Proyek ini diarsipkan. Buka arsipnya dari Semua Proyek untuk membukanya kembali."));return}
+    const driveSig=JSON.stringify((p.memberUids||[]).map(uid=>[uid,p.roles&&p.roles[uid]||"",p.memberInfo&&p.memberInfo[uid]&&p.memberInfo[uid].email||""]).sort((a,b)=>String(a[0]).localeCompare(String(b[0]))));
+    const driveMembershipChanged=!!driveMemberSignature&&driveMemberSignature!==driveSig;
+    driveMemberSignature=driveSig;
     project=p;presence.watch((p.memberUids||[]).filter(u=>u!==user.uid));
     if(!started){started=true;applyMembersToChat();startChat();window.startWorkspace({...p});}
-    else{applyMembersToChat();window.updateWorkspaceProject({...p});}
+    else{
+      applyMembersToChat();window.updateWorkspaceProject({...p});
+      // A newly accepted invite or member change must refresh the Drive queue. If the Owner is
+      // already connected, ocdaDriveAfterLoad applies it; otherwise it remains visibly pending.
+      if(driveMembershipChanged&&window.alsoDrive&&window.alsoDrive.state&&window.alsoDrive.state.loaded){
+        window.alsoDrive.load().then(()=>{if(typeof ocdaDriveAfterLoad==="function")ocdaDriveAfterLoad()}).catch(e=>console.warn("ALSO Drive membership refresh:",e?.code||e));
+      }
+    }
     if(D.canManage(myRole())&&!watchingInvites)watchingInvites=D.watchProjectInvites(projectId,l=>{invites=l;rerender()},()=>{});
     if(!D.canManage(myRole())&&watchingInvites){watchingInvites();watchingInvites=null;invites=[]}
   },e=>{console.error("ALSO project:",e);backToProjects(e?.code==="permission-denied"?t("You are not a member of that project.","Anda bukan anggota proyek itu."):D.errorText(e))});
