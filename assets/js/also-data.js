@@ -366,9 +366,24 @@ export async function moveLocalProjects(u,list){
 export const addContactToProject=(pid,c,role="member")=>updateDoc(doc(db,"projects",pid),{
   [`roles.${c.uid}`]:role,memberUids:arrayUnion(c.uid),[`memberInfo.${c.uid}`]:{name:c.name||c.email||"Member",email:normEmail(c.email)},
   lastAddedUid:c.uid,updatedAt:serverTimestamp()});
-export const setMemberRole=(pid,uid,role)=>updateDoc(doc(db,"projects",pid),{[`roles.${uid}`]:role,updatedAt:serverTimestamp()});
-export const removeMember=(pid,uid)=>updateDoc(doc(db,"projects",pid),{
-  [`roles.${uid}`]:deleteField(),memberUids:arrayRemove(uid),[`memberInfo.${uid}`]:deleteField(),updatedAt:serverTimestamp()});
+// Role changes and removing another member are Owner-only. Firestore rules enforce this independently.
+export const setMemberRole=(pid,uid,role)=>{
+  if(!ROLES.includes(role)||role==="owner")return Promise.reject(new Error("Choose a valid project role."));
+  if(!F.auth?.currentUser?.uid)return Promise.reject(new Error("Sign in to continue."));
+  return getDoc(doc(db,"projects",pid)).then(s=>{
+    if(!s.exists()||s.data().ownerUid!==F.auth.currentUser.uid)throw new Error("Only the Project Owner can change project roles.");
+    return updateDoc(doc(db,"projects",pid),{`roles.${uid}`:role,updatedAt:serverTimestamp()});
+  });
+};
+export const removeMember=(pid,uid)=>{
+  if(!F.auth?.currentUser?.uid)return Promise.reject(new Error("Sign in to continue."));
+  return getDoc(doc(db,"projects",pid)).then(s=>{
+    if(!s.exists()||s.data().ownerUid!==F.auth.currentUser.uid)throw new Error("Only the Project Owner can remove another project member.");
+    return updateDoc(doc(db,"projects",pid),{
+      [`roles.${uid}`]:deleteField(),memberUids:arrayRemove(uid),[`memberInfo.${uid}`]:deleteField(),updatedAt:serverTimestamp()
+    });
+  });
+};
 // Direct self-leave: any non-owner member can leave immediately without Owner approval (all project files stay in the Owner's Drive).
 export async function leaveProject(project,u,{lang="en"}={}){
   if(!project||!project.id||!u||!u.uid)throw new Error("Project details are missing.");
