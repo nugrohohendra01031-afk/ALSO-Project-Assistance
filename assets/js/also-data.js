@@ -486,7 +486,7 @@ export async function acceptInvite(u,inv){
       const itemId=(inv.projectId+"_drive_access_"+u.uid).slice(0,200);
       const name=(me(u).name||u.email||"A new member").slice(0,100);
       const text=(name+" joined \""+String(inv.projectName||p.name||"the project").slice(0,100)+"\" as "+String(inv.role||"member")+". Google Drive access is pending your authorisation.").slice(0,300);
-      const link=location.origin+"/project-workspace-prototype.html?project="+encodeURIComponent(inv.projectId)+"#members";
+      const link="";
       await setDoc(doc(inboxOf(ownerUid),itemId),{
         kind:"request",projectId:inv.projectId,projectName:String(inv.projectName||p.name||"").slice(0,120),
         channel:"members",fromUid:u.uid,fromName:name,text,link,read:false,at:serverTimestamp()
