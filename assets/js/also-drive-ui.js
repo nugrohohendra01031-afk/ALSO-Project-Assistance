@@ -2089,6 +2089,7 @@
         ? (id ? summary.total + ' anggota proyek belum memiliki akses folder Drive. Siapkan folder proyek untuk memulai.' : summary.total + ' project member(s) are not yet verified for the project Drive folder. Set up the project folder to begin.')
         : (id ? summary.total + ' anggota belum memiliki akses Drive terverifikasi.' : summary.total + ' project member(s) still do not have verified Drive access.');
       if (summary.blocked) detail += id ? ' ' + summary.blocked + ' perlu alamat Google yang valid.' : ' ' + summary.blocked + ' need a valid Google account address.';
+      if (summary.revocations) detail += id ? ' Akses ' + summary.revocations + ' anggota yang dikeluarkan masih perlu dicabut.' : ' Drive access for ' + summary.revocations + ' removed member(s) still needs revocation.';
       html = '<div style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap">' +
         '<div style="min-width:0;flex:1"><b style="display:block;margin-bottom:3px">' + title + '</b><span>' + detail + '</span>' +
         '<div style="font-size:11px;opacity:.82;margin-top:4px">' + (id ? 'Peringatan ini tetap tampil sampai izin Drive berhasil diverifikasi.' : 'This warning remains until the Drive permission is successfully verified.') + '</div></div>' +
