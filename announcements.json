@@ -2,6 +2,25 @@
   "note": "App-wide notices shown in every account's bell (software updates, terms and policy changes). Newest first. The newest \"update\" entry is also shown once to each account as a What's new card the first time the app opens after it is deployed. Every pull request with a change users will notice adds its entry here (id unique, never reused; items and items_id are the short lines of the card, technical terms in English in both languages).",
   "items": [
     {
+      "id": "2026-12-29-proper-measurement-and-comment-dots",
+      "type": "update",
+      "date": "2026-12-29T20:35:00+07:00",
+      "title": "What's new: Crisp CAD-Grade Measurement Dots, Handles & Comment Pins",
+      "title_id": "Yang baru: Titik Pengukuran, Pegangan & Pin Komentar Presisi Standar CAD",
+      "body": "Measurement, polyline, area, and scale vertex dots now stay razor-sharp at every zoom level instead of blowing up when zoomed in, selection handles are refined to crisp CAD proportions, and Comment Pins now render as compact, well-proportioned numbered badges.",
+      "body_id": "Titik vertex pengukuran, polyline, luas, dan skala kini tetap tajam dan presisi di semua tingkat zoom tanpa membesar saat diperbesar, pegangan seleksi diperhalus ke proporsi CAD, dan Pin Komentar kini tampil sebagai lencana bernomor yang rapi dan proporsional.",
+      "items": [
+        "Zoom-Invariant Measurement & Vertex Dots: live measurement, polyline, area, and scale calibration endpoint dots and snap rings now scale properly with zoom so they never obscure your drawing or dimension text.",
+        "Refined CAD Selection Handles: vertex, endpoint, add (+), delete (−), and resize handles are now sleek and unobtrusive while keeping generous click/touch grab areas.",
+        "Proper Comment Pins: Comment Pins now use a compact, proportional numbered badge with a subtle outer contrast ring and shadow so numbers always sit crisply centered at every sheet size."
+      ],
+      "items_id": [
+        "Titik Pengukuran & Vertex Stabil di Semua Zoom: titik ujung dan cincin snap pada pengukuran, polyline, luas, dan kalibrasi skala kini otomatis menyesuaikan zoom agar tidak lagi membesar dan menutupi gambar atau teks ukuran.",
+        "Pegangan Seleksi Presisi CAD: titik pegangan vertex, ujung garis, tambah (+), hapus (−), dan ubah ukuran kini ramping dan rapi dengan area sentuh yang tetap nyaman.",
+        "Pin Komentar Proporsional: Pin Komentar kini menggunakan lencana bernomor ringkas dengan cincin kontras halus dan bayangan tipis sehingga angka selalu rapi di tengah pada segala ukuran lembar."
+      ]
+    },
+    {
       "id": "2026-12-29-folder-show-in-google-drive",
       "type": "update",
       "date": "2026-12-29T20:15:00+07:00",

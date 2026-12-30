@@ -43,6 +43,14 @@ Shared record for every contributor (Claude, ChatGPT/Codex, people). **Read this
 
 ## Log
 
+### 2026-12-29 20:35 — Antigravity — `fix/proper-measurement-and-comment-dots`
+- Changed (app / announcements / docs):
+  - **Zoom-Invariant Measurement & Vertex Dots (`project-workspace-prototype.html`):** updated `reviewDrawPreview()` to recompute `u = reviewSvgUnit()` live and scale all vertex dot radii (`3.2 * u` / `2.7 * u`), crosshairs (`7.5 * u`), and close-snap rings (`10 * u` / `7 * u`) so endpoint dots stay razor-sharp (~6–7 CSS px) at any zoom level instead of blowing up into giant circles on large CAD sheets.
+  - **Refined CAD Selection Handles (`project-workspace-prototype.html`):** slimmed visual handle dots in `reviewDrawSelection()` (`4.5 * hu` / `4 * hu` with `1.4 * hu` stroke) while preserving generous invisible `hitR` grab targets.
+  - **Proper Comment Pins (`project-workspace-prototype.html`):** added `reviewPinRadius()` and `reviewPinNodes()` (shared across screen and print/B1 SVG export) rendering a compact, proportional numbered badge (`7–10 pt`, subtle outer halo ring + soft drop-shadow + proportional centered number) centered precisely on `(x, y)`.
+- Decided (owner, 2026-12-29): *"this measurement dot is terrible. All this dot including the Comment dot is terrible. It should be proper."*
+- Live: pending owner approval to merge `fix/proper-measurement-and-comment-dots` into `main`.
+
 ### 2026-12-29 20:15 — Antigravity — `feat/folder-show-in-drive`
 - Changed (app / tests / announcements / docs):
   - **Show in Google Drive on Every Project Folder (`assets/js/also-drive-ui.js`):**
