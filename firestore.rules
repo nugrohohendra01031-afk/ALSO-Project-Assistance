@@ -203,7 +203,7 @@ service cloud.firestore {
           && d.createdBy == resource.data.createdBy
           && rolesValid(d)
           && (!('folderLink' in d) || (d.folderLink is string && d.folderLink.size() <= 1000 && (d.folderLink == '' || d.folderLink.matches('^https://[^ ]+$'))))
-          && (actor == 'owner' || (!changed.hasAny(['roles', 'memberUids', 'memberInfo']) || adminAddOnly()));
+          && (actor == 'owner' || (!changed.hasAny(['roles', 'memberUids', 'memberInfo']) || adminAddOnly));
       }
       // Owner only: archive (auto-removes all non-owner members and records ISO 19650 closeout reason) or unarchive (optionally restoring saved members).
       function ownerArchiveUpdate() {
