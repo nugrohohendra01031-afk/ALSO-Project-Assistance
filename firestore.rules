@@ -181,19 +181,635 @@ service cloud.firestore {
       function addedUids() { return newRoles().keys().toSet().difference(resource.data.roles.keys().toSet()); }
       function removedUids() { return resource.data.roles.keys().toSet().difference(newRoles().keys().toSet()); }
 
-      // Owner or admin: edit details, change roles, remove people, add one contact at a time (active projects only; archive fields are Owner-only).
+      // Owner controls every role change and member removal. Admins may still edit routine project
+      // details and add one existing contact at a time, but cannot alter an existing member's role.
       function managerUpdate() {
         let d = request.resource.data;
-        return roleOf(resource.data, me()) in ['owner', 'admin']
+        let actor = roleOf(resource.data, me());
+        let changed = d.diff(resource.data).affectedKeys();
+        let adminAddOnly = actor == 'admin'
+          && addedUids().size() == 1
+          && removedUids().size() == 0
+          && newRoles().diff(resource.data.roles).affectedKeys() == addedUids()
+          && d.memberUids.toSet().difference(resource.data.memberUids.toSet()) == addedUids()
+          && resource.data.memberUids.toSet().difference(d.memberUids.toSet()).size() == 0
+          && d.memberInfo.diff(resource.data.memberInfo).affectedKeys() == addedUids()
+          && addedUids() == [d.lastAddedUid].toSet()
+          && areContacts(me(), d.lastAddedUid);
+        return actor in ['owner', 'admin']
           && resource.data.get('archived', false) != true
-          && !d.diff(resource.data).affectedKeys().hasAny(['archived', 'archiveReason', 'archiveNote', 'archivedAt', 'archivedBy', 'archivedMembers'])
+          && !changed.hasAny(['archived', 'archiveReason', 'archiveNote', 'archivedAt', 'archivedBy', 'archivedMembers'])
           && d.ownerUid == resource.data.ownerUid
           && d.createdBy == resource.data.createdBy
           && rolesValid(d)
-          // Project folder link (the owner's shared Drive folder for the document register): https or empty.
-          && (!('folderLink' in d) || (d.folderLink is string && d.folderLink.size() <= 1000 && (d.folderLink == '' || d.folderLink.matches('^https://[^ ]+$'))))
+          && (!('folderLink' in d) || (d.folderLink is string && d.folderLink.size() <= 1000 && (d.folderLink == '' || d.folderLink.matches('^https://[^ ]+
+      // Owner only: archive (auto-removes all non-owner members and records ISO 19650 closeout reason) or unarchive (optionally restoring saved members).
+      function ownerArchiveUpdate() {
+        let d = request.resource.data;
+        let archiving = resource.data.get('archived', false) != true
+          && d.get('archived', false) == true
+          && d.get('archiveReason', '') in ['completed', 'pending', 'cancelled', 'superseded', 'other']
+          && d.get('archiveNote', '') is string && d.get('archiveNote', '').size() <= 300
+          && d.get('archivedBy', '') == me() && d.get('archivedAt', null) == request.time
+          && d.memberUids == [d.ownerUid] && d.roles.keys().toSet() == [d.ownerUid].toSet();
+        let unarchiving = resource.data.get('archived', false) == true
+          && d.get('archived', true) == false
           && (addedUids().size() == 0
-              || (addedUids() == [d.lastAddedUid].toSet() && areContacts(me(), d.lastAddedUid)));
+              || ('archivedMembers' in resource.data && 'roles' in resource.data.archivedMembers
+                  && addedUids().hasOnly(resource.data.archivedMembers.roles.keys().toSet())));
+        return roleOf(resource.data, me()) == 'owner'
+          && d.ownerUid == resource.data.ownerUid
+          && d.createdBy == resource.data.createdBy
+          && rolesValid(d)
+          && (archiving || unarchiving);
+      }
+      // Any non-owner member (admin, contributor, member, viewer) may leave an active project directly
+      // by removing only themselves from roles, memberUids, and memberInfo. All project documents stay in the Owner's Drive.
+      function selfLeaveUpdate() {
+        let d = request.resource.data;
+        let changed = d.diff(resource.data).affectedKeys();
+        return roleOf(resource.data, me()) in ['admin', 'contributor', 'member', 'viewer']
+          && resource.data.get('archived', false) != true
+          && changed.hasOnly(['roles', 'memberUids', 'memberInfo', 'updatedAt'])
+          && removedUids() == [me()].toSet()
+          && addedUids().size() == 0
+          && resource.data.roles.diff(d.roles).affectedKeys() == [me()].toSet()
+          && (!changed.hasAny(['memberInfo'])
+              || d.memberInfo.diff(resource.data.memberInfo).affectedKeys().hasOnly([me()]))
+          && (!changed.hasAny(['updatedAt']) || d.updatedAt == request.time)
+          && d.ownerUid == resource.data.ownerUid
+          && d.createdBy == resource.data.createdBy
+          && rolesValid(d);
+      }
+      // Any current project member may sync only their own profile card (memberInfo[me()]) on an active project.
+      function selfProfileUpdate() {
+        let d = request.resource.data;
+        let changed = d.diff(resource.data).affectedKeys();
+        let info = d.memberInfo.get(me(), {});
+        return roleOf(resource.data, me()) in ['owner', 'admin', 'contributor', 'member', 'viewer']
+          && resource.data.get('archived', false) != true
+          && changed.hasOnly(['memberInfo', 'updatedAt'])
+          && changed.hasAny(['memberInfo'])
+          && (!('memberInfo' in resource.data)
+              ? d.memberInfo.keys().hasOnly([me()])
+              : d.memberInfo.diff(resource.data.memberInfo).affectedKeys() == [me()].toSet())
+          && info is map
+          && info.keys().hasOnly(['name', 'email', 'title', 'company', 'about', 'photo'])
+          && info.get('name', '') is string && info.get('name', '').size() >= 1 && info.get('name', '').size() <= 120
+          && info.get('email', '') is string && info.get('email', '').size() <= 200
+          && info.get('title', '') is string && info.get('title', '').size() <= 80
+          && info.get('company', '') is string && info.get('company', '').size() <= 100
+          && info.get('about', '') is string && info.get('about', '').size() <= 400
+          && validPhoto(info.get('photo', ''))
+          && (!changed.hasAny(['updatedAt']) || d.updatedAt == request.time)
+          && d.ownerUid == resource.data.ownerUid
+          && d.createdBy == resource.data.createdBy;
+      }
+      // Accepting an email invitation adds yourself with the invited role (active projects only).
+      function inviteeJoins() {
+        let invitePath = /databases/$(database)/documents/projects/$(pid)/invites/$(myEmail());
+        return verified()
+          && resource.data.get('archived', false) != true
+          && roleOf(resource.data, me()) == ''
+          && exists(invitePath)
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['roles', 'memberUids', 'memberInfo', 'updatedAt'])
+          && newRoles().diff(resource.data.roles).affectedKeys() == [me()].toSet()
+          && newRoles()[me()] == get(invitePath).data.role
+          && request.resource.data.memberInfo.diff(resource.data.memberInfo).affectedKeys().hasOnly([me()])
+          && rolesValid(request.resource.data);
+      }
+
+      allow read: if serviceOpen() && (signedIn() && me() in resource.data.memberUids);
+      allow create: if serviceOpen() && (signedIn()
+        && request.resource.data.ownerUid == me()
+        && request.resource.data.createdBy == me()
+        && request.resource.data.roles.keys() == [me()]
+        && request.resource.data.roles[me()] == 'owner'
+        && request.resource.data.memberUids == [me()]);
+      allow update: if serviceOpen() && (signedIn() && (managerUpdate() || ownerArchiveUpdate() || selfLeaveUpdate() || selfProfileUpdate() || inviteeJoins()));
+      allow delete: if serviceOpen() && (signedIn() && roleOf(resource.data, me()) == 'owner');
+
+
+      // Members can request to leave, but cannot remove their own membership.
+      match /exitRequests/{requestId} {
+        allow read: if serviceOpen() && (signedIn()
+          && (roleOf(projectData(pid), me()) in ['owner','admin']
+            || request.auth.uid == resource.data.requesterUid
+            || request.auth.uid == resource.data.receiverUid));
+        allow create: if serviceOpen() && (signedIn()
+          && roleOf(projectData(pid), me()) in ['admin','contributor','member','viewer']
+          && request.resource.data.keys().hasOnly(['requesterUid','requesterName','requesterEmail','receiverUid','handoverSummary','handoverLinks','reason','status','createdAt','updatedAt'])
+          && request.resource.data.requesterUid == me()
+          && request.resource.data.receiverUid is string && request.resource.data.receiverUid != me()
+          && request.resource.data.receiverUid in projectData(pid).memberUids
+          && request.resource.data.handoverSummary is string && request.resource.data.handoverSummary.size() <= 1000
+          && request.resource.data.handoverLinks is string && request.resource.data.handoverLinks.size() <= 2000
+          && request.resource.data.reason is string && request.resource.data.reason.size() <= 1000
+          && request.resource.data.status == 'pending'
+          && request.resource.data.createdAt == request.time && request.resource.data.updatedAt == request.time);
+        allow update: if serviceOpen() && (signedIn() && (
+          (request.auth.uid == resource.data.receiverUid && roleOf(projectData(pid), me()) != '' && resource.data.status == 'pending'
+            && resource.data.get('receiverAcknowledged', false) == false
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['receiverAcknowledged','receiverAcknowledgedAt','updatedAt'])
+            && request.resource.data.receiverAcknowledged == true
+            && request.resource.data.receiverAcknowledgedAt == request.time && request.resource.data.updatedAt == request.time)
+          ||
+          (roleOf(projectData(pid), me()) == 'owner' && resource.data.status == 'pending'
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status','reviewNote','reviewedBy','reviewedAt','updatedAt'])
+            && request.resource.data.status in ['approved','rejected']
+            && request.resource.data.reviewedBy == me()
+            && request.resource.data.reviewedAt == request.time && request.resource.data.updatedAt == request.time
+            && (request.resource.data.status == 'rejected'
+              || (resource.data.get('receiverAcknowledged', false) == true
+                && getAfter(/databases/$(database)/documents/projects/$(pid)).data.roles.get(resource.data.requesterUid, '') == '')))));
+        allow delete: if false;
+      }
+
+      match /reports/{reportId} {
+        function reportRole() { return roleOf(projectData(pid), me()); }
+        allow read: if serviceOpen() && (signedIn() && reportRole() != '');
+        allow create: if serviceOpen() && (signedIn() && reportRole() in ['owner','admin','contributor','member']
+          && request.resource.data.keys().hasOnly(['type','title','reportDate','periodFrom','periodTo','participants','resources','activities','progress','issues','authorUid','authorName','createdAt'])
+          && request.resource.data.authorUid == me()
+          && request.resource.data.title is string && request.resource.data.title.size() >= 1 && request.resource.data.title.size() <= 160
+          && request.resource.data.type in ['Daily','Weekly','Progress','Summary']
+          && request.resource.data.authorName is string && request.resource.data.authorName.size() <= 120
+          && request.resource.data.createdAt == request.time);
+        allow update, delete: if false;
+      }
+      // ---------- Project Overview configurable milestones (Client-safe schema; zero internal task fields) ----------
+      match /milestones/{milestoneId} {
+        function mRole() { return roleOf(projectData(pid), me()); }
+        function validMilestone(d) {
+          return d.keys().hasOnly(['title','displayOrder','status','plannedDate','completedAt','summary','isPublished','publishedBy','publishedAt','createdBy','createdAt','updatedBy','updatedAt'])
+            && d.title is string && d.title.size() >= 1 && d.title.size() <= 140
+            && d.displayOrder is int && d.displayOrder >= 0 && d.displayOrder <= 1000
+            && d.status in ['not_started','in_progress','completed','on_hold']
+            && d.get('plannedDate', '') is string && d.get('plannedDate', '').size() <= 20
+            && d.get('completedAt', '') is string && d.get('completedAt', '').size() <= 20
+            && d.get('summary', '') is string && d.get('summary', '').size() <= 500
+            && d.isPublished is bool
+            && d.updatedBy == me() && d.updatedAt == request.time
+            && (!('publishedBy' in d) || (d.publishedBy is string && d.publishedBy.size() <= 128))
+            && (!('publishedAt' in d) || d.publishedAt == request.time || (request.method == 'update' && d.publishedAt == resource.data.get('publishedAt', null)));
+        }
+        allow read: if serviceOpen() && (signedIn() && mRole() != '');
+        allow create: if serviceOpen() && (signedIn() && validMilestone(request.resource.data)
+          && request.resource.data.createdBy == me() && request.resource.data.createdAt == request.time
+          && (mRole() == 'owner' || (mRole() == 'admin' && request.resource.data.isPublished == false)));
+        allow update: if serviceOpen() && (signedIn() && validMilestone(request.resource.data)
+          && request.resource.data.createdBy == resource.data.createdBy
+          && request.resource.data.createdAt == resource.data.createdAt
+          && (mRole() == 'owner' || (mRole() == 'admin' && resource.data.isPublished == false && request.resource.data.isPublished == false)));
+        allow delete: if serviceOpen() && (signedIn() && (mRole() == 'owner' || (mRole() == 'admin' && resource.data.isPublished == false)));
+      }
+      match /channels/{channelId} {
+        function channelManager() { return roleOf(projectData(pid), me()) in ['owner','admin']; }
+        allow read: if serviceOpen() && (signedIn() && roleOf(projectData(pid), me()) != '');
+        allow create: if serviceOpen() && (signedIn() && channelManager()
+          && !(channelId in ['general','announcements','updates','questions','ideas'])
+          && request.resource.data.keys().hasOnly(['name','description','archived','createdBy','createdAt','updatedBy','updatedAt'])
+          && request.resource.data.name is string && request.resource.data.name.size() >= 2 && request.resource.data.name.size() <= 40
+          && request.resource.data.description is string && request.resource.data.description.size() <= 160
+          && request.resource.data.archived == false && request.resource.data.createdBy == me() && request.resource.data.updatedBy == me()
+          && request.resource.data.createdAt == request.time && request.resource.data.updatedAt == request.time);
+        allow update: if serviceOpen() && (signedIn() && channelManager()
+          && !(channelId in ['general','announcements','updates','questions','ideas'])
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name','description','archived','updatedBy','updatedAt'])
+          && request.resource.data.name is string && request.resource.data.name.size() >= 2 && request.resource.data.name.size() <= 40
+          && request.resource.data.description is string && request.resource.data.description.size() <= 160
+          && request.resource.data.archived is bool && request.resource.data.updatedBy == me() && request.resource.data.updatedAt == request.time);
+        allow delete: if false;
+      }
+      // ---------- shared document register ----------
+      // Metadata only (title, revision, file fingerprint, optional https link); the file itself stays on devices.
+      // ---------- project folder in the owner's Google Drive (ADR-0002) ----------
+      // Only the project owner writes the folder record. The owner or an Admin writes the access record (either one's app applies
+      // waiting sharing changes, so they don't wait for the owner). Every project member reads both.
+      // Google itself enforces who may open the folder; these records say which folder it is and who it is shared with.
+      match /drive/{driveId} {
+        function pd() { return projectData(pid); }
+        function validConfig(d) {
+          return d.keys().hasOnly(['folderId','folderLink','folderName','ownerUid','ownerEmail','subfolders','workingFolders','stages','review','archiveZipId','archiveZipName','updatedAt'])
+            && d.folderId is string && d.folderId.matches('^[A-Za-z0-9_-]{10,200}$')
+            && d.folderLink is string && d.folderLink.size() <= 1000 && d.folderLink.matches('^https://drive[.]google[.]com/[^ ]+$')
+            && d.folderName is string && d.folderName.size() <= 200
+            && d.ownerUid == me()
+            && d.ownerEmail is string && d.ownerEmail.size() <= 200
+            && d.subfolders is map && d.subfolders.size() <= 50
+            && (!('workingFolders' in d) || (d.workingFolders is map && d.workingFolders.size() <= 100))
+            && (!('stages' in d) || (d.stages is map && d.stages.keys().hasOnly(['wip', 'shared', 'published', 'archive'])))
+            && (!('archiveZipId' in d) || (d.archiveZipId is string && (d.archiveZipId == '' || d.archiveZipId.matches('^[A-Za-z0-9_-]{10,200}$'))))
+            && (!('archiveZipName' in d) || (d.archiveZipName is string && d.archiveZipName.size() <= 250))
+            // The Owner's review folder next to the project folder (01 UNREVIEWED, 02 REVIEWED).
+            && (!('review' in d) || (d.review is map && d.review.keys().hasOnly(['folderId', 'folderLink', 'unreviewedId', 'reviewedId'])
+                && d.review.folderId.matches('^[A-Za-z0-9_-]{10,200}$') && d.review.unreviewedId.matches('^[A-Za-z0-9_-]{10,200}$')
+                && d.review.reviewedId.matches('^[A-Za-z0-9_-]{10,200}$')
+                && d.review.folderLink is string && d.review.folderLink.matches('^https://drive[.]google[.]com/[^ ]+$')))
+            && d.updatedAt == request.time;
+        }
+        function validAccess(d) {
+          return d.keys().hasOnly(['people','updatedAt']) && d.people is map && d.people.size() <= 500 && d.updatedAt == request.time;
+        }
+        allow read: if serviceOpen() && (signedIn() && roleOf(pd(), me()) != '');
+        allow create: if serviceOpen() && (signedIn()
+          && ((driveId == 'config' && pd().ownerUid == me() && validConfig(request.resource.data))
+              || (driveId in ['access', 'reviewAccess', 'uploadAccess', 'archiveAccess'] && roleOf(pd(), me()) == 'owner' && validAccess(request.resource.data))));
+        allow update: if serviceOpen() && (signedIn()
+          && ((driveId == 'config' && pd().ownerUid == me() && validConfig(request.resource.data))
+              || (driveId == 'config' && roleOf(pd(), me()) in ['owner', 'admin']
+                  && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['workingFolders', 'updatedAt'])
+                  && request.resource.data.workingFolders is map && request.resource.data.workingFolders.size() <= 100
+                  && request.resource.data.updatedAt == request.time)
+              || (driveId in ['access', 'reviewAccess', 'uploadAccess', 'archiveAccess'] && roleOf(pd(), me()) == 'owner' && validAccess(request.resource.data))));
+        allow delete: if serviceOpen() && (signedIn() && pd().ownerUid == me());
+      }
+      // A person's submissions folder in their own Google Drive (ADR-0002): 01 WIP and 02 SHARED. Only they write it.
+      match /submitFolders/{sUid} {
+        function sRole() { return roleOf(projectData(pid), me()); }
+        allow read: if serviceOpen() && (signedIn() && sRole() != '');
+        allow create, update: if serviceOpen() && (signedIn() && sUid == me() && sRole() in ['owner', 'admin', 'contributor']
+          && request.resource.data.keys().hasOnly(['folderId', 'wipId', 'sharedId', 'folderLink', 'ownerEmail', 'sharedWith', 'updatedAt'])
+          && request.resource.data.folderId.matches('^[A-Za-z0-9_-]{10,200}$') && request.resource.data.wipId.matches('^[A-Za-z0-9_-]{10,200}$')
+          && request.resource.data.sharedId.matches('^[A-Za-z0-9_-]{10,200}$')
+          && request.resource.data.folderLink is string && request.resource.data.folderLink.matches('^https://drive[.]google[.]com/[^ ]+$')
+          && request.resource.data.ownerEmail is string && request.resource.data.ownerEmail.size() <= 200
+          && request.resource.data.sharedWith is list && request.resource.data.sharedWith.size() <= 100
+          && request.resource.data.updatedAt == request.time);
+        allow delete: if serviceOpen() && (signedIn() && sUid == me());
+      }
+      // A request for view or edit access to the project folder. Anyone in the project but the owner asks for themselves;
+      // the owner approves or declines, an Admin may only decline.
+      match /accessRequests/{reqUid} {
+        function rRole() { return roleOf(projectData(pid), me()); }
+        function validRequest(d) {
+          return d.keys().hasOnly(['uid','email','name','want','note','state','createdAt'])
+            && d.uid == reqUid && d.email is string && d.email.size() <= 200 && d.name is string && d.name.size() <= 120
+            && d.want in ['view', 'edit'] && d.note is string && d.note.size() <= 300
+            && d.state == 'pending' && d.createdAt == request.time;
+        }
+        allow read: if serviceOpen() && (signedIn() && (reqUid == me() || rRole() in ['owner', 'admin']));
+        allow create: if serviceOpen() && (signedIn() && reqUid == me() && rRole() in ['admin', 'contributor', 'member', 'viewer'] && validRequest(request.resource.data));
+        allow update: if serviceOpen() && (signedIn() && (
+          (reqUid == me() && rRole() in ['admin', 'contributor', 'member', 'viewer'] && validRequest(request.resource.data))
+          || (rRole() in ['owner', 'admin']
+              && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['state', 'decidedBy', 'decidedAt'])
+              && (request.resource.data.state == 'declined' || (request.resource.data.state == 'approved' && rRole() == 'owner'))
+              && request.resource.data.decidedBy == me() && request.resource.data.decidedAt == request.time)));
+        allow delete: if serviceOpen() && (signedIn() && (reqUid == me() || rRole() == 'owner'));
+      }
+
+      // Owner and Admin see every entry; Members and Viewers see an entry when visibleTo names their role.
+      // Owner, Admin and Contributor register documents (owner's decision, ADR-0002 D1); they and Members write markups; Viewers only read.
+      // Once the project has a Google Drive folder, every new entry must name its file in that folder (driveFileId).
+      match /documents/{docId} {
+        function dRole() { return roleOf(projectData(pid), me()); }
+        // Owner's rule (2026-12-24): the Owner, the Admins and the Contributors all see every submitted document.
+        function canSee(d) { return dRole() in ['owner', 'admin', 'contributor'] || (dRole() in ['member', 'viewer'] && (dRole() in d.visibleTo || d.ownerUid == me())); }
+        function validDoc(d) {
+          return d.keys().hasOnly(['title','fileName','type','size','revision','sha256','fileLink','visibleTo','ownerUid','ownerName','createdAt','updatedAt','supersedes','driveFileId','driveParentId','driveStatus','driveCheckedAt','driveOwnerEmail',
+            'status','reviewedBy','reviewedAt','reviewedFileId','reviewedLink','approvedBy','approvedAt','reviewSkipped','publishedFileId','publishedLink','returnedBy','returnedAt','returnNote','archivedBy','archivedAt','supersededBy',
+            'revCode','pNo','cNo','sheets','removed','reopenedBy','reopenedAt','sourceFolderId','sourceFolderPath','folderCode'])
+            && d.keys().hasAll(['title','fileName','type','size','revision','sha256','fileLink','visibleTo','ownerUid','ownerName','createdAt','updatedAt'])
+            && d.title is string && d.title.size() >= 1 && d.title.size() <= 200
+            && d.fileName is string && d.fileName.size() <= 255
+            && d.type is string && d.type.size() <= 8
+            && d.size is int && d.size >= 0
+            && d.revision is string && d.revision.size() <= 12
+            && d.sha256 is string && d.sha256.matches('^[0-9a-f]{64}$')
+            && d.fileLink is string && d.fileLink.size() <= 1000 && (d.fileLink == '' || d.fileLink.matches('^https://[^ ]+$'))
+            && d.visibleTo is list && d.visibleTo.hasOnly(['member', 'viewer'])
+            && d.ownerName is string && d.ownerName.size() <= 120
+            // A new revision names the entry it replaces; the older entry keeps its own link and markups.
+            && (!('supersedes' in d) || (d.supersedes is string && d.supersedes.matches('^[A-Za-z0-9_-]{1,140}$')))
+            && (!('supersededBy' in d) || (d.supersededBy is string && d.supersededBy.matches('^[A-Za-z0-9_-]{1,140}$')))
+            // Home working folder binding (immutable Drive folder ID + readable path + folder signature code).
+            && (!('sourceFolderId' in d) || (d.sourceFolderId is string && d.sourceFolderId.matches('^[A-Za-z0-9_-]{10,200}$')))
+            && (!('sourceFolderPath' in d) || (d.sourceFolderPath is string && d.sourceFolderPath.size() <= 200))
+            && (!('folderCode' in d) || (d.folderCode is string && d.folderCode.matches('^[A-Z0-9][A-Z0-9-]{1,15}$')))
+            // The file in the project's Google Drive folder (ADR-0002), and its state from the folder health check.
+            && (!('driveFileId' in d) || (d.driveFileId is string && d.driveFileId.matches('^[A-Za-z0-9_-]{10,200}$')
+                && d.driveParentId is string && d.driveParentId.matches('^[A-Za-z0-9_-]{10,200}$')))
+            && (!('driveStatus' in d) || d.driveStatus in ['ok', 'trashed', 'deleted', 'moved', 'unknown'])
+            && (!('driveCheckedAt' in d) || d.driveCheckedAt is timestamp)
+            && (!('driveOwnerEmail' in d) || (d.driveOwnerEmail is string && d.driveOwnerEmail.size() <= 200))
+            // ISO 19650 life cycle (ADR-0002 §12).
+            && (!('status' in d) || d.status in ['shared', 'reviewed', 'returned', 'partial', 'published', 'archived'])
+            // Per-sheet review (owner's plan, 2026-12-25): revision code (P01 per submission, C01 per approval), the sheets
+            // (one small map per PDF page, at most 1000) and the old sheets a resubmission removed.
+            && (!('revCode' in d) || (d.revCode is string && d.revCode.matches('^[PC][0-9]{2,3}$')))
+            && (!('pNo' in d) || (d.pNo is int && d.pNo >= 1 && d.pNo < 1000))
+            && (!('cNo' in d) || (d.cNo is int && d.cNo >= 0 && d.cNo < 1000))
+            && (!('sheets' in d) || (d.sheets is list && d.sheets.size() <= 1000))
+            && (!('removed' in d) || (d.removed is list && d.removed.size() <= 200))
+            && (!('returnNote' in d) || (d.returnNote is string && d.returnNote.size() <= 500))
+            // The official copy the Owner's approval made in the project folder.
+            && (!('publishedFileId' in d) || (d.publishedFileId is string && d.publishedFileId.matches('^[A-Za-z0-9_-]{10,200}$')))
+            && (!('publishedLink' in d) || (d.publishedLink is string && d.publishedLink.size() <= 1000 && d.publishedLink.matches('^https://drive[.]google[.]com/[^ ]+$')))
+            && (!('reviewedFileId' in d) || (d.reviewedFileId is string && d.reviewedFileId.matches('^[A-Za-z0-9_-]{10,200}$')))
+            && (!('reviewedLink' in d) || (d.reviewedLink is string && d.reviewedLink.size() <= 1000 && d.reviewedLink.matches('^https://drive[.]google[.]com/[^ ]+$')));
+        }
+        // Who may move a document along the life cycle (owner's rule: "Submit by the project contributors. Review by the
+        // project administrators and approve it by the project owners."): every submission goes to an Admin's review, no
+        // exceptions, and the Admin passes it on (no return at that stage); only the Owner publishes, and the Owner may approve
+        // at any stage without the Admin ("the project owner is also have authority to review the document and approve");
+        // an Owner or Admin archives a published one; a rejected/returned one is archived (superseded) when replaced by a new revision.
+        function statusChange(before, after, r) {
+          let from = before.get('status', 'shared');
+          let keys = after.diff(before).affectedKeys();
+          return keys.hasOnly(['status', 'reviewedBy', 'reviewedAt', 'reviewedFileId', 'reviewedLink', 'approvedBy', 'approvedAt', 'reviewSkipped', 'publishedFileId', 'publishedLink', 'returnedBy', 'returnedAt', 'returnNote', 'archivedBy', 'archivedAt', 'supersededBy', 'updatedAt',
+              'sheets', 'revCode', 'cNo', 'reopenedBy', 'reopenedAt'])
+            && after.updatedAt == request.time
+            // The reviewed file (S4) may be named only by the Admin's review itself (and is forgotten when the Admin reopens).
+            && (!keys.hasAny(['reviewedFileId', 'reviewedLink']) || after.status == 'reviewed' || (after.status == 'shared' && !('reviewedFileId' in after) && !('reviewedLink' in after)))
+            // The C revision code comes only with an approval (A1).
+            && (!keys.hasAny(['revCode', 'cNo']) || after.status == 'published')
+            && ((after.status == 'reviewed' && from == 'shared' && r == 'admin' && after.reviewedBy == me() && after.reviewedAt == request.time)
+              || (after.status in ['published', 'partial'] && from in ['shared', 'reviewed'] && r == 'owner' && after.approvedBy == me() && after.approvedAt == request.time
+                  // Approving without the Admin review is recorded on the document ("per project owner risk and consequences").
+                  && after.get('reviewSkipped', false) == (from == 'shared')
+                  && 'publishedFileId' in after && 'publishedLink' in after)
+              // Per-sheet review: a review closed with a sheet to revise or rejected goes back to the Contributor
+              // (the Admin while it waits for review; the Owner until it is approved).
+              || (after.status == 'returned' && ((from == 'shared' && r == 'admin') || (from in ['shared', 'reviewed'] && r == 'owner'))
+                  && after.returnedBy == me() && after.returnedAt == request.time)
+              // An Admin reopens the review an Admin closed (S4 or returned), while the Owner has placed nothing.
+              || (after.status == 'shared' && r == 'admin' && after.reopenedBy == me() && after.reopenedAt == request.time
+                  && (from == 'reviewed' || (from == 'returned' && roleOf(projectData(pid), before.get('returnedBy', '')) == 'admin')))
+              || (after.status == 'archived' && after.archivedBy == me() && after.archivedAt == request.time
+                  && ((from in ['published', 'partial'] && r in ['owner', 'admin'])
+                      || (from == 'returned' && r in ['owner', 'admin', 'contributor']))));
+        }
+        function validMetaUpdate(d) {
+          return d.title is string && d.title.size() >= 1 && d.title.size() <= 200
+            && d.visibleTo is list && d.visibleTo.hasOnly(['member', 'viewer'])
+            && d.fileLink is string && d.fileLink.size() <= 1000 && (d.fileLink == '' || d.fileLink.matches('^https://[^ ]+$'))
+            && (!('driveStatus' in d) || d.driveStatus in ['ok', 'trashed', 'deleted', 'moved', 'unknown'])
+            && (!('driveCheckedAt' in d) || d.driveCheckedAt is timestamp)
+            && (!('driveOwnerEmail' in d) || (d.driveOwnerEmail is string && d.driveOwnerEmail.size() <= 200))
+            && (!('sourceFolderId' in d) || (d.sourceFolderId is string && d.sourceFolderId.matches('^[A-Za-z0-9_-]{10,200}$')))
+            && (!('sourceFolderPath' in d) || (d.sourceFolderPath is string && d.sourceFolderPath.size() <= 200))
+            && (!('folderCode' in d) || (d.folderCode is string && d.folderCode.matches('^[A-Z0-9][A-Z0-9-]{1,15}$')));
+        }
+        function validStatusUpdate(d) {
+          return (!('status' in d) || d.status in ['shared', 'reviewed', 'returned', 'partial', 'published', 'archived'])
+            && (!('revCode' in d) || (d.revCode is string && d.revCode.matches('^[PC][0-9]{2,3}$')))
+            && (!('cNo' in d) || (d.cNo is int && d.cNo >= 0 && d.cNo < 1000))
+            && (!('sheets' in d) || (d.sheets is list && d.sheets.size() <= 1000))
+            && (!('returnNote' in d) || (d.returnNote is string && d.returnNote.size() <= 500))
+            && (!('supersededBy' in d) || (d.supersededBy is string && d.supersededBy.matches('^[A-Za-z0-9_-]{1,140}$')))
+            && (!('publishedFileId' in d) || (d.publishedFileId is string && d.publishedFileId.matches('^[A-Za-z0-9_-]{10,200}$')))
+            && (!('publishedLink' in d) || (d.publishedLink is string && d.publishedLink.size() <= 1000 && d.publishedLink.matches('^https://drive[.]google[.]com/[^ ]+$')))
+            && (!('reviewedFileId' in d) || (d.reviewedFileId is string && d.reviewedFileId.matches('^[A-Za-z0-9_-]{10,200}$')))
+            && (!('reviewedLink' in d) || (d.reviewedLink is string && d.reviewedLink.size() <= 1000 && d.reviewedLink.matches('^https://drive[.]google[.]com/[^ ]+$')));
+        }
+        function sharingChange(before, after) {
+          let r = dRole();
+          let keys = after.diff(before).affectedKeys();
+          return (before.ownerUid == me() || r in ['owner', 'admin'])
+            && after.updatedAt == request.time
+            && keys.hasOnly(['title', 'visibleTo', 'fileLink', 'updatedAt', 'driveStatus', 'driveCheckedAt', 'driveOwnerEmail', 'sourceFolderId', 'sourceFolderPath', 'folderCode'])
+            && (!keys.hasAny(['driveStatus', 'driveCheckedAt', 'driveOwnerEmail', 'sourceFolderId', 'sourceFolderPath', 'folderCode']) || r in ['owner', 'admin'])
+            && validMetaUpdate(after);
+        }
+        allow read: if serviceOpen() && (signedIn() && canSee(resource.data));
+        allow create: if serviceOpen() && (signedIn() && dRole() in ['owner', 'admin', 'contributor']
+          && request.resource.data.ownerUid == me()
+          && request.resource.data.createdAt == request.time && request.resource.data.updatedAt == request.time
+          && request.resource.data.get('status', 'shared') == 'shared'
+          && !request.resource.data.keys().hasAny(['reviewedBy', 'reviewedFileId', 'reviewedLink', 'approvedBy', 'reviewSkipped', 'publishedFileId', 'publishedLink', 'returnedBy', 'archivedBy', 'reopenedBy', 'supersededBy'])
+          // A submission is always a P revision.
+          && (!('revCode' in request.resource.data) || request.resource.data.revCode.matches('^P[0-9]{2,3}$'))
+          && (!exists(/databases/$(database)/documents/projects/$(pid)/drive/config) || 'driveFileId' in request.resource.data)
+          && validDoc(request.resource.data));
+        allow update: if serviceOpen() && (signedIn() && sharingChange(resource.data, request.resource.data));
+        allow update: if serviceOpen() && (signedIn() && statusChange(resource.data, request.resource.data, dRole()) && validStatusUpdate(request.resource.data));
+        allow delete: if serviceOpen() && (signedIn() && dRole() != '' && (resource.data.ownerUid == me() || dRole() in ['owner', 'admin']));
+
+        function parentDoc() { return get(/databases/$(database)/documents/projects/$(pid)/documents/$(docId)).data; }
+        function canWriteMarkups() { return dRole() in ['owner', 'admin', 'contributor', 'member'] && canSee(parentDoc()); }
+        match /markups/{markupId} {
+          function isFlattenable(k) { return k in ['stamp', 'image', 'rect', 'circle']; }
+          function flatOnly(m) {
+            return m.geometry.diff(resource.data.geometry).affectedKeys().hasOnly(['flat', 'flatBy', 'flatAt', 'flatAuto'])
+              && (resource.data.authorUid == me() || dRole() in ['owner', 'admin']);
+          }
+          // A flattened stamp, image attachment, or shape (rect/circle) can't be moved, changed or deleted any more (comments and status still can).
+          // Only the person who placed it flattens it (or Close review for stamps, run by the Owner or an Admin).
+          function lockKept(m) {
+            return (!isFlattenable(resource.data.kind) || !resource.data.geometry.get('flat', false) || m.geometry == resource.data.geometry || flatOnly(m))
+              && (!m.geometry.diff(resource.data.geometry).affectedKeys().hasAny(['flat', 'flatBy', 'flatAt', 'flatAuto']) || resource.data.authorUid == me() || dRole() in ['owner', 'admin']);
+          }
+          function validMarkup(m) {
+            return m.keys().hasOnly(['id','kind','pageIndex','geometry','comments','events','status','style','authorUid','authorName','createdAt','statusUpdatedAt','statusUpdatedBy','updatedBy','updatedAt'])
+              && m.id == markupId
+              && m.kind in ['pin','pen','cloud','arrow','highlight','text','measure','polyline','area','stamp','image','rect','circle']
+              && (m.kind != 'image' || (m.geometry.get('src', '') is string && m.geometry.src.size() > 20 && m.geometry.src.size() <= 450000 && m.geometry.src.matches('^data:image/(png|jpeg|webp|gif);base64,[A-Za-z0-9+/=]+$')))
+              // Stamps (owner's decisions, 2026-12-24 and 2026-12-25), each placed where the person chose on the drawing:
+              // REVIEWED (Admin); APPROVED, APPROVED AS NOTED, FOR CONSTRUCTION (Owner); UNDER REVIEW, REVISE AND RESUBMIT,
+              // REJECTED, SUPERSEDED (Owner or Admin); DRAFT, FOR REVIEW (Owner, Admin or Contributor).
+              && (m.kind != 'stamp' || (m.geometry.get('type', '') == 'reviewed' && dRole() == 'admin')
+                  || (m.geometry.get('type', '') in ['approved', 'approved_as_noted', 'for_construction'] && dRole() == 'owner')
+                  || (m.geometry.get('type', '') in ['under_review', 'revise_resubmit', 'rejected', 'superseded'] && dRole() in ['owner', 'admin'])
+                  || (m.geometry.get('type', '') in ['draft', 'for_review'] && dRole() in ['owner', 'admin', 'contributor'])
+                  || (request.method == 'update' && m.geometry == resource.data.geometry)
+                  // Flatten (per-sheet review): only the lock fields change; the person who placed it flattens it, Close review
+                  // (Owner or Admin) flattens what is still live, an Admin's reopen unlocks it again.
+                  || (request.method == 'update' && flatOnly(m)))
+              && m.pageIndex is int && m.pageIndex >= 0 && m.pageIndex < 10000
+              && m.geometry is map
+              && m.comments is list && m.comments.size() <= 300
+              && m.events is list && m.events.size() <= 300
+              && m.status in ['open', 'in_progress', 'resolved']
+              && m.authorUid is string
+              && m.updatedBy == me() && m.updatedAt == request.time;
+          }
+          allow read: if serviceOpen() && (signedIn() && canSee(parentDoc()));
+          allow create: if serviceOpen() && (signedIn() && canWriteMarkups() && validMarkup(request.resource.data)
+            && request.resource.data.authorUid == me());
+          allow update: if serviceOpen() && (signedIn() && canWriteMarkups() && validMarkup(request.resource.data)
+            && request.resource.data.authorUid == resource.data.authorUid && lockKept(request.resource.data));
+          // The person who placed a mark deletes it while it is live; the Owner, an Admin or the person who registered the
+          // document clear the review (approval, or removing the document).
+          allow delete: if serviceOpen() && (signedIn() && canWriteMarkups()
+            && ((resource.data.authorUid == me() && (!isFlattenable(resource.data.kind) || !resource.data.geometry.get('flat', false))) || dRole() in ['owner', 'admin'] || parentDoc().ownerUid == me()));
+        }
+        // Document discussion (the revision record): one message per record, written as yourself, never edited.
+        // Owner/Admin or the person who registered the document can delete (used when the document itself is removed).
+        match /discussion/{msgId} {
+          allow read: if serviceOpen() && (signedIn() && canSee(parentDoc()));
+          allow create: if serviceOpen() && (signedIn() && canWriteMarkups()
+            && request.resource.data.keys().hasOnly(['id','text','uid','name','role','markupId','pageIndex','revision','mentions','at','createdAt','replyTo'])
+            && request.resource.data.id == msgId
+            && request.resource.data.text is string && request.resource.data.text.size() > 0 && request.resource.data.text.size() <= 4000
+            && request.resource.data.uid == me()
+            && request.resource.data.name is string && request.resource.data.name.size() <= 120
+            && request.resource.data.role is string && request.resource.data.role.size() <= 20
+            && request.resource.data.markupId is string && request.resource.data.markupId.size() <= 80
+            && request.resource.data.pageIndex is int && request.resource.data.pageIndex >= -1 && request.resource.data.pageIndex < 10000
+            && request.resource.data.revision is string && request.resource.data.revision.size() <= 20
+            && request.resource.data.mentions is list && request.resource.data.mentions.size() <= 30
+            && request.resource.data.at is string && request.resource.data.at.size() <= 40
+            && (!('replyTo' in request.resource.data) || (request.resource.data.replyTo is map
+              && request.resource.data.replyTo.keys().hasOnly(['id','authorName','text'])
+              && request.resource.data.replyTo.id is string && request.resource.data.replyTo.id.size() <= 80
+              && request.resource.data.replyTo.authorName is string && request.resource.data.replyTo.authorName.size() <= 120
+              && request.resource.data.replyTo.text is string && request.resource.data.replyTo.text.size() <= 200))
+            && request.resource.data.createdAt == request.time);
+          allow delete: if serviceOpen() && (signedIn() && dRole() != '' && (dRole() in ['owner', 'admin'] || parentDoc().ownerUid == me()));
+        }
+        match /state/{stateId} {
+          allow read: if serviceOpen() && (signedIn() && canSee(parentDoc()));
+          // The Document Lifecycle Record (the Owner's Approved stamp): every markup and comment, transcribed, kept after
+          // the review is cleared. Only the Owner writes it, and only until the document is published.
+          allow create, update: if serviceOpen() && (signedIn() && stateId == 'lifecycle' && dRole() == 'owner'
+            && parentDoc().get('status', 'shared') in ['shared', 'reviewed']
+            && request.resource.data.keys().hasOnly(['text', 'count', 'truncated', 'createdBy', 'createdAt'])
+            && request.resource.data.text is string && request.resource.data.text.size() <= 200000
+            && request.resource.data.count is int && request.resource.data.truncated is bool
+            && request.resource.data.createdBy == me() && request.resource.data.createdAt == request.time);
+          allow create, update: if serviceOpen() && (signedIn() && stateId == 'review' && canWriteMarkups()
+            && request.resource.data.keys().hasOnly(['scales', 'pageOrder', 'pageCopies', 'reopen', 'log', 'updatedBy', 'updatedAt'])
+            // Carried sheets a reviewer opened again (per-sheet review): {admin: [keys], owner: [keys]}.
+            && (!('reopen' in request.resource.data) || request.resource.data.reopen is map)
+            && request.resource.data.scales is map
+            && (request.resource.data.pageOrder == null || request.resource.data.pageOrder is list)
+            // Copies of sheets made in the review (owner, 2026-12-25): a short list of file page numbers.
+            && (!('pageCopies' in request.resource.data) || (request.resource.data.pageCopies is list && request.resource.data.pageCopies.size() <= 200))
+            && request.resource.data.log is list && request.resource.data.log.size() <= 400
+            && request.resource.data.updatedBy == me() && request.resource.data.updatedAt == request.time);
+          allow delete: if serviceOpen() && (signedIn() && dRole() != '' && (dRole() in ['owner', 'admin'] || parentDoc().ownerUid == me()));
+        }
+      }
+      match /invites/{email} {
+        allow create, update: if serviceOpen() && (signedIn() && isManager(pid)
+          && email == email.lower()
+          && request.resource.data.email == email
+          && request.resource.data.projectId == pid
+          && inviteRole(request.resource.data.role)
+          && request.resource.data.invitedBy == me());
+        allow read, delete: if serviceOpen() && (signedIn() && (isManager(pid) || (verified() && email == myEmail())));
+      }
+    }
+
+    // ---------- project chat ----------
+    // Every member reads. Owner, Admin, Contributor and Member post as themselves; Viewers only read.
+    // Messages can't be edited. The sender, or an Owner/Admin, can delete one.
+    match /projects/{pid}/channels/{channel}/messages/{messageId} {
+      function chatRole() { return roleOf(projectData(pid), me()); }
+      allow read: if serviceOpen() && (signedIn() && chatRole() != '');
+      allow create: if serviceOpen() && (signedIn()
+        && (channel in ['general', 'announcements', 'updates', 'questions', 'ideas'] || (exists(/databases/$(database)/documents/projects/$(pid)/channels/$(channel)) && get(/databases/$(database)/documents/projects/$(pid)/channels/$(channel)).data.archived == false))
+        && chatRole() in ['owner', 'admin', 'contributor', 'member']
+        && request.resource.data.uid == me()
+        && request.resource.data.text is string
+        && request.resource.data.text.size() >= 1
+        && request.resource.data.text.size() <= 4000
+        && request.resource.data.text.matches('(?s).*\\S.*')
+        && request.resource.data.name is string
+        && request.resource.data.name.size() <= 120
+        && request.resource.data.createdAt == request.time
+        && (
+          (request.resource.data.keys().hasOnly(['text','uid','name','createdAt','replyTo']) && request.resource.data.keys().hasAll(['text','uid','name','createdAt'])
+            && (!('replyTo' in request.resource.data) || (request.resource.data.replyTo is map
+              && request.resource.data.replyTo.keys().hasOnly(['id','authorName','text'])
+              && request.resource.data.replyTo.keys().hasAll(['id','authorName','text'])
+              && request.resource.data.replyTo.id is string && request.resource.data.replyTo.id.size() >= 1 && request.resource.data.replyTo.id.size() <= 80
+              && request.resource.data.replyTo.authorName is string && request.resource.data.replyTo.authorName.size() <= 120
+              && request.resource.data.replyTo.text is string && request.resource.data.replyTo.text.size() <= 200)))
+          ||
+          (channel == 'updates'
+            && request.resource.data.keys().hasOnly(['text','uid','name','createdAt','kind','reportId','reportType','reportTitle','reportDate','reportSummary'])
+            && request.resource.data.kind == 'report'
+            && request.resource.data.reportId is string
+            && request.resource.data.reportType in ['Daily','Weekly','Progress','Summary']
+            && request.resource.data.reportTitle is string
+            && request.resource.data.reportDate is string
+            && request.resource.data.reportSummary is string
+            && getAfter(/databases/$(database)/documents/projects/$(pid)/reports/$(request.resource.data.reportId)).data.authorUid == me())
+        ));
+      allow update: if false;
+      allow delete: if serviceOpen() && (signedIn()
+        && ((resource.data.uid == me() && chatRole() != '') || chatRole() in ['owner', 'admin']));
+    }
+
+    // ---------- notifications (per-person inbox) ----------
+    // Only the owner of the inbox reads it, marks items read or deletes them. A fellow member of the named
+    // project who may post there (Owner, Admin, Member) writes an item as themselves: one per project channel
+    // (id = projectId_channel, overwritten by the newest message), one per shared document (projectId_doc_docId)
+    // or one per @mention.
+    match /inbox/{uid}/items/{itemId} {
+      function validUpdateExtras(d) {
+        return (!('docId' in d) || (d.docId is string && d.docId.size() >= 1 && d.docId.size() <= 128))
+          && (!('docStage' in d) || (d.docStage is string && d.docStage in ['submitted', 'under_review', 'reviewed', 'returned', 'partial', 'published', 'removed', 'reopened', 'comment']))
+          && (!('actionRequired' in d) || d.actionRequired is bool)
+          && (!('guidance' in d) || (d.guidance is string && d.guidance.size() <= 300))
+          && (!('priority' in d) || (d.priority is string && d.priority in ['high', 'normal']));
+      }
+      function validItem(d) {
+        return d.keys().hasAll(['kind','projectId','projectName','channel','fromUid','fromName','text','link','read','at'])
+          && (d.kind == 'update'
+            ? (d.keys().hasOnly(['kind','projectId','projectName','channel','fromUid','fromName','text','link','read','at','docId','docStage','actionRequired','guidance','priority']) && validUpdateExtras(d))
+            : d.keys().hasOnly(['kind','projectId','projectName','channel','fromUid','fromName','text','link','read','at']))
+          && d.kind in ['chat', 'mention', 'update', 'request', 'archive', 'leave']
+          && d.projectId is string && d.projectId.size() >= 1 && d.projectId.size() <= 128
+          && d.projectName is string && d.projectName.size() <= 120
+          && d.channel is string && d.channel.size() >= 1 && d.channel.size() <= 40
+          && d.fromName is string && d.fromName.size() <= 120
+          && d.text is string && d.text.size() <= 300
+          && d.link is string && d.link.size() <= 1000 && (d.link == '' || d.link.matches('^https://[^ ]+$'))
+          && d.read == false && d.at == request.time
+          && d.fromUid == me() && uid != me();
+      }
+      function senderMayPost(d) {
+        let p = get(/databases/$(database)/documents/projects/$(d.projectId)).data;
+        return (d.kind != 'request' && d.kind != 'archive' && d.kind != 'leave' && roleOf(p, me()) in ['owner', 'admin', 'contributor', 'member'] && uid in p.memberUids)
+          // An access request (Drive folder or file) goes only to the project owner, from any project member, viewers included.
+          || (d.kind == 'request' && d.channel == 'documents' && roleOf(p, me()) in ['admin', 'contributor', 'member', 'viewer'] && uid == p.ownerUid)
+          // An archive notice goes only from the project owner to current project members (including viewers) right before archiving.
+          || (d.kind == 'archive' && d.channel == 'archive' && roleOf(p, me()) == 'owner' && uid in p.memberUids)
+          // A leave notice goes only from a non-owner member to the project owner right before leaving.
+          || (d.kind == 'leave' && d.channel == 'members' && roleOf(p, me()) in ['admin', 'contributor', 'member', 'viewer'] && uid == p.ownerUid);
+      }
+      // chat: one item per channel; update: one item per document; archive: one per project; leave: one per member per project; mention and request: one item each.
+      function rightId(d) {
+        return d.kind in ['mention', 'request']
+          || (d.kind == 'chat' && itemId == d.projectId + '_' + d.channel)
+          || (d.kind == 'archive' && itemId == d.projectId + '_archive')
+          || (d.kind == 'leave' && itemId == d.projectId + '_leave_' + me())
+          || (d.kind == 'update' && d.channel == 'documents' && itemId.matches('^' + d.projectId + '_doc_[A-Za-z0-9_-]{1,120}$'));
+      }
+      allow read, delete: if serviceOpen() && (signedIn() && me() == uid);
+      allow create: if serviceOpen() && (signedIn() && validItem(request.resource.data) && rightId(request.resource.data) && senderMayPost(request.resource.data));
+      allow update: if serviceOpen() && (signedIn() && (
+        (me() == uid && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['read']) && request.resource.data.read == true)
+        || (resource.data.kind in ['chat', 'update', 'archive', 'leave'] && request.resource.data.kind == resource.data.kind && validItem(request.resource.data) && rightId(request.resource.data) && senderMayPost(request.resource.data))));
+    }
+
+    // ---------- devices for notifications when ALSO is closed ----------
+    // Each person reads and writes only their own devices (one record per browser: its Firebase Cloud Messaging
+    // address, language and kind of device). The notification sender (apps-script/push-sender) reads them with a
+    // Google service account on Google's side, after checking the sender's sign-in and the inbox item.
+    match /pushDevices/{uid}/devices/{deviceId} {
+      allow read, delete: if serviceOpen() && (signedIn() && me() == uid);
+      allow create, update: if serviceOpen() && (signedIn() && me() == uid
+        && deviceId.matches('^[A-Za-z0-9_-]{8,64}$')
+        && request.resource.data.keys().hasOnly(['token', 'lang', 'platform', 'updatedAt'])
+        && request.resource.data.keys().hasAll(['token', 'lang', 'platform', 'updatedAt'])
+        && request.resource.data.token is string && request.resource.data.token.size() >= 20 && request.resource.data.token.size() <= 4096
+        && request.resource.data.lang in ['en', 'id']
+        && request.resource.data.platform in ['android', 'windows', 'ios', 'mac', 'linux', 'other']
+        && request.resource.data.updatedAt == request.time);
+    }
+
+    // Your own invitations across all projects (collection-group query by email).
+    match /{path=**}/invites/{email} {
+      allow read: if serviceOpen() && (verified() && resource.data.email == myEmail());
+    }
+  }
+}
+))))
+          && (actor == 'owner' || (!changed.hasAny(['roles', 'memberUids', 'memberInfo']) || adminAddOnly()));
       }
       // Owner only: archive (auto-removes all non-owner members and records ISO 19650 closeout reason) or unarchive (optionally restoring saved members).
       function ownerArchiveUpdate() {
@@ -406,14 +1022,14 @@ service cloud.firestore {
         allow read: if serviceOpen() && (signedIn() && roleOf(pd(), me()) != '');
         allow create: if serviceOpen() && (signedIn()
           && ((driveId == 'config' && pd().ownerUid == me() && validConfig(request.resource.data))
-              || (driveId in ['access', 'reviewAccess', 'uploadAccess', 'archiveAccess'] && roleOf(pd(), me()) in ['owner', 'admin'] && validAccess(request.resource.data))));
+              || (driveId in ['access', 'reviewAccess', 'uploadAccess', 'archiveAccess'] && roleOf(pd(), me()) == 'owner' && validAccess(request.resource.data))));
         allow update: if serviceOpen() && (signedIn()
           && ((driveId == 'config' && pd().ownerUid == me() && validConfig(request.resource.data))
               || (driveId == 'config' && roleOf(pd(), me()) in ['owner', 'admin']
                   && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['workingFolders', 'updatedAt'])
                   && request.resource.data.workingFolders is map && request.resource.data.workingFolders.size() <= 100
                   && request.resource.data.updatedAt == request.time)
-              || (driveId in ['access', 'reviewAccess', 'uploadAccess', 'archiveAccess'] && roleOf(pd(), me()) in ['owner', 'admin'] && validAccess(request.resource.data))));
+              || (driveId in ['access', 'reviewAccess', 'uploadAccess', 'archiveAccess'] && roleOf(pd(), me()) == 'owner' && validAccess(request.resource.data))));
         allow delete: if serviceOpen() && (signedIn() && pd().ownerUid == me());
       }
       // A person's submissions folder in their own Google Drive (ADR-0002): 01 WIP and 02 SHARED. Only they write it.
