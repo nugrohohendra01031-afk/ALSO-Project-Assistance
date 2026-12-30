@@ -44,6 +44,14 @@ Shared record for every contributor (Claude, ChatGPT/Codex, people). **Read this
 
 ## Log
 
+### 2026-12-29 20:35 — Antigravity — `fix/proper-measurement-and-comment-dots`
+- Changed (app / announcements / docs):
+  - **Zoom-Invariant Measurement & Vertex Dots (`project-workspace-prototype.html`):** updated `reviewDrawPreview()` to recompute `u = reviewSvgUnit()` live and scale all vertex dot radii (`3.2 * u` / `2.7 * u`), crosshairs (`7.5 * u`), and close-snap rings (`10 * u` / `7 * u`) so endpoint dots stay razor-sharp (~6–7 CSS px) at any zoom level instead of blowing up into giant circles on large CAD sheets.
+  - **Refined CAD Selection Handles (`project-workspace-prototype.html`):** slimmed visual handle dots in `reviewDrawSelection()` (`4.5 * hu` / `4 * hu` with `1.4 * hu` stroke) while preserving generous invisible `hitR` grab targets.
+  - **Proper Comment Pins (`project-workspace-prototype.html`):** added `reviewPinRadius()` and `reviewPinNodes()` (shared across screen and print/B1 SVG export) rendering a compact, proportional numbered badge (`7–10 pt`, subtle outer halo ring + soft drop-shadow + proportional centered number) centered precisely on `(x, y)`.
+- Decided (owner, 2026-12-29): *"this measurement dot is terrible. All this dot including the Comment dot is terrible. It should be proper."*
+- Live: merged to `main`.
+
 ### 2026-12-29 20:15 — Antigravity — `feat/folder-show-in-drive`
 - Changed (app / tests / announcements / docs):
   - **Show in Google Drive on Every Project Folder (`assets/js/also-drive-ui.js`):**
@@ -59,7 +67,7 @@ Shared record for every contributor (Claude, ChatGPT/Codex, people). **Read this
   - **Tests & announcements (`tests/drive-project.test.mjs`, `tests/drive-documents-page.test.mjs`, `announcements.json`):**
     - Added assertions verifying `Show in Google Drive` in the toolbar and folder `⋯` menu for Owner, Contributor, and Member (confirming zero manager-only buttons for non-managers).
 - Decided (owner, 2026-12-29): *"Every folder that's lived in our project must have an option to 'Show in Google Drive'"* and *"every member can access it as per their authority"*.
-- Live: pending owner approval to merge `feat/folder-show-in-drive` into `main`.
+- Live: merged to `main`.
 
 ### 2026-12-29 19:15 — Antigravity — `feat/presentation-view-slide-nav`
 - Changed (app / tests / announcements / docs):
@@ -72,7 +80,7 @@ Shared record for every contributor (Claude, ChatGPT/Codex, people). **Read this
   - **Tests & announcements (`tests/document-review-workflow.test.mjs`, `announcements.json`):**
     - Added multi-page and single-page Presentation View regression assertions in `tests/document-review-workflow.test.mjs` and a bilingual What's new entry in `announcements.json`.
 - Decided (owner, 2026-12-29): keep the floating toolbox everywhere ("Floating toolbox is the essence of this feature. Keep it everywhere"), add Left/Right `< >` slide buttons and keyboard arrow support in the document-only full-screen view, and make page switching smoothly show previous and next page silhouettes.
-- Live: pending owner approval to merge `feat/presentation-view-slide-nav` into `main`.
+- Live: merged to `main`.
 
 ### 2026-12-28 05:45 — Claude — `claude/android-twa-wrapper`
 - Changed (app / CI / docs): added `android/`, an Android Studio project for ALSO Project Assistant as a Trusted Web Activity (Android Browser Helper `LauncherActivity`, Custom Tab fallback, package id `com.alsoengineers.projectassistant`, minSdk 23, web app icons and `#0B2346` bars, Gradle wrapper included). Added `well-known/assetlinks.json`, served at `/.well-known/assetlinks.json` as `application/json` through a Hosting rewrite (Hosting's `**/.*` ignore skips dot folders); `android/**` is kept off the app site. The web app marks the Android app window (`?source=android` or the app's referrer, `sessionStorage` `also.androidApp`) in `also-pwa.js`, and `index.html` / `also-drive.js` treat it as the installed app (same-window Google sign-in and Drive connect via `drive-return.html`, no Install button). New `tests/android-app.test.mjs` (23 checks), one more case in `tests/signin-popup.test.mjs`, and `.github/workflows/android-build.yml` builds the debug APK.

@@ -4,7 +4,9 @@
     "target": {
       "namespace": "android_app",
       "package_name": "com.alsoengineers.projectassistant",
-      "sha256_cert_fingerprints": []
+      "sha256_cert_fingerprints": [
+        "B6:DC:06:6B:2A:EF:C2:ED:6B:48:30:92:D2:FA:AA:C2:13:B5:E2:F3:12:5C:13:63:2D:63:10:DA:3E:AB:10:6C"
+      ]
     }
   }
 ]
