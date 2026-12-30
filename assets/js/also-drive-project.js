@@ -847,6 +847,26 @@ export function createProjectDrive({ drive, data, getProject, getUser, getRole, 
     reviewFolder: () => review(),
     reviewReady: () => reviewReady(),
     myAccess: () => (S.access && S.access.people && S.access.people[user().uid]) || null,
+    // A member is verified only when the persisted Drive permission matches their current project email and role.
+    myAccessVerified: () => {
+      const uid=user().uid,p=project(),roleNow=role(),rec=(S.access&&S.access.people&&S.access.people[uid])||{};
+      const email=normEmail(p.memberInfo&&p.memberInfo[uid]&&p.memberInfo[uid].email),expected=wantedDriveRole(roleNow,rec.override);
+      return !!(S.config&&email&&expected&&rec.state==="shared"&&rec.email===email&&rec.role===expected);
+    },
+    accessSummary: () => {
+      if(!S.loaded)return {loaded:false,configured:!!S.config,pending:0,blocked:0,total:0};
+      const p=project(),roles=p.roles||{},info=p.memberInfo||{},people=(S.access&&S.access.people)||{};
+      let pending=0,blocked=0;
+      for(const [uid,r] of Object.entries(roles)){
+        if(r==="owner")continue;
+        const rec=people[uid]||{},email=normEmail(info[uid]&&info[uid].email),expected=wantedDriveRole(r,rec.override);
+        if(!expected)continue;
+        if(!S.config||!email){pending++;continue}
+        if(rec.state==="needs-google-account"&&rec.email===email&&rec.role===expected){blocked++;continue}
+        if(!(rec.state==="shared"&&rec.email===email&&rec.role===expected))pending++;
+      }
+      return {loaded:true,configured:!!S.config,pending,blocked,total:pending+blocked};
+    },
     requests: () => S.requests.slice(),
     myRequest: () => S.myRequest,
 
