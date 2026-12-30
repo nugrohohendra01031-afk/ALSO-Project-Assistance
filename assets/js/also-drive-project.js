@@ -865,7 +865,9 @@ export function createProjectDrive({ drive, data, getProject, getUser, getRole, 
         if(rec.state==="needs-google-account"&&rec.email===email&&rec.role===expected){blocked++;continue}
         if(!(rec.state==="shared"&&rec.email===email&&rec.role===expected))pending++;
       }
-      return {loaded:true,configured:!!S.config,pending,blocked,total:pending+blocked};
+      const revocations=new Set();
+      if(S.config)for(const target of targets())for(const change of pendingChanges(p,S[target.key],target.want))if(change.type==="remove")revocations.add(change.uid);
+      return {loaded:true,configured:!!S.config,pending,blocked,revocations:revocations.size,total:pending+blocked+revocations.size};
     },
     requests: () => S.requests.slice(),
     myRequest: () => S.myRequest,
