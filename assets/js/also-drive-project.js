@@ -912,11 +912,12 @@ export function createProjectDrive({ drive, data, getProject, getUser, getRole, 
       return api.applyPending({ interactive: false });
     },
 
-    // Applies the waiting changes in Drive (the owner, or an Admin, who is an Editor of the folder). Without a Drive
-    // connection in this tab it does nothing unless `interactive` (a tap), which opens Google's window.
+    // Applies waiting Google Drive permission changes. Only the Project Owner may execute sharing;
+    // Admins can invite members and view status but cannot provision, downgrade or revoke Drive access.
+    // Without the Owner's Drive connection this waits for an explicit Owner tap.
     // Returns {done, failed, waiting, needsTap}.
     async applyPending({ interactive = false } = {}) {
-      if (!isManager()) fail("not-manager");
+      if (!isOwner()) fail("not-owner");
       if (!S.config) fail("no-folder");
       const list = targets().map(t => ({ t, changes: pendingChanges(project(), S[t.key], t.want) })).filter(x => x.changes.length);
       if (!list.length) return { done: 0, failed: 0, waiting: 0, needsTap: false };
