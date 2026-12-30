@@ -8,13 +8,13 @@ const T = (lang, en, id) => lang === "id" ? id : en;
 export const inboxUnread = items => (items || []).filter(x => x && x.read === false).length;
 // Document status updates that still require this person's action cannot be cleared manually — they disappear
 // automatically once the document is passed on to the next authority or superseded.
-export const isStickyInboxItem = x => !!(x && x.kind === "update" && x.actionRequired === true);
+export const isStickyInboxItem = x => !!(x && ((x.kind === "update" && x.actionRequired === true) || (x.kind === "request" && x.channel === "members")));
 export const isHighPriorityInboxItem = x => !!(x && x.kind === "update" && x.docStage !== "comment");
 
 // Where an item leads: a document markup link from this app, or the project chat channel.
 export function inboxTarget(item, origin = location.origin) {
   if (item && item.kind === "archive") return "";
-  if (item && item.kind === "leave") { const u = new URL(origin + "/project-workspace-prototype.html"); u.searchParams.set("project", item.projectId); u.hash = "members"; return u.toString(); }
+  if (item && (item.kind === "leave" || (item.kind === "request" && item.channel === "members"))) { const u = new URL(origin + "/project-workspace-prototype.html"); u.searchParams.set("project", item.projectId); u.hash = "members"; return u.toString(); }
   if (item && item.kind === "notice") { try { const u = new URL(item.link, origin); if (u.protocol === "https:" || u.origin === origin) return u.toString() } catch (e) {} return "" }
   if (item && item.link) { try { const u = new URL(item.link); if (u.origin === origin && /\/project-workspace-prototype\.html$/.test(u.pathname)) return u.toString() } catch (e) {} }
   const u = new URL(origin + "/project-workspace-prototype.html");
@@ -51,6 +51,7 @@ export function inboxTitle(item, lang = "en") {
   if (item.kind === "archive") return T(lang, `Project archived: ${proj}`, `Proyek diarsipkan: ${proj}`);
   if (item.kind === "leave") return T(lang, `Member left: ${proj}`, `Anggota keluar: ${proj}`);
   if (item.kind === "mention") return T(lang, `${item.fromName || "Someone"} mentioned you in ${proj}`, `${item.fromName || "Seseorang"} menyebut Anda di ${proj}`);
+  if (item.kind === "request" && item.channel === "members") return T(lang, `Project member joined · Drive access pending · ${proj}`, `Anggota proyek bergabung · Akses Drive menunggu · ${proj}`);
   if (item.kind === "request") return T(lang, `${item.fromName || "A member"} asks for file access in ${proj}`, `${item.fromName || "Anggota"} meminta akses file di ${proj}`);
   if (item.kind === "update") {
     const st = item.docStage || "";
@@ -146,7 +147,7 @@ export function inboxRowsHTML(items, { lang = "en", filter = "", onOpen = "alsoO
     const kindTone = hp && meta ? " stage-" + meta.tone : "";
     const detail = hp ? String(x.text || "").slice(0, 295) : String(x.text || "").slice(0, 160);
     const showFrom = x.kind !== "notice" && !hp && x.fromName;
-    const lockNote = sticky ? " · 🔒 " + T(lang, "Auto-clears once passed on", "Hilang otomatis saat diteruskan") : "";
+    const lockNote = sticky ? " · 🔒 " + (x.kind === "request" ? T(lang, "Remains until Drive access is verified", "Tetap ada sampai akses Drive terverifikasi") : T(lang, "Auto-clears once passed on", "Hilang otomatis saat diteruskan")) : "";
     return `<div class="inbox-item${hp ? " high-prio" : ""}${sticky ? " sticky" : ""}">` +
       `<button type="button" class="inbox-row${x.read === false ? " unread" : ""}${hp ? " high-prio" : ""}${sticky ? " sticky" : ""}" data-inbox-id="${esc(x.id)}"${sticky ? ' data-inbox-sticky="1"' : ""}${hp ? ' data-inbox-priority="high"' : ""} onclick="${onOpen}('${esc(x.id)}')">` +
       `<span class="inbox-kind ${x.kind}${kindTone}">${x.kind === "mention" ? "@" : x.kind === "notice" ? "i" : x.kind === "update" ? "▤" : x.kind === "leave" ? "↩" : x.kind === "archive" ? "⬡" : "#"}</span>` +

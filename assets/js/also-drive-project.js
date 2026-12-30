@@ -847,6 +847,28 @@ export function createProjectDrive({ drive, data, getProject, getUser, getRole, 
     reviewFolder: () => review(),
     reviewReady: () => reviewReady(),
     myAccess: () => (S.access && S.access.people && S.access.people[user().uid]) || null,
+    // A member is verified only when the persisted Drive permission matches their current project email and role.
+    myAccessVerified: () => {
+      const uid=user().uid,p=project(),roleNow=role(),rec=(S.access&&S.access.people&&S.access.people[uid])||{};
+      const email=normEmail(p.memberInfo&&p.memberInfo[uid]&&p.memberInfo[uid].email),expected=wantedDriveRole(roleNow,rec.override);
+      return !!(S.config&&email&&expected&&rec.state==="shared"&&rec.email===email&&rec.role===expected);
+    },
+    accessSummary: () => {
+      if(!S.loaded)return {loaded:false,configured:!!S.config,pending:0,blocked:0,total:0};
+      const p=project(),roles=p.roles||{},info=p.memberInfo||{},people=(S.access&&S.access.people)||{};
+      let pending=0,blocked=0;
+      for(const [uid,r] of Object.entries(roles)){
+        if(r==="owner")continue;
+        const rec=people[uid]||{},email=normEmail(info[uid]&&info[uid].email),expected=wantedDriveRole(r,rec.override);
+        if(!expected)continue;
+        if(!S.config||!email){pending++;continue}
+        if(rec.state==="needs-google-account"&&rec.email===email&&rec.role===expected){blocked++;continue}
+        if(!(rec.state==="shared"&&rec.email===email&&rec.role===expected))pending++;
+      }
+      const revocations=new Set();
+      if(S.config)for(const target of targets())for(const change of pendingChanges(p,S[target.key],target.want))if(change.type==="remove")revocations.add(change.uid);
+      return {loaded:true,configured:!!S.config,pending,blocked,revocations:revocations.size,total:pending+blocked+revocations.size};
+    },
     requests: () => S.requests.slice(),
     myRequest: () => S.myRequest,
 
@@ -869,6 +891,7 @@ export function createProjectDrive({ drive, data, getProject, getUser, getRole, 
       if (isManager()) S.requests = await data.listRequests(pid).catch(() => []);
       else if (role()) S.myRequest = await data.getMyRequest(pid, user().uid).catch(() => null);
       S.loaded = true;
+      if (typeof window !== "undefined") window.dispatchEvent(new window.Event("also-drive-state"));
       return S;
     },
 
@@ -912,11 +935,12 @@ export function createProjectDrive({ drive, data, getProject, getUser, getRole, 
       return api.applyPending({ interactive: false });
     },
 
-    // Applies the waiting changes in Drive (the owner, or an Admin, who is an Editor of the folder). Without a Drive
-    // connection in this tab it does nothing unless `interactive` (a tap), which opens Google's window.
+    // Applies waiting Google Drive permission changes. Only the Project Owner may execute sharing;
+    // Admins can invite members and view status but cannot provision, downgrade or revoke Drive access.
+    // Without the Owner's Drive connection this waits for an explicit Owner tap.
     // Returns {done, failed, waiting, needsTap}.
     async applyPending({ interactive = false } = {}) {
-      if (!isManager()) fail("not-manager");
+      if (!isOwner()) fail("not-owner");
       if (!S.config) fail("no-folder");
       const list = targets().map(t => ({ t, changes: pendingChanges(project(), S[t.key], t.want) })).filter(x => x.changes.length);
       if (!list.length) return { done: 0, failed: 0, waiting: 0, needsTap: false };
@@ -926,6 +950,7 @@ export function createProjectDrive({ drive, data, getProject, getUser, getRole, 
       }
       let done = 0, failed = 0;
       for (const { t, changes } of list) { const r = await applyTarget(t, changes); done += r.done; failed += r.failed }
+      if (typeof window !== "undefined") window.dispatchEvent(new window.Event("also-drive-state"));
       return { done, failed, waiting: 0, needsTap: false };
     },
 
@@ -1423,10 +1448,9 @@ export function createProjectDrive({ drive, data, getProject, getUser, getRole, 
       return true;
     },
 
-    // Owner approves or declines; an Admin may only decline. Approving edit gives that person Editor in Drive.
+    // Only the Project Owner may approve or decline an access request and apply the resulting Drive change.
     async decide(uid, approve) {
-      if (!isManager()) fail("not-manager");
-      if (approve && !isOwner()) fail("not-owner");
+      if (!isOwner()) fail("not-owner");
       const pid = project().id, req = S.requests.find(r => r.uid === uid);
       if (!req) return { done: 0 };
       await data.decideRequest(pid, uid, approve ? "approved" : "declined");

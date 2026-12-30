@@ -100,7 +100,7 @@
     }
     if (isMgr()) {
       var n = (d.pendingAll ? d.pendingAll() : d.pending()).length, reqs = d.requests().filter(function (r) { return r.state === 'pending' }).length;
-      if (n) html += '<span class="tiny" style="color:var(--amber)">' + (n === 1 ? T('1 sharing change is waiting', '1 perubahan berbagi menunggu') : T(n + ' sharing changes are waiting', n + ' perubahan berbagi menunggu')) + '</span><button class="btn primary" data-drive-apply onclick="ocdaDriveApply()">' + T('Apply now', 'Terapkan sekarang') + '</button>';
+      if (n) html += '<span class="tiny" style="color:var(--amber)">' + (n === 1 ? T('1 sharing change is waiting', '1 perubahan berbagi menunggu') : T(n + ' sharing changes are waiting', n + ' perubahan berbagi menunggu')) + '</span>' + (isOwner() ? '<button class="btn primary" data-drive-apply onclick="ocdaDriveApply()">' + T('Apply now', 'Terapkan sekarang') + '</button>' : '<span class="tiny muted">' + T('Waiting for the Project Owner to authorise sharing.', 'Menunggu Pemilik Proyek mengizinkan akses.') + '</span>');
       if (reqs) html += '<button class="btn" style="border-color:var(--amber)" onclick="ocdaDriveHealth()">' + (reqs === 1 ? T('1 access request', '1 permintaan akses') : T(reqs + ' access requests', reqs + ' permintaan akses')) + '</button>';
     }
     if (!isOwner()) {
@@ -108,12 +108,12 @@
       if (me && me.state === 'shared') line = me.role === 'writer' ? T('You can edit this project folder.', 'Anda dapat mengedit folder proyek ini.') : T('You can view this project folder.', 'Anda dapat melihat folder proyek ini.');
       else if (me && me.state === 'needs-google-account') line = T('Google Drive could not share with your ALSO email because it has no Google account. Ask for access with the Google address you use.', 'Google Drive tidak dapat berbagi ke email ALSO Anda karena tidak memiliki akun Google. Minta akses dengan alamat Google yang Anda gunakan.');
       else line = isMgr() || role() === 'contributor'
-        ? T('Your access to this folder comes with your role. It is added by itself the next time the Owner or an Admin has ALSO open.', 'Akses Anda ke folder ini mengikuti peran Anda. Akses ditambahkan otomatis saat Owner atau Admin berikutnya membuka ALSO.')
+        ? T('Your project role is active. The Project Owner must authorise and apply your Google Drive access.', 'Peran proyek Anda aktif. Pemilik Proyek harus mengizinkan dan menerapkan akses Google Drive Anda.')
         : T('Waiting for the project owner to open ALSO; your access is added then.', 'Menunggu pemilik proyek membuka ALSO; akses Anda ditambahkan saat itu.');
       html += '<span class="tiny muted" style="flex:1 1 220px">' + line + (rq && rq.state === 'pending' ? ' ' + T('Your access request is waiting for the owner.', 'Permintaan akses Anda menunggu pemilik.') : '') + '</span>';
       // Owner's rule: the Admin is the Owner's second hand and never asks the Owner for access; Contributors neither.
       // Access follows the role. Members and Viewers may still ask for edit access.
-      if (!isMgr() && role() !== 'contributor' && !(rq && rq.state === 'pending')) html += '<button class="btn" data-request-access onclick="ocdaDriveRequest()">' + T('Request access', 'Minta akses') + '</button>';
+      if (role() !== 'owner' && !(rq && rq.state === 'pending')) html += '<button class="btn" data-request-access onclick="ocdaDriveRequest()">' + T('Request access', 'Minta akses') + '</button>';
     }
     return html + '</div>';
   };
@@ -1987,7 +1987,7 @@
         else if (r.moved) toast(T('Your ALSO folders are now in My Drive › ALSO › ALSO PROJECT ASSISTANT.', 'Folder ALSO Anda kini ada di My Drive › ALSO › ALSO PROJECT ASSISTANT.'));
       }
     }).catch(function (e) { console.warn('ALSO Drive tidy:', e && e.code || e) });
-    if (isMgr() && d.connected() && (d.pendingAll ? d.pendingAll() : d.pending()).length) { d.applyPending().then(function (r) { if (r && r.done) toast(sharedSummary(r)); rerender() }).catch(function (e) { console.warn('ALSO Drive sharing:', e && e.code || e); rerender() }); return }
+    if (isOwner() && d.connected() && (d.pendingAll ? d.pendingAll() : d.pending()).length) { d.applyPending().then(function (r) { if (r && r.done) toast(sharedSummary(r)); rerender() }).catch(function (e) { console.warn('ALSO Drive sharing:', e && e.code || e); rerender() }); return }
     rerender();
   };
 
@@ -2041,7 +2041,7 @@
       html += '<h3 style="font-size:13px;margin:16px 0 6px">' + T('Access requests', 'Permintaan akses') + '</h3>';
       reqs.forEach(function (r) {
         html += '<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:6px 0;border-top:1px solid var(--line)"><span style="flex:1 1 240px"><b>' + esc(r.name || r.email) + '</b> <span class="tiny muted">' + esc(r.email || '') + '</span><div class="tiny">' + (r.want === 'edit' ? T('Asks to edit', 'Meminta mengedit') : T('Asks to view', 'Meminta melihat')) + (r.note ? ': ' + esc(r.note) : '') + '</div></span>' +
-          (r.state === 'pending' ? (owner ? '<button class="btn primary" onclick="ocdaDriveDecide(\'' + esc(r.uid) + '\',true)">' + T('Approve', 'Setujui') + '</button>' : '') + '<button class="btn" onclick="ocdaDriveDecide(\'' + esc(r.uid) + '\',false)">' + T('Decline', 'Tolak') + '</button>' : badge(r.state === 'approved' ? T('Approved', 'Disetujui') : T('Declined', 'Ditolak'), r.state === 'approved' ? 'blue' : '')) + '</div>';
+          (r.state === 'pending' ? (owner ? '<button class="btn primary" onclick="ocdaDriveDecide(\'' + esc(r.uid) + '\',true)">' + T('Approve', 'Setujui') + '</button>' : '') : badge(r.state === 'approved' ? T('Approved', 'Disetujui') : T('Declined', 'Ditolak'), r.state === 'approved' ? 'blue' : '')) + '</div>';
       });
     }
     // Files
@@ -2075,4 +2075,48 @@
     if (!window.confirm(T('Make a new project folder in your Google Drive and share it with everyone again? Registered files keep their old links until they are added again.', 'Buat folder proyek baru di Google Drive Anda dan bagikan lagi ke semua orang? File terdaftar tetap dengan tautan lama sampai ditambahkan lagi.'))) return;
     return run('', function () { return D().recreateFolder().then(function (r) { toast(T('New project folder ready. ', 'Folder proyek baru siap. ') + sharedSummary(r)); ocdaDriveHealth() }) });
   };
+
+  // Persistent project-wide Drive access alert. Restore it whenever navigation replaces #view.
+  function syncWorkspaceAccessAlert() {
+    var view = document.getElementById('view'), d = D();
+    if (!view || !d || !d.state || !d.state.loaded || !d.accessSummary) return;
+    var r = role(), summary = d.accessSummary(), existing = document.getElementById('ocdaWorkspaceAccessAlert');
+    var html = '', id = (window.workspaceLanguage || 'en') === 'id';
+    if (r === 'owner' || r === 'admin') {
+      if (!summary.total) { if (existing) existing.remove(); return; }
+      var title = id ? 'Akses Google Drive belum selesai' : 'Google Drive access needs attention';
+      var detail = !summary.configured
+        ? (id ? summary.total + ' anggota proyek belum memiliki akses folder Drive. Siapkan folder proyek untuk memulai.' : summary.total + ' project member(s) are not yet verified for the project Drive folder. Set up the project folder to begin.')
+        : (id ? summary.total + ' anggota belum memiliki akses Drive terverifikasi.' : summary.total + ' project member(s) still do not have verified Drive access.');
+      if (summary.blocked) detail += id ? ' ' + summary.blocked + ' perlu alamat Google yang valid.' : ' ' + summary.blocked + ' need a valid Google account address.';
+      if (summary.revocations) detail += id ? ' Akses ' + summary.revocations + ' anggota yang dikeluarkan masih perlu dicabut.' : ' Drive access for ' + summary.revocations + ' removed member(s) still needs revocation.';
+      html = '<div style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap">' +
+        '<div style="min-width:0;flex:1"><b style="display:block;margin-bottom:3px">' + title + '</b><span>' + detail + '</span>' +
+        '<div style="font-size:11px;opacity:.82;margin-top:4px">' + (id ? 'Peringatan ini tetap tampil sampai izin Drive berhasil diverifikasi.' : 'This warning remains until the Drive permission is successfully verified.') + '</div></div>' +
+        (r === 'owner' ? '<button type="button" class="btn primary" onclick="' + (!summary.configured ? 'ocdaDriveSetup()' : (summary.pending ? 'ocdaDriveApply()' : 'ocdaDriveHealth()')) + '">' + (!summary.configured ? (id ? 'Siapkan Drive' : 'Set up Drive') : (summary.pending ? (id ? 'Terapkan akses' : 'Apply access') : (id ? 'Periksa akses' : 'Check access'))) + '</button>' : '<span class="tiny muted">' + (id ? 'Menunggu tindakan Owner.' : 'Waiting for the Project Owner.') + '</span>') +
+        '</div>';
+    } else if (!d.myAccessVerified || !d.myAccessVerified()) {
+      html = '<div><b style="display:block;margin-bottom:3px">' + (id ? 'Akses Google Drive belum terverifikasi' : 'Google Drive access is not yet verified') + '</b>' +
+        (id ? 'Keanggotaan proyek Anda aktif, tetapi akses folder Drive masih menunggu tindakan atau verifikasi Owner.' : 'Your project membership is active, but access to the project Drive folder is still waiting for the Owner to authorise and verify it.') + '</div>';
+    } else { if (existing) existing.remove(); return; }
+    if (!existing) {
+      existing = document.createElement('section');
+      existing.id = 'ocdaWorkspaceAccessAlert';
+      existing.setAttribute('role', 'status');
+      existing.style.cssText = 'margin:0 0 12px;padding:12px 14px;border:1px solid #b98238;border-left:4px solid #e5aa55;border-radius:9px;background:#302516;color:#f8e6c8;font-size:12px;line-height:1.5';
+      view.insertBefore(existing, view.firstChild);
+    }
+    if (existing.innerHTML !== html) existing.innerHTML = html;
+  }
+  window.addEventListener('also-drive-state', syncWorkspaceAccessAlert);
+  var accessAlertView = document.getElementById('view');
+  if (accessAlertView && window.MutationObserver) {
+    var accessAlertSyncing = false;
+    new MutationObserver(function () {
+      if (accessAlertSyncing) return;
+      accessAlertSyncing = true;
+      Promise.resolve().then(function () { syncWorkspaceAccessAlert(); accessAlertSyncing = false; });
+    }).observe(accessAlertView, { childList: true });
+    syncWorkspaceAccessAlert();
+  }
 })();

@@ -33,7 +33,7 @@ if(Array.isArray(F.signOutHooks))F.signOutHooks.push(clearLocalCopy);
 export const ROLES=["owner","admin","contributor","member","viewer"];
 export const INVITE_ROLES=["admin","contributor","member","viewer"];
 export const ROLE_LABEL={owner:"Owner",admin:"Admin",contributor:"Contributor",member:"Member",viewer:"Viewer"};
-export const ROLE_HELP={owner:"Created the project. Full control.",admin:"Adds, invites and removes people; edits project details.",
+export const ROLE_HELP={owner:"Created the project. Full control.",admin:"Invites members and manages routine project operations; cannot change member roles or Google Drive access.",
   contributor:"Prepares, uploads and registers documents (engineers, drafters).",member:"Works in the project.",viewer:"Can open the project and read it."};
 export const canManage=role=>role==="owner"||role==="admin";
 
@@ -363,12 +363,45 @@ export async function moveLocalProjects(u,list){
 
 // ---------- members ----------
 // A contact goes straight in, like adding a contact to a WhatsApp group.
-export const addContactToProject=(pid,c,role="member")=>updateDoc(doc(db,"projects",pid),{
-  [`roles.${c.uid}`]:role,memberUids:arrayUnion(c.uid),[`memberInfo.${c.uid}`]:{name:c.name||c.email||"Member",email:normEmail(c.email)},
-  lastAddedUid:c.uid,updatedAt:serverTimestamp()});
-export const setMemberRole=(pid,uid,role)=>updateDoc(doc(db,"projects",pid),{[`roles.${uid}`]:role,updatedAt:serverTimestamp()});
-export const removeMember=(pid,uid)=>updateDoc(doc(db,"projects",pid),{
-  [`roles.${uid}`]:deleteField(),memberUids:arrayRemove(uid),[`memberInfo.${uid}`]:deleteField(),updatedAt:serverTimestamp()});
+export async function addContactToProject(pid,c,role="member"){
+  const actor=F.auth?.currentUser;
+  if(!actor)throw new Error("Sign in to continue.");
+  await updateDoc(doc(db,"projects",pid),{
+    [`roles.${c.uid}`]:role,memberUids:arrayUnion(c.uid),[`memberInfo.${c.uid}`]:{name:c.name||c.email||"Member",email:normEmail(c.email)},
+    lastAddedUid:c.uid,updatedAt:serverTimestamp()
+  });
+  // An Admin may add a contact, but the Owner must be alerted that Drive access is still pending.
+  try{
+    const pSnap=await getDoc(doc(db,"projects",pid)),p=pSnap.exists()?pSnap.data():{};
+    if(p.ownerUid&&p.ownerUid!==actor.uid){
+      const itemId=(pid+"_drive_access_"+c.uid).slice(0,200),name=displayName(actor)||actor.email||"Project Admin";
+      const text=(String(c.name||c.email||"New member").slice(0,100)+" joined as "+String(role||"member")+". Google Drive access is pending your authorisation.").slice(0,300);
+      const link="";
+      await setDoc(doc(inboxOf(p.ownerUid),itemId),{kind:"request",projectId:pid,projectName:String(p.name||"").slice(0,120),
+        channel:"members",fromUid:actor.uid,fromName:String(name).slice(0,120),text,link,read:false,at:serverTimestamp()});
+      afterInboxWrite(actor,[{uid:p.ownerUid,itemId}]);
+    }
+  }catch(e){console.warn("ALSO pending Drive access notice:",e?.code||e)}
+  return true;
+}
+// Role changes and removing another member are Owner-only. Firestore rules enforce this independently.
+export const setMemberRole=(pid,uid,role)=>{
+  if(!ROLES.includes(role)||role==="owner")return Promise.reject(new Error("Choose a valid project role."));
+  if(!F.auth?.currentUser?.uid)return Promise.reject(new Error("Sign in to continue."));
+  return getDoc(doc(db,"projects",pid)).then(s=>{
+    if(!s.exists()||s.data().ownerUid!==F.auth.currentUser.uid)throw new Error("Only the Project Owner can change project roles.");
+    return updateDoc(doc(db,"projects",pid),{`roles.${uid}`:role,updatedAt:serverTimestamp()});
+  });
+};
+export const removeMember=(pid,uid)=>{
+  if(!F.auth?.currentUser?.uid)return Promise.reject(new Error("Sign in to continue."));
+  return getDoc(doc(db,"projects",pid)).then(s=>{
+    if(!s.exists()||s.data().ownerUid!==F.auth.currentUser.uid)throw new Error("Only the Project Owner can remove another project member.");
+    return updateDoc(doc(db,"projects",pid),{
+      [`roles.${uid}`]:deleteField(),memberUids:arrayRemove(uid),[`memberInfo.${uid}`]:deleteField(),updatedAt:serverTimestamp()
+    });
+  });
+};
 // Direct self-leave: any non-owner member can leave immediately without Owner approval (all project files stay in the Owner's Drive).
 export async function leaveProject(project,u,{lang="en"}={}){
   if(!project||!project.id||!u||!u.uid)throw new Error("Project details are missing.");
@@ -439,11 +472,28 @@ export function watchMyInvites(u,cb,onError){
   return onSnapshot(query(collectionGroup(db,"invites"),where("email","==",normEmail(u.email))),s=>cb(s.docs.map(d=>d.data())),onError);
 }
 export async function acceptInvite(u,inv){
-  const b=writeBatch(db);
-  b.update(doc(db,"projects",inv.projectId),{[`roles.${u.uid}`]:inv.role,memberUids:arrayUnion(u.uid),
+  const b=writeBatch(db),projectRef=doc(db,"projects",inv.projectId);
+  b.update(projectRef,{[`roles.${u.uid}`]:inv.role,memberUids:arrayUnion(u.uid),
     [`memberInfo.${u.uid}`]:me(u),updatedAt:serverTimestamp()});
   b.delete(doc(db,"projects",inv.projectId,"invites",inv.email));
   await b.commit();
+  // Membership and Drive access are separate. Alert the Owner immediately; the Drive queue
+  // remains pending until the Owner's own authorised app session applies and verifies sharing.
+  try{
+    const joined=await getDoc(projectRef),p=joined.exists()?joined.data():{};
+    const ownerUid=p.ownerUid;
+    if(ownerUid&&ownerUid!==u.uid){
+      const itemId=(inv.projectId+"_drive_access_"+u.uid).slice(0,200);
+      const name=(me(u).name||u.email||"A new member").slice(0,100);
+      const text=(name+" joined \""+String(inv.projectName||p.name||"the project").slice(0,100)+"\" as "+String(inv.role||"member")+". Google Drive access is pending your authorisation.").slice(0,300);
+      const link="";
+      await setDoc(doc(inboxOf(ownerUid),itemId),{
+        kind:"request",projectId:inv.projectId,projectName:String(inv.projectName||p.name||"").slice(0,120),
+        channel:"members",fromUid:u.uid,fromName:name,text,link,read:false,at:serverTimestamp()
+      });
+      afterInboxWrite(u,[{uid:ownerUid,itemId}]);
+    }
+  }catch(e){console.warn("ALSO pending Drive access notice:",e?.code||e)}
 }
 export const declineInvite=inv=>deleteDoc(doc(db,"projects",inv.projectId,"invites",inv.email));
 
@@ -1000,7 +1050,24 @@ export function saveDriveAccess(pid,people,k="access"){
     if(p.error)x.error=String(p.error).slice(0,60);
     if(p.updatedAt)x.updatedAt=String(p.updatedAt).slice(0,40);
     clean[uid]=x});
-  return setDoc(driveDocOf(pid,accessDoc(k)),{people:clean,updatedAt:serverTimestamp()});
+  const owner=F.auth?.currentUser?.uid;
+  return getDoc(doc(db,"projects",pid)).then(p=>{
+    if(!owner||!p.exists()||p.data().ownerUid!==owner)throw new Error("Only the Project Owner can change Google Drive access.");
+    return setDoc(driveDocOf(pid,accessDoc(k)),{people:clean,updatedAt:serverTimestamp()}).then(async()=>{
+      // Clear the persistent Owner warning only after the Drive permission record confirms the
+      // member's current email and role are shared. A read/dismiss action never resolves it.
+      if(accessDoc(k)==="access"){
+        const projectData=p.data(),roles=projectData.roles||{},info=projectData.memberInfo||{},clears=[];
+        for(const [uid,rec] of Object.entries(clean)){
+          if(!rec||rec.state!=="shared"||!roles[uid]||roles[uid]==="owner")continue;
+          const email=normEmail(info[uid]&&info[uid].email),expected=(roles[uid]==="admin"||roles[uid]==="contributor")?"writer":"reader";
+          if(email&&rec.email===email&&rec.role===expected)clears.push(deleteDoc(doc(inboxOf(owner), (pid+"_drive_access_"+uid).slice(0,200))).catch(()=>{}));
+        }
+        if(clears.length)await Promise.all(clears);
+      }
+      return true;
+    });
+  });
 }
 const reqRow=d=>{const x=d.data({serverTimestamps:"estimate"});return {...x,uid:d.id,createdAt:iso(x.createdAt),decidedAt:iso(x.decidedAt)}};
 export const listAccessRequests=pid=>getDocs(accessReqOf(pid)).then(s=>s.docs.map(reqRow).sort((a,b)=>String(b.createdAt||"").localeCompare(String(a.createdAt||""))));
@@ -1014,9 +1081,12 @@ export async function sendAccessRequest(project,u,name,{want="view",note="",link
   try{await requestDriveAccess(project,u,name,{text,link})}catch(e){console.warn("ALSO access request bell:",e?.code||e)}
   return true;
 }
-export const decideAccessRequest=(pid,u,uid,state)=>["approved","declined"].includes(state)
-  ?updateDoc(doc(accessReqOf(pid),uid),{state,decidedBy:u.uid,decidedAt:serverTimestamp()})
-  :Promise.reject(new Error("Unknown decision."));
+export async function decideAccessRequest(pid,u,uid,state){
+  if(!["approved","declined"].includes(state))throw new Error("Unknown decision.");
+  const p=await getDoc(doc(db,"projects",pid));
+  if(!p.exists()||p.data().ownerUid!==u.uid)throw new Error("Only the Project Owner can decide Google Drive access requests.");
+  return updateDoc(doc(accessReqOf(pid),uid),{state,decidedBy:u.uid,decidedAt:serverTimestamp()});
+}
 
 // This person's submissions folder in their own Drive (ADR-0002): only they write it; project members read it.
 const submitOf=(pid,uid)=>doc(db,"projects",pid,"submitFolders",uid);

@@ -1636,18 +1636,18 @@ if(user){
     saveFields:fields=>{if(!D.canManage(myRole()))return Promise.reject(new Error(t("Only the Owner and Admins can edit the project.","Hanya Owner dan Admin yang dapat mengubah proyek.")));return D.updateProjectFields(projectId,fields).then(()=>{if(project)project={...project,...fields};if(window.alsoCurrentProject&&fields&&fields.name)window.alsoCurrentProject.name=fields.name})},
     markup(){
       if(!project)return `<div class="card"><p class="muted">${t("Loading members…","Memuat anggota…")}</p></div>`;
-      const manage=D.canManage(myRole()),list=members();
+      const manage=D.canManage(myRole()),ownerControls=myRole()==="owner",list=members();
       const row=m=>{
         const self=m.uid===user.uid,owner=m.role==="owner";
         let acts="";
-        if(manage&&!owner&&!self)acts=`<select aria-label="Role" onchange="alsoMembers.setRole('${esc(m.uid)}',this.value)">${roleOptions(m.role)}</select><button class="btn small danger" onclick="alsoMembers.remove('${esc(m.uid)}')">${t("Remove","Keluarkan")}</button>`;
+        if(ownerControls&&!owner&&!self)acts=`<select aria-label="Role" onchange="alsoMembers.setRole('${esc(m.uid)}',this.value)">${roleOptions(m.role)}</select><button class="btn small danger" onclick="alsoMembers.remove('${esc(m.uid)}')">${t("Remove","Keluarkan")}</button>`;
         else acts=`<span class="role-badge ${esc(m.role)}">${esc(roleLabel(m.role))}</span>`+(self&&!owner?`<button class="btn small danger" data-leave-project-btn onclick="alsoMembers.leave()">${t("Leave project","Keluar dari proyek")}</button>`:"");
         const contactBtn=self?"":window.alsoMembers.contactButton(m.uid);
         const sub=[m.title,m.company].filter(Boolean).join(" · ");
         return `<div class="person">${UP.avatarSpanHTML(m)}<div class="who"><b>${self?"":`<span data-presence-uid="${esc(m.uid)}"></span>`}<button type="button" class="also-member-link" onclick="alsoMembers.viewProfile('${esc(m.uid)}')">${esc(m.name||m.email||t("Member","Anggota"))}</button>${self?` <span class="tiny muted">(${t("you","Anda")})</span>`:""}</b>${sub?`<small>${esc(sub)}</small>`:""}<small>${esc(m.email||"")}${self?"":` · <span class="presence-line" data-presence-text="${esc(m.uid)}"></span>`}</small></div><div class="acts">${contactBtn}${acts}</div></div>`;
       };
       return `<div class="people-card"><div class="sectiontop" style="margin-bottom:6px"><h2>${list.length} ${t(list.length===1?"member":"members","anggota")}</h2><span class="role-badge ${esc(myRole())}">${t("Your role","Peran Anda")}: ${esc(roleLabel(myRole()))}</span></div>
-        <p class="lead">${manage?t("You can add people from your contacts, invite others by email, change roles and remove people. The Owner can't be removed.","Anda dapat menambah orang dari kontak, mengundang lewat email, mengubah peran, dan mengeluarkan orang."):t("Only the Owner and Admins can add or remove people. Any member can leave at any time.","Hanya Owner dan Admin yang dapat menambah atau mengeluarkan orang. Anggota dapat keluar kapan saja.")}</p>
+        <p class="lead">${manage?t("You can add people from your contacts and invite others by email. The Owner controls member roles and removal.","Anda dapat menambah orang dari kontak dan mengundang lewat email. Owner mengatur peran dan pengeluaran anggota."):t("Only the Owner and Admins can add or invite people. Any member can leave at any time.","Hanya Owner dan Admin yang dapat menambah atau mengundang orang. Anggota dapat keluar kapan saja.")}</p>
         ${list.map(row).join("")}</div>
         ${manage&&invites.length?`<div class="people-card"><h2>${t("Invitations waiting","Undangan menunggu")}</h2><p class="lead">${t("They see the invitation when they sign in to ALSO with that email. You can also let them know by WhatsApp or Gmail.","Mereka melihat undangan saat masuk ke ALSO dengan email itu. Anda juga dapat memberi tahu lewat WhatsApp atau Gmail.")}</p>
           ${invites.map(v=>`<div class="person"><span class="avatar">✉</span><div class="who"><b>${esc(v.email)}</b><small>${esc(roleLabel(v.role))} · ${t("invited by","diundang oleh")} ${esc(v.invitedByName||"")}</small></div><div class="acts">${shareButtons(v.email,D.inviteMessage({lang:isID()?"id":"en",inviterName:myName(),email:v.email,projectName:project.name||""}))}<button class="btn small danger" onclick="alsoMembers.cancelInvite('${esc(v.email)}')">${t("Cancel","Batalkan")}</button></div></div>`).join("")}</div>`:""}
@@ -2067,13 +2067,23 @@ if(user){
   const presence=D.presenceWatcher(()=>paintOnline());
   setInterval(paintOnline,60000);
   D.startPresence(user);
-  let watchingInvites=null;
+  let watchingInvites=null,driveMemberSignature="";
   D.watchProject(projectId,p=>{
     if(!p||!D.projectRole(p,user.uid)){stopChat();backToProjects();return}
     if(p.archived===true){stopChat();backToProjects(t("This project is archived. Unarchive it from All Projects to reopen it.","Proyek ini diarsipkan. Buka arsipnya dari Semua Proyek untuk membukanya kembali."));return}
+    const driveSig=JSON.stringify((p.memberUids||[]).map(uid=>[uid,p.roles&&p.roles[uid]||"",p.memberInfo&&p.memberInfo[uid]&&p.memberInfo[uid].email||""]).sort((a,b)=>String(a[0]).localeCompare(String(b[0]))));
+    const driveMembershipChanged=!!driveMemberSignature&&driveMemberSignature!==driveSig;
+    driveMemberSignature=driveSig;
     project=p;presence.watch((p.memberUids||[]).filter(u=>u!==user.uid));
     if(!started){started=true;applyMembersToChat();startChat();window.startWorkspace({...p});}
-    else{applyMembersToChat();window.updateWorkspaceProject({...p});}
+    else{
+      applyMembersToChat();window.updateWorkspaceProject({...p});
+      // A newly accepted invite or member change must refresh the Drive queue. If the Owner is
+      // already connected, ocdaDriveAfterLoad applies it; otherwise it remains visibly pending.
+      if(driveMembershipChanged&&window.alsoDrive&&window.alsoDrive.state&&window.alsoDrive.state.loaded){
+        window.alsoDrive.load().then(()=>{if(typeof ocdaDriveAfterLoad==="function")ocdaDriveAfterLoad()}).catch(e=>console.warn("ALSO Drive membership refresh:",e?.code||e));
+      }
+    }
     if(D.canManage(myRole())&&!watchingInvites)watchingInvites=D.watchProjectInvites(projectId,l=>{invites=l;rerender()},()=>{});
     if(!D.canManage(myRole())&&watchingInvites){watchingInvites();watchingInvites=null;invites=[]}
   },e=>{console.error("ALSO project:",e);backToProjects(e?.code==="permission-denied"?t("You are not a member of that project.","Anda bukan anggota proyek itu."):D.errorText(e))});

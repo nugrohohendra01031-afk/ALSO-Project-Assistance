@@ -237,7 +237,7 @@ await until(() => /Struktur/.test(text(w, '.ocda-cde-pane')));
 await w.ocdaDriveBrowserEnter(wfStrId);
 await until(() => /DED-STR/.test(text(w, '.ocda-cde-crumbs')));
 t('a Contributor has no Folder health (Owner and Admin)', !$(w, '[data-drive-health]'));
-t('a Contributor never gets a Request access button either', !$(w, '[data-request-access]'));
+t('a Contributor can request Drive access when their permission is not verified', !!$(w, '[data-request-access]'));
 // Clicking + Register document inside Struktur locks directly to 01. Gambar DED/Struktur (DED-STR) without a dropdown!
 $(w, '[data-cde-register-here]').click();
 t('opening + Register document inside an opened working folder locks directly to that folder (DED-STR) with zero dropdown',
@@ -341,7 +341,7 @@ w.close();
 const beam = [...register.values()].find(d => d.title === 'Beam schedule');
 P = loadPage(people[1]); await P.start(); w = P.w;
 w.eval("go('folders')"); await sleep(40);
-t('the Admin never gets a Request access button (the Owner\'s second hand; access follows the role)', !$(w, '[data-request-access]') && /comes with your role|added by itself/.test(text(w, '.ocda-drive')) || !$(w, '[data-request-access]'));
+t('an Admin can request Owner review of Drive access', !!$(w, '[data-request-access]'));
 w.eval("go('documents')"); await sleep(40);
 t('the Admin sees "Reviewed: pass to Owner", and no Approve or Return', !!$(w, '[data-doc-review]') && !$(w, '[data-doc-approve]') && !/Return/.test(text(w, 'table')));
 w.ocdaDriveReview(beam.id);
@@ -979,14 +979,17 @@ w.close();
   }
 }
 
-// ---- 5. Waiting sharing changes: an Admin's app applies them ----
+// ---- 5. Waiting sharing changes: Admin can see the queue; only Owner can apply it ----
 project = { ...project, roles: { ...project.roles, uB: 'member' }, memberInfo: { ...project.memberInfo, uB: { name: 'Budi', email: 'budi@gmail.com' } } };
 P = loadPage(people[1]);
 await P.start(); w = P.w;
 w.eval("go('folders')"); await sleep(40);
-t('an Admin sees a waiting sharing change with Apply now', /1 sharing change is waiting/.test(text(w, '.ocda-drive')) && !!$(w, '[data-drive-apply]'));
-$(w, '[data-drive-apply]').click();
-t('one tap shares the folder with the new member', await until(() => perm('budi@gmail.com')?.role === 'reader'));
+t('an Admin sees the waiting sharing change but no Apply action', /1 sharing change is waiting/.test(text(w, '.ocda-drive')) && !$(w, '[data-drive-apply]') && /Waiting for the Project Owner/.test(text(w, '.ocda-drive')));
+w.close();
+P = loadPage(people[0]);
+await P.start(); w = P.w;
+w.eval("go('folders')"); await sleep(40);
+t('the Owner session applies the waiting permission change', await until(() => perm('budi@gmail.com')?.role === 'reader'));
 w.close();
 
 // ---- 6. A new project gets its folder by itself (Drive connected while creating it) ----

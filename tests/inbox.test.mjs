@@ -79,6 +79,7 @@ r=await A.vina.D.requestDriveAccess(project,A.vina.u,'Vina',{text:'Vina (Viewer)
 t('a viewer can ask the project owner for Drive access',r===true&&(await inboxOf('hendra')).some(x=>x.kind==='request'&&x.fromName==='Vina'&&/view access \(Viewer\)/.test(x.text)));
 t('an access request cannot be sent to anyone but the project owner',await denied(setDoc(doc(f('vina'),'inbox',uid('elfaza'),'items','req-1'),item({kind:'request',channel:'documents',fromUid:uid('vina')}))));
 t('an access request must be about documents',await denied(setDoc(doc(f('vina'),'inbox',uid('hendra'),'items','req-2'),item({kind:'request',channel:'general',fromUid:uid('vina')}))));
+t('an Admin can notify the Owner that a new member Drive permission is pending',await (async()=>{try{await setDoc(doc(f('elfaza'),'inbox',uid('hendra'),'items',P+'_drive_access_'+uid('vina')),item({kind:'request',channel:'members',fromUid:uid('elfaza'),fromName:'Elfaza',text:'Vina joined. Drive access pending.'}));return true}catch(e){return false}})());
 t('someone outside the project cannot send an access request',await denied(setDoc(doc(f('olga'),'inbox',uid('hendra'),'items','req-3'),item({kind:'request',channel:'documents',fromUid:uid('olga')}))));
 t('the owner asking himself sends nothing',(await A.hendra.D.requestDriveAccess(project,A.hendra.u,'Hendra',{text:'x'}))===false);
 

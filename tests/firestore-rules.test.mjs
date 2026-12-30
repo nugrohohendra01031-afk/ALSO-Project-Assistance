@@ -70,7 +70,9 @@ await t('admin cannot demote owner', no(updateDoc(doc(B,'projects/'+P),{'roles.a
 await t('admin cannot make second owner', no(updateDoc(doc(B,'projects/'+P),{'roles.carol':'owner'})));
 await t('admin cannot change ownerUid', no(updateDoc(doc(B,'projects/'+P),{ownerUid:'bob','roles.bob':'owner','roles.alice':'admin'})));
 await t('admin renames', ok(updateDoc(doc(B,'projects/'+P),{name:'Renamed'})));
-await t('admin kicks carol', ok(updateDoc(doc(B,'projects/'+P),{'roles.carol':deleteField(),memberUids:arrayRemove('carol'),'memberInfo.carol':deleteField()})));
+await t('admin cannot change an existing member role', no(updateDoc(doc(B,'projects/'+P),{'roles.carol':'member'})));
+await t('admin cannot remove another project member', no(updateDoc(doc(B,'projects/'+P),{'roles.carol':deleteField(),memberUids:arrayRemove('carol'),'memberInfo.carol':deleteField()})));
+await t('owner can remove another project member', ok(updateDoc(doc(A,'projects/'+P),{'roles.carol':deleteField(),memberUids:arrayRemove('carol'),'memberInfo.carol':deleteField()})));
 await t('kick leaving memberUids stale fails', no(updateDoc(doc(B,'projects/'+P),{'roles.alice':deleteField()})));
 await t('owner cannot leave', no(updateDoc(doc(A,'projects/'+P),{'roles.alice':deleteField(),memberUids:arrayRemove('alice')})));
 await t('bob leaves', ok(updateDoc(doc(B,'projects/'+P),{'roles.bob':deleteField(),memberUids:arrayRemove('bob'),'memberInfo.bob':deleteField()})));

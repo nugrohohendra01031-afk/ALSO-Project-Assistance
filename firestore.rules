@@ -181,19 +181,33 @@ service cloud.firestore {
       function addedUids() { return newRoles().keys().toSet().difference(resource.data.roles.keys().toSet()); }
       function removedUids() { return resource.data.roles.keys().toSet().difference(newRoles().keys().toSet()); }
 
-      // Owner or admin: edit details, change roles, remove people, add one contact at a time (active projects only; archive fields are Owner-only).
+      // Owner controls every role change and member removal. Admins may still edit routine project
+      // details and add one existing contact at a time, but cannot alter an existing member's role.
       function managerUpdate() {
         let d = request.resource.data;
-        return roleOf(resource.data, me()) in ['owner', 'admin']
+        let actor = roleOf(resource.data, me());
+        let changed = d.diff(resource.data).affectedKeys();
+        let adminAddOnly = actor == 'admin'
+          && addedUids().size() == 1
+          && removedUids().size() == 0
+          && newRoles().diff(resource.data.roles).affectedKeys() == addedUids()
+          && d.memberUids.toSet().difference(resource.data.memberUids.toSet()) == addedUids()
+          && resource.data.memberUids.toSet().difference(d.memberUids.toSet()).size() == 0
+          && d.memberInfo.diff(resource.data.memberInfo).affectedKeys() == addedUids()
+          && addedUids() == [d.lastAddedUid].toSet()
+          && areContacts(me(), d.lastAddedUid);
+        let ownerMemberChange = actor == 'owner'
+          && (addedUids().size() == 0
+              || (addedUids() == [d.lastAddedUid].toSet() && areContacts(me(), d.lastAddedUid)));
+        return actor in ['owner', 'admin']
           && resource.data.get('archived', false) != true
-          && !d.diff(resource.data).affectedKeys().hasAny(['archived', 'archiveReason', 'archiveNote', 'archivedAt', 'archivedBy', 'archivedMembers'])
+          && !changed.hasAny(['archived', 'archiveReason', 'archiveNote', 'archivedAt', 'archivedBy', 'archivedMembers'])
           && d.ownerUid == resource.data.ownerUid
           && d.createdBy == resource.data.createdBy
           && rolesValid(d)
-          // Project folder link (the owner's shared Drive folder for the document register): https or empty.
           && (!('folderLink' in d) || (d.folderLink is string && d.folderLink.size() <= 1000 && (d.folderLink == '' || d.folderLink.matches('^https://[^ ]+$'))))
-          && (addedUids().size() == 0
-              || (addedUids() == [d.lastAddedUid].toSet() && areContacts(me(), d.lastAddedUid)));
+          && ((actor == 'owner' && ownerMemberChange)
+              || (actor == 'admin' && (!changed.hasAny(['roles', 'memberUids', 'memberInfo']) || adminAddOnly)));
       }
       // Owner only: archive (auto-removes all non-owner members and records ISO 19650 closeout reason) or unarchive (optionally restoring saved members).
       function ownerArchiveUpdate() {
@@ -406,14 +420,14 @@ service cloud.firestore {
         allow read: if serviceOpen() && (signedIn() && roleOf(pd(), me()) != '');
         allow create: if serviceOpen() && (signedIn()
           && ((driveId == 'config' && pd().ownerUid == me() && validConfig(request.resource.data))
-              || (driveId in ['access', 'reviewAccess', 'uploadAccess', 'archiveAccess'] && roleOf(pd(), me()) in ['owner', 'admin'] && validAccess(request.resource.data))));
+              || (driveId in ['access', 'reviewAccess', 'uploadAccess', 'archiveAccess'] && roleOf(pd(), me()) == 'owner' && validAccess(request.resource.data))));
         allow update: if serviceOpen() && (signedIn()
           && ((driveId == 'config' && pd().ownerUid == me() && validConfig(request.resource.data))
               || (driveId == 'config' && roleOf(pd(), me()) in ['owner', 'admin']
                   && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['workingFolders', 'updatedAt'])
                   && request.resource.data.workingFolders is map && request.resource.data.workingFolders.size() <= 100
                   && request.resource.data.updatedAt == request.time)
-              || (driveId in ['access', 'reviewAccess', 'uploadAccess', 'archiveAccess'] && roleOf(pd(), me()) in ['owner', 'admin'] && validAccess(request.resource.data))));
+              || (driveId in ['access', 'reviewAccess', 'uploadAccess', 'archiveAccess'] && roleOf(pd(), me()) == 'owner' && validAccess(request.resource.data))));
         allow delete: if serviceOpen() && (signedIn() && pd().ownerUid == me());
       }
       // A person's submissions folder in their own Google Drive (ADR-0002): 01 WIP and 02 SHARED. Only they write it.
@@ -444,7 +458,7 @@ service cloud.firestore {
         allow create: if serviceOpen() && (signedIn() && reqUid == me() && rRole() in ['admin', 'contributor', 'member', 'viewer'] && validRequest(request.resource.data));
         allow update: if serviceOpen() && (signedIn() && (
           (reqUid == me() && rRole() in ['admin', 'contributor', 'member', 'viewer'] && validRequest(request.resource.data))
-          || (rRole() in ['owner', 'admin']
+          || (rRole() == 'owner'
               && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['state', 'decidedBy', 'decidedAt'])
               && (request.resource.data.state == 'declined' || (request.resource.data.state == 'approved' && rRole() == 'owner'))
               && request.resource.data.decidedBy == me() && request.resource.data.decidedAt == request.time)));
@@ -757,7 +771,7 @@ service cloud.firestore {
         let p = get(/databases/$(database)/documents/projects/$(d.projectId)).data;
         return (d.kind != 'request' && d.kind != 'archive' && d.kind != 'leave' && roleOf(p, me()) in ['owner', 'admin', 'contributor', 'member'] && uid in p.memberUids)
           // An access request (Drive folder or file) goes only to the project owner, from any project member, viewers included.
-          || (d.kind == 'request' && d.channel == 'documents' && roleOf(p, me()) in ['admin', 'contributor', 'member', 'viewer'] && uid == p.ownerUid)
+          || (d.kind == 'request' && d.channel in ['documents', 'members'] && roleOf(p, me()) in ['admin', 'contributor', 'member', 'viewer'] && uid == p.ownerUid)
           // An archive notice goes only from the project owner to current project members (including viewers) right before archiving.
           || (d.kind == 'archive' && d.channel == 'archive' && roleOf(p, me()) == 'owner' && uid in p.memberUids)
           // A leave notice goes only from a non-owner member to the project owner right before leaving.
