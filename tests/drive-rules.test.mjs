@@ -72,8 +72,9 @@ t('an Admin cannot approve',await denied(A.ari.D.decideAccessRequest(P,A.ari.u,u
 await A.hendra.D.decideAccessRequest(P,A.hendra.u,uid('elfaza'),'approved');
 t('the owner approves',(await A.elfaza.D.getMyAccessRequest(P,uid('elfaza'))).state==='approved');
 await A.vina.D.sendAccessRequest(proj,A.vina.u,'Vina',{want:'view'});
-await A.ari.D.decideAccessRequest(P,A.ari.u,uid('vina'),'declined');
-t('an Admin may decline',(await A.vina.D.getMyAccessRequest(P,uid('vina'))).state==='declined');
+t('an Admin cannot decline an access request',await denied(A.ari.D.decideAccessRequest(P,A.ari.u,uid('vina'),'declined')));
+await A.hendra.D.decideAccessRequest(P,A.hendra.u,uid('vina'),'declined');
+t('the Owner may decline an access request',(await A.vina.D.getMyAccessRequest(P,uid('vina'))).state==='declined');
 await A.vina.D.sendAccessRequest(proj,A.vina.u,'Vina',{want:'view',note:'new address'});
 t('a declined person may ask again',(await A.vina.D.getMyAccessRequest(P,uid('vina'))).state==='pending');
 t('the owner cannot send a request',(await A.hendra.D.sendAccessRequest(proj,A.hendra.u,'Hendra',{want:'view'}))===false);
