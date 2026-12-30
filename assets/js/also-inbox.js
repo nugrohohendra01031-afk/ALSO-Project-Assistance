@@ -14,7 +14,7 @@ export const isHighPriorityInboxItem = x => !!(x && x.kind === "update" && x.doc
 // Where an item leads: a document markup link from this app, or the project chat channel.
 export function inboxTarget(item, origin = location.origin) {
   if (item && item.kind === "archive") return "";
-  if (item && item.kind === "leave") { const u = new URL(origin + "/project-workspace-prototype.html"); u.searchParams.set("project", item.projectId); u.hash = "members"; return u.toString(); }
+  if (item && (item.kind === "leave" || (item.kind === "request" && item.channel === "members"))) { const u = new URL(origin + "/project-workspace-prototype.html"); u.searchParams.set("project", item.projectId); u.hash = "members"; return u.toString(); }
   if (item && item.kind === "notice") { try { const u = new URL(item.link, origin); if (u.protocol === "https:" || u.origin === origin) return u.toString() } catch (e) {} return "" }
   if (item && item.link) { try { const u = new URL(item.link); if (u.origin === origin && /\/project-workspace-prototype\.html$/.test(u.pathname)) return u.toString() } catch (e) {} }
   const u = new URL(origin + "/project-workspace-prototype.html");
