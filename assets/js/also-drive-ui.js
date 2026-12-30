@@ -2041,7 +2041,7 @@
       html += '<h3 style="font-size:13px;margin:16px 0 6px">' + T('Access requests', 'Permintaan akses') + '</h3>';
       reqs.forEach(function (r) {
         html += '<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:6px 0;border-top:1px solid var(--line)"><span style="flex:1 1 240px"><b>' + esc(r.name || r.email) + '</b> <span class="tiny muted">' + esc(r.email || '') + '</span><div class="tiny">' + (r.want === 'edit' ? T('Asks to edit', 'Meminta mengedit') : T('Asks to view', 'Meminta melihat')) + (r.note ? ': ' + esc(r.note) : '') + '</div></span>' +
-          (r.state === 'pending' ? (owner ? '<button class="btn primary" onclick="ocdaDriveDecide(\'' + esc(r.uid) + '\',true)">' + T('Approve', 'Setujui') + '</button>' : '') + '<button class="btn" onclick="ocdaDriveDecide(\'' + esc(r.uid) + '\',false)">' + T('Decline', 'Tolak') + '</button>' : badge(r.state === 'approved' ? T('Approved', 'Disetujui') : T('Declined', 'Ditolak'), r.state === 'approved' ? 'blue' : '')) + '</div>';
+          (r.state === 'pending' ? (owner ? '<button class="btn primary" onclick="ocdaDriveDecide(\'' + esc(r.uid) + '\',true)">' + T('Approve', 'Setujui') + '</button>' : '') : badge(r.state === 'approved' ? T('Approved', 'Disetujui') : T('Declined', 'Ditolak'), r.state === 'approved' ? 'blue' : '')) + '</div>';
       });
     }
     // Files
