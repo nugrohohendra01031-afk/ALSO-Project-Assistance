@@ -44,6 +44,12 @@ Shared record for every contributor (Claude, ChatGPT/Codex, people). **Read this
 
 ## Log
 
+### 2026-12-31 13:30 — Claude — `claude/desktop-google-signin`
+- Changed: added `desktop-signin.html` (app). It lets the ALSO Engine desktop app sign in with the SAME Google account as the Project Assistant: ALSO Engine opens this page with a random port and one-time code, the page signs in with Firebase Google (redirect through the existing `/__/auth/handler`, a separate Firebase app "also-desktop", signed out at once, so the browser's own ALSO sign-in never changes), and hands the Firebase refresh token to `http://127.0.0.1:<port>/callback` by a form POST (never in the address bar) with the one-time code, which ALSO Engine checks.
+- Live: after merge, at https://also-project-assistance.web.app/desktop-signin.html. Nothing else in the app changes; no Google Cloud, OAuth or Firebase setting is changed.
+- Decided: owner, 2026-12-31: ALSO Engine accounts live in this Firebase project (one ALSO account for both apps); "make sure me and my teammate can signing with our existing google account".
+- Open: email/password sender on alsoengineers.com (owner to choose the address); account approval for ALSO Engine.
+
 ### 2026-12-29 20:35 — Antigravity — `fix/proper-measurement-and-comment-dots`
 - Changed (app / announcements / docs):
   - **Zoom-Invariant Measurement & Vertex Dots (`project-workspace-prototype.html`):** updated `reviewDrawPreview()` to recompute `u = reviewSvgUnit()` live and scale all vertex dot radii (`3.2 * u` / `2.7 * u`), crosshairs (`7.5 * u`), and close-snap rings (`10 * u` / `7 * u`) so endpoint dots stay razor-sharp (~6–7 CSS px) at any zoom level instead of blowing up into giant circles on large CAD sheets.

@@ -1,0 +1,56 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ALSO Engine sign-in</title><meta name="robots" content="noindex"><meta name="referrer" content="no-referrer"></head>
+<body style="font:16px system-ui,sans-serif;display:grid;place-items:center;min-height:100vh;margin:0;background:#fff;color:#0B2346;text-align:center;padding:24px">
+<div><p id="msg">Opening Google sign-in for ALSO Engine…</p>
+<form id="hand" method="post" hidden><input type="hidden" name="state" id="st"><input type="hidden" name="refresh_token" id="rt"></form></div>
+<script type="module">
+/* Google sign-in for the ALSO Engine desktop app (the same ALSO account as the Project Assistant).
+   ALSO Engine starts a one-time listener on this computer (127.0.0.1, a random port) and opens this page with that port and
+   a random one-time code ("state").  Google returns through Firebase's own sign-in page (/__/auth/handler, already allowed
+   on ALSO's Google client), so nothing has to be set up in Google Cloud.  The Firebase refresh token is then handed to the
+   listener by a form POST (never in the address bar) together with the one-time code, which ALSO Engine checks.  A separate
+   Firebase sign-in ("also-desktop") is used and signed out at once: the browser's ALSO sign-in never changes. */
+import { initializeApp } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-app.js";
+import { initializeAuth, browserSessionPersistence, browserPopupRedirectResolver, signInWithRedirect, getRedirectResult,
+  GoogleAuthProvider, signOut } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-auth.js";
+import { firebaseConfig } from "./assets/js/also-firebase.js";
+
+const msg = document.getElementById("msg");
+const KEY = "also.desktop.signin";
+const q = new URLSearchParams(location.search);
+const okPort = p => /^\d{4,5}$/.test(p) && +p >= 1024 && +p <= 65535;
+const okState = s => /^[A-Za-z0-9_-]{24,128}$/.test(s);
+if (okPort(q.get("port") || "") && okState(q.get("state") || "")) {
+  sessionStorage.setItem(KEY, JSON.stringify({ port: q.get("port"), state: q.get("state") }));
+  history.replaceState(null, "", location.pathname);           // the one-time code leaves the address bar
+}
+let job = null;
+try { job = JSON.parse(sessionStorage.getItem(KEY) || "null"); } catch (e) { job = null; }
+
+const app = initializeApp(firebaseConfig, "also-desktop");
+const auth = initializeAuth(app, { persistence: browserSessionPersistence, popupRedirectResolver: browserPopupRedirectResolver });
+
+(async () => {
+  if (!job || !okPort(job.port) || !okState(job.state)) {
+    msg.textContent = "Start Google sign-in from ALSO Engine (Continue with Google).";
+    return;
+  }
+  const result = await getRedirectResult(auth);
+  if (!result) {
+    const p = new GoogleAuthProvider();
+    p.setCustomParameters({ prompt: "select_account" });
+    await signInWithRedirect(auth, p);
+    return;
+  }
+  const token = result.user.refreshToken || "";
+  sessionStorage.removeItem(KEY);
+  await signOut(auth);
+  if (!token) { msg.textContent = "Google sign-in didn't finish. Go back to ALSO Engine and try again."; return; }
+  msg.textContent = "Signed in. Returning to ALSO Engine…";
+  const f = document.getElementById("hand");
+  f.action = "http://127.0.0.1:" + job.port + "/callback";       // only this computer, only the port ALSO Engine opened
+  document.getElementById("st").value = job.state;
+  document.getElementById("rt").value = token;
+  f.submit();
+})().catch(() => { msg.textContent = "Google sign-in didn't finish. Go back to ALSO Engine and try again."; });
+</script></body></html>
